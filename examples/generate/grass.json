@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "seed": 24681,
+  "make": {
+    "grass": {
+      "height": 0.54,
+      "blades": 26,
+      "flowers": true
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "seed": 24681,
+  "make": {
+    "oak": {
+      "height": 4.3,
+      "branches": 9,
+      "autumn": true
+    }
+  }
+}

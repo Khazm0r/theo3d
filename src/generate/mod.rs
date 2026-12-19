@@ -1,0 +1,209 @@
+//! Source generators emit regular, independently editable v1 documents.
+//! The existing parser and topology checks remain the authority for them.
+mod building;
+mod craft;
+mod flora;
+pub(crate) mod terrain;
+
+use super::{Diagnostic, Result, read_limited, stage::Stage};
+use craft::Craft;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use theo_io::{Format, Scene};
+use theo_render::Look;
+
+#[derive(Debug, clap::Args)]
+pub(crate) struct Args {
+    /// Version 1 generator recipe. Pass - to read stdin.
+    job: PathBuf,
+    /// New directory for the ordinary model, look, recipe and metadata.
+    /// Without -o, print the validated model on stdout.
+    #[arg(short, long)]
+    out: Option<PathBuf>,
+    /// Render a studio view with the generated materials.
+    #[arg(long, requires = "out")]
+    preview: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Recipe {
+    v: u32,
+    pub seed: u32,
+    pub make: Make,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub(crate) enum Make {
+    Pine {
+        height: f64,
+        tiers: usize,
+        #[serde(default)]
+        snow: bool,
+    },
+    Oak {
+        height: f64,
+        branches: usize,
+        #[serde(default)]
+        autumn: bool,
+    },
+    Grass {
+        height: f64,
+        blades: usize,
+        #[serde(default)]
+        flowers: bool,
+    },
+    Rock {
+        size: f64,
+        #[serde(default)]
+        moss: bool,
+    },
+    Terrain(terrain::Terrain),
+    Building(building::Building),
+}
+
+pub(crate) struct Generated {
+    pub document: String,
+    pub look: String,
+    pub meta: Value,
+    pub border: Vec<String>,
+    pub terrain_cells: Option<usize>,
+    recipe: String,
+}
+
+pub(crate) fn invalid(field: &str, why: &str) -> Diagnostic {
+    Diagnostic::new("recipe", json!({"field":field}), why)
+}
+pub(super) fn range(field: &str, n: f64, lo: f64, hi: f64) -> Result<()> {
+    if !(lo..=hi).contains(&n) {
+        return Err(invalid(field, &format!("expected {lo}..{hi}"))
+            .detail("min", lo)
+            .detail("max", hi));
+    }
+    Ok(())
+}
+
+pub(crate) fn read_job<T: serde::de::DeserializeOwned>(p: &Path) -> Result<T> {
+    let s = if p == Path::new("-") {
+        read_limited(std::io::stdin().lock())?
+    } else {
+        read_limited(File::open(p)?)?
+    };
+    let mut de = serde_json::Deserializer::from_str(&s);
+    let fail = |path: &str, e: &serde_json::Error| {
+        Diagnostic::new(
+            "json",
+            json!({"path":path,"line":e.line(),"col":e.column()}),
+            e.to_string().chars().take(350).collect::<String>(),
+        )
+    };
+    let job = serde_path_to_error::deserialize(&mut de)
+        .map_err(|e| fail(&e.path().to_string(), e.inner()))?;
+    de.end().map_err(|e| fail(".", &e))?;
+    Ok(job)
+}
+impl Recipe {
+    pub fn from_path(p: &Path) -> Result<Generated> {
+        read_job::<Self>(p)?.generate()
+    }
+    pub fn generate(&self) -> Result<Generated> {
+        if self.v != 1 {
+            return Err(Diagnostic::new(
+                "version",
+                json!({"need":1}),
+                "expected generator version 1",
+            ));
+        }
+        let mut craft = Craft::new(self.seed);
+        let mut border = vec![];
+        let (kind, info) = match self.make {
+            Make::Pine {
+                height,
+                tiers,
+                snow,
+            } => ("pine", flora::pine(&mut craft, height, tiers, snow)?),
+            Make::Oak {
+                height,
+                branches,
+                autumn,
+            } => ("oak", flora::oak(&mut craft, height, branches, autumn)?),
+            Make::Grass {
+                height,
+                blades,
+                flowers,
+            } => ("grass", flora::grass(&mut craft, height, blades, flowers)?),
+            Make::Rock { size, moss } => ("rock", flora::rock(&mut craft, size, moss)?),
+            Make::Terrain(ref t) => {
+                border.push("ground".to_string());
+                ("terrain", t.build(&mut craft, self.seed)?)
+            }
+            Make::Building(ref b) => ("building", b.build(&mut craft)?),
+        };
+        let (doc, look) = craft.finish(self.seed);
+        let document = doc.to_string();
+        if document.len() > crate::MAX_BYTES {
+            return Err(Diagnostic::limit("bytes", crate::MAX_BYTES));
+        }
+        let meta = json!({"v":1,"kind":kind,"seed":self.seed,"model":"model.json","look":"look.json","xy_border":border,"features":info});
+        Ok(Generated {
+            document,
+            look: serde_json::to_string_pretty(&look).unwrap(),
+            meta,
+            border,
+            terrain_cells: if let Make::Terrain(t) = &self.make {
+                Some(t.cells)
+            } else {
+                None
+            },
+            recipe: serde_json::to_string_pretty(self).unwrap(),
+        })
+    }
+}
+impl Generated {
+    pub fn opening(&self) -> Option<[f64; 2]> {
+        let gap = &self.meta["features"]["opening"];
+        Some([gap["width"].as_f64()?, gap["height"].as_f64()?])
+    }
+    pub fn scene(&self) -> Result<Scene> {
+        crate::build_with_limit(&self.document, None, None)?
+            .0
+            .scene
+            .ok_or_else(|| theo_io::ExportError::EmptyResult.into())
+    }
+    pub fn save(&self, dir: &Path, scene: &Scene) -> Result<Value> {
+        fs::write(dir.join("model.json"), &self.document)?;
+        fs::write(dir.join("look.json"), &self.look)?;
+        fs::write(dir.join("recipe.json"), &self.recipe)?;
+        let mut meta = self.meta.clone();
+        let b = scene.bounds();
+        meta["parts"] = json!(scene.parts().len());
+        meta["triangles"] = json!(scene.size().triangles);
+        meta["bounds"] = json!([b.min.to_array(), b.max.to_array()]);
+        fs::write(
+            dir.join("generated.json"),
+            serde_json::to_vec_pretty(&meta).unwrap(),
+        )?;
+        Ok(meta)
+    }
+}
+pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
+    let stage = args.out.as_deref().map(Stage::new).transpose()?;
+    let result = Recipe::from_path(&args.job)?;
+    let scene = result.scene()?;
+    scene.check_output(Format::Glb)?;
+    let look = Look::parse(&result.look)?;
+    if let Some(stage) = stage {
+        let report = result.save(stage.dir(), &scene)?;
+        if args.preview {
+            theo_render::render(&scene, &look)?
+                .write_png(File::create(stage.dir().join("preview.png"))?)?;
+        }
+        stage.finish()?;
+        Ok((report, 0))
+    } else {
+        Ok((serde_json::from_str(&result.document).unwrap(), 0))
+    }
+}

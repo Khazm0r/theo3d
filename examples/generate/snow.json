@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "seed": 24681,
+  "make": {
+    "pine": {
+      "height": 5.2,
+      "tiers": 5,
+      "snow": true
+    }
+  }
+}

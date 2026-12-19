@@ -29,6 +29,10 @@ def run(godot, folder, probe, files, marker):
             if result.returncode or "ERROR:" in text or "SCRIPT ERROR" in text or (i and marker not in text):
                 raise SystemExit(text[-5000:] + f"\nGodot stage {i} failed ({result.returncode})")
         answer=json.loads(text.split(marker)[-1].splitlines()[0])
+        if "THEO_GROUND " in text:
+            answer["terrain_rays"]=json.loads(text.split("THEO_GROUND ")[-1].splitlines()[0])
+        if "THEO_GATE " in text:
+            answer["gate_rays"]=json.loads(text.split("THEO_GATE ")[-1].splitlines()[0])
         if answer["failed"]:
             raise SystemExit(text)
         print(json.dumps(answer,sort_keys=True))
@@ -42,7 +46,7 @@ def main():
     data=json.loads((base/"asset.json").read_text(encoding="utf-8"))
     files=["asset.tscn","lod.gd","asset.json"]+[f"lod{i}.glb" for i in range(len(data["levels"]))]
     if data["collision"]:
-        files.append("collision.glb")
+        files.append("heightmap.json" if data["collision"]["type"]=="heightmap" else "collision.glb")
     run(args.godot,"asset","asset.gd",[(base/f,f) for f in files],"THEO_IMPORT ")
 
 if __name__=="__main__":

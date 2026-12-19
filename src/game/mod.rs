@@ -10,7 +10,7 @@ use std::time::Instant;
 use theo_io::{Format, Scene};
 use theo_render::Look;
 
-#[derive(Debug, clap::Args)]
+#[derive(Debug, Clone, clap::Args)]
 pub(crate) struct Args {
     /// Compact program or JSON (defaults to stdin).
     #[arg(conflicts_with = "file")]
@@ -18,6 +18,9 @@ pub(crate) struct Args {
     /// Read source instead of an inline program. Use - for stdin.
     #[arg(short, long)]
     file: Option<PathBuf>,
+    /// Generate the source and materials from a versioned recipe in one step.
+    #[arg(long,conflicts_with_all=["file","program"])]
+    recipe: Option<PathBuf>,
     /// New directory. Its parent must already exist.
     #[arg(short, long)]
     out: PathBuf,
@@ -235,12 +238,33 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
     let start = Instant::now();
     let stage = Stage::new(&args.out)?;
     let dir = stage.dir();
-    let input = crate::read_source(args.program.as_deref(), args.file.as_deref())?;
-    let built = crate::build_with_limit(&input, None, None)?.0;
-    let source = built.scene.ok_or(theo_io::ExportError::EmptyResult)?;
+    let generated = args
+        .recipe
+        .as_deref()
+        .map(crate::generate::Recipe::from_path)
+        .transpose()?;
+    let mut args = args.clone();
+    let source = if let Some(g) = &generated {
+        for id in &g.border {
+            if !args.border.contains(id) {
+                args.border.push(id.clone());
+            }
+        }
+        g.scene()?
+    } else {
+        let input = crate::read_source(args.program.as_deref(), args.file.as_deref())?;
+        crate::build_with_limit(&input, None, None)?
+            .0
+            .scene
+            .ok_or(theo_io::ExportError::EmptyResult)?
+    };
+    let args = &args;
     let distances = args.validate(&source)?;
     source.check_output(Format::Glb)?;
-    let look = read_look(args.look.as_deref())?;
+    let look = match (args.look.as_deref(), &generated) {
+        (None, Some(g)) => Look::parse(&g.look)?,
+        (path, _) => read_look(path)?,
+    };
     let atlas = args.atlas.map(|size| theo_render::AtlasOptions {
         size,
         padding: args.padding.unwrap_or(2),
@@ -269,11 +293,30 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         level["constrained"] = json!(schedule.blocked());
         levels.push(level);
     }
-    let groups = collision::groups(&source, args.colliders);
-    let collision = collision::write(&source, &groups, dir)?;
+    let terrain = generated
+        .as_ref()
+        .and_then(|g| g.terrain_cells)
+        .filter(|_| args.colliders > 0)
+        .map(|cells| collision::HeightField::from_terrain(&source, cells));
+    let groups = collision::groups(
+        &source,
+        if terrain.is_some() { 0 } else { args.colliders },
+        generated.as_ref().and_then(|g| g.opening()),
+    )?;
+    let collision = if let Some(h) = &terrain {
+        h.save(dir)?
+    } else {
+        collision::write(&source, &groups, dir)?
+    };
     let b = source.bounds();
     let godot = if args.godot {
-        collision::godot(dir, &groups, (b.min + b.max) * 0.5, &distances)?;
+        collision::godot(
+            dir,
+            &groups,
+            terrain.as_ref(),
+            (b.min + b.max) * 0.5,
+            &distances,
+        )?;
         Some("asset.tscn")
     } else {
         None
@@ -286,6 +329,15 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         "limits":{"min_uv_area":args.min_uv_area,"max_color_error":args.max_color_error,"max_volume":args.max_volume,"max_loss":args.max_loss,"resolution":args.resolution},
         "protected":args.keep,"xy_border":args.border,"levels":levels,"collision":collision,"godot":godot
     });
+    if let Some(g) = generated {
+        manifest["generated"] = g.meta.clone();
+        if keep {
+            g.save(dir, &source)?;
+            if let Some(path) = args.look.as_deref() {
+                fs::write(dir.join("look.json"), read_limited(File::open(path)?)?)?;
+            }
+        }
+    }
     if keep {
         fs::write(
             dir.join("asset.json"),

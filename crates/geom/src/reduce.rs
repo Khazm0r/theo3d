@@ -68,6 +68,7 @@ struct Work {
     planes: Vec<Planes>,
     fixed: Vec<bool>,
     remaining: usize,
+    protect_xy: bool,
 }
 
 impl Work {
@@ -119,6 +120,7 @@ impl Work {
             planes,
             fixed,
             remaining: mesh.triangles.len(),
+            protect_xy: boundary,
         }
     }
 
@@ -185,6 +187,14 @@ impl Work {
                 .max(y.distance_squared(z))
                 .max(z.distance_squared(x));
             // Reject flipped, near-flat and locally severe folds.
+            // A tilted face can keep its 3D normal yet fold over in XY.
+            // A protected height field must remain a function of its base.
+            if self.protect_xy
+                && before.z != 0.
+                && (before.z * after.z <= 0. || after.z.abs() <= scale * 1e-10)
+            {
+                return false;
+            }
             if after_len <= (scale * 1e-10).powi(2)
                 || before.dot(after) <= 0.2 * (before.length_squared() * after_len).sqrt()
             {
@@ -440,7 +450,7 @@ impl Reduction<'_> {
                     *g = Vec3::ZERO;
                 }
                 for ax in 0..3 {
-                    if fixed(ax) {
+                    if fixed(ax) || (self.boundary && ax < 2) {
                         g[ax] = 0.;
                     }
                 }

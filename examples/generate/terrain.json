@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "seed": 24681,
+  "make": {
+    "terrain": {
+      "size": 8,
+      "cells": 24,
+      "tile": [
+        -1,
+        0
+      ],
+      "relief": 3.2,
+      "base": 0.65,
+      "plaza": 2.4
+    }
+  }
+}

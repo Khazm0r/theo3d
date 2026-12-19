@@ -28,9 +28,13 @@ impl BoxGroup {
         (c, size)
     }
 }
-pub(crate) fn groups(scene: &Scene, count: usize) -> Vec<BoxGroup> {
+pub(crate) fn groups(
+    scene: &Scene,
+    count: usize,
+    opening: Option<[f64; 2]>,
+) -> Result<Vec<BoxGroup>> {
     if count == 0 {
-        return vec![];
+        return Ok(vec![]);
     }
     let mut groups = scene
         .parts()
@@ -45,18 +49,35 @@ pub(crate) fn groups(scene: &Scene, count: usize) -> Vec<BoxGroup> {
         let mut pick = (f64::INFINITY, 0, 1);
         for (i, p) in groups.iter().enumerate() {
             for (j, q) in groups.iter().enumerate().skip(i + 1) {
-                let added = volume(p.bounds.union(q.bounds)) - volume(p.bounds) - volume(q.bounds);
+                let joined = p.bounds.union(q.bounds);
+                if let Some([width, height]) = opening {
+                    let margin = width * 1e-10;
+                    if joined.max.x > -width * 0.5 + margin
+                        && joined.min.x < width * 0.5 - margin
+                        && joined.min.z < height - margin
+                    {
+                        continue;
+                    }
+                }
+                let added = volume(joined) - volume(p.bounds) - volume(q.bounds);
                 if added < pick.0 {
                     pick = (added, i, j);
                 }
             }
+        }
+        if !pick.0.is_finite() {
+            return Err(Diagnostic::new(
+                "collision",
+                json!({"field":"colliders","need":groups.len()}),
+                "more boxes are needed to keep the opening clear",
+            ));
         }
         let (_, i, j) = pick;
         let second = groups.remove(j);
         groups[i].bounds = groups[i].bounds.union(second.bounds);
         groups[i].members.extend(second.members);
     }
-    groups
+    Ok(groups)
 }
 
 pub(super) fn write(scene: &Scene, groups: &[BoxGroup], dir: &Path) -> Result<Value> {
@@ -100,9 +121,66 @@ pub(crate) fn godot_size(v: Vec3) -> String {
     format!("Vector3({}, {}, {})", v.x, v.z, v.y)
 }
 
+/// Fixed-step collision grid, independent of which render level is active.
+/// Rows increase along Godot Z, which is the reverse of Theo Y.
+pub(crate) struct HeightField {
+    pub side: usize,
+    pub step: f64,
+    pub center: Vec3,
+    pub heights: Vec<f64>,
+}
+impl HeightField {
+    pub fn from_terrain(source: &Scene, cells: usize) -> Self {
+        let side = cells + 1;
+        let points = &source.parts()[0].solid.mesh().vertices;
+        let a = points[0];
+        let b = points[side * side - 1];
+        let mut center = (a + b) * 0.5;
+        center.z = 0.;
+        let step = (b.x - a.x) / cells as f64;
+        let heights = points[..side * side]
+            .chunks_exact(side)
+            .rev()
+            .flatten()
+            .map(|p| p.z)
+            .collect();
+        Self {
+            side,
+            step,
+            center,
+            heights,
+        }
+    }
+    pub fn save(&self, dir: &Path) -> Result<Value> {
+        let file = "heightmap.json";
+        let heights = json!({"v":1,"width":self.side,"step":self.step,"center":self.center.to_array(),
+            "rows":"Godot +Z, columns +X, heights in metres","heights":self.heights});
+        let bytes = serde_json::to_vec(&heights).unwrap();
+        fs::write(dir.join(file), &bytes)?;
+        Ok(
+            json!({"type":"heightmap","file":file,"width":self.side,"step":self.step,
+            "triangles":2*(self.side-1)*(self.side-1),"file_bytes":bytes.len()}),
+        )
+    }
+    fn resource(&self, s: &mut String) {
+        let data = self
+            .heights
+            .iter()
+            .map(|h| ((h / self.step) as f32).to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+        writeln!(s,"\n[sub_resource type=\"HeightMapShape3D\" id=\"Ground\"]\nmap_width = {}\nmap_depth = {}\nmap_data = PackedFloat32Array({data})",self.side,self.side).unwrap();
+    }
+    fn node(&self, s: &mut String) {
+        let scale = self.step;
+        writeln!(s,"\n[node name=\"Surface\" type=\"CollisionShape3D\" parent=\"Collision\"]\nposition = {}\nscale = Vector3({scale}, {scale}, {scale})\nshape = SubResource(\"Ground\")",godot_vec(self.center)).unwrap();
+    }
+}
+
 pub(super) fn godot(
     dir: &Path,
     groups: &[BoxGroup],
+    terrain: Option<&HeightField>,
     center: Vec3,
     distances: &[f64],
 ) -> Result<()> {
@@ -111,7 +189,7 @@ pub(super) fn godot(
     writeln!(
         s,
         "[gd_scene load_steps={} format=3]\n",
-        n + groups.len() + 2
+        n + groups.len() + 2 + usize::from(terrain.is_some())
     )
     .unwrap();
     writeln!(
@@ -136,6 +214,9 @@ pub(super) fn godot(
         )
         .unwrap();
     }
+    if let Some(h) = terrain {
+        h.resource(&mut s);
+    }
     let thresholds = distances
         .iter()
         .map(ToString::to_string)
@@ -153,12 +234,15 @@ pub(super) fn godot(
             s.push_str("visible = false\n");
         }
     }
-    if !groups.is_empty() {
+    if !groups.is_empty() || terrain.is_some() {
         writeln!(
             s,
             "\n[node name=\"Collision\" type=\"StaticBody3D\" parent=\".\"]"
         )
         .unwrap();
+        if let Some(h) = terrain {
+            h.node(&mut s);
+        }
         for (i, g) in groups.iter().enumerate() {
             let (pos, _) = g.shape();
             writeln!(s,"\n[node name=\"Shape{i}\" type=\"CollisionShape3D\" parent=\"Collision\"]\nposition = {}\nshape = SubResource(\"Box_{i}\")",godot_vec(pos)).unwrap();

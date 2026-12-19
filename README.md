@@ -10,6 +10,15 @@
 
 These are CPU renders of the same [239-part locomotive](examples/agent/werkstatt.theo). A [job file](examples/agent/lok.json) permits changes to five numbers. Theo checks ten requirements, including wheel contact, axle spacing and the visible height of the smokestack. It keeps an edit only when the model improves without moving another target further out of range.
 
+## Seeded models
+
+```sh
+theo generate examples/generate/house.json -o house --preview
+theo game --recipe examples/generate/pine.json --lod 800,480 --godot -o fir
+```
+
+Version 0.8 adds [editable tree, rock, grass, terrain and building recipes](docs/generate.md). The [terrain checks](benchmarks/v08-pc/tiles.json) compare all shared edges of 64 tiles after binary export. The game route can also export height-field collision and a clear passage through a modular gate.
+
 ## Game assets
 
 ```sh

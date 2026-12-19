@@ -1,0 +1,210 @@
+{
+  "jobs": 448,
+  "unique_sources": {
+    "corner": 3,
+    "gate": 3,
+    "grass": 32,
+    "house": 32,
+    "maple": 32,
+    "oak": 32,
+    "pine": 32,
+    "rock": 32,
+    "roof": 32,
+    "snow": 32,
+    "terrain": 32,
+    "tower": 3,
+    "wall": 6,
+    "window": 3
+  },
+  "assets": {
+    "corner": {
+      "parts": 4,
+      "triangles": [
+        48
+      ],
+      "worst_loss": 0.0,
+      "collision": "boxes",
+      "source_sha256": "1076761efd1eaab0b4c5c20f27d5e804e53b2625c580757cf4c4af2d61159325"
+    },
+    "gate": {
+      "parts": 29,
+      "triangles": [
+        348
+      ],
+      "worst_loss": 0.0,
+      "collision": "boxes",
+      "source_sha256": "8935f6ba8e59135b7d2cc3da1bd569a30a8c8aab729fd281f41e523a75627585"
+    },
+    "grass": {
+      "parts": 41,
+      "triangles": [
+        924,
+        840
+      ],
+      "worst_loss": 0.013003181629547656,
+      "collision": "boxes",
+      "source_sha256": "59e2ec51becb39d4e833c348eaeffbaecaa9ce19feda82437564da96e1023aad"
+    },
+    "house": {
+      "parts": 160,
+      "triangles": [
+        1916
+      ],
+      "worst_loss": 0.0,
+      "collision": "boxes",
+      "source_sha256": "d4a99e8c759f9e5f4e5c211606c02543cf7d8822d052a83173f1812123e6e32c"
+    },
+    "maple": {
+      "parts": 47,
+      "triangles": [
+        2604,
+        1800,
+        1100
+      ],
+      "worst_loss": 0.04210803342325153,
+      "collision": "boxes",
+      "source_sha256": "2de8013c3995894a90dbf9d6a7593029645b4a9f8b9ba7737536b1eb6e76fd2f"
+    },
+    "oak": {
+      "parts": 43,
+      "triangles": [
+        2388,
+        1600,
+        1000
+      ],
+      "worst_loss": 0.029213008587920596,
+      "collision": "boxes",
+      "source_sha256": "88cd9e9ab275eb60cbc4081d3dee86c44f12b8bb85d04b148099e4caaf3daf10"
+    },
+    "pine": {
+      "parts": 12,
+      "triangles": [
+        1312,
+        800,
+        480
+      ],
+      "worst_loss": 0.015654172052276316,
+      "collision": "boxes",
+      "source_sha256": "efb9db6bced56d95d9fa8a213ce6a05757f3193ec17afcc8f627837aee645207"
+    },
+    "rock": {
+      "parts": 6,
+      "triangles": [
+        480,
+        300,
+        220
+      ],
+      "worst_loss": 0.012167553191489362,
+      "collision": "boxes",
+      "source_sha256": "69feacb51c3ad8ab2de7cf7af8df10eac8000d69cde042de51b1f40b155e8912"
+    },
+    "roof": {
+      "parts": 96,
+      "triangles": [
+        1148
+      ],
+      "worst_loss": 0.0,
+      "collision": "boxes",
+      "source_sha256": "deea1115c777198590605907a1e6979eab43b9bd30267bed91241b32937a2777"
+    },
+    "snow": {
+      "parts": 16,
+      "triangles": [
+        1840,
+        1200,
+        680
+      ],
+      "worst_loss": 0.015447268642044657,
+      "collision": "boxes",
+      "source_sha256": "769db2937a319844567c60ed051aca9bc74ed33413261cffd3deb4a0c3bc3b91"
+    },
+    "terrain": {
+      "parts": 1,
+      "triangles": [
+        1440,
+        1000,
+        600
+      ],
+      "worst_loss": 0.0018065034122842231,
+      "collision": "heightmap",
+      "source_sha256": "fb9afb1acc49419d455bd450490617773a449f690eeac9d39ddcbfce4892592c"
+    },
+    "tower": {
+      "parts": 23,
+      "triangles": [
+        276
+      ],
+      "worst_loss": 0.0,
+      "collision": "boxes",
+      "source_sha256": "91861fd5dd61c2bc306f1340a4c9b65e578a90714e5f0a639970013d573742a4"
+    },
+    "wall": {
+      "parts": 6,
+      "triangles": [
+        72
+      ],
+      "worst_loss": 0.0,
+      "collision": "boxes",
+      "source_sha256": "89cd4be2ee930fe5ae88996a4624431a4fa7cc0f5d79663492acebefcd612529"
+    },
+    "window": {
+      "parts": 16,
+      "triangles": [
+        192
+      ],
+      "worst_loss": 0.0,
+      "collision": "boxes",
+      "source_sha256": "46ff81b4d5162ab3535011d3ffa1a2cb7d5bb96c225342ebd3f30a229e1e98f3"
+    }
+  },
+  "godot": {
+    "terrain": {
+      "boxes": 0,
+      "failed": 0,
+      "heightmap": true,
+      "parts": 1.0,
+      "terrain_rays": {
+        "hits": 36,
+        "max_m": 6.77952301263579e-05
+      },
+      "triangles": [
+        1440,
+        1000,
+        600
+      ]
+    },
+    "gate": {
+      "boxes": 4,
+      "failed": 0,
+      "gate_rays": {
+        "clear": 9,
+        "tested": 16
+      },
+      "heightmap": false,
+      "parts": 29.0,
+      "triangles": [
+        348
+      ]
+    },
+    "pine": {
+      "boxes": 4,
+      "failed": 0,
+      "heightmap": false,
+      "parts": 12.0,
+      "triangles": [
+        1312,
+        800,
+        480
+      ]
+    },
+    "house": {
+      "boxes": 4,
+      "failed": 0,
+      "heightmap": false,
+      "parts": 160.0,
+      "triangles": [
+        1916
+      ]
+    }
+  }
+}

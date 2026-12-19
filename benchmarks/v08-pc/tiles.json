@@ -1,0 +1,11 @@
+{
+  "tiles": 64,
+  "levels": [
+    1440,
+    1000,
+    600
+  ],
+  "shared_edges": 112,
+  "positions_per_edge": 50,
+  "mismatches": 0
+}

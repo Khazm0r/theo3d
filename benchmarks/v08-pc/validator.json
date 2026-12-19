@@ -1,0 +1,369 @@
+{
+  "v": 1,
+  "validator": "2.0.0-dev.3.10",
+  "files": 40,
+  "errors": 0,
+  "warnings": 0,
+  "results": [
+    {
+      "index": 0,
+      "file": "collision.glb",
+      "bytes": 2844,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 0,
+      "file": "lod0.glb",
+      "bytes": 66420,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 1,
+      "file": "collision.glb",
+      "bytes": 2800,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 1,
+      "file": "lod0.glb",
+      "bytes": 73684,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "collision.glb",
+      "bytes": 2856,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "lod0.glb",
+      "bytes": 81512,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "lod1.glb",
+      "bytes": 82520,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 3,
+      "file": "collision.glb",
+      "bytes": 2824,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 3,
+      "file": "lod0.glb",
+      "bytes": 274856,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 4,
+      "file": "collision.glb",
+      "bytes": 2832,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 4,
+      "file": "lod0.glb",
+      "bytes": 237932,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 4,
+      "file": "lod1.glb",
+      "bytes": 199356,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 4,
+      "file": "lod2.glb",
+      "bytes": 144760,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 5,
+      "file": "collision.glb",
+      "bytes": 2828,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 5,
+      "file": "lod0.glb",
+      "bytes": 219492,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 5,
+      "file": "lod1.glb",
+      "bytes": 180948,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 5,
+      "file": "lod2.glb",
+      "bytes": 133644,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 6,
+      "file": "collision.glb",
+      "bytes": 2828,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 6,
+      "file": "lod0.glb",
+      "bytes": 104700,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 6,
+      "file": "lod1.glb",
+      "bytes": 88588,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 6,
+      "file": "lod2.glb",
+      "bytes": 65496,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 7,
+      "file": "collision.glb",
+      "bytes": 2832,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 7,
+      "file": "lod0.glb",
+      "bytes": 65340,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 7,
+      "file": "lod1.glb",
+      "bytes": 51204,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 7,
+      "file": "lod2.glb",
+      "bytes": 44852,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 8,
+      "file": "collision.glb",
+      "bytes": 2828,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 8,
+      "file": "lod0.glb",
+      "bytes": 175848,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 9,
+      "file": "collision.glb",
+      "bytes": 2824,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 9,
+      "file": "lod0.glb",
+      "bytes": 140560,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 9,
+      "file": "lod1.glb",
+      "bytes": 118736,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 9,
+      "file": "lod2.glb",
+      "bytes": 83532,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 10,
+      "file": "lod0.glb",
+      "bytes": 95776,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 10,
+      "file": "lod1.glb",
+      "bytes": 64432,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 10,
+      "file": "lod2.glb",
+      "bytes": 33712,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 11,
+      "file": "collision.glb",
+      "bytes": 2812,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 11,
+      "file": "lod0.glb",
+      "bytes": 67396,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 12,
+      "file": "collision.glb",
+      "bytes": 2832,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 12,
+      "file": "lod0.glb",
+      "bytes": 69592,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 13,
+      "file": "collision.glb",
+      "bytes": 2824,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 13,
+      "file": "lod0.glb",
+      "bytes": 82668,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    }
+  ]
+}

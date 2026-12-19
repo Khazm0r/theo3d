@@ -4,6 +4,7 @@ mod compact;
 mod diagnostic;
 mod document;
 mod game;
+mod generate;
 mod language;
 mod model;
 mod output;
@@ -65,6 +66,8 @@ enum Command {
     Agent(Box<agent::Args>),
     /// Optimize an asset, measure detail levels and export game-ready meshes.
     Game(Box<game::Args>),
+    /// Generate an editable model, material look and connection data from a seeded recipe.
+    Generate(Box<generate::Args>),
 }
 
 /// Shape commands double as help topics. Keep one source for full and
@@ -241,6 +244,7 @@ fn main() -> ExitCode {
     let result = match &cli.command {
         Some(Command::Agent(args)) => Some(agent::run(args)),
         Some(Command::Game(args)) => Some(game::run(args)),
+        Some(Command::Generate(args)) => Some(generate::run(args)),
         _ => None,
     };
     if let Some(result) = result {

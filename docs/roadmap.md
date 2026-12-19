@@ -68,7 +68,7 @@ Auf dem PC abgeschlossen. Der [vorab festgelegte Vertrag](plan-0.5.md), die [Anl
 
 ## v0.6 und danach · Spiele und Skalierung
 
-Der [Abnahmeplan](plan-0.6-1.0.md) beschreibt die fünf Schritte bis 1.0. Der [Spieleexport 0.6](ergebnisse-0.6.md) und die [Oberflächen von 0.7](ergebnisse-0.7.md) sind lokal geprüft.
+Der [Abnahmeplan](plan-0.6-1.0.md) beschreibt die fünf Schritte bis 1.0. Der [Spieleexport 0.6](ergebnisse-0.6.md), die [Oberflächen von 0.7](ergebnisse-0.7.md) und die [Generatoren von 0.8](ergebnisse-0.8.md) sind lokal geprüft.
 
 * Erst Polygonbudgets, einfache Kollisionskörper, erhaltende Vereinfachung und LOD-Folgen. Dann UV-Nähte, Packen, Normalen/Tangenten, Instanzen, Vertex-Cache und Materialgrenzen.
 * Seed-basierte Vegetation, kachelbare Landschaften und modulare Anschlussmaße. Tests auf Nahtfreiheit, stabile Anschlusspunkte, reproduzierbare Seeds und Speicher pro Instanz.

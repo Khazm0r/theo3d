@@ -25,6 +25,53 @@ func _triangles(n: MeshInstance3D) -> int:
         triangles += int(count / 3.0)
     return triangles
 
+func check_ground(path: String, model: Node3D, shapes: Array) -> void:
+    var grid: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path + "heightmap.json"))
+    check(shapes.size() == 1, "one terrain shape")
+    var holder := shapes[0] as CollisionShape3D
+    var field := holder.shape as HeightMapShape3D
+    check(field != null and field.map_width == grid.width and field.map_depth == grid.width, "height grid size")
+    var side := int(grid.width)
+    var spacing := float(grid.step)
+    var origin := Vector3(grid.center[0], 0, -grid.center[1])
+    check(holder.position.is_equal_approx(origin), "terrain origin")
+    check(holder.scale.is_equal_approx(Vector3.ONE * spacing), "terrain scale")
+    var values := field.map_data
+    for i in range(values.size()):
+        check(is_equal_approx(values[i] * spacing, grid.heights[i]) or absf(values[i] * spacing - grid.heights[i]) < 0.00001, "grid sample")
+    await physics_frame
+    await physics_frame
+    var state := model.get_world_3d().direct_space_state
+    var worst := 0.0
+    var hits := 0
+    for x in range(0, side - 1, maxi(1, (side - 1) / 5)):
+        for y in range(0, side - 1, maxi(1, (side - 1) / 6)):
+            var i := y * side + x
+            var point := origin + Vector3(x + 0.21 - (side - 1) / 2.0, 0, y + 0.35 - (side - 1) / 2.0) * spacing
+            var expected: float = grid.heights[i] * 0.44 + grid.heights[i + 1] * 0.21 + grid.heights[i + side] * 0.35
+            var result := state.intersect_ray(PhysicsRayQueryParameters3D.create(point + Vector3.UP * 400, point - Vector3.UP * 400))
+            check(not result.is_empty(), "terrain ray")
+            if not result.is_empty():
+                worst = maxf(worst, absf(float(result.position.y) - expected))
+                hits += 1
+    print("THEO_GROUND ", JSON.stringify({"hits":hits,"max_m":worst}))
+    check(worst < 0.002, "height mismatch %f" % worst)
+
+func check_opening(model: Node3D, section: Dictionary) -> void:
+    await physics_frame
+    await physics_frame
+    var state := model.get_world_3d().direct_space_state
+    var passed := 0
+    for sx in [-0.46, 0.0, 0.46, 0.72]:
+        for sy in [0.12, 0.51, 0.94, 1.12]:
+            var point := Vector3(sx * section.width, sy * section.height, 0)
+            var hit := state.intersect_ray(PhysicsRayQueryParameters3D.create(point + Vector3.BACK * 20, point + Vector3.FORWARD * 20))
+            var open: bool = absf(sx) < 0.5 and sy < 1.0
+            check(hit.is_empty() == open, "passage and piers")
+            if hit.is_empty():
+                passed += 1
+    print("THEO_GATE ", JSON.stringify({"tested":16, "clear":passed}))
+
 func run() -> void:
     var path := "res://models/asset/"
     var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path + "asset.json"))
@@ -60,8 +107,12 @@ func run() -> void:
         for j in range(levels.size()):
             check(model.get_node("LOD%d" % j).visible == (i == j), "only one LOD visible")
     var shapes := model.find_children("*", "CollisionShape3D", true, false)
-    var boxes: Array = [] if data.collision == null else data.collision.boxes
-    check(shapes.size() == boxes.size(), "shape count")
+    var terrain: bool = data.collision != null and data.collision.type == "heightmap"
+    var boxes: Array = [] if data.collision == null or terrain else data.collision.boxes
+    if terrain:
+        await check_ground(path, model, shapes)
+    else:
+        check(shapes.size() == boxes.size(), "shape count")
     for i in range(mini(shapes.size(), boxes.size())):
         var shape := shapes[i] as CollisionShape3D
         var b: Dictionary = boxes[i]
@@ -69,6 +120,8 @@ func run() -> void:
         check(shape.shape is BoxShape3D, "box")
         check(shape.position.is_equal_approx(Vector3(b.center[0], b.center[2], -b.center[1])), "center")
         check(shape.shape.size.is_equal_approx(Vector3(b.size[0], b.size[2], b.size[1])), "size")
+    if data.has("generated") and data.generated.features.get("module") == "gate" and not boxes.is_empty():
+        await check_opening(model, data.generated.features.opening)
     var cam := Camera3D.new()
     root.add_child(cam)
     cam.current = true
@@ -80,5 +133,5 @@ func run() -> void:
         await process_frame
         await process_frame
         check(model.active == i, "automatic camera distance")
-    print("THEO_IMPORT ", JSON.stringify({"triangles":observed, "parts":data.parts, "boxes":shapes.size(), "failed":failed}))
+    print("THEO_IMPORT ", JSON.stringify({"triangles":observed, "parts":data.parts, "boxes":boxes.size(), "heightmap":terrain, "failed":failed}))
     quit(0 if failed == 0 else 1)
