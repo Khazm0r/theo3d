@@ -111,6 +111,24 @@ impl Resources {
         }
         Ok(r)
     }
+    pub(super) fn records(&self, palette: &Palette, baked: bool) -> Vec<Value> {
+        let mut materials = vec![];
+        for (i, m) in palette.materials.iter().enumerate() {
+            let mut pbr = json!({"metallicFactor":m.metal,"roughnessFactor":m.roughness});
+            let binding = if baked { Some(0) } else { self.binding[i] };
+            if let Some(slot) = binding {
+                pbr["baseColorTexture"] = json!({"index":slot});
+            } else {
+                pbr["baseColorFactor"] = json!([m.base.x, m.base.y, m.base.z, 1.]);
+            }
+            materials.push(json!({"name":m.name,"pbrMetallicRoughness":pbr}));
+        }
+
+        materials
+    }
+    pub(super) fn pngs(&self) -> Vec<(String, Vec<u8>)> {
+        self.pngs.clone()
+    }
     pub fn attach(
         &self,
         buffer: &mut Buffer,
@@ -134,22 +152,7 @@ impl Resources {
                 add(name, png);
             }
         }
-        let mut materials = vec![];
-        for (i, m) in palette.materials.iter().enumerate() {
-            let mut pbr = json!({"metallicFactor":m.metal,"roughnessFactor":m.roughness});
-            let binding = if atlas.is_some() {
-                Some(0)
-            } else {
-                self.binding[i]
-            };
-            if let Some(slot) = binding {
-                pbr["baseColorTexture"] = json!({"index":slot});
-            } else {
-                pbr["baseColorFactor"] = json!([m.base.x, m.base.y, m.base.z, 1.]);
-            }
-            materials.push(json!({"name":m.name,"pbrMetallicRoughness":pbr}));
-        }
-        doc["materials"] = Value::Array(materials);
+        doc["materials"] = Value::Array(self.records(palette, atlas.is_some()));
         if !textures.is_empty() {
             doc["images"] = Value::Array(images);
             doc["textures"] = Value::Array(textures);

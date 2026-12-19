@@ -51,7 +51,9 @@ pub(crate) struct Space {
 
 impl Space {
     pub(crate) fn new(scene: &Scene) -> Self {
-        let b = scene.bounds();
+        Self::from_bounds(scene.bounds())
+    }
+    pub(crate) fn from_bounds(b: theo_geom::Bounds) -> Self {
         Self {
             center: (b.min + b.max) * 0.5,
             unit: (b.max - b.min).max_element(),
@@ -103,12 +105,30 @@ fn point(v: [f64; 3], space: Space, path: &str) -> Result<Vec3> {
 
 impl Camera {
     pub fn new(scene: &Scene, spec: &CameraSpec, size: [u32; 2]) -> Result<Self> {
+        let space = Space::new(scene);
+        Self::frame(
+            space,
+            spec,
+            size,
+            scene
+                .parts()
+                .iter()
+                .flat_map(|p| p.solid.mesh().vertices.iter().copied()),
+            false,
+        )
+    }
+    pub(crate) fn frame(
+        space: Space,
+        spec: &CameraSpec,
+        size: [u32; 2],
+        points: impl Iterator<Item = Vec3>,
+        inside: bool,
+    ) -> Result<Self> {
         let [w, h] = size;
         if w == 0 || h == 0 {
             return Err(Error::invalid("size", "expected nonzero dimensions"));
         }
         let aspect = w as f64 / h as f64;
-        let space = Space::new(scene);
         let target = spec
             .target
             .map(|v| point(v, space, "camera.target"))
@@ -181,8 +201,8 @@ impl Camera {
         let mut min_z = f64::INFINITY;
         let mut max_z = f64::NEG_INFINITY;
         let mut fit = 0.0f64;
-        for v in scene.parts().iter().flat_map(|p| &p.solid.mesh().vertices) {
-            let p = space.local(*v) - target;
+        for v in points {
+            let p = space.local(v) - target;
             let z = back.dot(p);
             min_z = min_z.min(z);
             max_z = max_z.max(z);
@@ -204,13 +224,17 @@ impl Camera {
         };
         let eye = fixed.unwrap_or(target + back * auto);
         let distance = (eye - target).dot(back);
-        if distance <= max_z + 1e-10 || !distance.is_finite() {
+        if (!inside && distance <= max_z + 1e-10) || !distance.is_finite() {
             return Err(Error::invalid(
                 "camera.eye",
                 "the whole scene must lie in front of the camera",
             ));
         }
-        let near = (distance - max_z) * 0.99 * space.unit;
+        let near = if inside {
+            (distance - max_z).max(1e-12) * 0.99 * space.unit
+        } else {
+            (distance - max_z) * 0.99 * space.unit
+        };
         let far = (distance - min_z + (0.01f64).max((max_z - min_z) * 0.01)) * space.unit;
         if !near.is_finite() || !far.is_finite() || near <= 0. || near >= far {
             return Err(Error::invalid("camera", "invalid clipping distances"));

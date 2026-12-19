@@ -1,0 +1,201 @@
+//! The same reference masks and progressive schedule as `game`, with a
+//! joined output per material and a hard limit on the complete library.
+use super::{Args, Diagnostic, Format, Look, Result, collision, levels, quality};
+use crate::generate::Recipe;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use theo_geom::Bounds;
+use theo_render::{AtlasOptions, GameMaterials, Library};
+
+pub(crate) const STORED: usize = 1_000_000;
+const PAYLOAD: usize = 160 * 1024 * 1024;
+const EXPANDED: u64 = 100_000_000;
+
+#[derive(Default, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Prototype {
+    pub id: String,
+    pub recipe: Option<Recipe>,
+    pub program: Option<String>,
+    pub model: Option<Box<serde_json::value::RawValue>>,
+    pub look: Option<Look>,
+    #[serde(default)]
+    pub lod: Vec<usize>,
+    #[serde(default)]
+    pub distances: Vec<f64>,
+    #[serde(default)]
+    pub colliders: usize,
+    pub texture_size: Option<u32>,
+    pub atlas: Option<u32>,
+    #[serde(default)]
+    pub keep: Vec<String>,
+    #[serde(default)]
+    pub border: Vec<String>,
+}
+pub(crate) struct Level {
+    pub mesh: usize,
+    pub triangles: usize,
+    pub distance: f32,
+    pub report: Value,
+}
+pub(crate) struct Model {
+    pub levels: Vec<Level>,
+    pub bounds: Bounds,
+    pub parts: usize,
+    pub boxes: Vec<collision::BoxGroup>,
+    pub terrain: Option<collision::HeightField>,
+}
+#[derive(Default)]
+pub(crate) struct Catalog {
+    pub library: Library,
+    pub triangles: usize,
+    pub expanded: u64,
+    pub bytes: usize,
+}
+impl Catalog {
+    pub fn add(&mut self, proto: &Prototype, index: usize, copies: usize) -> Result<Model> {
+        let generated = proto.recipe.as_ref().map(Recipe::generate).transpose()?;
+        let source = if let Some(g) = &generated {
+            g.scene()?
+        } else {
+            let text = proto
+                .program
+                .as_deref()
+                .or_else(|| proto.model.as_deref().map(|m| m.get()))
+                .unwrap();
+            let cap = (STORED - self.triangles).min((EXPANDED - self.expanded) as usize / copies);
+            if cap == 0 {
+                return Err(Diagnostic::limit("world_triangles", STORED));
+            }
+            crate::build_with_limit(text, Some(cap), None)?
+                .0
+                .scene
+                .ok_or(theo_io::ExportError::EmptyResult)?
+        };
+        let full = source.size().triangles;
+        self.expanded += (full as u64) * (copies as u64);
+        if self.expanded > EXPANDED {
+            return Err(Diagnostic::limit("expanded_triangles", EXPANDED as usize));
+        }
+        if self.triangles + full > STORED {
+            return Err(Diagnostic::limit("world_triangles", STORED));
+        }
+        let mut args = Args {
+            lod: proto.lod.clone(),
+            distances: proto.distances.clone(),
+            colliders: proto.colliders,
+            keep: proto.keep.clone(),
+            border: proto.border.clone(),
+            max_volume: 0.06,
+            max_loss: 0.08,
+            resolution: 192,
+            max_color_error: 0.1,
+            ..Default::default()
+        };
+        if let Some(g) = &generated {
+            for id in &g.border {
+                if !args.border.contains(id) {
+                    args.border.push(id.clone());
+                }
+            }
+        }
+        let distances = args.validate(&source)?;
+        let bounds = source.bounds();
+        if bounds.min.abs().max(bounds.max.abs()).max_element() > 1_000_000. {
+            return Err(super::invalid(
+                "bounds",
+                "local coordinates must fit within +/- 1000000 metres",
+            ));
+        }
+        source.check_output(Format::Glb)?;
+        let look = if let Some(look) = &proto.look {
+            look.clone()
+        } else if let Some(g) = &generated {
+            Look::parse(&g.look)?
+        } else {
+            Look::default()
+        };
+        let atlas = proto.atlas.map(|size| AtlasOptions { size, padding: 2 });
+        let materials = GameMaterials::new(&source, &look, atlas, proto.texture_size)?;
+        let reference = (!args.lod.is_empty())
+            .then(|| quality::Reference::new(&source, args.resolution))
+            .transpose()?;
+        let mut schedule = reference
+            .as_ref()
+            .map(|r| levels::Schedule::new(&source, &args, r))
+            .transpose()?;
+        let mut list = vec![];
+        let mut current = source.clone();
+        let caps = std::iter::once(full).chain(args.lod.iter().copied());
+        for (i, (cap, d)) in caps.zip(std::iter::once(0.).chain(distances)).enumerate() {
+            if i > 0 {
+                current = schedule.as_mut().unwrap().level(cap, &current)?;
+            }
+            let n = current.size().triangles;
+            if self.triangles + n > STORED {
+                return Err(Diagnostic::limit("world_triangles", STORED));
+            }
+            let loss = if i == 0 {
+                0.
+            } else {
+                reference.as_ref().unwrap().compare(Some(&current))?.0
+            };
+            let drift = source
+                .parts()
+                .iter()
+                .zip(current.parts())
+                .map(|(a, b)| (b.solid.metrics().volume / a.solid.metrics().volume - 1.).abs())
+                .fold(0., f64::max);
+            let mesh = materials.join(&current)?;
+            self.bytes += mesh.payload();
+            if self.bytes > PAYLOAD {
+                return Err(Diagnostic::limit("world_mesh_bytes", PAYLOAD));
+            }
+            let mut report = mesh.report();
+            let rmse = report["color_rmse"].as_f64().unwrap();
+            if n > cap
+                || loss > args.max_loss
+                || drift > args.max_volume
+                || rmse > args.max_color_error
+            {
+                let mut e = Diagnostic::new(
+                    "quality",
+                    json!({"level":i,"cap":cap,"triangles":n,"worst_loss":loss,"max_volume_change":drift,"color_rmse":rmse,"written":false}),
+                    "prototype missed an asset quality target",
+                );
+                e.status = 4;
+                return Err(e);
+            }
+            let name = format!("P{index:03}L{i}");
+            report["name"] = json!(name);
+            report["cap"] = json!(cap);
+            report["distance"] = json!(d as f32);
+            report["worst_loss"] = json!(loss);
+            report["max_volume_change"] = json!(drift);
+            self.triangles += n;
+            list.push(Level {
+                mesh: self.library.insert(name, mesh),
+                distance: d as f32,
+                triangles: n,
+                report,
+            });
+        }
+        let terrain = generated
+            .as_ref()
+            .and_then(|g| g.terrain_cells)
+            .filter(|_| args.colliders > 0)
+            .map(|cells| collision::HeightField::from_terrain(&source, cells));
+        let boxes = collision::groups(
+            &source,
+            if terrain.is_some() { 0 } else { args.colliders },
+            generated.as_ref().and_then(|g| g.opening()),
+        )?;
+        Ok(Model {
+            levels: list,
+            bounds,
+            parts: source.parts().len(),
+            boxes,
+            terrain,
+        })
+    }
+}

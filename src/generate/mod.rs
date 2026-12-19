@@ -2,6 +2,7 @@
 //! The existing parser and topology checks remain the authority for them.
 mod building;
 mod craft;
+pub(crate) use craft::hash;
 mod flora;
 pub(crate) mod terrain;
 
@@ -30,7 +31,7 @@ pub(crate) struct Args {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Recipe {
-    v: u32,
+    pub v: u32,
     pub seed: u32,
     pub make: Make,
 }
@@ -92,7 +93,11 @@ pub(crate) fn read_job<T: serde::de::DeserializeOwned>(p: &Path) -> Result<T> {
     } else {
         read_limited(File::open(p)?)?
     };
-    let mut de = serde_json::Deserializer::from_str(&s);
+    parse_job(&s)
+}
+
+pub(crate) fn parse_job<T: serde::de::DeserializeOwned>(s: &str) -> Result<T> {
+    let mut de = serde_json::Deserializer::from_str(s);
     let fail = |path: &str, e: &serde_json::Error| {
         Diagnostic::new(
             "json",

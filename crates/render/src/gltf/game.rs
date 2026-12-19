@@ -103,6 +103,61 @@ impl GameMaterials {
             resources,
         })
     }
+    /// Join all parts per material for instanced scenes, preserving seams,
+    /// signed shells and material assignments. The source remains editable.
+    pub fn join(&self, scene: &Scene) -> Result<super::JoinedMesh> {
+        if scene.parts().iter().map(|p| &p.id).ne(&self.ids) {
+            return Err(Error::invalid(
+                "game.parts",
+                "material palette part ids changed",
+            ));
+        }
+        scene.check_output(Format::Glb)?;
+        let space = Space::new(scene);
+        let geom = Geometry::new(scene, space)?;
+        let mut surface = Surface::new(&geom, scene, space, &self.palette, true);
+        let atlas = self
+            .atlas
+            .map(|opts| {
+                atlas::build(
+                    &geom,
+                    &mut surface,
+                    &self.palette,
+                    &vec![true; self.ids.len()],
+                    opts,
+                )
+            })
+            .transpose()?;
+        drop(geom);
+        let mut groups = std::collections::BTreeMap::new();
+        let mut start = 0;
+        for (i, p) in scene.parts().iter().enumerate() {
+            let mat = self.palette.indices[i];
+            let end = start + p.solid.mesh().triangles.len();
+            let textured = atlas.is_some() || self.palette.materials[mat].texture.is_some();
+            groups.entry(mat).or_insert_with(super::Group::new).append(
+                scene,
+                i,
+                &surface.corners[start..end],
+                textured,
+                atlas.as_ref().map(|a| &a.tangents[start..end]),
+            );
+            start = end;
+        }
+        drop(surface);
+        let mut mesh = super::JoinedMesh {
+            groups: groups.into_iter().collect(),
+            materials: self.resources.records(&self.palette, atlas.is_some()),
+            clamp: atlas.is_some(),
+            misses: [0, 0],
+            rmse: atlas.as_ref().map_or(self.resources.rmse, |a| a.rmse),
+            pngs: atlas
+                .map(|a| vec![("BaseColor".into(), a.png)])
+                .unwrap_or_else(|| self.resources.pngs()),
+        };
+        mesh.optimize();
+        Ok(mesh)
+    }
     pub fn write(&self, scene: &Scene, out: impl Write) -> Result<GameStats> {
         if scene.parts().iter().map(|p| &p.id).ne(&self.ids) {
             return Err(Error::invalid(

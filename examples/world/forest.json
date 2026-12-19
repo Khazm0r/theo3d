@@ -1,0 +1,55 @@
+{
+  "v": 1,
+  "seed": 732,
+  "chunk": 6,
+  "view": [3,-7,4],
+  "far": 25,
+  "prototypes": [
+    {
+      "id": "Fir",
+      "recipe": {
+        "v": 1,
+        "seed": 24681,
+        "make": {
+          "pine": {
+            "height": 5.8,
+            "tiers": 6
+          }
+        }
+      },
+      "lod": [800,480],
+      "distances": [9,20],
+      "texture_size": 64
+    },
+    {
+      "id": "Granite",
+      "recipe": {
+        "v": 1,
+        "seed": 24681,
+        "make": {
+          "rock": {
+            "size": 2.1,
+            "moss": true
+          }
+        }
+      },
+      "lod": [300,220],
+      "distances": [7,15]
+    }
+  ],
+  "place": [
+    {"id":"Granite","at":[1,0,0],"yaw":33,"scale":0.66}
+  ],
+  "scatter": [
+    {
+      "id": "Fir",
+      "rect": [-24,-20,24,20],
+      "scale": [0.66,1.4],
+      "spacing": 1.75,
+      "count": 270,
+      "exclude": [
+        [-3,-7,3,3]
+      ]
+    }
+  ]
+}

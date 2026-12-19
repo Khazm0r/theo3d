@@ -69,7 +69,7 @@ fn build(nodes: &mut Vec<Node>, items: &mut [Item], offset: usize) -> u32 {
 
 impl Index {
     pub fn new(data: &Geometry) -> Self {
-        let mut items: Vec<_> = (0..data.faces.len() as u32)
+        let items: Vec<_> = (0..data.faces.len() as u32)
             .map(|id| {
                 let [a, b, c] = data.triangle(id);
                 Item {
@@ -81,7 +81,21 @@ impl Index {
                 }
             })
             .collect();
-        let mut nodes = Vec::with_capacity(data.faces.len());
+        Self::from_items(items)
+    }
+    pub fn from_bounds(bounds: impl Iterator<Item = Bounds>) -> Self {
+        Self::from_items(
+            bounds
+                .enumerate()
+                .map(|(i, bounds)| Item {
+                    id: i as u32,
+                    bounds,
+                })
+                .collect(),
+        )
+    }
+    fn from_items(mut items: Vec<Item>) -> Self {
+        let mut nodes = Vec::with_capacity(items.len());
         build(&mut nodes, &mut items, 0);
         let order = items.into_iter().map(|x| x.id).collect();
         Self { nodes, order }
@@ -135,13 +149,26 @@ pub(crate) struct Accelerated<'a> {
 
 impl Accelerated<'_> {
     #[inline]
-    fn intersect<const ANY: bool>(&self, ray: Ray, mut maximum: f64) -> Option<Hit> {
+    pub(crate) fn intersect<const ANY: bool>(&self, ray: Ray, maximum: f64) -> Option<Hit> {
+        let projection = Projection::new(ray);
+        self.index.visit::<ANY>(ray, maximum, |face, limit| {
+            projection.test(self.data, face, limit)
+        })
+    }
+}
+impl Index {
+    #[inline]
+    pub(crate) fn visit<const ANY: bool>(
+        &self,
+        ray: Ray,
+        mut maximum: f64,
+        mut test: impl FnMut(u32, f64) -> Option<Hit>,
+    ) -> Option<Hit> {
         let slabs = Slabs::new(ray);
-        let nodes = &self.index.nodes;
+        let nodes = &self.nodes;
         if !slabs.entry(&nodes[0], maximum).is_finite() {
             return None;
         }
-        let projection = Projection::new(ray);
         // Fewer than 21 levels for at most a million triangles, even if
         // every centroid is identical. Only the far sibling is stacked.
         let mut deferred = [(0u32, 0f64); 32];
@@ -151,8 +178,8 @@ impl Accelerated<'_> {
         loop {
             let n = &nodes[node as usize];
             if n.count != 0 {
-                for &face in &self.index.order[n.first as usize..(n.first + n.count) as usize] {
-                    if let Some(h) = projection.test(self.data, face, maximum) {
+                for &face in &self.order[n.first as usize..(n.first + n.count) as usize] {
+                    if let Some(h) = test(face, maximum) {
                         if ANY {
                             return Some(h);
                         }

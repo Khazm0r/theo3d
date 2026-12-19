@@ -1,6 +1,7 @@
 //! Styled glTF 2.0. Attribute splits happen only in this encoder. The
 //! model's f64 positions, signed shell roles and face ordering are preserved.
 mod game;
+mod library;
 use super::{
     Camera, Error, Look, Result, Vec3, image,
     material::{Finish, Palette},
@@ -9,6 +10,7 @@ use super::{
     world::{Kind, World},
 };
 pub use game::{GameMaterials, GameStats, write_game_glb};
+pub use library::{JoinedMesh, LayoutGroup, LayoutNode, Library};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::Write;
@@ -33,6 +35,87 @@ fn bits(x: f32) -> u32 {
 }
 fn xyz(p: Vec3) -> [f32; 3] {
     [p.x as f32, p.z as f32, -(p.y as f32)]
+}
+
+/// One material and vertex format. Attribute seams survive joining solids.
+struct Group {
+    data: Vec<u8>,
+    stride: usize,
+    indices: Vec<u32>,
+    min: [f32; 3],
+    max: [f32; 3],
+}
+impl Group {
+    fn new() -> Self {
+        Self {
+            data: vec![],
+            stride: 0,
+            indices: vec![],
+            min: [f32::INFINITY; 3],
+            max: [f32::NEG_INFINITY; 3],
+        }
+    }
+    fn append(
+        &mut self,
+        scene: &Scene,
+        part: usize,
+        corners: &[[Corner; 3]],
+        textured: bool,
+        tangents: Option<&[crate::atlas::Frame]>,
+    ) {
+        let p = &scene.parts()[part];
+        let mesh = p.solid.mesh();
+        let stride = if tangents.is_some() {
+            48
+        } else if textured {
+            32
+        } else {
+            24
+        };
+        debug_assert!(self.stride == 0 || self.stride == stride);
+        self.stride = stride;
+        let base = (self.data.len() / stride) as u32;
+        let mut used = HashMap::<Key, u32>::new();
+        self.indices.reserve(corners.len() * 3);
+        for (f, (&raw, cs)) in mesh.triangles.iter().zip(corners).enumerate() {
+            for (k, (vertex, c)) in scene.oriented(part, raw).into_iter().zip(cs).enumerate() {
+                let tangent = tangents.map_or([0.; 4], |t| t[f][k]);
+                let key = Key {
+                    vertex,
+                    normal: c.normal.map(bits),
+                    uv: c.uv.map(bits),
+                    tangent: tangent.map(bits),
+                };
+                let next = base + used.len() as u32;
+                // Hashing is lookup-only. First use in face order assigns the id.
+                let id = *used.entry(key).or_insert_with(|| {
+                    let pos = xyz(mesh.vertices[vertex as usize]);
+                    for k in 0..3 {
+                        self.min[k] = self.min[k].min(pos[k]);
+                        self.max[k] = self.max[k].max(pos[k]);
+                        self.data.extend(pos[k].to_le_bytes());
+                    }
+                    let [x, y, z] = c.normal;
+                    for v in [x, z, -y] {
+                        self.data.extend(v.to_le_bytes());
+                    }
+                    if textured {
+                        for v in c.uv {
+                            self.data.extend(v.to_le_bytes());
+                        }
+                    }
+                    if tangents.is_some() {
+                        let [x, y, z, w] = tangent;
+                        for v in [x, z, -y, w] {
+                            self.data.extend(v.to_le_bytes());
+                        }
+                    }
+                    next
+                });
+                self.indices.push(id);
+            }
+        }
+    }
 }
 
 impl Buffer {
@@ -61,60 +144,19 @@ impl Buffer {
         textured: bool,
         tangents: Option<&[crate::atlas::Frame]>,
     ) -> Value {
-        let p = &scene.parts()[part];
-        let mesh = p.solid.mesh();
-        let stride = if tangents.is_some() {
-            48
-        } else if textured {
-            32
-        } else {
-            24
-        };
+        let mut group = Group::new();
+        group.append(scene, part, corners, textured, tangents);
+        json!({"name":scene.parts()[part].id,"primitives":[self.primitive(&group,material)]})
+    }
+
+    fn primitive(&mut self, group: &Group, material: usize) -> Value {
         let start = self.data.len();
-        let mut used = HashMap::<Key, u32>::new();
-        let mut indices = Vec::with_capacity(corners.len() * 3);
-        let mut min = [f32::INFINITY; 3];
-        let mut max = [f32::NEG_INFINITY; 3];
-        for (f, (&raw, cs)) in mesh.triangles.iter().zip(corners).enumerate() {
-            for (k, (vertex, c)) in scene.oriented(part, raw).into_iter().zip(cs).enumerate() {
-                let tangent = tangents.map_or([0.; 4], |t| t[f][k]);
-                let key = Key {
-                    vertex,
-                    normal: c.normal.map(bits),
-                    uv: c.uv.map(bits),
-                    tangent: tangent.map(bits),
-                };
-                let next = used.len() as u32;
-                // Hashing is lookup-only. First use in face order assigns the id.
-                let id = *used.entry(key).or_insert_with(|| {
-                    let pos = xyz(mesh.vertices[vertex as usize]);
-                    for k in 0..3 {
-                        min[k] = min[k].min(pos[k]);
-                        max[k] = max[k].max(pos[k]);
-                        self.data.extend(pos[k].to_le_bytes());
-                    }
-                    let [x, y, z] = c.normal;
-                    for v in [x, z, -y] {
-                        self.data.extend(v.to_le_bytes());
-                    }
-                    if textured {
-                        for v in c.uv {
-                            self.data.extend(v.to_le_bytes());
-                        }
-                    }
-                    if tangents.is_some() {
-                        let [x, y, z, w] = tangent;
-                        for v in [x, z, -y, w] {
-                            self.data.extend(v.to_le_bytes());
-                        }
-                    }
-                    next
-                });
-                indices.push(id);
-            }
-        }
-        let count = used.len();
-        drop(used);
+        self.data.extend_from_slice(&group.data);
+        let stride = group.stride;
+        let count = group.data.len() / stride;
+        let (min, max) = (group.min, group.max);
+        let indices = &group.indices;
+        let textured = stride >= 32;
         let v = self.view(start, Some(34962), Some(stride));
         let position=self.accessor(json!({"bufferView":v,"byteOffset":0,"componentType":5126,"count":count,"type":"VEC3","min":min,"max":max}));
         let normal=self.accessor(json!({"bufferView":v,"byteOffset":12,"componentType":5126,"count":count,"type":"VEC3"}));
@@ -122,17 +164,17 @@ impl Buffer {
         if textured {
             attributes["TEXCOORD_0"]=json!(self.accessor(json!({"bufferView":v,"byteOffset":24,"componentType":5126,"count":count,"type":"VEC2"})));
         }
-        if tangents.is_some() {
+        if stride == 48 {
             attributes["TANGENT"]=json!(self.accessor(json!({"bufferView":v,"byteOffset":32,"componentType":5126,"count":count,"type":"VEC4"})));
         }
         let start = self.data.len();
         let component = if count <= u16::MAX as usize {
-            for id in &indices {
+            for id in indices {
                 self.data.extend((*id as u16).to_le_bytes());
             }
             5123
         } else {
-            for id in &indices {
+            for id in indices {
                 self.data.extend(id.to_le_bytes());
             }
             5125
@@ -141,7 +183,7 @@ impl Buffer {
         let elements = self.accessor(
             json!({"bufferView":v,"componentType":component,"count":indices.len(),"type":"SCALAR"}),
         );
-        json!({"name":p.id,"primitives":[{"attributes":attributes,"indices":elements,"mode":4,"material":material}]})
+        json!({"attributes":attributes,"indices":elements,"mode":4,"material":material})
     }
 
     fn materials(&mut self, doc: &mut Value, finishes: &[Finish]) -> Result<()> {

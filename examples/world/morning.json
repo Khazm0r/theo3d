@@ -1,0 +1,44 @@
+{
+  "size": [
+    1280,
+    720
+  ],
+  "samples": 24,
+  "bounces": 1,
+  "denoise": true,
+  "seed": 55,
+  "background": "c7dddd",
+  "camera": {
+    "target": [
+      0,
+      0.47,
+      1.96
+    ],
+    "fov": 36.8
+  },
+  "lights": [
+    {
+      "from": [
+        0.6,
+        -0.64,
+        0.86
+      ],
+      "power": 4.5,
+      "color": "ffe5bd",
+      "angle": 3.6
+    },
+    {
+      "from": [
+        -0.67,
+        0.18,
+        0.61
+      ],
+      "power": 1.08,
+      "color": "ccdfff",
+      "angle": 12
+    }
+  ],
+  "exposure": -0.15,
+  "environment": 0.98,
+  "threads": 32
+}

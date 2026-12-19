@@ -162,14 +162,14 @@ impl HeightField {
             "triangles":2*(self.side-1)*(self.side-1),"file_bytes":bytes.len()}),
         )
     }
-    fn resource(&self, s: &mut String) {
+    pub(crate) fn resource(&self, s: &mut String, id: &str) {
         let data = self
             .heights
             .iter()
             .map(|h| ((h / self.step) as f32).to_string())
             .collect::<Vec<_>>()
             .join(", ");
-        writeln!(s,"\n[sub_resource type=\"HeightMapShape3D\" id=\"Ground\"]\nmap_width = {}\nmap_depth = {}\nmap_data = PackedFloat32Array({data})",self.side,self.side).unwrap();
+        writeln!(s,"\n[sub_resource type=\"HeightMapShape3D\" id=\"{id}\"]\nmap_width = {}\nmap_depth = {}\nmap_data = PackedFloat32Array({data})",self.side,self.side).unwrap();
     }
     fn node(&self, s: &mut String) {
         let scale = self.step;
@@ -215,7 +215,7 @@ pub(super) fn godot(
         .unwrap();
     }
     if let Some(h) = terrain {
-        h.resource(&mut s);
+        h.resource(&mut s, "Ground");
     }
     let thresholds = distances
         .iter()

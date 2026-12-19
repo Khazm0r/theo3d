@@ -10,12 +10,21 @@ use super::{
     world::World,
 };
 
-pub(crate) struct Lighting<'a, T: Trace> {
+pub(crate) trait Shading: Sync {
+    fn query(&self, ray: Ray) -> Option<ShadingPoint>;
+    fn blocked(&self, ray: Ray, maximum: f64) -> bool;
+    fn distance(&self, ray: Ray, radius: f64) -> f64;
+}
+pub(crate) struct Lighting<'a, T: Shading> {
+    pub trace: T,
+    pub world: &'a World,
+}
+
+pub(crate) struct Single<'a, T: Trace> {
     pub g: &'a Geometry,
     pub trace: &'a T,
     pub surface: &'a Surface,
     pub palette: &'a Palette,
-    pub world: &'a World,
 }
 
 #[derive(Clone, Copy)]
@@ -23,7 +32,7 @@ pub(crate) struct ShadingPoint {
     pub p: Vec3,
     pub part: u32,
     pub base: Vec3,
-    ng: Vec3,
+    pub ng: Vec3,
     pub material: Brdf,
 }
 
@@ -38,7 +47,35 @@ impl ShadingPoint {
         }
     }
 }
-impl<T: Trace> Lighting<'_, T> {
+impl<T: Trace> Shading for Single<'_, T> {
+    fn query(&self, ray: Ray) -> Option<ShadingPoint> {
+        let h = self.trace.nearest(ray, f64::INFINITY)?;
+        let v = -ray.dir;
+        let face = h.face as usize;
+        let m = self.palette.get(self.g.faces[face].part);
+        let ng = self.g.normals[face];
+        let mut n = self.surface.normal(h);
+        if n.dot(v) <= 1e-8 {
+            n = ng;
+        }
+        let base = self.surface.color(h, m);
+        let material = Brdf::new(base, m.metal, m.roughness, n, v);
+        Some(ShadingPoint {
+            p: self.g.point(h),
+            part: self.g.faces[face].part,
+            base,
+            ng,
+            material,
+        })
+    }
+    fn blocked(&self, ray: Ray, maximum: f64) -> bool {
+        self.trace.blocked(ray, maximum)
+    }
+    fn distance(&self, ray: Ray, radius: f64) -> f64 {
+        self.trace.nearest(ray, radius).map_or(radius, |h| h.t)
+    }
+}
+impl<T: Shading> Lighting<'_, T> {
     #[inline]
     fn floor(&self, ray: Ray) -> Option<(f64, Vec3)> {
         let (z, color) = self.world.ground?;
@@ -51,23 +88,8 @@ impl<T: Trace> Lighting<'_, T> {
 
     fn intersect(&self, ray: Ray, primary: bool) -> Option<ShadingPoint> {
         let v = -ray.dir;
-        if let Some(h) = self.trace.nearest(ray, f64::INFINITY) {
-            let face = h.face as usize;
-            let m = self.palette.get(self.g.faces[face].part);
-            let ng = self.g.normals[face];
-            let mut n = self.surface.normal(h);
-            if n.dot(v) <= 1e-8 {
-                n = ng;
-            }
-            let base = self.surface.color(h, m);
-            let material = Brdf::new(base, m.metal, m.roughness, n, v);
-            Some(ShadingPoint {
-                p: self.g.point(h),
-                part: self.g.faces[face].part,
-                base,
-                ng,
-                material,
-            })
+        if let Some(point) = self.trace.query(ray) {
+            Some(point)
         } else {
             // The plane is strictly below all model vertices. It cannot
             // occlude any primary geometry from above.
@@ -78,7 +100,7 @@ impl<T: Trace> Lighting<'_, T> {
             let p = ray.origin + distance * ray.dir;
             Some(ShadingPoint {
                 p,
-                part: theo_io::MAX_PARTS as u32,
+                part: u32::MAX - 1,
                 base: color,
                 ng: Vec3::Z,
                 material: Brdf::new(color, 0., 0.9, Vec3::Z, v),
@@ -122,7 +144,7 @@ impl<T: Trace> Lighting<'_, T> {
         if self.world.occlusion > 0. {
             let ray = point.spawn(Basis::new(point.ng).cosine(stream.pair()));
             let radius = 0.16;
-            let mut distance = self.trace.nearest(ray, radius).map_or(radius, |h| h.t);
+            let mut distance = self.trace.distance(ray, radius);
             if let Some((t, _)) = self.floor(ray) {
                 distance = distance.min(t);
             }

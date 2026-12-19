@@ -1,0 +1,34 @@
+{
+  "v": 1,
+  "seed": 543,
+  "chunk": 32,
+  "view": [0,-22,8],
+  "far": 130,
+  "prototypes": [
+    {
+      "id": "Fir",
+      "recipe": {
+        "v": 1,
+        "seed": 24681,
+        "make": {
+          "pine": {
+            "height": 5.8,
+            "tiers": 6
+          }
+        }
+      },
+      "lod": [800,480],
+      "distances": [9,20],
+      "texture_size": 64
+    }
+  ],
+  "scatter": [
+    {
+      "id": "Fir",
+      "rect": [-512,-512,512,512],
+      "count": 50000,
+      "spacing": 2.1,
+      "scale": [0.6,1.35]
+    }
+  ]
+}

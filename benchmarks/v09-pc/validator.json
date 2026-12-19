@@ -1,0 +1,90 @@
+{
+  "v": 1,
+  "validator": "2.0.0-dev.3.10",
+  "files": 9,
+  "errors": 0,
+  "warnings": 0,
+  "results": [
+    {
+      "index": 0,
+      "file": "library.glb",
+      "bytes": 304016,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 0,
+      "file": "view.glb",
+      "bytes": 321592,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 0,
+      "file": "world.glb",
+      "bytes": 216968,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 1,
+      "file": "library.glb",
+      "bytes": 4042728,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 1,
+      "file": "view.glb",
+      "bytes": 3706992,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 1,
+      "file": "world.glb",
+      "bytes": 3220244,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "library.glb",
+      "bytes": 193956,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "view.glb",
+      "bytes": 1085120,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "world.glb",
+      "bytes": 12438060,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    }
+  ]
+}

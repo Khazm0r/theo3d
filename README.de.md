@@ -1,4 +1,4 @@
-# Theo3D 0.8
+# Theo3D 0.9
 
 [English](README.md) · [Spieleexport](docs/game.md)
 
@@ -6,7 +6,15 @@
 
 Der Befehl heißt `theo`. Das lokale Cargo-Paket heißt `theo3d` zur Abgrenzung vom [gleichnamigen fremden Grafikpaket](https://crates.io/crates/theo). Für die Installation diesen Projektordner verwenden.
 
-**Neu in 0.8.0** erzeugt `theo generate` Bäume, Wiesen, Steine, Gelände und Gebäudemodule aus Rezepten mit Seed. Alle Teile lassen sich anschließend als gewöhnliche Theo-Modelle bearbeiten. [Rezepte](docs/generate.md) · [Prüfungen](docs/ergebnisse-0.8.md)
+**Neu in 0.9.0** baut `theo world` aus wiederverwendbaren Modellen eine ganze Szene. Die Vorschau wird direkt in Theo auf der CPU berechnet. [Szenen](docs/world.md) · [Größe, Laufzeit und Bildprüfung](docs/ergebnisse-0.9.md)
+
+![Dorf mit Fachwerkhäusern, Tor, Handwagen und Wald](docs/atelier/hamlet.png)
+
+```sh
+theo world examples/world/hamlet.json -o village --preview --look examples/world/morning.json --godot
+```
+
+Seit 0.8.0 erzeugt `theo generate` Bäume, Wiesen, Steine, Gelände und Gebäudemodule aus Rezepten mit Seed. Alle Teile lassen sich anschließend als gewöhnliche Theo-Modelle bearbeiten. [Rezepte](docs/generate.md) · [Prüfungen](docs/ergebnisse-0.8.md)
 
 Seit 0.7.0 verkleinert `theo game --texture-size 128` wiederholte Texturen. `--atlas 512` legt gemeinsam bemalbare UV-Inseln mit Rand und Tangenten an. [Bedienung](docs/surfaces.md) · [Größe und Farbtreue](docs/ergebnisse-0.7.md)
 

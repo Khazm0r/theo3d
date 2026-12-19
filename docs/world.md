@@ -1,0 +1,79 @@
+# Instanced scenes
+
+![Morning in the hamlet, rendered by Theo on the CPU](atelier/hamlet.png)
+
+The [hamlet](../examples/world/hamlet.json) combines building modules, 16 terrain tiles, foliage, fence rails, lamp posts and a handcart with two axles. Each model is built once. A placement changes its position, yaw and uniform scale. Editing the shared recipe updates every placement on the next build.
+
+## Run
+
+From the repository root, pick new output directories.
+
+```sh
+theo world examples/world/forest.json -o grove --godot
+theo world examples/world/hamlet.json -o village --preview --look examples/world/morning.json --godot --stats
+theo world examples/world/scale.json -o forest50k
+```
+
+Open `village/world.png` to see the full scene. `view.png` uses the same camera with distance-based simplification and culling. The two static GLBs work without a runtime. The [studio file](../examples/world/morning.json) uses 1,280 × 720, 24 samples, one secondary bounce and 32 rendering threads. For the image on this page change `size` to `[1440,810]`, `samples` to 48 and `bounces` to 2. A plain `--preview` uses a smaller 768 × 432 studio.
+
+## Write a job
+
+```json
+{
+  "v": 1,
+  "seed": 84,
+  "chunk": 6,
+  "view": [0,-9,4],
+  "far": 28,
+  "prototypes": [
+    {"id":"fir","recipe":{"v":1,"seed":24681,"make":{"pine":{"height":5.8,"tiers":6}}},"lod":[800,480],"distances":[10,20]},
+    {"id":"post","program":"pillar:b.25 .25 2@z1","colliders":1}
+  ],
+  "ground": {"first":[-1,-1],"grid":[2,2],"cells":16,"size":12,"base":0.6,"relief":2,"plaza":2.5,"collision":true},
+  "place": [{"id":"post","at":[0,0,0],"snap":true,"yaw":32,"scale":1.1}],
+  "scatter": [{"id":"fir","rect":[-11,-11,11,11],"count":40,"scale":[0.7,1.3],"spacing":2.4,"snap":true,"exclude":[[-2,-10,2,2]]}]
+}
+```
+
+Save the JSON and pass its filename after `world`, or supply `-` for stdin. The CLI accepts at most 8 MiB of UTF-8 input. Paths inside the job are never opened. Unknown fields fail. Use dot decimals.
+
+| Field | Meaning |
+| --- | --- |
+| `seed` | Unsigned 32-bit integer for distribution and tiled ground. Each [recipe](generate.md) has its own seed. |
+| `view` | Camera position in metres, Z up. Coordinates within ±1,000,000. |
+| `chunk` | XY cell width in metres from 0.25 to 65,536. Transformed model centres are rounded down to integer cell coordinates, also for negative values. |
+| `far` | Distance cutoff in metres from 0.01 to 4,000,000. A group at or beyond this distance is hidden. |
+| `prototypes` | Unique `id` of 1–64 ASCII letters, digits, hyphens or underscores. Choose one inline `program` string, `model` document or `recipe` object. Each prototype needs a placement. |
+| `place` | List of `id` and `at` with XYZ position. Optional `yaw` in degrees around +Z, positive uniform `scale` in 0.001–1,000 and `snap` to ground. |
+| `scatter` | List of `id`, `rect` as `[xmin,ymin,xmax,ymax]` and positive `count`. Optional scale interval, `z` offset, `snap`, up to 32 exclusion rectangles and `spacing`. Random rotation covers one turn. |
+| `ground` | Optional rectangle of adjacent [terrain](generate.md) tiles with `first` tile index, `grid` tile counts and common `cells`, `size`, `base`, `relief` and optional `plaza` radius. Set `collision` for a fixed height grid per tile. Optional `lod` and `distances` apply to every tile. |
+
+`snap` adds terrain height under the anchor to its Z coordinate. The interpolation follows the diagonal in the original two triangles of each cell. The footprint of a wide model may still cross a slope. Lower detail ground can depart from the original surface inside each tile. `spacing` is zero or 0.01–65,536 metres between anchors in **one scatter entry**. It does not test the space occupied by other entries or the model's canopy. Use `exclude` for paths. If 32 attempts per requested anchor plus 16 extra attempts are exhausted, the whole job fails cleanly.
+
+A prototype can provide an inline `look`, `lod`, `distances`, `colliders`, `keep`, `border` and one of `texture_size` or `atlas`. The [asset checks](game.md) use a 192-pixel reference in four views, a 6% per-part volume tolerance, 8% silhouette tolerance and 10% sampled colour RMS tolerance. The first mesh is always complete. At most seven decreasing caps follow. A missed threshold returns exit 4 with the prototype id and writes no directory. Unknown inputs and capacity errors return 2. File errors return 3. No directory is replaced.
+
+## Files and measurements
+
+| Output | Use |
+| --- | --- |
+| `source.json` | Editable input, including inline programs and recipes. Review it before sharing the whole directory. A supplied preview look is copied to `studio.json`. |
+| `world.glb` | All objects at full resolution, parented by chunk. Multiple glTF nodes can reference one mesh. Parts using the same material form a single indexed surface. Per-part editing stays in the source. |
+| `view.glb` | Static camera selection. Omitted if the view has no active groups. It can be larger than `world.glb` if several levels of one model are in use. |
+| `library.glb` | One named mesh per prototype and level, including all of their materials. Identical encoded images with matching wrap mode are shared. |
+| `world.json` | Bounds, resource counts, camera, selected levels, quality measurements, collision shapes and ranges in the placement file. |
+| `placements.bin` | Five little-endian 32-bit floats per placement in Theo order, X, Y, Z, yaw in degrees and uniform scale. `first` in each batch is a zero-based record index. |
+| `world.tscn`, `world.gd` | Optional Godot 4 consumer for `library.glb`. These three files suffice at runtime. |
+
+The geometry counts have different meanings. `full.triangles` counts every instance. `full.resources.stored_triangles` counts each referenced mesh once. `stats.triangles` includes the complete level library. `expanded_geometry_bytes` models separate copies of the packed vertex and index arrays only. `mesh_payload_bytes` counts vertex records, working u32 indices and encoded maps in the library. It excludes allocator, process, scene graph and renderer overhead. `lru16_before` and `lru16_after` simulate vertex reuse for a 16-entry LRU cache. Theo keeps a triangle reordering only if that estimate improves. These are not measured GPU timings. `--stats` adds process-internal microseconds to stdout only.
+
+Batch distance is the distance from the local camera to the enclosing sphere of the transformed batch bounds, clamped to zero inside. The switch uses the last threshold at or below this distance. Larger chunks reduce the number of groups but may keep distant instances detailed. Distance selection does not test the camera frustum or occlusion. The renderer traces each ray through a top-level hierarchy of placements and one local hierarchy per used mesh. No expansion into an independent triangle array per instance is needed. A preview `look` sets target, lights, samples and pass. Use the job's `view` for the eye. The `id` pass uses the **one-based** placement record id stored as `extras.theo_id` on the GLB node.
+
+## Limits
+
+Up to 64 prototypes including ground tiles, 50,000 placements, 4,096 occupied chunks, 8,192 batches and 8,192 requested collision shapes. The complete library holds at most 1,000,000 triangles and 160 MiB of packed working payload. The total full-detail count including every placement is limited to 100,000,000 triangles. Preview textures are limited to 32 Mi texels for the selected mesh set. Counts, references and scatter constraints are checked before modeling. Bounds-dependent checks and exact geometry sizes follow as models become available.
+
+## Optional Godot 4 import
+
+Copy `world.tscn`, `world.gd` and `library.glb` into one project directory. Allow import to finish and instance `world.tscn`. A script creates a [MultiMesh](https://docs.godotengine.org/en/stable/classes/class_multimesh.html) per spatial batch at run time, changes its mesh reference as the camera moves, and hides distant batches. Keep the world root at unit scale for metre-based thresholds. Rotation and translation of the root are supported. `automatic = false` and `select_local(Vector3(...))` enable manual selection. Static collision stays active at all distances. The levels remain resident. This scene does not include player logic, a light or a camera.
+
+For compact export without the Godot files, omit `--godot`. The [measurements](ergebnisse-0.9.md) include an independent Blender import, a Godot camera replay and process memory.

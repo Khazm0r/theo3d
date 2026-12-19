@@ -68,6 +68,7 @@ impl Geometry {
 pub(crate) struct Hit {
     pub t: f64,
     pub face: u32,
+    pub instance: u32,
     pub bary: Vec3,
 }
 
@@ -149,6 +150,7 @@ impl Projection {
             return None;
         }
         Some(Hit {
+            instance: 0,
             t,
             face,
             bary: Vec3::new(x / det, y / det, z / det),
@@ -158,7 +160,9 @@ impl Projection {
 
 #[inline]
 pub(crate) fn update(best: &mut Option<Hit>, limit: &mut f64, hit: Hit) {
-    if best.is_none_or(|b| hit.t < b.t || (hit.t == b.t && hit.face < b.face)) {
+    if best.is_none_or(|b| {
+        hit.t < b.t || (hit.t == b.t && (hit.instance, hit.face) < (b.instance, b.face))
+    }) {
         *limit = hit.t;
         *best = Some(hit);
     }

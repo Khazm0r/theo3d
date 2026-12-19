@@ -11,6 +11,7 @@ mod output;
 mod report;
 mod stage;
 mod stream;
+mod world;
 
 use clap::{Parser, Subcommand};
 use diagnostic::{Diagnostic, Result};
@@ -68,6 +69,8 @@ enum Command {
     Game(Box<game::Args>),
     /// Generate an editable model, material look and connection data from a seeded recipe.
     Generate(Box<generate::Args>),
+    /// Assemble reusable models and terrain into a chunked, instanced 3D scene.
+    World(Box<world::Args>),
 }
 
 /// Shape commands double as help topics. Keep one source for full and
@@ -245,6 +248,7 @@ fn main() -> ExitCode {
         Some(Command::Agent(args)) => Some(agent::run(args)),
         Some(Command::Game(args)) => Some(game::run(args)),
         Some(Command::Generate(args)) => Some(generate::run(args)),
+        Some(Command::World(args)) => Some(world::run(args)),
         _ => None,
     };
     if let Some(result) = result {

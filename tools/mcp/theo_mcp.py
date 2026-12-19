@@ -171,7 +171,7 @@ class Server:
                 return bad
             self.state = "init"
             result = {"protocolVersion": PROTOCOL, "capabilities": {"tools": {"listChanged": False}},
-                      "serverInfo": {"name": "theo-agent", "version": "0.8.0"}}
+                      "serverInfo": {"name": "theo-agent", "version": "0.9.0"}}
         elif method == "ping":
             result = {}
         elif self.state != "ready":

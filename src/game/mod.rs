@@ -1,6 +1,7 @@
 //! A validated, named solid in, a self-contained set of game meshes out.
 pub(crate) mod collision;
 mod levels;
+pub(crate) mod prototype;
 mod quality;
 use crate::{Diagnostic, Result, read_limited, stage::Stage};
 use serde_json::{Value, json};
@@ -10,7 +11,7 @@ use std::time::Instant;
 use theo_io::{Format, Scene};
 use theo_render::Look;
 
-#[derive(Debug, Clone, clap::Args)]
+#[derive(Debug, Clone, Default, clap::Args)]
 pub(crate) struct Args {
     /// Compact program or JSON (defaults to stdin).
     #[arg(conflicts_with = "file")]
@@ -261,9 +262,15 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
     let args = &args;
     let distances = args.validate(&source)?;
     source.check_output(Format::Glb)?;
-    let look = match (args.look.as_deref(), &generated) {
+    let look_text = args
+        .look
+        .as_deref()
+        .map(|p| read_limited(File::open(p)?))
+        .transpose()?;
+    let look = match (look_text.as_deref(), &generated) {
+        (Some(text), _) => Look::parse(text)?,
         (None, Some(g)) => Look::parse(&g.look)?,
-        (path, _) => read_look(path)?,
+        _ => read_look(None)?,
     };
     let atlas = args.atlas.map(|size| theo_render::AtlasOptions {
         size,
@@ -333,8 +340,8 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         manifest["generated"] = g.meta.clone();
         if keep {
             g.save(dir, &source)?;
-            if let Some(path) = args.look.as_deref() {
-                fs::write(dir.join("look.json"), read_limited(File::open(path)?)?)?;
+            if let Some(text) = look_text {
+                fs::write(dir.join("look.json"), text)?;
             }
         }
     }

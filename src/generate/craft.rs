@@ -15,7 +15,7 @@ pub(super) fn quad(tris: &mut Vec<Face>, a: u32, b: u32, c: u32, d: u32) {
     tris.extend([[a, b, c], [a, c, d]]);
 }
 
-pub(super) fn hash(mut x: u32) -> u32 {
+pub(crate) fn hash(mut x: u32) -> u32 {
     x = (x ^ (x >> 16)).wrapping_mul(0x7feb_352d);
     x = (x ^ (x >> 15)).wrapping_mul(0x846c_a68b);
     x ^ (x >> 16)

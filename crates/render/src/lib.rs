@@ -23,7 +23,10 @@ mod world;
 pub use camera::{Camera, CameraSpec};
 pub use color::Color;
 pub use error::{Error, Result};
-pub use gltf::{GameMaterials, GameStats, write_game_glb, write_gltf};
+pub use gltf::{
+    GameMaterials, GameStats, JoinedMesh, LayoutGroup, LayoutNode, Library, write_game_glb,
+    write_gltf,
+};
 pub use image::{Image, Pass};
 pub use material::{Mapping, MaterialSpec};
 use mesh::{Geometry, Trace};
@@ -122,10 +125,12 @@ pub fn render(scene: &Scene, look: &Look) -> Result<Image> {
     let trace = index.trace(&g);
     if look.pass == Pass::Beauty {
         let stage = lighting::Lighting {
-            g: &g,
-            trace: &trace,
-            palette: &palette,
-            surface: surface.as_ref().expect("beauty has corners"),
+            trace: lighting::Single {
+                g: &g,
+                trace: &trace,
+                palette: &palette,
+                surface: surface.as_ref().expect("beauty has corners"),
+            },
             world: &world,
         };
         if look.denoise && look.samples > 1 {

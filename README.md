@@ -10,6 +10,16 @@
 
 These are CPU renders of the same [239-part locomotive](examples/agent/werkstatt.theo). A [job file](examples/agent/lok.json) permits changes to five numbers. Theo checks ten requirements, including wheel contact, axle spacing and the visible height of the smokestack. It keeps an edit only when the model improves without moving another target further out of range.
 
+## Scenes from shared models
+
+![A small village with timber houses and a two-axle cart, rendered by Theo on the CPU](docs/atelier/hamlet.png)
+
+```sh
+theo world examples/world/hamlet.json -o village --preview --look examples/world/morning.json --godot
+```
+
+Version 0.9 adds [instanced scenes](docs/world.md) and a native renderer for them. The [village](examples/world/hamlet.json) has 779 placements and 890,400 full-detail triangles. Its 3.22 MB GLB stores 45,472 triangles. The camera snapshot selects fewer objects but uses several detail levels at once, so its file is larger. See the [measurements for three scenes](benchmarks/v09-pc/worlds.json), including a forest of 50,000 trees.
+
 ## Seeded models
 
 ```sh

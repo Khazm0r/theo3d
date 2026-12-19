@@ -3,13 +3,12 @@
 //! data passes. Independent samples are accumulated before any neighbour read.
 use super::{
     Camera, Image, Look, Pass, Result, Vec3, image,
-    lighting::{Lighting, ShadingPoint},
-    mesh::Trace,
+    lighting::{Lighting, Shading, ShadingPoint},
     sample::Samples,
 };
 
 pub(crate) const MAX_FILTERED: usize = 8_388_608;
-const MIXED: u16 = u16::MAX;
+const MIXED: u32 = u32::MAX;
 const LUMA: Vec3 = Vec3::new(0.2126, 0.7152, 0.0722);
 
 #[derive(Clone, Copy, Default)]
@@ -36,11 +35,11 @@ struct Pixel {
     normal: [f32; 3],
     gain: [f32; 3],
     footprint: f32,
-    part: u16,
+    part: u32,
     hits: u16,
 }
 
-fn sample_pixel<T: Trace>(
+fn sample_pixel<T: Shading>(
     stage: &Lighting<'_, T>,
     camera: Camera,
     seq: &Samples,
@@ -96,7 +95,7 @@ fn sample_pixel<T: Trace>(
         gain: gain.to_array().map(|x| x as f32),
         footprint: (2. * camera.half * distance / h as f64) as f32,
         hits,
-        part: if mixed { MIXED } else { point.part as u16 },
+        part: if mixed { MIXED } else { point.part },
     }
 }
 
@@ -153,7 +152,7 @@ fn reconstruct(pixels: &[Pixel], w: usize, h: usize, i: usize, step: usize) -> S
     Signal::new(sum / weight, variance / (weight * weight))
 }
 
-pub(crate) fn render<T: Trace>(
+pub(crate) fn render<T: Shading>(
     stage: &Lighting<'_, T>,
     camera: Camera,
     look: &Look,

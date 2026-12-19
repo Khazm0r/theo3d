@@ -159,6 +159,9 @@ pub(crate) struct World {
 
 impl World {
     pub fn new(scene: &Scene, space: Space, look: &Look) -> Result<Self> {
+        Self::in_bounds(scene.bounds(), space, look)
+    }
+    pub fn in_bounds(bounds: theo_geom::Bounds, space: Space, look: &Look) -> Result<Self> {
         if look.lights.len() > MAX_LIGHTS {
             return Err(Error::Limit {
                 resource: "lights",
@@ -190,7 +193,7 @@ impl World {
             .as_ref()
             .map(|c| c.read("ground"))
             .transpose()?
-            .map(|c| (space.local(scene.bounds().min).z - 2e-6, c));
+            .map(|c| (space.local(bounds.min).z - 2e-6, c));
         Ok(Self {
             unit: space.unit,
             lights,
