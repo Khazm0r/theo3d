@@ -48,6 +48,21 @@ pub(crate) struct Args {
     /// Material and render settings from a look file.
     #[arg(long)]
     look: Option<PathBuf>,
+    /// Unwrap surfaces and bake a shared square RGB atlas (power of two, 32..2048).
+    #[arg(long, conflicts_with = "texture_size")]
+    atlas: Option<u32>,
+    /// Protected pixels around each UV island (1..8, default 2).
+    #[arg(long, requires = "atlas")]
+    padding: Option<u32>,
+    /// Limit individual tiled textures (power of two, 16..1024).
+    #[arg(long)]
+    texture_size: Option<u32>,
+    /// Reject any UV triangle below this area in texels squared.
+    #[arg(long, requires = "atlas")]
+    min_uv_area: Option<f64>,
+    /// Limit sampled RMS colour error in sRGB (0..1).
+    #[arg(long, default_value_t = 0.1)]
+    max_color_error: f64,
     /// Include rendered PNGs using the supplied look or a quick default.
     #[arg(long)]
     preview: bool,
@@ -101,6 +116,15 @@ impl Args {
                 "expected one increasing, positive distance per cap",
             ));
         }
+        if self.min_uv_area.is_some_and(|x| !x.is_finite() || x < 0.) {
+            return Err(invalid("min_uv_area", "expected a nonnegative pixel area"));
+        }
+        if !(0.0..=1.0).contains(&self.max_color_error) {
+            return Err(invalid(
+                "max_color_error",
+                "expected a fraction from 0 to 1",
+            ));
+        }
         if self.colliders > 256 {
             return Err(Diagnostic::limit("colliders", 256));
         }
@@ -140,6 +164,7 @@ struct Export<'a> {
     source: &'a Scene,
     reference: &'a quality::Reference,
     look: &'a Look,
+    materials: theo_render::GameMaterials,
     args: &'a Args,
 }
 impl Export<'_> {
@@ -147,7 +172,12 @@ impl Export<'_> {
         let name = format!("lod{index}.glb");
         let (loss, views) = self.reference.compare((index != 0).then_some(scene))?;
         let mut bytes = Vec::new();
-        let stats = theo_render::write_game_glb(scene, self.look, &mut bytes)?;
+        let mut stats = self.materials.write(scene, &mut bytes)?;
+        if let Some(png) = stats.atlas_png.take() {
+            let file = format!("lod{index}-atlas.png");
+            fs::write(self.dir.join(&file), png)?;
+            stats.atlas["file"] = json!(file);
+        }
         fs::write(self.dir.join(&name), &bytes)?;
         let preview = if self.args.preview {
             let file = format!("lod{index}.png");
@@ -177,8 +207,19 @@ impl Export<'_> {
         if max_change > self.args.max_volume {
             failed.push("volume");
         }
+        if self
+            .args
+            .min_uv_area
+            .is_some_and(|limit| stats.atlas["min_triangle_pixels"].as_f64().unwrap_or(0.) < limit)
+        {
+            failed.push("uv_area");
+        }
+        if stats.color_rmse > self.args.max_color_error {
+            failed.push("color");
+        }
         let b = scene.bounds();
         Ok(json!({
+            "atlas":stats.atlas,"textures":stats.textures,"color_rmse":stats.color_rmse,
             "level":index,"distance":distance,"file":name,"preview":preview,"cap":cap,
             "ok":failed.is_empty(),"missed":failed,"triangles":scene.size().triangles,"vertices":scene.size().vertices,
             "bounds":[b.min.to_array(),b.max.to_array()],"parts":details,"file_bytes":bytes.len(),
@@ -200,6 +241,11 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
     let distances = args.validate(&source)?;
     source.check_output(Format::Glb)?;
     let look = read_look(args.look.as_deref())?;
+    let atlas = args.atlas.map(|size| theo_render::AtlasOptions {
+        size,
+        padding: args.padding.unwrap_or(2),
+    });
+    let materials = theo_render::GameMaterials::new(&source, &look, atlas, args.texture_size)?;
     let prepared = start.elapsed();
     let reference = quality::Reference::new(&source, args.resolution)?;
     let mut schedule = levels::Schedule::new(&source, args, &reference)?;
@@ -208,6 +254,7 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         dir,
         source: &source,
         look: &look,
+        materials,
         reference: &reference,
         args,
     };
@@ -236,7 +283,7 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
     let mut manifest = json!({
         "v":1,"kind":"asset","theo":env!("CARGO_PKG_VERSION"),"ok":ok,"written":keep,
         "parts":source.parts().len(),"coordinates":"metres Z up, GLB and Godot use X Z -Y",
-        "limits":{"max_volume":args.max_volume,"max_loss":args.max_loss,"resolution":args.resolution},
+        "limits":{"min_uv_area":args.min_uv_area,"max_color_error":args.max_color_error,"max_volume":args.max_volume,"max_loss":args.max_loss,"resolution":args.resolution},
         "protected":args.keep,"xy_border":args.border,"levels":levels,"collision":collision,"godot":godot
     });
     if keep {

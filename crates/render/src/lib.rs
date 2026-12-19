@@ -1,6 +1,8 @@
 //! CPU renderer. All geometry enters through a validated Theo scene.
+mod atlas;
 mod brdf;
 mod bvh;
+pub use atlas::AtlasOptions;
 mod camera;
 mod color;
 mod error;
@@ -21,7 +23,7 @@ mod world;
 pub use camera::{Camera, CameraSpec};
 pub use color::Color;
 pub use error::{Error, Result};
-pub use gltf::{GameStats, write_game_glb, write_gltf};
+pub use gltf::{GameMaterials, GameStats, write_game_glb, write_gltf};
 pub use image::{Image, Pass};
 pub use material::{Mapping, MaterialSpec};
 use mesh::{Geometry, Trace};

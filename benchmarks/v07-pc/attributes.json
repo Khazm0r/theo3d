@@ -1,0 +1,223 @@
+{
+  "tested": 22,
+  "results": [
+    [
+      {
+        "level": 0,
+        "vertices": 7504,
+        "triangles": 7020,
+        "atlas_faces": 0,
+        "overlap_pairs_tested": 0,
+        "materials": 6,
+        "images": 4
+      },
+      {
+        "level": 1,
+        "vertices": 5836,
+        "triangles": 4976,
+        "atlas_faces": 0,
+        "overlap_pairs_tested": 0,
+        "materials": 6,
+        "images": 4
+      },
+      {
+        "level": 2,
+        "vertices": 3362,
+        "triangles": 1924,
+        "atlas_faces": 0,
+        "overlap_pairs_tested": 0,
+        "materials": 6,
+        "images": 4
+      }
+    ],
+    [
+      {
+        "level": 0,
+        "vertices": 7504,
+        "triangles": 7020,
+        "atlas_faces": 0,
+        "overlap_pairs_tested": 0,
+        "materials": 6,
+        "images": 4
+      },
+      {
+        "level": 1,
+        "vertices": 5836,
+        "triangles": 4976,
+        "atlas_faces": 0,
+        "overlap_pairs_tested": 0,
+        "materials": 6,
+        "images": 4
+      },
+      {
+        "level": 2,
+        "vertices": 3362,
+        "triangles": 1924,
+        "atlas_faces": 0,
+        "overlap_pairs_tested": 0,
+        "materials": 6,
+        "images": 4
+      }
+    ],
+    [
+      {
+        "level": 0,
+        "vertices": 7916,
+        "triangles": 7020,
+        "atlas_faces": 7020,
+        "overlap_pairs_tested": 12077,
+        "materials": 6,
+        "images": 1
+      },
+      {
+        "level": 1,
+        "vertices": 6104,
+        "triangles": 4976,
+        "atlas_faces": 4976,
+        "overlap_pairs_tested": 6412,
+        "materials": 6,
+        "images": 1
+      },
+      {
+        "level": 2,
+        "vertices": 3450,
+        "triangles": 1924,
+        "atlas_faces": 1924,
+        "overlap_pairs_tested": 1506,
+        "materials": 6,
+        "images": 1
+      }
+    ],
+    [
+      {
+        "level": 0,
+        "vertices": 7916,
+        "triangles": 7020,
+        "atlas_faces": 7020,
+        "overlap_pairs_tested": 12077,
+        "materials": 6,
+        "images": 1
+      },
+      {
+        "level": 1,
+        "vertices": 6104,
+        "triangles": 4976,
+        "atlas_faces": 4976,
+        "overlap_pairs_tested": 6412,
+        "materials": 6,
+        "images": 1
+      },
+      {
+        "level": 2,
+        "vertices": 3450,
+        "triangles": 1924,
+        "atlas_faces": 1924,
+        "overlap_pairs_tested": 1506,
+        "materials": 6,
+        "images": 1
+      }
+    ],
+    [
+      {
+        "level": 0,
+        "vertices": 24,
+        "triangles": 12,
+        "atlas_faces": 12,
+        "overlap_pairs_tested": 6,
+        "materials": 1,
+        "images": 1
+      }
+    ],
+    [
+      {
+        "level": 0,
+        "vertices": 590,
+        "triangles": 960,
+        "atlas_faces": 960,
+        "overlap_pairs_tested": 2048,
+        "materials": 1,
+        "images": 1
+      },
+      {
+        "level": 1,
+        "vertices": 202,
+        "triangles": 240,
+        "atlas_faces": 240,
+        "overlap_pairs_tested": 512,
+        "materials": 1,
+        "images": 1
+      }
+    ],
+    [
+      {
+        "level": 0,
+        "vertices": 528,
+        "triangles": 512,
+        "atlas_faces": 512,
+        "overlap_pairs_tested": 528,
+        "materials": 1,
+        "images": 1
+      },
+      {
+        "level": 1,
+        "vertices": 192,
+        "triangles": 160,
+        "atlas_faces": 160,
+        "overlap_pairs_tested": 188,
+        "materials": 1,
+        "images": 1
+      }
+    ],
+    [
+      {
+        "level": 0,
+        "vertices": 622,
+        "triangles": 576,
+        "atlas_faces": 576,
+        "overlap_pairs_tested": 1012,
+        "materials": 1,
+        "images": 1
+      }
+    ],
+    [
+      {
+        "level": 0,
+        "vertices": 342,
+        "triangles": 448,
+        "atlas_faces": 448,
+        "overlap_pairs_tested": 604,
+        "materials": 1,
+        "images": 1
+      },
+      {
+        "level": 1,
+        "vertices": 246,
+        "triangles": 320,
+        "atlas_faces": 320,
+        "overlap_pairs_tested": 606,
+        "materials": 1,
+        "images": 1
+      }
+    ],
+    [
+      {
+        "level": 0,
+        "vertices": 332,
+        "triangles": 448,
+        "atlas_faces": 448,
+        "overlap_pairs_tested": 624,
+        "materials": 1,
+        "images": 1
+      },
+      {
+        "level": 1,
+        "vertices": 272,
+        "triangles": 360,
+        "atlas_faces": 360,
+        "overlap_pairs_tested": 576,
+        "materials": 1,
+        "images": 1
+      }
+    ]
+  ]
+}

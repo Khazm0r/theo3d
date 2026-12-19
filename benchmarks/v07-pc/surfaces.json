@@ -1,0 +1,1356 @@
+{
+  "cart": [
+    {
+      "atlas": null,
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 7524,
+      "color_rmse": 0.0,
+      "distance": 0.0,
+      "file": "lod0.glb",
+      "file_bytes": 896092,
+      "image_bytes": 556629,
+      "images": 4,
+      "index_bytes": 42120,
+      "level": 0,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.0,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 7504,
+      "textures": {
+        "output_texels": 655360,
+        "source_images": 4,
+        "source_texels": 655360,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 7524,
+      "unique_meshes": 102,
+      "unused_vertices_removed": 0,
+      "vertex_bytes": 221408,
+      "vertices": 3956,
+      "worst_loss": 0.0,
+      "sha256": "07d12943278145494c09000bb6a3635d2e461a0b15eb60fc54adc193d80cdc43"
+    },
+    {
+      "atlas": null,
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 5000,
+      "color_rmse": 0.0,
+      "distance": 8.0,
+      "file": "lod1.glb",
+      "file_bytes": 839084,
+      "image_bytes": 556629,
+      "images": 4,
+      "index_bytes": 29856,
+      "level": 1,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.0017990277496990892,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 5836,
+      "textures": {
+        "output_texels": 655360,
+        "source_images": 4,
+        "source_texels": 655360,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 5000,
+      "unique_meshes": 104,
+      "unused_vertices_removed": 1262,
+      "vertex_bytes": 175536,
+      "vertices": 2694,
+      "worst_loss": 0.0002486325211337643,
+      "sha256": "8f504a337a9e1f1d4ed98fc0fcc8e766da9a7ad746d32549092df812520e8a71"
+    },
+    {
+      "atlas": null,
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 2000,
+      "color_rmse": 0.0,
+      "distance": 25.0,
+      "file": "lod2.glb",
+      "file_bytes": 743784,
+      "image_bytes": 556629,
+      "images": 4,
+      "index_bytes": 11544,
+      "level": 2,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.052305895256592794,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 3362,
+      "textures": {
+        "output_texels": 655360,
+        "source_images": 4,
+        "source_texels": 655360,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 2000,
+      "unique_meshes": 102,
+      "unused_vertices_removed": 2762,
+      "vertex_bytes": 99888,
+      "vertices": 1194,
+      "worst_loss": 0.013353115727002967,
+      "sha256": "be462f3e6bae3cc0ce5e9069b61f8035534d2139dfa0d2400a4195cd156d1fa7"
+    }
+  ],
+  "tiles": [
+    {
+      "atlas": null,
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 7524,
+      "color_rmse": 0.007771944045713919,
+      "distance": 0.0,
+      "file": "lod0.glb",
+      "file_bytes": 414820,
+      "image_bytes": 75355,
+      "images": 4,
+      "index_bytes": 42120,
+      "level": 0,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.0,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 7504,
+      "textures": {
+        "output_texels": 65536,
+        "source_images": 4,
+        "source_texels": 655360,
+        "tile_peak": 0.07450980392156863,
+        "tile_rmse": 0.007771944045713919,
+        "tile_samples": 655360
+      },
+      "triangles": 7524,
+      "unique_meshes": 102,
+      "unused_vertices_removed": 0,
+      "vertex_bytes": 221408,
+      "vertices": 3956,
+      "worst_loss": 0.0,
+      "sha256": "30c48f393cfd778d6240fe22d94c16dbabff23967bd65b30d9ac870b688923fe"
+    },
+    {
+      "atlas": null,
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 5000,
+      "color_rmse": 0.007771944045713919,
+      "distance": 8.0,
+      "file": "lod1.glb",
+      "file_bytes": 357812,
+      "image_bytes": 75355,
+      "images": 4,
+      "index_bytes": 29856,
+      "level": 1,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.0017990277496990892,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 5836,
+      "textures": {
+        "output_texels": 65536,
+        "source_images": 4,
+        "source_texels": 655360,
+        "tile_peak": 0.07450980392156863,
+        "tile_rmse": 0.007771944045713919,
+        "tile_samples": 655360
+      },
+      "triangles": 5000,
+      "unique_meshes": 104,
+      "unused_vertices_removed": 1262,
+      "vertex_bytes": 175536,
+      "vertices": 2694,
+      "worst_loss": 0.0002486325211337643,
+      "sha256": "caa713f4f38ff1f7777a4af2ef11d820a6e7d389ae7c7578a6fde9de96b22417"
+    },
+    {
+      "atlas": null,
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 2000,
+      "color_rmse": 0.007771944045713919,
+      "distance": 25.0,
+      "file": "lod2.glb",
+      "file_bytes": 262508,
+      "image_bytes": 75355,
+      "images": 4,
+      "index_bytes": 11544,
+      "level": 2,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.052305895256592794,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 3362,
+      "textures": {
+        "output_texels": 65536,
+        "source_images": 4,
+        "source_texels": 655360,
+        "tile_peak": 0.07450980392156863,
+        "tile_rmse": 0.007771944045713919,
+        "tile_samples": 655360
+      },
+      "triangles": 2000,
+      "unique_meshes": 102,
+      "unused_vertices_removed": 2762,
+      "vertex_bytes": 99888,
+      "vertices": 1194,
+      "worst_loss": 0.013353115727002967,
+      "sha256": "d658893f7640bf01b5d3db2e34c6bfd3b6820f1cd7f980d56774fbafafcdf930"
+    }
+  ],
+  "atlas": [
+    {
+      "atlas": {
+        "color_rmse": 0.03670449540717583,
+        "color_samples": 28080,
+        "degenerate": 0,
+        "file": "lod0-atlas.png",
+        "islands": 658,
+        "min_triangle_pixels": 0.1719657548383111,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.21568627450980393,
+        "reserved_area": 0.9672660827636719,
+        "size": 512,
+        "subpixel_triangles": 2511,
+        "tangents": true,
+        "uv_area": 0.4025551350026365
+      },
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 7524,
+      "color_rmse": 0.03670449540717583,
+      "distance": 0.0,
+      "file": "lod0.glb",
+      "file_bytes": 725436,
+      "image_bytes": 215914,
+      "images": 1,
+      "index_bytes": 42120,
+      "level": 0,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.0,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 7916,
+      "textures": {
+        "output_texels": 262144,
+        "source_images": 4,
+        "source_texels": 655360,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 7524,
+      "unique_meshes": 102,
+      "unused_vertices_removed": 0,
+      "vertex_bytes": 379968,
+      "vertices": 3956,
+      "worst_loss": 0.0,
+      "sha256": "cdf77dd34be273c62ec972e55e4533cb66d56e2732b585100c554eeecb26e08e"
+    },
+    {
+      "atlas": {
+        "color_rmse": 0.03656010008134873,
+        "color_samples": 19904,
+        "degenerate": 0,
+        "file": "lod1-atlas.png",
+        "islands": 668,
+        "min_triangle_pixels": 0.06698818691074848,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.21568627450980393,
+        "reserved_area": 0.9647178649902344,
+        "size": 512,
+        "subpixel_triangles": 918,
+        "tangents": true,
+        "uv_area": 0.401493943785721
+      },
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 5000,
+      "color_rmse": 0.03656010008134873,
+      "distance": 8.0,
+      "file": "lod1.glb",
+      "file_bytes": 625464,
+      "image_bytes": 213687,
+      "images": 1,
+      "index_bytes": 29856,
+      "level": 1,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.0017990277496990892,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 6104,
+      "textures": {
+        "output_texels": 262144,
+        "source_images": 4,
+        "source_texels": 655360,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 5000,
+      "unique_meshes": 104,
+      "unused_vertices_removed": 1262,
+      "vertex_bytes": 292992,
+      "vertices": 2694,
+      "worst_loss": 0.0002486325211337643,
+      "sha256": "ba3c9d417684760e7bdf5b727e876ec5dfb7b208712af4d4c8d24574d661f0fb"
+    },
+    {
+      "atlas": {
+        "color_rmse": 0.0396995555075499,
+        "color_samples": 7696,
+        "degenerate": 0,
+        "file": "lod2-atlas.png",
+        "islands": 716,
+        "min_triangle_pixels": 0.33265178371220827,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.21176470588235294,
+        "reserved_area": 0.9528541564941406,
+        "size": 512,
+        "subpixel_triangles": 144,
+        "tangents": true,
+        "uv_area": 0.3821604929193399
+      },
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 2000,
+      "color_rmse": 0.0396995555075499,
+      "distance": 25.0,
+      "file": "lod2.glb",
+      "file_bytes": 473824,
+      "image_bytes": 209417,
+      "images": 1,
+      "index_bytes": 11544,
+      "level": 2,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.052305895256592794,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 3450,
+      "textures": {
+        "output_texels": 262144,
+        "source_images": 4,
+        "source_texels": 655360,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 2000,
+      "unique_meshes": 102,
+      "unused_vertices_removed": 2762,
+      "vertex_bytes": 165600,
+      "vertices": 1194,
+      "worst_loss": 0.013353115727002967,
+      "sha256": "953127d613445e33e475878feb6b8015151a5841ab5640c14ea7fcdbc28de256"
+    }
+  ],
+  "dense": [
+    {
+      "atlas": {
+        "color_rmse": 0.03187243112480164,
+        "color_samples": 28080,
+        "degenerate": 0,
+        "file": "lod0-atlas.png",
+        "islands": 658,
+        "min_triangle_pixels": 1.0180422677658498,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.20784313725490197,
+        "reserved_area": 0.9522151947021484,
+        "size": 1024,
+        "subpixel_triangles": 0,
+        "tangents": true,
+        "uv_area": 0.5677365631294938
+      },
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 7524,
+      "color_rmse": 0.03187243112480164,
+      "distance": 0.0,
+      "file": "lod0.glb",
+      "file_bytes": 1335952,
+      "image_bytes": 826432,
+      "images": 1,
+      "index_bytes": 42120,
+      "level": 0,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.0,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 7916,
+      "textures": {
+        "output_texels": 1048576,
+        "source_images": 4,
+        "source_texels": 655360,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 7524,
+      "unique_meshes": 102,
+      "unused_vertices_removed": 0,
+      "vertex_bytes": 379968,
+      "vertices": 3956,
+      "worst_loss": 0.0,
+      "sha256": "c7a6bd4ccb3d1a108e3a5bfca672059f744fab1b607d5bdf44118c3279076e29"
+    },
+    {
+      "atlas": {
+        "color_rmse": 0.031704012008982416,
+        "color_samples": 19904,
+        "degenerate": 0,
+        "file": "lod1-atlas.png",
+        "islands": 668,
+        "min_triangle_pixels": 0.4186812788248062,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.20784313725490197,
+        "reserved_area": 0.9555978775024414,
+        "size": 1024,
+        "subpixel_triangles": 6,
+        "tangents": true,
+        "uv_area": 0.5701167972734512
+      },
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 5000,
+      "color_rmse": 0.031704012008982416,
+      "distance": 8.0,
+      "file": "lod1.glb",
+      "file_bytes": 1235748,
+      "image_bytes": 823972,
+      "images": 1,
+      "index_bytes": 29856,
+      "level": 1,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.0017990277496990892,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 6104,
+      "textures": {
+        "output_texels": 1048576,
+        "source_images": 4,
+        "source_texels": 655360,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 5000,
+      "unique_meshes": 104,
+      "unused_vertices_removed": 1262,
+      "vertex_bytes": 292992,
+      "vertices": 2694,
+      "worst_loss": 0.0002486325211337643,
+      "sha256": "5b55d563734af42872726549a3ed7248f532bc0bb6bfc23c84a1d65922375b84"
+    },
+    {
+      "atlas": {
+        "color_rmse": 0.03098632390507594,
+        "color_samples": 7696,
+        "degenerate": 0,
+        "file": "lod2-atlas.png",
+        "islands": 716,
+        "min_triangle_pixels": 2.07908421382308,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.21568627450980393,
+        "reserved_area": 0.9464788436889648,
+        "size": 1024,
+        "subpixel_triangles": 0,
+        "tangents": true,
+        "uv_area": 0.5561606961757235
+      },
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 2000,
+      "color_rmse": 0.03098632390507594,
+      "distance": 25.0,
+      "file": "lod2.glb",
+      "file_bytes": 1074988,
+      "image_bytes": 810583,
+      "images": 1,
+      "index_bytes": 11544,
+      "level": 2,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.052305895256592794,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 3450,
+      "textures": {
+        "output_texels": 1048576,
+        "source_images": 4,
+        "source_texels": 655360,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 2000,
+      "unique_meshes": 102,
+      "unused_vertices_removed": 2762,
+      "vertex_bytes": 165600,
+      "vertices": 1194,
+      "worst_loss": 0.013353115727002967,
+      "sha256": "dc5a04c941f3b2db122aeb1a290122c3bef8ef9228b331e451429b927e2e3d8b"
+    }
+  ],
+  "cube": [
+    {
+      "atlas": {
+        "color_rmse": 0.0,
+        "color_samples": 48,
+        "degenerate": 0,
+        "file": "lod0-atlas.png",
+        "islands": 6,
+        "min_triangle_pixels": 128.0,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.0,
+        "reserved_area": 0.64599609375,
+        "size": 64,
+        "subpixel_triangles": 0,
+        "tangents": true,
+        "uv_area": 0.375
+      },
+      "bounds": [
+        [
+          -0.5,
+          -0.5,
+          -0.5
+        ],
+        [
+          4.5,
+          0.5,
+          0.5
+        ]
+      ],
+      "cap": 36,
+      "color_rmse": 0.0,
+      "distance": 0.0,
+      "file": "lod0.glb",
+      "file_bytes": 2964,
+      "image_bytes": 346,
+      "images": 1,
+      "index_bytes": 72,
+      "level": 0,
+      "materials": [
+        "Material 1"
+      ],
+      "max_volume_change": 0.0,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 24,
+      "textures": {
+        "output_texels": 4096,
+        "source_images": 0,
+        "source_texels": 0,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 36,
+      "unique_meshes": 1,
+      "unused_vertices_removed": 0,
+      "vertex_bytes": 1152,
+      "vertices": 24,
+      "worst_loss": 0.0,
+      "sha256": "870e5194555c522c6711fcb777a2325af51429823ac3823f4c715645cbb497ce"
+    }
+  ],
+  "sphere": [
+    {
+      "atlas": {
+        "color_rmse": 0.0,
+        "color_samples": 3840,
+        "degenerate": 0,
+        "file": "lod0-atlas.png",
+        "islands": 6,
+        "min_triangle_pixels": 11.423696006881073,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.0,
+        "reserved_area": 0.661468505859375,
+        "size": 256,
+        "subpixel_triangles": 0,
+        "tangents": true,
+        "uv_area": 0.5068480196076772
+      },
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        [
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "cap": 960,
+      "color_rmse": 0.0,
+      "distance": 0.0,
+      "file": "lod0.glb",
+      "file_bytes": 36988,
+      "image_bytes": 1610,
+      "images": 1,
+      "index_bytes": 5760,
+      "level": 0,
+      "materials": [
+        "Material 1"
+      ],
+      "max_volume_change": 0.0,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 590,
+      "textures": {
+        "output_texels": 65536,
+        "source_images": 0,
+        "source_texels": 0,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 960,
+      "unique_meshes": 1,
+      "unused_vertices_removed": 0,
+      "vertex_bytes": 28320,
+      "vertices": 482,
+      "worst_loss": 0.0,
+      "sha256": "7f689d706970e5ff491818907ec334fcbac4dd1379c919a39f2db6c930ce1943"
+    },
+    {
+      "atlas": {
+        "color_rmse": 0.0,
+        "color_samples": 960,
+        "degenerate": 0,
+        "file": "lod1-atlas.png",
+        "islands": 14,
+        "min_triangle_pixels": 48.081636876799166,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.0,
+        "reserved_area": 0.77197265625,
+        "size": 256,
+        "subpixel_triangles": 0,
+        "tangents": true,
+        "uv_area": 0.4354635667091356
+      },
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        [
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "cap": 240,
+      "color_rmse": 0.0,
+      "distance": 13.856406460551018,
+      "file": "lod1.glb",
+      "file_bytes": 14088,
+      "image_bytes": 1654,
+      "images": 1,
+      "index_bytes": 1440,
+      "level": 1,
+      "materials": [
+        "Material 1"
+      ],
+      "max_volume_change": 0.0006551393329059518,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 202,
+      "textures": {
+        "output_texels": 65536,
+        "source_images": 0,
+        "source_texels": 0,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 240,
+      "unique_meshes": 1,
+      "unused_vertices_removed": 360,
+      "vertex_bytes": 9696,
+      "vertices": 122,
+      "worst_loss": 0.014334269247820304,
+      "sha256": "cc545c18cb831e5f23be50926b0fa4c63d2b634cd9e332fef3c85228d96d0a02"
+    }
+  ],
+  "sleeve": [
+    {
+      "atlas": {
+        "color_rmse": 0.0,
+        "color_samples": 2048,
+        "degenerate": 0,
+        "file": "lod0-atlas.png",
+        "islands": 10,
+        "min_triangle_pixels": 16.682597125065513,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.0,
+        "reserved_area": 0.693359375,
+        "size": 256,
+        "subpixel_triangles": 0,
+        "tangents": true,
+        "uv_area": 0.20050079337748686
+      },
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -0.1
+        ],
+        [
+          1.0,
+          1.0,
+          0.1
+        ]
+      ],
+      "cap": 512,
+      "color_rmse": 0.0,
+      "distance": 0.0,
+      "file": "lod0.glb",
+      "file_bytes": 31376,
+      "image_bytes": 1632,
+      "images": 1,
+      "index_bytes": 3072,
+      "level": 0,
+      "materials": [
+        "Material 1"
+      ],
+      "max_volume_change": 0.0,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 528,
+      "textures": {
+        "output_texels": 65536,
+        "source_images": 0,
+        "source_texels": 0,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 512,
+      "unique_meshes": 1,
+      "unused_vertices_removed": 0,
+      "vertex_bytes": 25344,
+      "vertices": 256,
+      "worst_loss": 0.0,
+      "sha256": "a2e055d49542fe017561d9d8d5997ea98f1160e9ec0ab2e493feab71f0dbc8bc"
+    },
+    {
+      "atlas": {
+        "color_rmse": 0.0,
+        "color_samples": 640,
+        "degenerate": 0,
+        "file": "lod1-atlas.png",
+        "islands": 18,
+        "min_triangle_pixels": 49.88163043902023,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.0,
+        "reserved_area": 0.7340087890625,
+        "size": 256,
+        "subpixel_triangles": 0,
+        "tangents": true,
+        "uv_area": 0.20064524949980006
+      },
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -0.1
+        ],
+        [
+          1.0,
+          1.0,
+          0.1
+        ]
+      ],
+      "cap": 160,
+      "color_rmse": 0.0,
+      "distance": 11.34195750300626,
+      "file": "lod1.glb",
+      "file_bytes": 13128,
+      "image_bytes": 1626,
+      "images": 1,
+      "index_bytes": 960,
+      "level": 1,
+      "materials": [
+        "Material 1"
+      ],
+      "max_volume_change": 8.568865639269063e-07,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 192,
+      "textures": {
+        "output_texels": 65536,
+        "source_images": 0,
+        "source_texels": 0,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 160,
+      "unique_meshes": 1,
+      "unused_vertices_removed": 176,
+      "vertex_bytes": 9216,
+      "vertices": 80,
+      "worst_loss": 0.06510681586978637,
+      "sha256": "70212719fcd0ff00669794d4a854fe0a3fb2d4a2928889fe7221404160866343"
+    }
+  ],
+  "torus": [
+    {
+      "atlas": {
+        "color_rmse": 0.0,
+        "color_samples": 2304,
+        "degenerate": 0,
+        "file": "lod0-atlas.png",
+        "islands": 16,
+        "min_triangle_pixels": 22.97776985168457,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.0,
+        "reserved_area": 0.759735107421875,
+        "size": 256,
+        "subpixel_triangles": 0,
+        "tangents": true,
+        "uv_area": 0.35617519653291213
+      },
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -0.2
+        ],
+        [
+          1.0,
+          1.0,
+          0.2
+        ]
+      ],
+      "cap": 576,
+      "color_rmse": 0.0,
+      "distance": 0.0,
+      "file": "lod0.glb",
+      "file_bytes": 36304,
+      "image_bytes": 1661,
+      "images": 1,
+      "index_bytes": 3456,
+      "level": 0,
+      "materials": [
+        "Material 1"
+      ],
+      "max_volume_change": 0.0,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 622,
+      "textures": {
+        "output_texels": 65536,
+        "source_images": 0,
+        "source_texels": 0,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 576,
+      "unique_meshes": 1,
+      "unused_vertices_removed": 0,
+      "vertex_bytes": 29856,
+      "vertices": 288,
+      "worst_loss": 0.0,
+      "sha256": "0a47167722afb7d57a73c2bcc0e689de3469cf16315a2f0b5a30b13f4f99a258"
+    }
+  ],
+  "mirror": [
+    {
+      "atlas": {
+        "color_rmse": 0.004521130587363862,
+        "color_samples": 1792,
+        "degenerate": 0,
+        "file": "lod0-atlas.png",
+        "islands": 14,
+        "min_triangle_pixels": 41.34613021899713,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.0392156862745098,
+        "reserved_area": 0.771484375,
+        "size": 256,
+        "subpixel_triangles": 0,
+        "tangents": true,
+        "uv_area": 0.5446217642678934
+      },
+      "bounds": [
+        [
+          -3.0,
+          -1.0,
+          -1.0
+        ],
+        [
+          3.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "cap": 448,
+      "color_rmse": 0.004521130587363862,
+      "distance": 0.0,
+      "file": "lod0.glb",
+      "file_bytes": 75692,
+      "image_bytes": 54567,
+      "images": 1,
+      "index_bytes": 2688,
+      "level": 0,
+      "materials": [
+        "Granite"
+      ],
+      "max_volume_change": 0.0,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 342,
+      "textures": {
+        "output_texels": 65536,
+        "source_images": 1,
+        "source_texels": 16384,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 448,
+      "unique_meshes": 2,
+      "unused_vertices_removed": 0,
+      "vertex_bytes": 16416,
+      "vertices": 228,
+      "worst_loss": 0.0,
+      "sha256": "03d2bbb9d2ba3113a50e9161c208e1a9e46aa2638ffd9c5ed1a57b2c749d7e43"
+    },
+    {
+      "atlas": {
+        "color_rmse": 0.004446019505347042,
+        "color_samples": 1280,
+        "degenerate": 0,
+        "file": "lod1-atlas.png",
+        "islands": 14,
+        "min_triangle_pixels": 80.72618223493919,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.027450980392156862,
+        "reserved_area": 0.7864990234375,
+        "size": 256,
+        "subpixel_triangles": 0,
+        "tangents": true,
+        "uv_area": 0.5527781308425219
+      },
+      "bounds": [
+        [
+          -3.0,
+          -1.0,
+          -1.0
+        ],
+        [
+          3.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "cap": 320,
+      "color_rmse": 0.004446019505347042,
+      "distance": 26.5329983228432,
+      "file": "lod1.glb",
+      "file_bytes": 71260,
+      "image_bytes": 55509,
+      "images": 1,
+      "index_bytes": 1920,
+      "level": 1,
+      "materials": [
+        "Granite"
+      ],
+      "max_volume_change": 7.363802556148435e-05,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 246,
+      "textures": {
+        "output_texels": 65536,
+        "source_images": 1,
+        "source_texels": 16384,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 320,
+      "unique_meshes": 2,
+      "unused_vertices_removed": 64,
+      "vertex_bytes": 11808,
+      "vertices": 164,
+      "worst_loss": 0.020520113774888257,
+      "sha256": "0e473c7ef0241c62870ff07decdb47617e5210af91538228b589582f3287c8c4"
+    }
+  ],
+  "cavity": [
+    {
+      "atlas": {
+        "color_rmse": 0.0,
+        "color_samples": 1792,
+        "degenerate": 0,
+        "file": "lod0-atlas.png",
+        "islands": 12,
+        "min_triangle_pixels": 18.06590064174452,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.0,
+        "reserved_area": 0.807952880859375,
+        "size": 256,
+        "subpixel_triangles": 0,
+        "tangents": true,
+        "uv_area": 0.5929490685387446
+      },
+      "bounds": [
+        [
+          -2.0,
+          -2.0,
+          -2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0
+        ]
+      ],
+      "cap": 448,
+      "color_rmse": 0.0,
+      "distance": 0.0,
+      "file": "lod0.glb",
+      "file_bytes": 22360,
+      "image_bytes": 1626,
+      "images": 1,
+      "index_bytes": 2688,
+      "level": 0,
+      "materials": [
+        "Material 1"
+      ],
+      "max_volume_change": 0.0,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 332,
+      "textures": {
+        "output_texels": 65536,
+        "source_images": 0,
+        "source_texels": 0,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 448,
+      "unique_meshes": 2,
+      "unused_vertices_removed": 0,
+      "vertex_bytes": 15936,
+      "vertices": 228,
+      "worst_loss": 0.0,
+      "sha256": "ba23ecbb391c988ca4f39593ec8c8bb789cc6515b3d424dcfa5a0b5732541636"
+    },
+    {
+      "atlas": {
+        "color_rmse": 0.0,
+        "color_samples": 1440,
+        "degenerate": 0,
+        "file": "lod1-atlas.png",
+        "islands": 12,
+        "min_triangle_pixels": 35.240480598877184,
+        "overlaps": 0,
+        "padding": 2,
+        "peak_channel_error": 0.0,
+        "reserved_area": 0.82342529296875,
+        "size": 256,
+        "subpixel_triangles": 0,
+        "tangents": true,
+        "uv_area": 0.6084452435408234
+      },
+      "bounds": [
+        [
+          -2.0,
+          -2.0,
+          -2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0
+        ]
+      ],
+      "cap": 360,
+      "color_rmse": 0.0,
+      "distance": 27.712812921102035,
+      "file": "lod1.glb",
+      "file_bytes": 18960,
+      "image_bytes": 1633,
+      "images": 1,
+      "index_bytes": 2160,
+      "level": 1,
+      "materials": [
+        "Material 1"
+      ],
+      "max_volume_change": 0.0012728390004417278,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 272,
+      "textures": {
+        "output_texels": 65536,
+        "source_images": 0,
+        "source_texels": 0,
+        "tile_peak": 0.0,
+        "tile_rmse": 0.0,
+        "tile_samples": 0
+      },
+      "triangles": 360,
+      "unique_meshes": 2,
+      "unused_vertices_removed": 44,
+      "vertex_bytes": 13056,
+      "vertices": 184,
+      "worst_loss": 0.004577822990844354,
+      "sha256": "b0d95e46a1881d978e45fee4383cb26742c3b971fff64f7e9941e78c7b3fc8a0"
+    }
+  ]
+}

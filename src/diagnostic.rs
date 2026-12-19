@@ -187,6 +187,9 @@ impl From<theo_render::Error> for Diagnostic {
             Io(io) => io.into(),
             Export(error) => error.into(),
             Limit { resource, max } => Self::limit(resource, max),
+            Invalid { path, why } if path.starts_with("atlas") || path == "texture_size" => {
+                Self::new("texture", json!({"path":path}), why)
+            }
             Invalid { path, why } => Self::new("look", json!({"path":path}), why),
             Syntax {
                 path,

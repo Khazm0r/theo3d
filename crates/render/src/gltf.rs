@@ -8,7 +8,7 @@ use super::{
     surface::{Corner, Surface},
     world::{Kind, World},
 };
-pub use game::{GameStats, write_game_glb};
+pub use game::{GameMaterials, GameStats, write_game_glb};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::Write;
@@ -25,6 +25,7 @@ struct Key {
     vertex: u32,
     normal: [u32; 3],
     uv: [u32; 2],
+    tangent: [u32; 4],
 }
 
 fn bits(x: f32) -> u32 {
@@ -58,21 +59,30 @@ impl Buffer {
         corners: &[[Corner; 3]],
         material: usize,
         textured: bool,
+        tangents: Option<&[crate::atlas::Frame]>,
     ) -> Value {
         let p = &scene.parts()[part];
         let mesh = p.solid.mesh();
-        let stride = if textured { 32 } else { 24 };
+        let stride = if tangents.is_some() {
+            48
+        } else if textured {
+            32
+        } else {
+            24
+        };
         let start = self.data.len();
         let mut used = HashMap::<Key, u32>::new();
         let mut indices = Vec::with_capacity(corners.len() * 3);
         let mut min = [f32::INFINITY; 3];
         let mut max = [f32::NEG_INFINITY; 3];
-        for (&raw, cs) in mesh.triangles.iter().zip(corners) {
-            for (vertex, c) in scene.oriented(part, raw).into_iter().zip(cs) {
+        for (f, (&raw, cs)) in mesh.triangles.iter().zip(corners).enumerate() {
+            for (k, (vertex, c)) in scene.oriented(part, raw).into_iter().zip(cs).enumerate() {
+                let tangent = tangents.map_or([0.; 4], |t| t[f][k]);
                 let key = Key {
                     vertex,
                     normal: c.normal.map(bits),
                     uv: c.uv.map(bits),
+                    tangent: tangent.map(bits),
                 };
                 let next = used.len() as u32;
                 // Hashing is lookup-only. First use in face order assigns the id.
@@ -92,6 +102,12 @@ impl Buffer {
                             self.data.extend(v.to_le_bytes());
                         }
                     }
+                    if tangents.is_some() {
+                        let [x, y, z, w] = tangent;
+                        for v in [x, z, -y, w] {
+                            self.data.extend(v.to_le_bytes());
+                        }
+                    }
                     next
                 });
                 indices.push(id);
@@ -105,6 +121,9 @@ impl Buffer {
         let mut attributes = json!({"POSITION":position,"NORMAL":normal});
         if textured {
             attributes["TEXCOORD_0"]=json!(self.accessor(json!({"bufferView":v,"byteOffset":24,"componentType":5126,"count":count,"type":"VEC2"})));
+        }
+        if tangents.is_some() {
+            attributes["TANGENT"]=json!(self.accessor(json!({"bufferView":v,"byteOffset":32,"componentType":5126,"count":count,"type":"VEC4"})));
         }
         let start = self.data.len();
         let component = if count <= u16::MAX as usize {
@@ -254,7 +273,7 @@ pub fn write_gltf(scene: &Scene, look: &Look, format: Format, out: impl Write) -
         let end = first + p.solid.mesh().triangles.len();
         let m = palette.indices[i];
         let textured = palette.materials[m].texture.is_some();
-        meshes.push(buffer.mesh(scene, i, &surface.corners[first..end], m, textured));
+        meshes.push(buffer.mesh(scene, i, &surface.corners[first..end], m, textured, None));
         let mut node = json!({"name":p.id,"mesh":i});
         if let Some(role) = scene.role(i) {
             node["extras"] = json!({"component":role.component,"cavity":role.cavity});

@@ -4,7 +4,13 @@ use super::{
     Buffer, Corner, Format, Geometry, Look, Palette, Result, Scene, Surface, Value, Vec3, Write,
     image, json, write_gltf_container, xyz,
 };
-use crate::camera::Space;
+use crate::{
+    Error,
+    atlas::{self, AtlasOptions},
+    camera::Space,
+};
+mod resources;
+use resources::Resources;
 
 /// Counts refer to stored data, before any engine-side conversions.
 #[derive(Debug)]
@@ -18,6 +24,10 @@ pub struct GameStats {
     pub materials: Vec<String>,
     pub bindings: Vec<usize>,
     pub mesh_indices: Vec<usize>,
+    pub atlas_png: Option<Vec<u8>>,
+    pub atlas: Value,
+    pub color_rmse: f64,
+    pub textures: Value,
 }
 
 fn equivalent(
@@ -63,85 +73,157 @@ fn equivalent(
 /// Emit a self-contained, engine-ready GLB. The same geometry with a
 /// different material, face orientation or mapping is never aliased.
 pub fn write_game_glb(scene: &Scene, look: &Look, out: impl Write) -> Result<GameStats> {
-    image::limits(look)?;
-    scene.check_output(Format::Glb)?;
-    let space = Space::new(scene);
-    let palette = Palette::new(scene, look, true)?;
-    let geom = Geometry::new(scene, space)?;
-    let surface = Surface::new(&geom, scene, space, &palette, true);
-    drop(geom);
-    let mut buffer = Buffer::default();
-    let mut doc = json!({"asset":{"version":"2.0","generator":concat!("Theo ",env!("CARGO_PKG_VERSION"))},"scene":0});
-    let mut nodes = vec![];
-    let mut meshes = vec![];
-    let mut starts = vec![0];
-    for p in scene.parts() {
-        starts.push(starts.last().unwrap() + p.solid.mesh().triangles.len());
+    GameMaterials::new(scene, look, None, None)?.write(scene, out)
+}
+
+/// Compile a palette and its texture tiles once for a sequence of detail levels.
+/// Reuse is only permitted for the exact same ordered part identifiers.
+pub struct GameMaterials {
+    palette: Palette,
+    ids: Vec<String>,
+    atlas: Option<AtlasOptions>,
+    resources: Resources,
+}
+
+impl GameMaterials {
+    pub fn new(
+        scene: &Scene,
+        look: &Look,
+        atlas: Option<AtlasOptions>,
+        texture_size: Option<u32>,
+    ) -> Result<Self> {
+        image::limits(look)?;
+        let palette = Palette::new(scene, look, true)?;
+        let resources = Resources::new(&palette, texture_size, atlas.is_some())?;
+        let ids = scene.parts().iter().map(|p| p.id.clone()).collect();
+        Ok(Self {
+            palette,
+            ids,
+            atlas,
+            resources,
+        })
     }
-    let corners = |i: usize| &surface.corners[starts[i]..starts[i + 1]];
-    let mut originals: Vec<usize> = vec![];
-    let mut mesh_indices = Vec::with_capacity(scene.parts().len());
-    for (i, p) in scene.parts().iter().enumerate() {
-        let m = palette.indices[i];
-        let textured = palette.materials[m].texture.is_some();
-        let same = originals.iter().enumerate().find_map(|(id, &other)| {
-            if palette.indices[other] != m || corners(i).len() != corners(other).len() {
-                return None;
+    pub fn write(&self, scene: &Scene, out: impl Write) -> Result<GameStats> {
+        if scene.parts().iter().map(|p| &p.id).ne(&self.ids) {
+            return Err(Error::invalid(
+                "game.parts",
+                "material palette part ids changed",
+            ));
+        }
+        scene.check_output(Format::Glb)?;
+        let space = Space::new(scene);
+        let palette = &self.palette;
+        let geom = Geometry::new(scene, space)?;
+        let mut surface = Surface::new(&geom, scene, space, palette, true);
+        let mut buffer = Buffer::default();
+        let mut doc = json!({"asset":{"version":"2.0","generator":concat!("Theo ",env!("CARGO_PKG_VERSION"))},"scene":0});
+        let mut nodes = vec![];
+        let mut meshes = vec![];
+        let mut starts = vec![0];
+        for p in scene.parts() {
+            starts.push(starts.last().unwrap() + p.solid.mesh().triangles.len());
+        }
+        let corners = |i: usize| &surface.corners[starts[i]..starts[i + 1]];
+        let mut originals: Vec<usize> = vec![];
+        let mut mesh_indices = Vec::with_capacity(scene.parts().len());
+        for (i, p) in scene.parts().iter().enumerate() {
+            let m = palette.indices[i];
+            let textured = palette.materials[m].texture.is_some();
+            let same = originals.iter().enumerate().find_map(|(id, &other)| {
+                if palette.indices[other] != m || corners(i).len() != corners(other).len() {
+                    return None;
+                }
+                equivalent(scene, other, i, corners(other), corners(i), textured).map(|d| (id, d))
+            });
+            let (index, delta) = same.unwrap_or_else(|| {
+                originals.push(i);
+                (originals.len() - 1, Vec3::ZERO)
+            });
+            mesh_indices.push(index);
+            let mut node = json!({"name":p.id,"mesh":index});
+            if delta != Vec3::ZERO {
+                node["translation"] = json!(xyz(delta));
             }
-            equivalent(scene, other, i, corners(other), corners(i), textured).map(|d| (id, d))
-        });
-        let (index, delta) = same.unwrap_or_else(|| {
-            originals.push(i);
-            meshes.push(buffer.mesh(scene, i, corners(i), m, textured));
-            (meshes.len() - 1, Vec3::ZERO)
-        });
-        mesh_indices.push(index);
-        let mut node = json!({"name":p.id,"mesh":index});
-        if delta != Vec3::ZERO {
-            node["translation"] = json!(xyz(delta));
+            if let Some(role) = scene.role(i) {
+                node["extras"] = json!({"component":role.component,"cavity":role.cavity});
+            }
+            nodes.push(node);
         }
-        if let Some(role) = scene.role(i) {
-            node["extras"] = json!({"component":role.component,"cavity":role.cavity});
+        let mut store = vec![false; scene.parts().len()];
+        for &i in &originals {
+            store[i] = true;
         }
-        nodes.push(node);
+        let atlas = self
+            .atlas
+            .map(|opts| atlas::build(&geom, &mut surface, palette, &store, opts))
+            .transpose()?;
+        drop(geom);
+        for &i in &originals {
+            let m = palette.indices[i];
+            let range = starts[i]..starts[i + 1];
+            meshes.push(buffer.mesh(
+                scene,
+                i,
+                &surface.corners[range.clone()],
+                m,
+                atlas.is_some() || palette.materials[m].texture.is_some(),
+                atlas.as_ref().map(|a| &a.tangents[range]),
+            ));
+        }
+        drop(surface);
+        let resources = &self.resources;
+        resources.attach(
+            &mut buffer,
+            &mut doc,
+            palette,
+            atlas.as_ref().map(|a| a.png.as_slice()),
+        );
+        let output_texels = self.atlas.map_or(resources.output_texels, |opt| {
+            (opt.size * opt.size) as usize
+        });
+        let color_rmse = atlas.as_ref().map_or(resources.rmse, |a| a.rmse);
+        let bytes = |target: Option<u64>| {
+            buffer
+                .views
+                .iter()
+                .filter(|v| v.get("target").and_then(Value::as_u64) == target)
+                .map(|v| v["byteLength"].as_u64().unwrap() as usize)
+                .sum()
+        };
+        let stats = GameStats {
+            meshes: meshes.len(),
+            vertices: meshes
+                .iter()
+                .map(|m| {
+                    let a = m["primitives"][0]["attributes"]["POSITION"]
+                        .as_u64()
+                        .unwrap() as usize;
+                    buffer.accessors[a]["count"].as_u64().unwrap() as usize
+                })
+                .sum(),
+            index_bytes: bytes(Some(34963)),
+            vertex_bytes: bytes(Some(34962)),
+            image_bytes: bytes(None),
+            images: doc
+                .get("images")
+                .and_then(Value::as_array)
+                .map_or(0, Vec::len),
+            materials: palette.materials.iter().map(|m| m.name.clone()).collect(),
+            bindings: palette.indices.clone(),
+            mesh_indices,
+            color_rmse,
+            textures: json!({"source_images":resources.source_images,"source_texels":resources.source_texels,
+            "output_texels":output_texels,"tile_rmse":resources.rmse,"tile_peak":resources.peak,
+            "tile_samples":resources.samples}),
+            atlas: atlas.as_ref().map(|a| a.report.clone()).unwrap_or_default(),
+            atlas_png: atlas.map(|a| a.png),
+        };
+        doc["scenes"] = json!([{"nodes":(0..nodes.len()).collect::<Vec<_>>()}]);
+        doc["nodes"] = Value::Array(nodes);
+        doc["meshes"] = Value::Array(meshes);
+        doc["bufferViews"] = Value::Array(buffer.views);
+        doc["accessors"] = Value::Array(buffer.accessors);
+        write_gltf_container(doc, buffer.data, Format::Glb, out)?;
+        Ok(stats)
     }
-    drop(surface);
-    buffer.materials(&mut doc, &palette.materials)?;
-    let bytes = |target: Option<u64>| {
-        buffer
-            .views
-            .iter()
-            .filter(|v| v.get("target").and_then(Value::as_u64) == target)
-            .map(|v| v["byteLength"].as_u64().unwrap() as usize)
-            .sum()
-    };
-    let stats = GameStats {
-        meshes: meshes.len(),
-        vertices: meshes
-            .iter()
-            .map(|m| {
-                let a = m["primitives"][0]["attributes"]["POSITION"]
-                    .as_u64()
-                    .unwrap() as usize;
-                buffer.accessors[a]["count"].as_u64().unwrap() as usize
-            })
-            .sum(),
-        index_bytes: bytes(Some(34963)),
-        vertex_bytes: bytes(Some(34962)),
-        image_bytes: bytes(None),
-        images: doc
-            .get("images")
-            .and_then(Value::as_array)
-            .map_or(0, Vec::len),
-        materials: palette.materials.iter().map(|m| m.name.clone()).collect(),
-        bindings: palette.indices,
-        mesh_indices,
-    };
-    doc["scenes"] = json!([{"nodes":(0..nodes.len()).collect::<Vec<_>>()}]);
-    doc["nodes"] = Value::Array(nodes);
-    doc["meshes"] = Value::Array(meshes);
-    doc["bufferViews"] = Value::Array(buffer.views);
-    doc["accessors"] = Value::Array(buffer.accessors);
-    write_gltf_container(doc, buffer.data, Format::Glb, out)?;
-    Ok(stats)
 }

@@ -66,3 +66,5 @@ jobs Independent parts: THEO_JOBS=1..32, default at most 16. Rendering: --thread
 game game PROGRAM|-f FILE|stdin -o NEW_DIR [--lod 5000,2000 --distances 8,25] [--godot] [--look FILE] [--preview]
 game Preserve each solid and its bounds. --keep IDS --border IDS --colliders 0..256 --max-volume .06 --max-loss .08 --resolution 192
 game asset.json and lodN.glb. Exit 4 for unmet levels, --best retains them. --stats adds time_us on stdout
+atlas game --atlas 32..2048 [--padding 1..8] bakes one PNG per level. --texture-size 16..1024 shrinks tiles instead
+atlas Sizes are powers of two. --max-color-error 0.1 gates sampled sRGB RMSE. --min-uv-area N gates the smallest UV triangle in square pixels

@@ -10,13 +10,15 @@
 
 These are CPU renders of the same [239-part locomotive](examples/agent/werkstatt.theo). A [job file](examples/agent/lok.json) permits changes to five numbers. Theo checks ten requirements, including wheel contact, axle spacing and the visible height of the smokestack. It keeps an edit only when the model improves without moving another target further out of range.
 
-## Game assets in 0.6
+## Game assets
 
 ```sh
 theo game -f examples/handwagen.theo --look examples/looks/handwagen.json --lod 5000,2000 --distances 8,25 --godot -o cart
 ```
 
 The [game export guide](docs/game.md) covers the GLBs, box collisions, optional Godot 4 scene and the checks on all 106 parts. See the [Blender comparison](benchmarks/v06-pc/decimate.json) for the measured limits of the method.
+
+Version 0.7 adds [UV charts and texture resizing](docs/surfaces.md). With `--texture-size 128` the full cart uses 415 KB, down from 896 KB. Its area-weighted colour error is 0.79% of the sRGB range at triangle centroids after [re-import in Blender](benchmarks/v07-pc/blender.json). Use `--atlas 512` for a single paintable base-colour map and tangent frames.
 
 ## Try it
 

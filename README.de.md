@@ -1,4 +1,4 @@
-# Theo3D 0.6
+# Theo3D 0.7
 
 [English](README.md) · [Spieleexport](docs/game.md)
 
@@ -6,7 +6,9 @@
 
 Der Befehl heißt `theo`. Das lokale Cargo-Paket heißt `theo3d` zur Abgrenzung vom [gleichnamigen fremden Grafikpaket](https://crates.io/crates/theo). Für die Installation diesen Projektordner verwenden.
 
-**Neu in 0.6.0** erzeugt `theo game` mehrere Detailstufen, misst die Silhouette aus vier Richtungen und schreibt einfache Kollisionskörper. Für Godot 4 ist eine Szene mit Abstandswechsel enthalten. [Anleitung](docs/game.md) · [Prüfung und Blender-Vergleich](docs/ergebnisse-0.6.md)
+**Neu in 0.7.0** verkleinert `theo game --texture-size 128` wiederholte Texturen. `--atlas 512` legt gemeinsam bemalbare UV-Inseln mit Rand und Tangenten an. [Bedienung](docs/surfaces.md) · [Größe und Farbtreue](docs/ergebnisse-0.7.md)
+
+Seit 0.6.0 erzeugt `theo game` mehrere Detailstufen, misst die Silhouette aus vier Richtungen und schreibt einfache Kollisionskörper. Für Godot 4 ist eine Szene mit Abstandswechsel enthalten. [Anleitung](docs/game.md) · [Prüfung und Blender-Vergleich](docs/ergebnisse-0.6.md)
 
 ```sh
 theo game -f examples/handwagen.theo --look examples/looks/handwagen.json --lod 5000,2000 --distances 8,25 --godot -o cart

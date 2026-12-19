@@ -1,0 +1,452 @@
+{
+  "rust_release_tests": 247,
+  "migration": {
+    "versions": [
+      "0.5.0",
+      "0.7.0"
+    ],
+    "cases": 684,
+    "corpus_sha256": "5be49c9287182ff38c9fe548dd64a33d1c8463100edc2a5de447b501c56a8a45",
+    "direct": {
+      "export": 644,
+      "rejected": 40
+    },
+    "plans": {
+      "plan": 659,
+      "plan_rejected": 25
+    },
+    "exports": {
+      "glb": 145,
+      "gltf": 166,
+      "obj": 166,
+      "stl": 167
+    },
+    "mismatches": 0,
+    "styles": [
+      {
+        "model": "getriebe",
+        "mode": "glb",
+        "sha256": "51a65698af381f3465e7fe057ba586a3fed883d9b36c3fc30b1fcdc9b375c502"
+      },
+      {
+        "model": "getriebe",
+        "mode": "gltf",
+        "sha256": "00c88dff7b147b8794c28a4a4dee3525a3d617491ea2d16c32053042bbffb97c"
+      },
+      {
+        "model": "getriebe",
+        "mode": "beauty",
+        "sha256": "4c3cbd1683c9df811fde96d68b77f0307a96ff29ef1d3a6f164a828ad65bf2dd"
+      },
+      {
+        "model": "getriebe",
+        "mode": "albedo",
+        "sha256": "aa651ca96b54d773f9d27f8a5780fcc189cbdbba01eadcd72e66aae4ca88742b"
+      },
+      {
+        "model": "getriebe",
+        "mode": "normal",
+        "sha256": "03ddf23ab0b259a28f74b0e64cf938767935f81e818f7bcf8986af168d527a93"
+      },
+      {
+        "model": "getriebe",
+        "mode": "depth",
+        "sha256": "7b787dd99d5dd93910886920e0c8529ddfce4734adf0fd7d7d9c332baef98fdb"
+      },
+      {
+        "model": "getriebe",
+        "mode": "mask",
+        "sha256": "ccd9d95711dc225886dcb309856d3819b0172e78c7caf80bbe065c0b3fdef2a3"
+      },
+      {
+        "model": "getriebe",
+        "mode": "id",
+        "sha256": "412c2032e5a3b7894f08278f9392225f7f08203fb95e7a802f05ba3595f3e76a"
+      },
+      {
+        "model": "handwagen",
+        "mode": "glb",
+        "sha256": "97b09b575b717130b89a99b426b2cc92c71bf9ba3dee5ad55ab03f6057812474"
+      },
+      {
+        "model": "handwagen",
+        "mode": "gltf",
+        "sha256": "78a4cfbb62c8c8ec28fa14b06f73b8bc6d617831a1fbe73eacc9306df15a29b5"
+      },
+      {
+        "model": "handwagen",
+        "mode": "beauty",
+        "sha256": "073a19bb6b120eb170e1b1a726fbb24b6d6641d21eca8c3cb70d2a87126697f6"
+      },
+      {
+        "model": "handwagen",
+        "mode": "albedo",
+        "sha256": "97eb3d2e52b932dbdbea4777175539beaf15a36664318806e377990129439b04"
+      },
+      {
+        "model": "handwagen",
+        "mode": "normal",
+        "sha256": "961a521f94ab5f9969f810eb3e5980794932d32d752f56d000fef418c870f07c"
+      },
+      {
+        "model": "handwagen",
+        "mode": "depth",
+        "sha256": "a81b3b79de64306c343cdad2dba01f4c5192e577446a4bfce87d443496b5dc1e"
+      },
+      {
+        "model": "handwagen",
+        "mode": "mask",
+        "sha256": "17c2cf86521011923943ff66cbc4696d378f1f1da713b73e4f032cc33ee6d322"
+      },
+      {
+        "model": "handwagen",
+        "mode": "id",
+        "sha256": "d6726526740a685251866c38e3d74360407ef04a9f2601ab96723fc6b5fc204a"
+      },
+      {
+        "model": "himmelsuhr",
+        "mode": "glb",
+        "sha256": "2430d398946ffaf6565ac22b82b65d3d92c762be9607ac1bb7feddcc600cd087"
+      },
+      {
+        "model": "himmelsuhr",
+        "mode": "gltf",
+        "sha256": "e150c1bbafc59c30f1982c5ee8f941596642cce89c821038f19b860ecc74ded5"
+      },
+      {
+        "model": "himmelsuhr",
+        "mode": "beauty",
+        "sha256": "13a3321c01865b9798a6a4f98294cc866dfae1dd6f3d7e7d72a4ab3914a92646"
+      },
+      {
+        "model": "himmelsuhr",
+        "mode": "albedo",
+        "sha256": "11cb66fbd92b244a1313c37ede57da0a318c657209b5b38eb8f1e0500f51bc9b"
+      },
+      {
+        "model": "himmelsuhr",
+        "mode": "normal",
+        "sha256": "e56e0138d7d433522eef3419d816959329f106eec99b46cc8a87f1c95a56cb97"
+      },
+      {
+        "model": "himmelsuhr",
+        "mode": "depth",
+        "sha256": "30baad872e3af81546a139c263f124bbd2e2d5aef334f8ac1c5ab4cd80282edc"
+      },
+      {
+        "model": "himmelsuhr",
+        "mode": "mask",
+        "sha256": "6efb919bd7a2b4abbd0a2e8a5628b8992a8e738365281de452a9ecc4dbe3ff77"
+      },
+      {
+        "model": "himmelsuhr",
+        "mode": "id",
+        "sha256": "d378eb3184148ffcc78db359523faecef3b9939d618d582dde77e82da158a51c"
+      },
+      {
+        "model": "lok",
+        "mode": "glb",
+        "sha256": "dc867d3550aaa5e3311f20603601dd697c787af1f28a25a2fcf88bc3b6fa36cc"
+      },
+      {
+        "model": "lok",
+        "mode": "gltf",
+        "sha256": "ed931b717c5b8310c48f29d1ffaebdd5fb42a415cfec93a0f072f059a6545be0"
+      },
+      {
+        "model": "lok",
+        "mode": "beauty",
+        "sha256": "dab28bae88f51be75f03630b5b53e9276114b0af6982125133a14a2e1f19a3b5"
+      },
+      {
+        "model": "lok",
+        "mode": "albedo",
+        "sha256": "35ddd277037065092a56d142c1ee3b85e32ded0be50d828061ab8e50b25d045a"
+      },
+      {
+        "model": "lok",
+        "mode": "normal",
+        "sha256": "9ae50beab732e7a98a45523f1ed8467839bcd9b87dba3a85c5c532a5cce6494b"
+      },
+      {
+        "model": "lok",
+        "mode": "depth",
+        "sha256": "3adb7c7eea65e382cd559a4a4ac422abc8bad6156806e3a0af55b648438e42ad"
+      },
+      {
+        "model": "lok",
+        "mode": "mask",
+        "sha256": "cc4f083c254f11ed043cccd3d0092e1b5abebae6e0b187f8e8d7ca23282f80b0"
+      },
+      {
+        "model": "lok",
+        "mode": "id",
+        "sha256": "b717e90e09e20d38a1ed17ba79fdadb7979b1fed4dd752e1f892559f8d6bb59d"
+      }
+    ]
+  },
+  "agent": {
+    "accepted": true,
+    "groups": {
+      "correct": {
+        "n": 60,
+        "stops": {
+          "solved": 60
+        },
+        "met": 60,
+        "initial": 0,
+        "first": 42,
+        "trials": 90,
+        "changes": 108,
+        "rejected": 22,
+        "kept": 68,
+        "token_bound": 9654
+      },
+      "control": {
+        "n": 12,
+        "stops": {
+          "solved": 12
+        },
+        "met": 12,
+        "initial": 12,
+        "first": 0,
+        "trials": 0,
+        "changes": 0,
+        "rejected": 0,
+        "kept": 0,
+        "token_bound": 0
+      },
+      "stop": {
+        "n": 24,
+        "stops": {
+          "stalled": 6,
+          "changes": 6,
+          "exhausted": 6,
+          "tokens": 3,
+          "time": 3
+        },
+        "met": 24,
+        "initial": 0,
+        "first": 0,
+        "trials": 60,
+        "changes": 60,
+        "rejected": 54,
+        "kept": 6,
+        "token_bound": 6880
+      }
+    },
+    "tokens": {
+      "encoding": "tiktoken-rs 0.12.1 o200k_base ordinary",
+      "fixed": {
+        "skill": 613,
+        "agent": 2567,
+        "v3": 3192,
+        "spec": 426,
+        "tools_list_reply": 622,
+        "handshake_incl_list": 760
+      },
+      "totals": {
+        "script": 2040,
+        "job": 9899,
+        "reply": 9540,
+        "trace_reply": 25600,
+        "events": 6413,
+        "rejected": 3437,
+        "rpc_in": 13247,
+        "rpc_out": 30174
+      },
+      "cli_compact": 19439,
+      "cli_trace": 35499,
+      "mcp_including_handshake": 44181,
+      "mcp_with_all_docs": 50979,
+      "transmitted_images": 0,
+      "image_tokens": 0,
+      "llm_calls": 0
+    },
+    "scheduled_id_pixels": 786432,
+    "checks": 246,
+    "missed": []
+  },
+  "mcp": {
+    "protocol": "2025-11-25",
+    "requests": 27,
+    "notifications": 2,
+    "cli_equal": true,
+    "rejected_frames": 8,
+    "files_written": 0,
+    "descriptor": {
+      "name": "theo_correct",
+      "description": "Check or correct an inline Theo model. edit maps literal names to [low,high,step] in original units. Goals: size.x, center.x, min.x, max.x, gap.x, offset.x (also .y and .z), area, volume, genus, triangles, vertices, parts, components, cavities. Units m. Pair goals use part then other. Image metrics width, height, border, pixels and coverage use a fixed named view. Use target and optional tol, or min/max. via lists editable names, [] only monitors. Return the best valid source, open goals and optionally the trace. Check ok before using the result.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "object",
+            "properties": {
+              "v": {
+                "type": "integer",
+                "const": 1
+              },
+              "model": {
+                "type": "string",
+                "description": "Inline Theo source. Use v3 for editable numeric bindings."
+              },
+              "edit": {
+                "type": "object",
+                "maxProperties": 16,
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              },
+              "goals": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "metric": {
+                      "type": "string"
+                    },
+                    "part": {
+                      "type": "string"
+                    },
+                    "other": {
+                      "type": "string"
+                    },
+                    "target": {
+                      "type": "number"
+                    },
+                    "tol": {
+                      "type": "number"
+                    },
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    },
+                    "via": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 0,
+                      "maxItems": 16
+                    },
+                    "view": {
+                      "type": "string"
+                    },
+                    "rect": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      },
+                      "minItems": 4,
+                      "maxItems": 4
+                    }
+                  },
+                  "required": [
+                    "metric"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 32
+              },
+              "views": {
+                "type": "object",
+                "maxProperties": 7,
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "height": {
+                      "type": "number"
+                    },
+                    "target": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "size": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 512
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  },
+                  "required": [
+                    "height"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "budget": {
+                "type": "object",
+                "properties": {
+                  "changes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 512
+                  },
+                  "tokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "ms": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60000
+                  },
+                  "stall": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 512
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "max_tris": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              }
+            },
+            "required": [
+              "v",
+              "model",
+              "goals"
+            ],
+            "additionalProperties": false
+          },
+          "check": {
+            "type": "boolean"
+          },
+          "trace": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "job"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    }
+  }
+}

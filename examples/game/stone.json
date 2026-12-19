@@ -1,0 +1,13 @@
+{
+  "seed": 71,
+  "materials": [
+    {
+      "name": "Granite",
+      "color": "a2a4ac",
+      "smooth": 75,
+      "roughness": 0.78,
+      "projection": "sphere",
+      "texture": {"pattern":"stone","other":"54596a","size":128,"scale":[2,1],"vary":true}
+    }
+  ]
+}
