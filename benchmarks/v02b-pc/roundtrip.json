@@ -1,0 +1,112 @@
+{
+  "blender": "5.3.0",
+  "models": 6,
+  "results": [
+    {
+      "model": "bohrung.theo",
+      "material_volume": 2.575508392619364e-05,
+      "shells": [
+        {
+          "name": "p0",
+          "triangles": 208,
+          "vertices": 104,
+          "euler": 0,
+          "manifold": true,
+          "signed_volume": 2.575508392619364e-05,
+          "area": 0.007370613368038903,
+          "relative_error": 4.122281072049816e-08
+        }
+      ]
+    },
+    {
+      "model": "fase.theo",
+      "material_volume": 7.007999547958383e-05,
+      "shells": [
+        {
+          "name": "block",
+          "triangles": 16,
+          "vertices": 10,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 7.007999547958383e-05,
+          "area": 0.010454822004248854,
+          "relative_error": 6.450365519494738e-08
+        }
+      ]
+    },
+    {
+      "model": "kammer.json",
+      "material_volume": 7.0,
+      "shells": [
+        {
+          "name": "p0",
+          "triangles": 12,
+          "vertices": 8,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 8.0,
+          "area": 24.0,
+          "relative_error": 0.0
+        },
+        {
+          "name": "p0_h0",
+          "triangles": 12,
+          "vertices": 8,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": -1.0,
+          "area": 6.0,
+          "relative_error": 0.0
+        }
+      ]
+    },
+    {
+      "model": "schnittmenge.theo",
+      "material_volume": 6.627417024208478,
+      "shells": [
+        {
+          "name": "p0",
+          "triangles": 28,
+          "vertices": 16,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 6.627417024208478,
+          "area": 19.882251232862473,
+          "relative_error": 3.959153005439475e-09
+        }
+      ]
+    },
+    {
+      "model": "tunnel.theo",
+      "material_volume": 5.9843750000000036,
+      "shells": [
+        {
+          "name": "p0",
+          "triangles": 68,
+          "vertices": 34,
+          "euler": 0,
+          "manifold": true,
+          "signed_volume": 5.9843750000000036,
+          "area": 29.837928384542465,
+          "relative_error": 6.661338147750939e-16
+        }
+      ]
+    },
+    {
+      "model": "vereinigung.theo",
+      "material_volume": 3.960800054298329e-05,
+      "shells": [
+        {
+          "name": "p0",
+          "triangles": 68,
+          "vertices": 36,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 3.960800054298329e-05,
+          "area": 0.009583999664755538,
+          "relative_error": 1.3708929991196328e-08
+        }
+      ]
+    }
+  ]
+}

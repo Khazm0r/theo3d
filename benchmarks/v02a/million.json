@@ -1,0 +1,71 @@
+{
+  "source": "s1 1000 501",
+  "model": {
+    "ok": true,
+    "parts": [
+      {
+        "area": 12.566267507679282,
+        "bounds": [
+          [
+            -0.9999950848819745,
+            -0.9999950848819745,
+            -1
+          ],
+          [
+            0.9999950848819745,
+            0.9999950848819745,
+            1
+          ]
+        ],
+        "genus": 0,
+        "id": "p0",
+        "triangles": 1000000,
+        "vertices": 500002,
+        "volume": 4.188721467281613
+      }
+    ]
+  },
+  "rejected_request": "s1 1000 502",
+  "rejection": {
+    "err": "limit",
+    "max": 1000000,
+    "part": 0,
+    "resource": "triangles"
+  },
+  "glb_bytes": 18000712,
+  "preserved": true,
+  "sha256": "bafd91ff29bc00287c07655cd9b3f72d241d1d92899f91484894610b96e66ae5",
+  "validator": "2.0.0-dev.3.10",
+  "issues": {
+    "numErrors": 0,
+    "numWarnings": 0,
+    "numInfos": 0,
+    "numHints": 0,
+    "messages": [],
+    "truncated": false
+  },
+  "info": {
+    "version": "2.0",
+    "generator": "Theo 0.2.0-alpha.1",
+    "resources": [
+      {
+        "pointer": "/buffers/0",
+        "mimeType": "application/gltf-buffer",
+        "storage": "glb",
+        "byteLength": 18000024
+      }
+    ],
+    "animationCount": 0,
+    "materialCount": 0,
+    "hasMorphTargets": false,
+    "hasSkins": false,
+    "hasTextures": false,
+    "hasDefaultScene": true,
+    "drawCallCount": 1,
+    "totalVertexCount": 500002,
+    "totalTriangleCount": 1000000,
+    "maxUVs": 0,
+    "maxInfluences": 0,
+    "maxAttributes": 1
+  }
+}

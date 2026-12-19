@@ -1,0 +1,147 @@
+{
+  "images": [
+    {
+      "name": "maximum-area",
+      "args": [
+        "b2",
+        "-v",
+        "top:mask:4096:1",
+        "--height",
+        "2"
+      ],
+      "sha256": "8161c71d122172cb260788901218632452205666dc3929e8ee9adf726450ad90",
+      "bytes": 90229,
+      "time_us": 289297,
+      "peak_bytes": 22687744
+    },
+    {
+      "name": "maximum-side",
+      "args": [
+        "b2",
+        "-v",
+        "top:id:8192x1:512",
+        "--height",
+        "1",
+        "--threads",
+        "64"
+      ],
+      "sha256": "88197259d0b0f7249171605332bd575f409652cdf658a87e00d45ebf0323e83a",
+      "bytes": 201,
+      "time_us": 11931,
+      "peak_bytes": 5943296
+    },
+    {
+      "name": "million-mask",
+      "args": [
+        "s1 1000 501",
+        "-v",
+        "top:mask:256:1",
+        "--height",
+        "4"
+      ],
+      "sha256": "e32fcc0f055173f6679e56fb1e650b230714ff5fce63103ac1af61e35cb93ef6",
+      "bytes": 1336,
+      "time_us": 872374,
+      "peak_bytes": 171601920
+    },
+    {
+      "name": "million-lit",
+      "args": [
+        "s1 1000 501",
+        "-v",
+        "top:beauty:256:1",
+        "--height",
+        "4",
+        "--transparent",
+        "-p",
+        "copper",
+        "--bounces",
+        "2"
+      ],
+      "sha256": "37aa86c1d57cb1be6f8b9afb957f8b7ab56e00c175d51b959b5cefdf2eeaa365",
+      "bytes": 37755,
+      "time_us": 1036674,
+      "peak_bytes": 231694336
+    }
+  ],
+  "sphere_hits": 12892,
+  "rejected": [
+    {
+      "args": [
+        "s1 1000 502"
+      ],
+      "diagnostic": {
+        "err": "limit",
+        "max": 1000000,
+        "part": 0,
+        "resource": "triangles"
+      }
+    },
+    {
+      "args": [
+        "b",
+        "--size",
+        "8193x1"
+      ],
+      "diagnostic": {
+        "err": "limit",
+        "max": 8192,
+        "resource": "image side"
+      }
+    },
+    {
+      "args": [
+        "b",
+        "--size",
+        "4097x4096"
+      ],
+      "diagnostic": {
+        "err": "limit",
+        "max": 16777216,
+        "resource": "pixels"
+      }
+    },
+    {
+      "args": [
+        "b",
+        "-v",
+        "top:mask:4096:17"
+      ],
+      "diagnostic": {
+        "err": "limit",
+        "max": 268435456,
+        "resource": "primary rays"
+      }
+    },
+    {
+      "args": [
+        "b",
+        "-v",
+        "top:beauty:4096x2049:2",
+        "--denoise"
+      ],
+      "diagnostic": {
+        "err": "limit",
+        "max": 8388608,
+        "resource": "denoised pixels"
+      }
+    },
+    {
+      "args": [
+        "b",
+        "-v",
+        "top:beauty:2048:28",
+        "--bounces",
+        "6"
+      ],
+      "diagnostic": {
+        "err": "limit",
+        "max": 3221225472,
+        "resource": "ray queries"
+      }
+    }
+  ],
+  "preserved": true,
+  "version": "theo 0.5.0",
+  "method": "One CLI invocation per case. Optional Windows peak working set and wall time."
+}

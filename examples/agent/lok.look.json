@@ -1,0 +1,159 @@
+{
+  "size": [1280, 920],
+  "camera": {
+    "eye": [0.31, -0.52, 0.279],
+    "target": [0, 0, 0.061],
+    "fov": 27
+  },
+  "ground": "05112a",
+  "environment": 0.67,
+  "exposure": -0.15,
+  "samples": 72,
+  "denoise": true,
+  "bounces": 3,
+  "seed": 305,
+  "lights": [
+    {
+      "from": [-0.8, -0.8, 1.32],
+      "power": 2.7,
+      "color": "FFE8CE",
+      "angle": 16
+    },
+    {
+      "from": [0.86, -0.45, 0.3],
+      "power": 0.95,
+      "color": "BBDFFF",
+      "angle": 18
+    },
+    {
+      "from": [0.32, 0.82, 0.8],
+      "power": 3.3,
+      "color": "FFEDD0",
+      "angle": 12
+    }
+  ],
+  "materials": [
+    {
+      "name": "Messing",
+      "color": "edaf52",
+      "roughness": 0.27,
+      "metal": 0.88,
+      "smooth": 38
+    },
+    {
+      "name": "Petrol",
+      "parts": [
+        "Kessel",
+        "Fuehrerhaus",
+        "Saeule*",
+        "Stirnbalken",
+        "Rueckbalken",
+        "Frontwand",
+        "Hinterwand",
+        "Querholm*",
+        "Luefter",
+        "Dom",
+        "Haube",
+        "Tuer",
+        "Trieb*"
+      ],
+      "color": "096363",
+      "roughness": 0.28,
+      "metal": 0.38,
+      "smooth": 38
+    },
+    {
+      "name": "Lokrot",
+      "parts": [
+        "Pufferbohle*",
+        "Handrad",
+        "Boden",
+        "Speiche*",
+        "Felge*",
+        "Nabe*",
+        "Schild",
+        "Bug*",
+        "Fang"
+      ],
+      "color": "ac2126",
+      "roughness": 0.32,
+      "metal": 0.27,
+      "smooth": 38
+    },
+    {
+      "name": "Stahlblau",
+      "parts": [
+        "BandL",
+        "BandR",
+        "Steg*",
+        "Lamelle*",
+        "Dach",
+        "Abdeckung",
+        "Konsole",
+        "SockelSitz",
+        "Fahrwerk",
+        "Rauchkammer",
+        "PufferV*",
+        "PufferH*",
+        "Lampe",
+        "SchlotRohr",
+        "Trichter",
+        "Oeffnung",
+        "Achse*",
+        "Tritt*"
+      ],
+      "color": "172035",
+      "roughness": 0.33,
+      "metal": 0.64,
+      "smooth": 38
+    },
+    {
+      "name": "Laufflaeche",
+      "parts": [
+        "Reifen*",
+        "Schiene*",
+        "Kolben*",
+        "Stange*",
+        "Radkopf*",
+        "Zapfen*",
+        "Riegel*"
+      ],
+      "color": "bec7d1",
+      "metal": 0.94,
+      "roughness": 0.33,
+      "smooth": 35
+    },
+    {
+      "name": "Eiche",
+      "parts": [
+        "Schwelle*",
+        "Sitz",
+        "Lehne",
+        "Sockel"
+      ],
+      "color": "8a4524",
+      "roughness": 0.44,
+      "projection": "box",
+      "texture": {
+        "pattern": "grain",
+        "other": "2d1010",
+        "scale": [2, 0.85],
+        "vary": true,
+        "size": 256,
+        "seed": 57
+      }
+    },
+    {
+      "name": "Creme",
+      "parts": [
+        "Licht",
+        "Ziffer*",
+        "Fensterbank*",
+        "Stehblech"
+      ],
+      "color": "fff0c1",
+      "metal": 0.11,
+      "roughness": 0.28
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+{
+  "cases": [
+    {
+      "blender": {
+        "call": 623,
+        "error": 10,
+        "failed_call": 623,
+        "first_try": 676,
+        "fragment": 533,
+        "fragment_bytes": 1220,
+        "one_retry": 1309,
+        "script": 548,
+        "script_bytes": 1280,
+        "shared_first": 627,
+        "shared_retry": 646,
+        "success": 5,
+        "task": 48
+      },
+      "bob": {
+        "call": 745,
+        "error": 10,
+        "failed_call": 746,
+        "first_try": 798,
+        "fragment": 705,
+        "fragment_bytes": 1275,
+        "one_retry": 1554,
+        "script": 705,
+        "script_bytes": 1275,
+        "shared_first": 781,
+        "shared_retry": 800,
+        "success": 5,
+        "task": 48
+      },
+      "expanded": {
+        "call": 497,
+        "error": 9,
+        "failed_call": 498,
+        "first_try": 550,
+        "fragment": 482,
+        "fragment_bytes": 797,
+        "one_retry": 1057,
+        "script": 482,
+        "script_bytes": 797,
+        "shared_first": 540,
+        "shared_retry": 559,
+        "success": 5,
+        "task": 48
+      },
+      "group": "asset",
+      "id": "wagon",
+      "theo": {
+        "call": 284,
+        "error": 9,
+        "failed_call": 285,
+        "first_try": 337,
+        "fragment": 269,
+        "fragment_bytes": 453,
+        "one_retry": 631,
+        "script": 269,
+        "script_bytes": 453,
+        "shared_first": 327,
+        "shared_retry": 346,
+        "success": 5,
+        "task": 48
+      }
+    }
+  ],
+  "geometry": "Separate verification required. Bob scripts have not been executed.",
+  "groups": {
+    "all": {
+      "first_try": {
+        "blender": 676,
+        "bob": 798,
+        "expanded": 550,
+        "less_vs_blender_pct": 50.15,
+        "less_vs_bob_pct": 57.77,
+        "theo": 337
+      },
+      "fragment": {
+        "blender": 533,
+        "bob": 705,
+        "expanded": 482,
+        "less_vs_blender_pct": 49.53,
+        "less_vs_bob_pct": 61.84,
+        "theo": 269
+      },
+      "fragment_bytes": {
+        "blender": 1220,
+        "bob": 1275,
+        "expanded": 797,
+        "less_vs_blender_pct": 62.87,
+        "less_vs_bob_pct": 64.47,
+        "theo": 453
+      },
+      "one_retry": {
+        "blender": 1309,
+        "bob": 1554,
+        "expanded": 1057,
+        "less_vs_blender_pct": 51.8,
+        "less_vs_bob_pct": 59.4,
+        "theo": 631
+      },
+      "script": {
+        "blender": 548,
+        "bob": 705,
+        "expanded": 482,
+        "less_vs_blender_pct": 50.91,
+        "less_vs_bob_pct": 61.84,
+        "theo": 269
+      },
+      "script_bytes": {
+        "blender": 1280,
+        "bob": 1275,
+        "expanded": 797,
+        "less_vs_blender_pct": 64.61,
+        "less_vs_bob_pct": 64.47,
+        "theo": 453
+      },
+      "shared_first": {
+        "blender": 627,
+        "bob": 781,
+        "expanded": 540,
+        "less_vs_blender_pct": 47.85,
+        "less_vs_bob_pct": 58.13,
+        "theo": 327
+      },
+      "shared_retry": {
+        "blender": 646,
+        "bob": 800,
+        "expanded": 559,
+        "less_vs_blender_pct": 46.44,
+        "less_vs_bob_pct": 56.75,
+        "theo": 346
+      }
+    },
+    "asset": {
+      "first_try": {
+        "blender": 676,
+        "bob": 798,
+        "expanded": 550,
+        "less_vs_blender_pct": 50.15,
+        "less_vs_bob_pct": 57.77,
+        "theo": 337
+      },
+      "fragment": {
+        "blender": 533,
+        "bob": 705,
+        "expanded": 482,
+        "less_vs_blender_pct": 49.53,
+        "less_vs_bob_pct": 61.84,
+        "theo": 269
+      },
+      "fragment_bytes": {
+        "blender": 1220,
+        "bob": 1275,
+        "expanded": 797,
+        "less_vs_blender_pct": 62.87,
+        "less_vs_bob_pct": 64.47,
+        "theo": 453
+      },
+      "one_retry": {
+        "blender": 1309,
+        "bob": 1554,
+        "expanded": 1057,
+        "less_vs_blender_pct": 51.8,
+        "less_vs_bob_pct": 59.4,
+        "theo": 631
+      },
+      "script": {
+        "blender": 548,
+        "bob": 705,
+        "expanded": 482,
+        "less_vs_blender_pct": 50.91,
+        "less_vs_bob_pct": 61.84,
+        "theo": 269
+      },
+      "script_bytes": {
+        "blender": 1280,
+        "bob": 1275,
+        "expanded": 797,
+        "less_vs_blender_pct": 64.61,
+        "less_vs_bob_pct": 64.47,
+        "theo": 453
+      },
+      "shared_first": {
+        "blender": 627,
+        "bob": 781,
+        "expanded": 540,
+        "less_vs_blender_pct": 47.85,
+        "less_vs_bob_pct": 58.13,
+        "theo": 327
+      },
+      "shared_retry": {
+        "blender": 646,
+        "bob": 800,
+        "expanded": 559,
+        "less_vs_blender_pct": 46.44,
+        "less_vs_bob_pct": 56.75,
+        "theo": 346
+      }
+    }
+  },
+  "scope": "Static scripts. Modeled JSON tool transcripts with one common task and normalized replies. No measured model usage.",
+  "shared": "Hypothetical preloaded wrapper per engine. Body only, identical stdin envelope, scene reset, export and literal edits for all systems. Excludes startup and helper code.",
+  "tokenizer": "tiktoken-rs 0.12.1 / o200k_base / ordinary"
+}

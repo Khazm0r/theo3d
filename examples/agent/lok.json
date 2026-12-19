@@ -1,0 +1,106 @@
+{
+  "v": 1,
+  "edit": {
+    "hub": [-9, 15, 1],
+    "achsX": [48, 95, 1],
+    "laenge": [70, 150, 1],
+    "dachZ": [136, 180, 1],
+    "hals": [9, 36, 1]
+  },
+  "views": {
+    "front": {
+      "target": [0, 0, 0.09],
+      "height": 0.216,
+      "size": [512, 288]
+    },
+    "top": {
+      "height": 0.192,
+      "size": [512, 256]
+    }
+  },
+  "goals": [
+    {
+      "metric": "gap.z",
+      "part": "SchieneL",
+      "other": "ReifenL1",
+      "target": 0,
+      "tol": 1e-8,
+      "via": [
+        "hub"
+      ]
+    },
+    {
+      "metric": "offset.x",
+      "part": "Achse2",
+      "other": "Achse3",
+      "target": 0.061,
+      "tol": 1e-8,
+      "via": [
+        "achsX"
+      ]
+    },
+    {
+      "metric": "max.x",
+      "part": "Kessel",
+      "target": 0.095,
+      "tol": 1e-8,
+      "via": [
+        "laenge"
+      ]
+    },
+    {
+      "metric": "center.z",
+      "part": "Luefter",
+      "target": 0.155,
+      "tol": 1e-8,
+      "via": [
+        "dachZ"
+      ]
+    },
+    {
+      "metric": "height",
+      "part": "SchlotRohr",
+      "view": "front",
+      "target": 40,
+      "via": [
+        "hals"
+      ]
+    },
+    {
+      "metric": "height",
+      "part": "Dach",
+      "view": "top",
+      "target": 128,
+      "via": []
+    },
+    {
+      "metric": "gap.x",
+      "part": "ReifenR2",
+      "other": "ReifenR3",
+      "min": 0.00699,
+      "via": []
+    },
+    {
+      "metric": "border",
+      "view": "front",
+      "target": 0,
+      "via": []
+    },
+    {
+      "metric": "triangles",
+      "max": 30000,
+      "via": []
+    },
+    {
+      "metric": "parts",
+      "target": 239,
+      "via": []
+    }
+  ],
+  "budget": {
+    "changes": 20,
+    "stall": 10,
+    "tokens": 8192,
+    "ms": 60000
+  }
+}

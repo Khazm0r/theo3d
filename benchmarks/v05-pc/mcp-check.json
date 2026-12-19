@@ -1,0 +1,182 @@
+{
+  "protocol": "2025-11-25",
+  "requests": 27,
+  "notifications": 2,
+  "cli_equal": true,
+  "rejected_frames": 8,
+  "files_written": 0,
+  "descriptor": {
+    "name": "theo_correct",
+    "description": "Check or correct an inline Theo model. edit maps literal names to [low,high,step] in original units. Goals: size.x, center.x, min.x, max.x, gap.x, offset.x (also .y and .z), area, volume, genus, triangles, vertices, parts, components, cavities. Units m. Pair goals use part then other. Image metrics width, height, border, pixels and coverage use a fixed named view. Use target and optional tol, or min/max. via lists editable names, [] only monitors. Return the best valid source, open goals and optionally the trace. Check ok before using the result.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "integer",
+              "const": 1
+            },
+            "model": {
+              "type": "string",
+              "description": "Inline Theo source. Use v3 for editable numeric bindings."
+            },
+            "edit": {
+              "type": "object",
+              "maxProperties": 16,
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            },
+            "goals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "metric": {
+                    "type": "string"
+                  },
+                  "part": {
+                    "type": "string"
+                  },
+                  "other": {
+                    "type": "string"
+                  },
+                  "target": {
+                    "type": "number"
+                  },
+                  "tol": {
+                    "type": "number"
+                  },
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  },
+                  "via": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 0,
+                    "maxItems": 16
+                  },
+                  "view": {
+                    "type": "string"
+                  },
+                  "rect": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "minItems": 4,
+                    "maxItems": 4
+                  }
+                },
+                "required": [
+                  "metric"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 32
+            },
+            "views": {
+              "type": "object",
+              "maxProperties": 7,
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "height": {
+                    "type": "number"
+                  },
+                  "target": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "size": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 512
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "required": [
+                  "height"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "budget": {
+              "type": "object",
+              "properties": {
+                "changes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 512
+                },
+                "tokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2000000
+                },
+                "ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60000
+                },
+                "stall": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 512
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            "max_tris": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "v",
+            "model",
+            "goals"
+          ],
+          "additionalProperties": false
+        },
+        "check": {
+          "type": "boolean"
+        },
+        "trace": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "job"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  }
+}

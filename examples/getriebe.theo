@@ -1,0 +1,39 @@
+# Theo 0.3 • Zahnradpaar mit Lagerplatte, Maßangaben in Millimetern
+# Statisches Anschauungsmodell mit ebenen Zahnflanken.
+v3
+links = x(-36mm)
+rechts = x(54.5mm)
+welle = cylinder(radius=8mm,height=34mm,segments=48) @ z(-3mm)
+bohrer = c(8.5mm,32mm,48)
+
+# Eckfasen und echte Bohrungen in der Grundplatte.
+roh = b(216mm,142mm,8mm)
+kante = f(f(f(f(roh,0,4,14mm),1,5,14mm),2,6,14mm),3,7,14mm)
+ecken = repeat(i,2,row(c(4mm,16mm,24) @ [-94mm,(2*i-1)*57mm,0],2,x(188mm)))
+platte = (kante - ecken - bohrer@links - bohrer@rechts) @ z(-15mm)
+
+# Die Nabenscheiben werden mit den Zähnen verschmolzen.
+zahn = f(f(b(9mm,7mm,8mm),1,5,4.3mm,1.65mm),2,6,1.65mm,4.3mm)
+nabe = c(16mm,16mm,48)
+rad = c(50mm,8mm,96) + nabe + ring(zahn@x(53.5mm),24)
+fenster = ring(c(11.5mm,16mm,32)@x(33mm),8)
+stellen = ring(r(c(2.5mm,16mm,16)@x(42mm),22.5deg),8)
+gross = rad - bohrer - fenster - stellen
+ritzel = c(32mm,8mm,64) + c(14mm,16mm,48) + ring(zahn@x(35.5mm),16)
+klein = r(ritzel - bohrer - ring(c(5.5mm,16mm,24)@x(23mm),8),11.25deg)
+
+# Wiederverwendbare Teile mit Innensechskant.
+bund = p(13mm,8.3mm,3mm,48)@z(10mm)
+kopf = (c(11mm,5mm,6) - c(5mm,4mm,6)@z(2mm))@z(16.5mm)
+stift = c(3.6mm,10mm,24) + c(6.7mm,4mm,32)@z(7mm)
+schraube = (stift - c(3mm,4mm,6)@z(9mm))@z(-15mm)
+teile = parts(
+  Platte=platte,
+  Rad=gross@links, Ritzel=klein@rechts,
+  WelleL=welle@links, WelleR=welle@rechts,
+  BundL=bund@links, BundR=bund@rechts,
+  KopfL=kopf@links, KopfR=kopf@rechts,
+  BolzenA=schraube@[-94mm,-57mm,0], BolzenB=schraube@[94mm,-57mm,0],
+  BolzenC=schraube@[94mm,57mm,0], BolzenD=schraube@[-94mm,57mm,0]
+)
+teile

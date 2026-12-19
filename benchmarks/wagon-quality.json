@@ -1,0 +1,20 @@
+{
+  "blender": "4.3.2",
+  "cases": [
+    {
+      "blender_triangles": 7436,
+      "id": "wagon",
+      "max_area_relative": 2.1976347485130887e-6,
+      "max_box_corner_m": 8.45860471996762e-8,
+      "max_example_sample_m": 5.137746325038429e-16,
+      "max_expanded_sample_m": 5.137746325038429e-16,
+      "max_sample_m": 8.513277835704951e-8,
+      "max_volume_relative": 4.139183287010795e-6,
+      "ok": true,
+      "parts": 106,
+      "theo_triangles": 7524
+    }
+  ],
+  "passed": 1,
+  "total": 1
+}

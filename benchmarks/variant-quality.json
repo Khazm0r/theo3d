@@ -1,0 +1,99 @@
+{
+  "blender": "4.3.2",
+  "cases": [
+    {
+      "blender_triangles": 188,
+      "id": "bench",
+      "max_area_relative": 4.642966588974673e-8,
+      "max_box_corner_m": 8.31735778508513e-8,
+      "max_expanded_sample_m": 1.1102230246251565e-16,
+      "max_sample_m": 8.210105773666172e-8,
+      "max_volume_relative": 9.404288542347317e-7,
+      "ok": true,
+      "parts": 5,
+      "theo_triangles": 204
+    },
+    {
+      "blender_triangles": 564,
+      "id": "header",
+      "max_area_relative": 1.8046870353671807e-7,
+      "max_box_corner_m": 4.9169542070047185e-8,
+      "max_expanded_sample_m": 1.469121595594388e-16,
+      "max_sample_m": 4.9151249283046744e-8,
+      "max_volume_relative": 2.7423819681793304e-7,
+      "ok": true,
+      "parts": 7,
+      "theo_triangles": 588
+    },
+    {
+      "blender_triangles": 500,
+      "id": "pulley",
+      "max_area_relative": 9.357910935037239e-8,
+      "max_box_corner_m": 3.374413935230353e-8,
+      "max_expanded_sample_m": 7.126982974048965e-17,
+      "max_sample_m": 3.578718042103372e-8,
+      "max_volume_relative": 2.1905272129529862e-7,
+      "ok": true,
+      "parts": 8,
+      "theo_triangles": 504
+    },
+    {
+      "blender_triangles": 956,
+      "id": "roller",
+      "max_area_relative": 1.657871093740937e-7,
+      "max_box_corner_m": 4.857687134316742e-8,
+      "max_expanded_sample_m": 1.1102230246251565e-16,
+      "max_sample_m": 5.3785364256902894e-8,
+      "max_volume_relative": 4.292067437017266e-7,
+      "ok": true,
+      "parts": 3,
+      "theo_triangles": 960
+    },
+    {
+      "blender_triangles": 12,
+      "id": "tilt",
+      "max_area_relative": 5.473225184182695e-8,
+      "max_box_corner_m": 4.095550056508972e-8,
+      "max_sample_m": 6.444737262762401e-8,
+      "max_volume_relative": 7.584448113995279e-8,
+      "ok": true,
+      "parts": 1,
+      "theo_triangles": 12
+    },
+    {
+      "blender_triangles": 576,
+      "id": "ring",
+      "max_area_relative": 4.724247615328636e-8,
+      "max_box_corner_m": 8.036023674526424e-8,
+      "max_sample_m": 1.1176754165998013e-7,
+      "max_volume_relative": 1.1516639375486193e-7,
+      "ok": true,
+      "parts": 1,
+      "theo_triangles": 576
+    },
+    {
+      "blender_triangles": 220,
+      "id": "bollards",
+      "max_area_relative": 1.0376948811341435e-7,
+      "max_box_corner_m": 4.924151793853984e-8,
+      "max_sample_m": 9.315237916928542e-8,
+      "max_volume_relative": 1.7036311716900343e-7,
+      "ok": true,
+      "parts": 5,
+      "theo_triangles": 240
+    },
+    {
+      "blender_triangles": 276,
+      "id": "spool",
+      "max_area_relative": 7.015326963788482e-8,
+      "max_box_corner_m": 3.528272763382104e-8,
+      "max_sample_m": 3.6935885809801945e-8,
+      "max_volume_relative": 5.380668308685443e-7,
+      "ok": true,
+      "parts": 3,
+      "theo_triangles": 288
+    }
+  ],
+  "passed": 8,
+  "total": 8
+}

@@ -1,0 +1,43 @@
+{
+  "box": {
+    "bytes": 21,
+    "tokens": 12
+  },
+  "help": {
+    "bytes": 972,
+    "tokens": 251
+  },
+  "language": {
+    "bytes": 7219,
+    "tokens": 2227
+  },
+  "method": "o200k_base, exact file bytes including trailing LF, optional context costs",
+  "operations": {
+    "bytes": 248,
+    "tokens": 102
+  },
+  "protocol": {
+    "bytes": 8524,
+    "tokens": 2392
+  },
+  "skill": {
+    "bytes": 1138,
+    "tokens": 348
+  },
+  "spec": {
+    "bytes": 1076,
+    "tokens": 451
+  },
+  "wagon_short_file": {
+    "bytes": 454,
+    "tokens": 270
+  },
+  "wagon_with_comments": {
+    "bytes": 1064,
+    "tokens": 569
+  },
+  "wheel": {
+    "bytes": 66,
+    "tokens": 35
+  }
+}

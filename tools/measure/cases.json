@@ -1,0 +1,134 @@
+[
+  {
+    "group": "basic",
+    "id": "cube",
+    "task": "Unit cube",
+    "theo": "b",
+    "bob": "x=box()",
+    "blender": "bpy.ops.mesh.primitive_cube_add(size=1)"
+  },
+  {
+    "group": "basic",
+    "id": "cylinder",
+    "task": "Cylinder R1 H2 N32",
+    "theo": "c",
+    "bob": "x=cyl(1,2)",
+    "blender": "bpy.ops.mesh.primitive_cylinder_add()"
+  },
+  {
+    "group": "basic",
+    "id": "sphere",
+    "task": "Sphere R1 N32x16",
+    "theo": "s",
+    "bob": "x=sphere(1)",
+    "blender": "bpy.ops.mesh.primitive_uv_sphere_add()"
+  },
+  {
+    "group": "basic",
+    "id": "torus",
+    "task": "Torus R1 r.25 N48x12",
+    "theo": "t",
+    "bob": "x=torus(segs=48,rings=12)",
+    "blender": "bpy.ops.mesh.primitive_torus_add()"
+  },
+  {
+    "group": "sized",
+    "id": "beam",
+    "task": "Box 4x2x0.5",
+    "theo": "b4 2 .5",
+    "bob": "x=box(4,2,.5)",
+    "blender": "bpy.ops.mesh.primitive_cube_add(scale=(2,1,.25))"
+  },
+  {
+    "group": "sized",
+    "id": "taper",
+    "task": "Frustum R1 to .5 H3 N32",
+    "theo": "k1 3 .5",
+    "bob": "x=cone(1,.5,3)",
+    "blender": "bpy.ops.mesh.primitive_cone_add(radius2=.5,depth=3)"
+  },
+  {
+    "group": "sized",
+    "id": "offset",
+    "task": "Sphere R.5 N32x16 at (1,2,3)",
+    "theo": "s.5@1 2 3",
+    "bob": "x=sphere(at=(1,2,3))",
+    "blender": "bpy.ops.mesh.primitive_uv_sphere_add(radius=.5,location=(1,2,3))"
+  },
+  {
+    "group": "sized",
+    "id": "octagon",
+    "task": "Octagonal prism R2 H.5",
+    "theo": "c2 .5 8",
+    "bob": "x=cyl(2,.5,8)",
+    "blender": "bpy.ops.mesh.primitive_cylinder_add(vertices=8,radius=2,depth=.5)"
+  },
+  {
+    "group": "procedural",
+    "id": "pipe",
+    "task": "Pipe R1 r.75 H2 N32",
+    "theo": "p",
+    "bob": "x=pipe(1,.75,2)",
+    "blender": "bpy.ops.mesh.primitive_cylinder_add(end_fill_type='NOTHING')\nbpy.context.object.modifiers.new('s','SOLIDIFY').thickness=.25"
+  },
+  {
+    "group": "procedural",
+    "id": "capsule",
+    "task": "Capsule R1 total H4 N32, 8 rings per cap",
+    "theo": "a",
+    "bob": "x=revolve([(sin(i*pi/16),-1-cos(i*pi/16)) for i in range(9)]+[(cos(i*pi/16),1+sin(i*pi/16)) for i in range(9)])",
+    "blender": "from math import *\nbpy.ops.mesh.primitive_uv_sphere_add(ring_count=17)\nfor v in bpy.context.object.data.vertices:\n p=v.co\n i=round(atan2(p.xy.length,p.z)*17/pi)\n a=(i-(i>8))*pi/16\n p.xy=p.xy.normalized()*sin(a)\n p.z=cos(a)+(1 if i<=8 else -1)"
+  },
+  {
+    "group": "procedural",
+    "id": "row",
+    "task": "5 unit cubes from origin, step 2 along X",
+    "theo": "b!5@x2",
+    "bob": "x=box()|array(5,(2,0,0))",
+    "blender": "for i in range(5):bpy.ops.mesh.primitive_cube_add(size=1,location=(2*i,0,0))"
+  },
+  {
+    "group": "procedural",
+    "id": "pins",
+    "task": "8 cylinders R.1 H2 N32 on circle R2",
+    "theo": "c.1@x2!8",
+    "bob": "x=cyl(.1,2)|radial(8,2)",
+    "blender": "from math import *\nfor i in range(8):\n a=i*pi/4\n bpy.ops.mesh.primitive_cylinder_add(radius=.1,location=(2*cos(a),2*sin(a),0))"
+  },
+  {
+    "group": "assembly",
+    "id": "table",
+    "task": "Table 4x4x.2 at Z1.1, legs R.1 H1 at (±1.5,±1.5,.5)",
+    "theo": "deck4 1 .2 .1 .5",
+    "bob": "x=box(4,4,.2,at=(0,0,1.1));y=cyl(.1,1,at=(1.5,1.5,.5))|radial(4)",
+    "blender": "m=bpy.ops.mesh\nm.primitive_cube_add(scale=(2,2,.1),location=(0,0,1.1))\nfor x in (-1.5,1.5):\n for y in (-1.5,1.5):m.primitive_cylinder_add(radius=.1,depth=1,location=(x,y,.5))",
+    "expanded": "b4 4 .2@z1.1;c.1 1@1.5 1.5 .5!4"
+  },
+  {
+    "group": "assembly",
+    "id": "rack",
+    "task": "Base 8x1x.25, 7 posts R.15 H.5 at X=-3..3 Z.375",
+    "theo": "rail7 .15 .5 .25",
+    "bob": "x=box(8,1,.25);y=cyl(.15,.5,at=(-3,0,.375))|array(7,(1,0,0))",
+    "blender": "m=bpy.ops.mesh\nm.primitive_cube_add(scale=(4,.5,.125))\nfor i in range(-3,4):m.primitive_cylinder_add(radius=.15,depth=.5,location=(i,0,.375))",
+    "expanded": "b8 1 .25;c.15 .5@-3 0 .375!7@x1"
+  },
+  {
+    "group": "assembly",
+    "id": "wheel",
+    "task": "Rim R2 r1.5 H.5, hub R.5 H.5, 8 spokes 1x.1x.25 radial at R1",
+    "theo": "wheel2 .5 .1",
+    "bob": "x=pipe(2,1.5,.5);y=cyl(.5,.5);z=box(1,.1,.25)|radial(8,1)",
+    "blender": "from math import *\nm=bpy.ops.mesh\nm.primitive_cylinder_add(radius=2,depth=.5,end_fill_type='NOTHING')\nbpy.context.object.modifiers.new('s','SOLIDIFY').thickness=.5\nm.primitive_cylinder_add(radius=.5,depth=.5)\nfor i in range(8):\n a=i*pi/4\n m.primitive_cube_add(scale=(.5,.05,.125),location=(cos(a),sin(a),0),rotation=(0,0,a))",
+    "expanded": "p2 1.5 .5;c.5 .5;b1 .1 .25@x1!8"
+  },
+  {
+    "group": "assembly",
+    "id": "shaft",
+    "task": "Shaft R.5 H5 with collars R1 r.5 H.5 at Z±2",
+    "theo": "axle.5 5 1 .5",
+    "bob": "x=cyl(.5,5);y=pipe(1,.5,.5,at=(0,0,-2))|array(2,(0,0,4))",
+    "blender": "c=bpy.ops.mesh.primitive_cylinder_add\nc(radius=.5,depth=5)\nfor z in (-2,2):\n c(depth=.5,end_fill_type='NOTHING',location=(0,0,z))\n bpy.context.object.modifiers.new('s','SOLIDIFY').thickness=.5",
+    "expanded": "c.5 5;p1 .5 .5@z-2!2@z4"
+  }
+]

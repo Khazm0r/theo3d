@@ -1,0 +1,38 @@
+{
+  "cases": [
+    {
+      "actual_error": {
+        "at": 453,
+        "err": "syntax",
+        "need": "! ~ or end"
+      },
+      "edit": 9,
+      "error": 16,
+      "first_try": 324,
+      "id": "wagon",
+      "invalid_request": 275,
+      "one_retry": 350,
+      "request": 274,
+      "success": 2,
+      "task": 48,
+      "triangles": 7524
+    }
+  ],
+  "first_try": {
+    "less_pct": 49.56,
+    "standalone_blender": 676,
+    "stream": 341
+  },
+  "method": "One stream start per scenario, task once per case. Count JSON stdin requests including escaped LF and actual reply lines without LF. Blender uses the standalone normalized reference, not a persistent service.",
+  "one_retry": {
+    "less_pct": 71.96,
+    "standalone_blender": 1309,
+    "stream": 367
+  },
+  "start": 17,
+  "volume_query": {
+    "full": 8974,
+    "note": "Separate first-part volume readback, query and actual reply only, assuming the id is known.",
+    "selected": 19
+  }
+}

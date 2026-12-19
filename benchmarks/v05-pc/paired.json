@@ -1,0 +1,2082 @@
+{
+  "blender": "Blender 5.3.0",
+  "binaries": {
+    "0.4.0": "a845f71328779225e6435dc380e2a0b003c1f4660ab67c889a4716744249203f",
+    "0.5.0": "dab563e945d3f0c765c8e0462953d0414b611092586711a61271ca03b402d0b3"
+  },
+  "count": 21,
+  "warmup": 3,
+  "fixture": "5ba152ee7621171811c612761ee96d564e40b2f11bbaf58e6ad309211d3ecf4e",
+  "data_api": "7c82e5247b84908214d5f63e6d2df1bf1c5061be7c77a34fb2de746302d6d2be",
+  "modes": {
+    "operators": {
+      "medians": {
+        "0.4.0": {
+          "theo_ns": 9855800,
+          "blender_ns": 146700600,
+          "ratio": 14.88469733557905,
+          "n": 21,
+          "theo_p95": 10212200,
+          "blender_p95": 160423000,
+          "max_skew_ns": 16500,
+          "theo_first": 21
+        },
+        "0.5.0": {
+          "theo_ns": 1863000,
+          "blender_ns": 147344100,
+          "ratio": 79.08969404186796,
+          "n": 21,
+          "theo_p95": 2001600,
+          "blender_p95": 158268000,
+          "max_skew_ns": 14800,
+          "theo_first": 21
+        }
+      },
+      "rows": [
+        {
+          "index": -3,
+          "version": "0.4.0",
+          "theo_ns": 9507200,
+          "blender_ns": 145749100,
+          "skew_ns": -12800,
+          "blender_build_ns": 145559500,
+          "blender_total_ns": 145563000
+        },
+        {
+          "index": -3,
+          "version": "0.5.0",
+          "theo_ns": 2639200,
+          "blender_ns": 143948300,
+          "skew_ns": -6900,
+          "blender_build_ns": 143792000,
+          "blender_total_ns": 143795200
+        },
+        {
+          "index": -2,
+          "version": "0.5.0",
+          "theo_ns": 2027400,
+          "blender_ns": 140653000,
+          "skew_ns": -7200,
+          "blender_build_ns": 140513200,
+          "blender_total_ns": 140515000
+        },
+        {
+          "index": -2,
+          "version": "0.4.0",
+          "theo_ns": 10454400,
+          "blender_ns": 144717300,
+          "skew_ns": -6700,
+          "blender_build_ns": 144576500,
+          "blender_total_ns": 144578400
+        },
+        {
+          "index": -1,
+          "version": "0.4.0",
+          "theo_ns": 9639700,
+          "blender_ns": 139491500,
+          "skew_ns": -11600,
+          "blender_build_ns": 139343200,
+          "blender_total_ns": 139344800
+        },
+        {
+          "index": -1,
+          "version": "0.5.0",
+          "theo_ns": 1861700,
+          "blender_ns": 142918300,
+          "skew_ns": -7100,
+          "blender_build_ns": 142778900,
+          "blender_total_ns": 142780800
+        },
+        {
+          "index": 0,
+          "version": "0.5.0",
+          "theo_ns": 2078200,
+          "blender_ns": 146857100,
+          "skew_ns": -6400,
+          "blender_build_ns": 146711300,
+          "blender_total_ns": 146713600
+        },
+        {
+          "index": 0,
+          "version": "0.4.0",
+          "theo_ns": 9742000,
+          "blender_ns": 164308900,
+          "skew_ns": -6900,
+          "blender_build_ns": 164147100,
+          "blender_total_ns": 164150100
+        },
+        {
+          "index": 1,
+          "version": "0.4.0",
+          "theo_ns": 10188700,
+          "blender_ns": 145178900,
+          "skew_ns": -16500,
+          "blender_build_ns": 145019500,
+          "blender_total_ns": 145021400
+        },
+        {
+          "index": 1,
+          "version": "0.5.0",
+          "theo_ns": 1735900,
+          "blender_ns": 148402600,
+          "skew_ns": -6200,
+          "blender_build_ns": 148247900,
+          "blender_total_ns": 148249800
+        },
+        {
+          "index": 2,
+          "version": "0.5.0",
+          "theo_ns": 1786300,
+          "blender_ns": 147331500,
+          "skew_ns": -6700,
+          "blender_build_ns": 147163900,
+          "blender_total_ns": 147173700
+        },
+        {
+          "index": 2,
+          "version": "0.4.0",
+          "theo_ns": 9881700,
+          "blender_ns": 150303300,
+          "skew_ns": -6500,
+          "blender_build_ns": 150148200,
+          "blender_total_ns": 150150200
+        },
+        {
+          "index": 3,
+          "version": "0.4.0",
+          "theo_ns": 9339800,
+          "blender_ns": 141099700,
+          "skew_ns": -11600,
+          "blender_build_ns": 140953700,
+          "blender_total_ns": 140955600
+        },
+        {
+          "index": 3,
+          "version": "0.5.0",
+          "theo_ns": 1976500,
+          "blender_ns": 148226700,
+          "skew_ns": -6800,
+          "blender_build_ns": 148066800,
+          "blender_total_ns": 148069200
+        },
+        {
+          "index": 4,
+          "version": "0.5.0",
+          "theo_ns": 1896400,
+          "blender_ns": 158268000,
+          "skew_ns": -9600,
+          "blender_build_ns": 158121400,
+          "blender_total_ns": 158123100
+        },
+        {
+          "index": 4,
+          "version": "0.4.0",
+          "theo_ns": 9578300,
+          "blender_ns": 143549200,
+          "skew_ns": -9000,
+          "blender_build_ns": 143409500,
+          "blender_total_ns": 143411500
+        },
+        {
+          "index": 5,
+          "version": "0.4.0",
+          "theo_ns": 9736700,
+          "blender_ns": 140293100,
+          "skew_ns": -7100,
+          "blender_build_ns": 140159800,
+          "blender_total_ns": 140161500
+        },
+        {
+          "index": 5,
+          "version": "0.5.0",
+          "theo_ns": 1826900,
+          "blender_ns": 158394500,
+          "skew_ns": -12500,
+          "blender_build_ns": 158240500,
+          "blender_total_ns": 158242900
+        },
+        {
+          "index": 6,
+          "version": "0.5.0",
+          "theo_ns": 1951300,
+          "blender_ns": 142435400,
+          "skew_ns": -6200,
+          "blender_build_ns": 142308600,
+          "blender_total_ns": 142310400
+        },
+        {
+          "index": 6,
+          "version": "0.4.0",
+          "theo_ns": 10042200,
+          "blender_ns": 145705800,
+          "skew_ns": -6100,
+          "blender_build_ns": 145568000,
+          "blender_total_ns": 145570400
+        },
+        {
+          "index": 7,
+          "version": "0.4.0",
+          "theo_ns": 9389700,
+          "blender_ns": 146168900,
+          "skew_ns": -6800,
+          "blender_build_ns": 146030400,
+          "blender_total_ns": 146031900
+        },
+        {
+          "index": 7,
+          "version": "0.5.0",
+          "theo_ns": 1864900,
+          "blender_ns": 149091700,
+          "skew_ns": -7100,
+          "blender_build_ns": 148969000,
+          "blender_total_ns": 148970800
+        },
+        {
+          "index": 8,
+          "version": "0.5.0",
+          "theo_ns": 1872200,
+          "blender_ns": 146564200,
+          "skew_ns": -7000,
+          "blender_build_ns": 146432800,
+          "blender_total_ns": 146434800
+        },
+        {
+          "index": 8,
+          "version": "0.4.0",
+          "theo_ns": 9577800,
+          "blender_ns": 160058100,
+          "skew_ns": -7600,
+          "blender_build_ns": 159904400,
+          "blender_total_ns": 159906400
+        },
+        {
+          "index": 9,
+          "version": "0.4.0",
+          "theo_ns": 9750600,
+          "blender_ns": 150443400,
+          "skew_ns": -6800,
+          "blender_build_ns": 150276900,
+          "blender_total_ns": 150278800
+        },
+        {
+          "index": 9,
+          "version": "0.5.0",
+          "theo_ns": 1891800,
+          "blender_ns": 150596300,
+          "skew_ns": -6900,
+          "blender_build_ns": 150425900,
+          "blender_total_ns": 150428200
+        },
+        {
+          "index": 10,
+          "version": "0.5.0",
+          "theo_ns": 1699600,
+          "blender_ns": 151395900,
+          "skew_ns": -6700,
+          "blender_build_ns": 151235200,
+          "blender_total_ns": 151237800
+        },
+        {
+          "index": 10,
+          "version": "0.4.0",
+          "theo_ns": 10031000,
+          "blender_ns": 160423000,
+          "skew_ns": -8400,
+          "blender_build_ns": 160273200,
+          "blender_total_ns": 160275400
+        },
+        {
+          "index": 11,
+          "version": "0.4.0",
+          "theo_ns": 9700600,
+          "blender_ns": 146899000,
+          "skew_ns": -14100,
+          "blender_build_ns": 146746500,
+          "blender_total_ns": 146748700
+        },
+        {
+          "index": 11,
+          "version": "0.5.0",
+          "theo_ns": 1811300,
+          "blender_ns": 146024400,
+          "skew_ns": -14800,
+          "blender_build_ns": 145873500,
+          "blender_total_ns": 145875600
+        },
+        {
+          "index": 12,
+          "version": "0.5.0",
+          "theo_ns": 1936200,
+          "blender_ns": 155070500,
+          "skew_ns": 10100,
+          "blender_build_ns": 154906300,
+          "blender_total_ns": 154908200
+        },
+        {
+          "index": 12,
+          "version": "0.4.0",
+          "theo_ns": 9855800,
+          "blender_ns": 153434500,
+          "skew_ns": 9800,
+          "blender_build_ns": 153292400,
+          "blender_total_ns": 153294600
+        },
+        {
+          "index": 13,
+          "version": "0.4.0",
+          "theo_ns": 10534800,
+          "blender_ns": 152569500,
+          "skew_ns": -6900,
+          "blender_build_ns": 152438400,
+          "blender_total_ns": 152440500
+        },
+        {
+          "index": 13,
+          "version": "0.5.0",
+          "theo_ns": 1939100,
+          "blender_ns": 155335100,
+          "skew_ns": -6900,
+          "blender_build_ns": 155188900,
+          "blender_total_ns": 155191000
+        },
+        {
+          "index": 14,
+          "version": "0.5.0",
+          "theo_ns": 1843100,
+          "blender_ns": 140317700,
+          "skew_ns": -6400,
+          "blender_build_ns": 140184700,
+          "blender_total_ns": 140186500
+        },
+        {
+          "index": 14,
+          "version": "0.4.0",
+          "theo_ns": 9944800,
+          "blender_ns": 144120900,
+          "skew_ns": -6900,
+          "blender_build_ns": 143977400,
+          "blender_total_ns": 143979100
+        },
+        {
+          "index": 15,
+          "version": "0.4.0",
+          "theo_ns": 9843500,
+          "blender_ns": 146327800,
+          "skew_ns": -10200,
+          "blender_build_ns": 146191500,
+          "blender_total_ns": 146193100
+        },
+        {
+          "index": 15,
+          "version": "0.5.0",
+          "theo_ns": 1725700,
+          "blender_ns": 143580300,
+          "skew_ns": -6700,
+          "blender_build_ns": 143452200,
+          "blender_total_ns": 143454000
+        },
+        {
+          "index": 16,
+          "version": "0.5.0",
+          "theo_ns": 2001600,
+          "blender_ns": 148658800,
+          "skew_ns": -6900,
+          "blender_build_ns": 148515000,
+          "blender_total_ns": 148516800
+        },
+        {
+          "index": 16,
+          "version": "0.4.0",
+          "theo_ns": 10015700,
+          "blender_ns": 141354800,
+          "skew_ns": -6400,
+          "blender_build_ns": 141229700,
+          "blender_total_ns": 141231700
+        },
+        {
+          "index": 17,
+          "version": "0.4.0",
+          "theo_ns": 9557200,
+          "blender_ns": 145128400,
+          "skew_ns": -7200,
+          "blender_build_ns": 144982900,
+          "blender_total_ns": 144984900
+        },
+        {
+          "index": 17,
+          "version": "0.5.0",
+          "theo_ns": 1637700,
+          "blender_ns": 147344100,
+          "skew_ns": -7000,
+          "blender_build_ns": 147201400,
+          "blender_total_ns": 147203100
+        },
+        {
+          "index": 18,
+          "version": "0.5.0",
+          "theo_ns": 1820000,
+          "blender_ns": 144284800,
+          "skew_ns": -6500,
+          "blender_build_ns": 144158500,
+          "blender_total_ns": 144160100
+        },
+        {
+          "index": 18,
+          "version": "0.4.0",
+          "theo_ns": 10108600,
+          "blender_ns": 148485600,
+          "skew_ns": -6700,
+          "blender_build_ns": 148353600,
+          "blender_total_ns": 148355400
+        },
+        {
+          "index": 19,
+          "version": "0.4.0",
+          "theo_ns": 10212200,
+          "blender_ns": 146700600,
+          "skew_ns": -6700,
+          "blender_build_ns": 146570600,
+          "blender_total_ns": 146572400
+        },
+        {
+          "index": 19,
+          "version": "0.5.0",
+          "theo_ns": 1667200,
+          "blender_ns": 143553500,
+          "skew_ns": -10100,
+          "blender_build_ns": 143405600,
+          "blender_total_ns": 143407400
+        },
+        {
+          "index": 20,
+          "version": "0.5.0",
+          "theo_ns": 1863000,
+          "blender_ns": 142832700,
+          "skew_ns": -6900,
+          "blender_build_ns": 142698200,
+          "blender_total_ns": 142700100
+        },
+        {
+          "index": 20,
+          "version": "0.4.0",
+          "theo_ns": 10024700,
+          "blender_ns": 150772200,
+          "skew_ns": -6700,
+          "blender_build_ns": 150624500,
+          "blender_total_ns": 150626500
+        }
+      ]
+    },
+    "operators-glb": {
+      "medians": {
+        "0.4.0": {
+          "theo_ns": 26052000,
+          "blender_ns": 200322100,
+          "ratio": 7.6893175188085365,
+          "n": 21,
+          "theo_p95": 30224500,
+          "blender_p95": 217356100,
+          "max_skew_ns": 11700,
+          "theo_first": 21
+        },
+        "0.5.0": {
+          "theo_ns": 9633300,
+          "blender_ns": 199732900,
+          "ratio": 20.733590773670496,
+          "n": 21,
+          "theo_p95": 10170800,
+          "blender_p95": 227667100,
+          "max_skew_ns": 13400,
+          "theo_first": 21
+        }
+      },
+      "rows": [
+        {
+          "index": -3,
+          "version": "0.4.0",
+          "theo_ns": 25175000,
+          "blender_ns": 633378500,
+          "skew_ns": -9100,
+          "blender_build_ns": 160528500,
+          "blender_total_ns": 633257300,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": -3,
+          "version": "0.5.0",
+          "theo_ns": 10252700,
+          "blender_ns": 200632700,
+          "skew_ns": -6200,
+          "blender_build_ns": 143208700,
+          "blender_total_ns": 200527100,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": -2,
+          "version": "0.5.0",
+          "theo_ns": 9654200,
+          "blender_ns": 204301600,
+          "skew_ns": -6800,
+          "blender_build_ns": 148041600,
+          "blender_total_ns": 204197100,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": -2,
+          "version": "0.4.0",
+          "theo_ns": 24938100,
+          "blender_ns": 223491900,
+          "skew_ns": -6900,
+          "blender_build_ns": 150602200,
+          "blender_total_ns": 223388600,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": -1,
+          "version": "0.4.0",
+          "theo_ns": 25924800,
+          "blender_ns": 203476800,
+          "skew_ns": -6700,
+          "blender_build_ns": 146644600,
+          "blender_total_ns": 203358600,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": -1,
+          "version": "0.5.0",
+          "theo_ns": 9173100,
+          "blender_ns": 214957000,
+          "skew_ns": -8500,
+          "blender_build_ns": 148835300,
+          "blender_total_ns": 214849500,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 0,
+          "version": "0.5.0",
+          "theo_ns": 9951500,
+          "blender_ns": 200023300,
+          "skew_ns": -7000,
+          "blender_build_ns": 142865700,
+          "blender_total_ns": 199918000,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 0,
+          "version": "0.4.0",
+          "theo_ns": 26010100,
+          "blender_ns": 199160800,
+          "skew_ns": -6700,
+          "blender_build_ns": 142214900,
+          "blender_total_ns": 199057400,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 1,
+          "version": "0.4.0",
+          "theo_ns": 26308200,
+          "blender_ns": 203778200,
+          "skew_ns": -7300,
+          "blender_build_ns": 143410800,
+          "blender_total_ns": 203671400,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 1,
+          "version": "0.5.0",
+          "theo_ns": 10442000,
+          "blender_ns": 249548800,
+          "skew_ns": -6600,
+          "blender_build_ns": 153346900,
+          "blender_total_ns": 249440500,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 2,
+          "version": "0.5.0",
+          "theo_ns": 10170800,
+          "blender_ns": 227667100,
+          "skew_ns": -10400,
+          "blender_build_ns": 156331000,
+          "blender_total_ns": 227555400,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 2,
+          "version": "0.4.0",
+          "theo_ns": 26289500,
+          "blender_ns": 200322100,
+          "skew_ns": -7100,
+          "blender_build_ns": 142126600,
+          "blender_total_ns": 200217900,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 3,
+          "version": "0.4.0",
+          "theo_ns": 26495700,
+          "blender_ns": 200857200,
+          "skew_ns": -7000,
+          "blender_build_ns": 142672400,
+          "blender_total_ns": 200749900,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 3,
+          "version": "0.5.0",
+          "theo_ns": 9642400,
+          "blender_ns": 203547900,
+          "skew_ns": -6500,
+          "blender_build_ns": 146317800,
+          "blender_total_ns": 203441800,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 4,
+          "version": "0.5.0",
+          "theo_ns": 9540800,
+          "blender_ns": 199614200,
+          "skew_ns": -8700,
+          "blender_build_ns": 144471300,
+          "blender_total_ns": 199507600,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 4,
+          "version": "0.4.0",
+          "theo_ns": 30224500,
+          "blender_ns": 217356100,
+          "skew_ns": -7500,
+          "blender_build_ns": 146533700,
+          "blender_total_ns": 217220800,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 5,
+          "version": "0.4.0",
+          "theo_ns": 27423100,
+          "blender_ns": 194735300,
+          "skew_ns": -7700,
+          "blender_build_ns": 142275000,
+          "blender_total_ns": 194645900,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 5,
+          "version": "0.5.0",
+          "theo_ns": 9477600,
+          "blender_ns": 193140400,
+          "skew_ns": -9400,
+          "blender_build_ns": 141256000,
+          "blender_total_ns": 193053300,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 6,
+          "version": "0.5.0",
+          "theo_ns": 8694100,
+          "blender_ns": 199478900,
+          "skew_ns": -7400,
+          "blender_build_ns": 147308900,
+          "blender_total_ns": 199330500,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 6,
+          "version": "0.4.0",
+          "theo_ns": 25258100,
+          "blender_ns": 195469500,
+          "skew_ns": -11500,
+          "blender_build_ns": 142379500,
+          "blender_total_ns": 195373900,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 7,
+          "version": "0.4.0",
+          "theo_ns": 27567300,
+          "blender_ns": 211170900,
+          "skew_ns": 11700,
+          "blender_build_ns": 154789300,
+          "blender_total_ns": 211054400,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 7,
+          "version": "0.5.0",
+          "theo_ns": 10137700,
+          "blender_ns": 214993400,
+          "skew_ns": -9400,
+          "blender_build_ns": 145485100,
+          "blender_total_ns": 214902700,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 8,
+          "version": "0.5.0",
+          "theo_ns": 9907300,
+          "blender_ns": 199325500,
+          "skew_ns": -8400,
+          "blender_build_ns": 145592500,
+          "blender_total_ns": 199225900,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 8,
+          "version": "0.4.0",
+          "theo_ns": 25429400,
+          "blender_ns": 200718000,
+          "skew_ns": -6800,
+          "blender_build_ns": 148607000,
+          "blender_total_ns": 200628200,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 9,
+          "version": "0.4.0",
+          "theo_ns": 25402400,
+          "blender_ns": 204339400,
+          "skew_ns": -7300,
+          "blender_build_ns": 151754000,
+          "blender_total_ns": 204250300,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 9,
+          "version": "0.5.0",
+          "theo_ns": 9418200,
+          "blender_ns": 206878100,
+          "skew_ns": -7600,
+          "blender_build_ns": 152732800,
+          "blender_total_ns": 206784800,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 10,
+          "version": "0.5.0",
+          "theo_ns": 9886000,
+          "blender_ns": 193856400,
+          "skew_ns": -10500,
+          "blender_build_ns": 142572500,
+          "blender_total_ns": 193769600,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 10,
+          "version": "0.4.0",
+          "theo_ns": 26959900,
+          "blender_ns": 210204700,
+          "skew_ns": -6800,
+          "blender_build_ns": 140717900,
+          "blender_total_ns": 210116400,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 11,
+          "version": "0.4.0",
+          "theo_ns": 24766500,
+          "blender_ns": 196515300,
+          "skew_ns": -7600,
+          "blender_build_ns": 144932200,
+          "blender_total_ns": 196432900,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 11,
+          "version": "0.5.0",
+          "theo_ns": 8712400,
+          "blender_ns": 196184800,
+          "skew_ns": 13400,
+          "blender_build_ns": 144829100,
+          "blender_total_ns": 196087600,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 12,
+          "version": "0.5.0",
+          "theo_ns": 9214800,
+          "blender_ns": 199194300,
+          "skew_ns": -8100,
+          "blender_build_ns": 147181300,
+          "blender_total_ns": 199100100,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 12,
+          "version": "0.4.0",
+          "theo_ns": 25845900,
+          "blender_ns": 205948800,
+          "skew_ns": -9400,
+          "blender_build_ns": 153818100,
+          "blender_total_ns": 205851700,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 13,
+          "version": "0.4.0",
+          "theo_ns": 26052000,
+          "blender_ns": 194386900,
+          "skew_ns": -7400,
+          "blender_build_ns": 141834700,
+          "blender_total_ns": 194300000,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 13,
+          "version": "0.5.0",
+          "theo_ns": 8722600,
+          "blender_ns": 209496300,
+          "skew_ns": -7000,
+          "blender_build_ns": 139713900,
+          "blender_total_ns": 209414100,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 14,
+          "version": "0.5.0",
+          "theo_ns": 9544900,
+          "blender_ns": 195578700,
+          "skew_ns": -9900,
+          "blender_build_ns": 143320500,
+          "blender_total_ns": 195487600,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 14,
+          "version": "0.4.0",
+          "theo_ns": 25184200,
+          "blender_ns": 199404500,
+          "skew_ns": -7400,
+          "blender_build_ns": 146962200,
+          "blender_total_ns": 199314700,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 15,
+          "version": "0.4.0",
+          "theo_ns": 25554700,
+          "blender_ns": 199637200,
+          "skew_ns": -10900,
+          "blender_build_ns": 146164300,
+          "blender_total_ns": 199537200,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 15,
+          "version": "0.5.0",
+          "theo_ns": 9324600,
+          "blender_ns": 203958000,
+          "skew_ns": -7700,
+          "blender_build_ns": 151994100,
+          "blender_total_ns": 203866000,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 16,
+          "version": "0.5.0",
+          "theo_ns": 9680600,
+          "blender_ns": 195888700,
+          "skew_ns": -7000,
+          "blender_build_ns": 141621700,
+          "blender_total_ns": 195796300,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 16,
+          "version": "0.4.0",
+          "theo_ns": 26204100,
+          "blender_ns": 222401200,
+          "skew_ns": -7100,
+          "blender_build_ns": 152724400,
+          "blender_total_ns": 222301100,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 17,
+          "version": "0.4.0",
+          "theo_ns": 26532300,
+          "blender_ns": 204007500,
+          "skew_ns": -7500,
+          "blender_build_ns": 151692000,
+          "blender_total_ns": 203918800,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 17,
+          "version": "0.5.0",
+          "theo_ns": 9892300,
+          "blender_ns": 209256500,
+          "skew_ns": -10000,
+          "blender_build_ns": 153330200,
+          "blender_total_ns": 209160600,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 18,
+          "version": "0.5.0",
+          "theo_ns": 9633300,
+          "blender_ns": 199732900,
+          "skew_ns": -6700,
+          "blender_build_ns": 146408000,
+          "blender_total_ns": 199610100,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 18,
+          "version": "0.4.0",
+          "theo_ns": 30306900,
+          "blender_ns": 197737600,
+          "skew_ns": -6700,
+          "blender_build_ns": 145387300,
+          "blender_total_ns": 197635200,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 19,
+          "version": "0.4.0",
+          "theo_ns": 25047200,
+          "blender_ns": 197544100,
+          "skew_ns": -7300,
+          "blender_build_ns": 144115000,
+          "blender_total_ns": 197451900,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 19,
+          "version": "0.5.0",
+          "theo_ns": 9897100,
+          "blender_ns": 219276200,
+          "skew_ns": -9600,
+          "blender_build_ns": 151445800,
+          "blender_total_ns": 219184600,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 20,
+          "version": "0.5.0",
+          "theo_ns": 8844600,
+          "blender_ns": 193773200,
+          "skew_ns": -7300,
+          "blender_build_ns": 142354400,
+          "blender_total_ns": 193676200,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        },
+        {
+          "index": 20,
+          "version": "0.4.0",
+          "theo_ns": 25479400,
+          "blender_ns": 200156100,
+          "skew_ns": -6500,
+          "blender_build_ns": 147389000,
+          "blender_total_ns": 200066600,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "f9729fe1613ef13029c2307a7e9f7db5c54b85b9cfc05570123e06516fad2d45"
+        }
+      ]
+    },
+    "data": {
+      "medians": {
+        "0.4.0": {
+          "theo_ns": 8409000,
+          "blender_ns": 5936200,
+          "ratio": 0.7059341182066833,
+          "n": 21,
+          "theo_p95": 8739100,
+          "blender_p95": 6264800,
+          "max_skew_ns": 10500,
+          "theo_first": 0
+        },
+        "0.5.0": {
+          "theo_ns": 1505800,
+          "blender_ns": 5996700,
+          "ratio": 3.9824013813255412,
+          "n": 21,
+          "theo_p95": 1774300,
+          "blender_p95": 6299500,
+          "max_skew_ns": 10600,
+          "theo_first": 21
+        }
+      },
+      "rows": [
+        {
+          "index": -3,
+          "version": "0.4.0",
+          "theo_ns": 8555800,
+          "blender_ns": 7080000,
+          "skew_ns": -35300,
+          "blender_build_ns": 6938300,
+          "blender_total_ns": 6940600
+        },
+        {
+          "index": -3,
+          "version": "0.5.0",
+          "theo_ns": 2267300,
+          "blender_ns": 5876000,
+          "skew_ns": -10100,
+          "blender_build_ns": 5768600,
+          "blender_total_ns": 5771000
+        },
+        {
+          "index": -2,
+          "version": "0.5.0",
+          "theo_ns": 1587000,
+          "blender_ns": 5791300,
+          "skew_ns": -7400,
+          "blender_build_ns": 5687300,
+          "blender_total_ns": 5688500
+        },
+        {
+          "index": -2,
+          "version": "0.4.0",
+          "theo_ns": 8537400,
+          "blender_ns": 5761600,
+          "skew_ns": -7100,
+          "blender_build_ns": 5664900,
+          "blender_total_ns": 5666100
+        },
+        {
+          "index": -1,
+          "version": "0.4.0",
+          "theo_ns": 8848200,
+          "blender_ns": 5819800,
+          "skew_ns": -9300,
+          "blender_build_ns": 5712400,
+          "blender_total_ns": 5714300
+        },
+        {
+          "index": -1,
+          "version": "0.5.0",
+          "theo_ns": 1779600,
+          "blender_ns": 5665700,
+          "skew_ns": -7300,
+          "blender_build_ns": 5567600,
+          "blender_total_ns": 5569000
+        },
+        {
+          "index": 0,
+          "version": "0.5.0",
+          "theo_ns": 1615900,
+          "blender_ns": 5869800,
+          "skew_ns": -7100,
+          "blender_build_ns": 5769900,
+          "blender_total_ns": 5771400
+        },
+        {
+          "index": 0,
+          "version": "0.4.0",
+          "theo_ns": 8507300,
+          "blender_ns": 5767500,
+          "skew_ns": -8500,
+          "blender_build_ns": 5669500,
+          "blender_total_ns": 5670900
+        },
+        {
+          "index": 1,
+          "version": "0.4.0",
+          "theo_ns": 8846000,
+          "blender_ns": 5858800,
+          "skew_ns": -10400,
+          "blender_build_ns": 5756900,
+          "blender_total_ns": 5758500
+        },
+        {
+          "index": 1,
+          "version": "0.5.0",
+          "theo_ns": 1382900,
+          "blender_ns": 6163600,
+          "skew_ns": -10100,
+          "blender_build_ns": 6057400,
+          "blender_total_ns": 6058800
+        },
+        {
+          "index": 2,
+          "version": "0.5.0",
+          "theo_ns": 1853800,
+          "blender_ns": 5825100,
+          "skew_ns": -9700,
+          "blender_build_ns": 5719300,
+          "blender_total_ns": 5720700
+        },
+        {
+          "index": 2,
+          "version": "0.4.0",
+          "theo_ns": 8395100,
+          "blender_ns": 5915300,
+          "skew_ns": -7400,
+          "blender_build_ns": 5816500,
+          "blender_total_ns": 5818200
+        },
+        {
+          "index": 3,
+          "version": "0.4.0",
+          "theo_ns": 8348500,
+          "blender_ns": 5951200,
+          "skew_ns": -7600,
+          "blender_build_ns": 5850600,
+          "blender_total_ns": 5852000
+        },
+        {
+          "index": 3,
+          "version": "0.5.0",
+          "theo_ns": 1505800,
+          "blender_ns": 6111700,
+          "skew_ns": -7300,
+          "blender_build_ns": 6006200,
+          "blender_total_ns": 6007600
+        },
+        {
+          "index": 4,
+          "version": "0.5.0",
+          "theo_ns": 1496900,
+          "blender_ns": 5983200,
+          "skew_ns": -9700,
+          "blender_build_ns": 5871400,
+          "blender_total_ns": 5873200
+        },
+        {
+          "index": 4,
+          "version": "0.4.0",
+          "theo_ns": 8358400,
+          "blender_ns": 5845800,
+          "skew_ns": -7600,
+          "blender_build_ns": 5739800,
+          "blender_total_ns": 5741500
+        },
+        {
+          "index": 5,
+          "version": "0.4.0",
+          "theo_ns": 8397700,
+          "blender_ns": 5844300,
+          "skew_ns": -9600,
+          "blender_build_ns": 5736300,
+          "blender_total_ns": 5738100
+        },
+        {
+          "index": 5,
+          "version": "0.5.0",
+          "theo_ns": 1585900,
+          "blender_ns": 6053400,
+          "skew_ns": -10000,
+          "blender_build_ns": 5952200,
+          "blender_total_ns": 5953800
+        },
+        {
+          "index": 6,
+          "version": "0.5.0",
+          "theo_ns": 1440100,
+          "blender_ns": 5863800,
+          "skew_ns": -7600,
+          "blender_build_ns": 5762100,
+          "blender_total_ns": 5763500
+        },
+        {
+          "index": 6,
+          "version": "0.4.0",
+          "theo_ns": 8446200,
+          "blender_ns": 5809600,
+          "skew_ns": -9900,
+          "blender_build_ns": 5697900,
+          "blender_total_ns": 5699500
+        },
+        {
+          "index": 7,
+          "version": "0.4.0",
+          "theo_ns": 8379700,
+          "blender_ns": 6066600,
+          "skew_ns": -9800,
+          "blender_build_ns": 5950700,
+          "blender_total_ns": 5952500
+        },
+        {
+          "index": 7,
+          "version": "0.5.0",
+          "theo_ns": 1678300,
+          "blender_ns": 5911200,
+          "skew_ns": -10400,
+          "blender_build_ns": 5809900,
+          "blender_total_ns": 5811100
+        },
+        {
+          "index": 8,
+          "version": "0.5.0",
+          "theo_ns": 1431900,
+          "blender_ns": 5892600,
+          "skew_ns": -9300,
+          "blender_build_ns": 5794500,
+          "blender_total_ns": 5795800
+        },
+        {
+          "index": 8,
+          "version": "0.4.0",
+          "theo_ns": 8409000,
+          "blender_ns": 5935600,
+          "skew_ns": -10100,
+          "blender_build_ns": 5829900,
+          "blender_total_ns": 5831500
+        },
+        {
+          "index": 9,
+          "version": "0.4.0",
+          "theo_ns": 8327200,
+          "blender_ns": 5910800,
+          "skew_ns": -9500,
+          "blender_build_ns": 5812200,
+          "blender_total_ns": 5813700
+        },
+        {
+          "index": 9,
+          "version": "0.5.0",
+          "theo_ns": 1660000,
+          "blender_ns": 5885700,
+          "skew_ns": -7800,
+          "blender_build_ns": 5787700,
+          "blender_total_ns": 5789200
+        },
+        {
+          "index": 10,
+          "version": "0.5.0",
+          "theo_ns": 1652400,
+          "blender_ns": 6161100,
+          "skew_ns": -7200,
+          "blender_build_ns": 6051400,
+          "blender_total_ns": 6053400
+        },
+        {
+          "index": 10,
+          "version": "0.4.0",
+          "theo_ns": 8378000,
+          "blender_ns": 5968600,
+          "skew_ns": -7600,
+          "blender_build_ns": 5865400,
+          "blender_total_ns": 5867000
+        },
+        {
+          "index": 11,
+          "version": "0.4.0",
+          "theo_ns": 8400100,
+          "blender_ns": 5843400,
+          "skew_ns": -9800,
+          "blender_build_ns": 5739700,
+          "blender_total_ns": 5741400
+        },
+        {
+          "index": 11,
+          "version": "0.5.0",
+          "theo_ns": 1554100,
+          "blender_ns": 6354700,
+          "skew_ns": -9900,
+          "blender_build_ns": 6250600,
+          "blender_total_ns": 6252000
+        },
+        {
+          "index": 12,
+          "version": "0.5.0",
+          "theo_ns": 1596700,
+          "blender_ns": 6299500,
+          "skew_ns": -10100,
+          "blender_build_ns": 6185200,
+          "blender_total_ns": 6187200
+        },
+        {
+          "index": 12,
+          "version": "0.4.0",
+          "theo_ns": 8739100,
+          "blender_ns": 5979600,
+          "skew_ns": -10200,
+          "blender_build_ns": 5873400,
+          "blender_total_ns": 5875100
+        },
+        {
+          "index": 13,
+          "version": "0.4.0",
+          "theo_ns": 8415300,
+          "blender_ns": 6136300,
+          "skew_ns": -8700,
+          "blender_build_ns": 6021800,
+          "blender_total_ns": 6024100
+        },
+        {
+          "index": 13,
+          "version": "0.5.0",
+          "theo_ns": 1448000,
+          "blender_ns": 5996700,
+          "skew_ns": -9600,
+          "blender_build_ns": 5883700,
+          "blender_total_ns": 5885900
+        },
+        {
+          "index": 14,
+          "version": "0.5.0",
+          "theo_ns": 1445000,
+          "blender_ns": 5945700,
+          "skew_ns": -7200,
+          "blender_build_ns": 5841200,
+          "blender_total_ns": 5843700
+        },
+        {
+          "index": 14,
+          "version": "0.4.0",
+          "theo_ns": 8650300,
+          "blender_ns": 5970200,
+          "skew_ns": -8800,
+          "blender_build_ns": 5862700,
+          "blender_total_ns": 5864100
+        },
+        {
+          "index": 15,
+          "version": "0.4.0",
+          "theo_ns": 8421400,
+          "blender_ns": 6061500,
+          "skew_ns": -10000,
+          "blender_build_ns": 5953800,
+          "blender_total_ns": 5955300
+        },
+        {
+          "index": 15,
+          "version": "0.5.0",
+          "theo_ns": 1400900,
+          "blender_ns": 6072600,
+          "skew_ns": 6700,
+          "blender_build_ns": 5956000,
+          "blender_total_ns": 5958500
+        },
+        {
+          "index": 16,
+          "version": "0.5.0",
+          "theo_ns": 1774300,
+          "blender_ns": 5949200,
+          "skew_ns": -9400,
+          "blender_build_ns": 5845100,
+          "blender_total_ns": 5846400
+        },
+        {
+          "index": 16,
+          "version": "0.4.0",
+          "theo_ns": 8418800,
+          "blender_ns": 5936200,
+          "skew_ns": -10100,
+          "blender_build_ns": 5783000,
+          "blender_total_ns": 5784300
+        },
+        {
+          "index": 17,
+          "version": "0.4.0",
+          "theo_ns": 8322000,
+          "blender_ns": 5888500,
+          "skew_ns": -10100,
+          "blender_build_ns": 5789400,
+          "blender_total_ns": 5790900
+        },
+        {
+          "index": 17,
+          "version": "0.5.0",
+          "theo_ns": 1427400,
+          "blender_ns": 6276200,
+          "skew_ns": -6600,
+          "blender_build_ns": 6073100,
+          "blender_total_ns": 6074600
+        },
+        {
+          "index": 18,
+          "version": "0.5.0",
+          "theo_ns": 1665800,
+          "blender_ns": 6089200,
+          "skew_ns": -8600,
+          "blender_build_ns": 5987800,
+          "blender_total_ns": 5989200
+        },
+        {
+          "index": 18,
+          "version": "0.4.0",
+          "theo_ns": 8359900,
+          "blender_ns": 5951300,
+          "skew_ns": -8600,
+          "blender_build_ns": 5845300,
+          "blender_total_ns": 5846800
+        },
+        {
+          "index": 19,
+          "version": "0.4.0",
+          "theo_ns": 8470600,
+          "blender_ns": 6264800,
+          "skew_ns": -9600,
+          "blender_build_ns": 6147100,
+          "blender_total_ns": 6149000
+        },
+        {
+          "index": 19,
+          "version": "0.5.0",
+          "theo_ns": 1441600,
+          "blender_ns": 5972200,
+          "skew_ns": -10600,
+          "blender_build_ns": 5866300,
+          "blender_total_ns": 5867800
+        },
+        {
+          "index": 20,
+          "version": "0.5.0",
+          "theo_ns": 1454800,
+          "blender_ns": 6170800,
+          "skew_ns": -6900,
+          "blender_build_ns": 5993400,
+          "blender_total_ns": 5994900
+        },
+        {
+          "index": 20,
+          "version": "0.4.0",
+          "theo_ns": 8429800,
+          "blender_ns": 6362500,
+          "skew_ns": -10500,
+          "blender_build_ns": 6236700,
+          "blender_total_ns": 6238200
+        }
+      ]
+    },
+    "data-glb": {
+      "medians": {
+        "0.4.0": {
+          "theo_ns": 20062200,
+          "blender_ns": 25085300,
+          "ratio": 1.2503763296148978,
+          "n": 21,
+          "theo_p95": 20330000,
+          "blender_p95": 37912200,
+          "max_skew_ns": 10300,
+          "theo_first": 21
+        },
+        "0.5.0": {
+          "theo_ns": 7978600,
+          "blender_ns": 25444800,
+          "ratio": 3.1891309252249767,
+          "n": 21,
+          "theo_p95": 8219100,
+          "blender_p95": 26739800,
+          "max_skew_ns": 10800,
+          "theo_first": 21
+        }
+      },
+      "rows": [
+        {
+          "index": -3,
+          "version": "0.4.0",
+          "theo_ns": 21297800,
+          "blender_ns": 373799300,
+          "skew_ns": -10300,
+          "blender_build_ns": 7128400,
+          "blender_total_ns": 373696700,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": -3,
+          "version": "0.5.0",
+          "theo_ns": 8786000,
+          "blender_ns": 25449500,
+          "skew_ns": -8700,
+          "blender_build_ns": 6512100,
+          "blender_total_ns": 25360400,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": -2,
+          "version": "0.5.0",
+          "theo_ns": 8557200,
+          "blender_ns": 25103100,
+          "skew_ns": -8800,
+          "blender_build_ns": 5878100,
+          "blender_total_ns": 25018200,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": -2,
+          "version": "0.4.0",
+          "theo_ns": 19990700,
+          "blender_ns": 25133600,
+          "skew_ns": -6700,
+          "blender_build_ns": 5889000,
+          "blender_total_ns": 25053500,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": -1,
+          "version": "0.4.0",
+          "theo_ns": 19922600,
+          "blender_ns": 24950200,
+          "skew_ns": -15600,
+          "blender_build_ns": 5831200,
+          "blender_total_ns": 24863800,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": -1,
+          "version": "0.5.0",
+          "theo_ns": 8340900,
+          "blender_ns": 25322200,
+          "skew_ns": -8000,
+          "blender_build_ns": 5858100,
+          "blender_total_ns": 25239100,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 0,
+          "version": "0.5.0",
+          "theo_ns": 7773800,
+          "blender_ns": 24808400,
+          "skew_ns": -8700,
+          "blender_build_ns": 5804400,
+          "blender_total_ns": 24724500,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 0,
+          "version": "0.4.0",
+          "theo_ns": 19900700,
+          "blender_ns": 25301100,
+          "skew_ns": -9800,
+          "blender_build_ns": 5871400,
+          "blender_total_ns": 25219300,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 1,
+          "version": "0.4.0",
+          "theo_ns": 19763200,
+          "blender_ns": 37912200,
+          "skew_ns": -9000,
+          "blender_build_ns": 5751400,
+          "blender_total_ns": 37825300,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 1,
+          "version": "0.5.0",
+          "theo_ns": 8347600,
+          "blender_ns": 25444800,
+          "skew_ns": -9700,
+          "blender_build_ns": 6129400,
+          "blender_total_ns": 25358800,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 2,
+          "version": "0.5.0",
+          "theo_ns": 7766900,
+          "blender_ns": 25343400,
+          "skew_ns": -7800,
+          "blender_build_ns": 6019500,
+          "blender_total_ns": 25259800,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 2,
+          "version": "0.4.0",
+          "theo_ns": 20090700,
+          "blender_ns": 24732000,
+          "skew_ns": -9400,
+          "blender_build_ns": 5830100,
+          "blender_total_ns": 24643800,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 3,
+          "version": "0.4.0",
+          "theo_ns": 19902400,
+          "blender_ns": 25237900,
+          "skew_ns": -10100,
+          "blender_build_ns": 5772200,
+          "blender_total_ns": 25143900,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 3,
+          "version": "0.5.0",
+          "theo_ns": 7650000,
+          "blender_ns": 25454700,
+          "skew_ns": -9600,
+          "blender_build_ns": 6063100,
+          "blender_total_ns": 25366600,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 4,
+          "version": "0.5.0",
+          "theo_ns": 8158000,
+          "blender_ns": 25193800,
+          "skew_ns": -8600,
+          "blender_build_ns": 5954600,
+          "blender_total_ns": 25103400,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 4,
+          "version": "0.4.0",
+          "theo_ns": 20039800,
+          "blender_ns": 24865700,
+          "skew_ns": -7700,
+          "blender_build_ns": 5841500,
+          "blender_total_ns": 24779700,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 5,
+          "version": "0.4.0",
+          "theo_ns": 20048900,
+          "blender_ns": 25014500,
+          "skew_ns": -10300,
+          "blender_build_ns": 5781400,
+          "blender_total_ns": 24925600,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 5,
+          "version": "0.5.0",
+          "theo_ns": 8103000,
+          "blender_ns": 25760700,
+          "skew_ns": -9400,
+          "blender_build_ns": 6217500,
+          "blender_total_ns": 25671800,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 6,
+          "version": "0.5.0",
+          "theo_ns": 8219100,
+          "blender_ns": 25422900,
+          "skew_ns": -8600,
+          "blender_build_ns": 6035600,
+          "blender_total_ns": 25335300,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 6,
+          "version": "0.4.0",
+          "theo_ns": 20144500,
+          "blender_ns": 24877600,
+          "skew_ns": -9900,
+          "blender_build_ns": 5769600,
+          "blender_total_ns": 24767300,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 7,
+          "version": "0.4.0",
+          "theo_ns": 20062200,
+          "blender_ns": 24764000,
+          "skew_ns": -7100,
+          "blender_build_ns": 5706900,
+          "blender_total_ns": 24678700,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 7,
+          "version": "0.5.0",
+          "theo_ns": 7969100,
+          "blender_ns": 25363100,
+          "skew_ns": -7000,
+          "blender_build_ns": 5925400,
+          "blender_total_ns": 25281700,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 8,
+          "version": "0.5.0",
+          "theo_ns": 8141600,
+          "blender_ns": 42763900,
+          "skew_ns": 8300,
+          "blender_build_ns": 5982800,
+          "blender_total_ns": 42672900,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 8,
+          "version": "0.4.0",
+          "theo_ns": 20003700,
+          "blender_ns": 24858400,
+          "skew_ns": -7600,
+          "blender_build_ns": 5757700,
+          "blender_total_ns": 24762700,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 9,
+          "version": "0.4.0",
+          "theo_ns": 20152200,
+          "blender_ns": 24883200,
+          "skew_ns": -9100,
+          "blender_build_ns": 5835700,
+          "blender_total_ns": 24800300,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 9,
+          "version": "0.5.0",
+          "theo_ns": 7961600,
+          "blender_ns": 25516400,
+          "skew_ns": -9000,
+          "blender_build_ns": 6047400,
+          "blender_total_ns": 25427400,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 10,
+          "version": "0.5.0",
+          "theo_ns": 8110900,
+          "blender_ns": 25697000,
+          "skew_ns": -9500,
+          "blender_build_ns": 6135000,
+          "blender_total_ns": 25610100,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 10,
+          "version": "0.4.0",
+          "theo_ns": 19837700,
+          "blender_ns": 24997400,
+          "skew_ns": 8400,
+          "blender_build_ns": 5718300,
+          "blender_total_ns": 24912700,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 11,
+          "version": "0.4.0",
+          "theo_ns": 20022700,
+          "blender_ns": 25467600,
+          "skew_ns": -7200,
+          "blender_build_ns": 5878400,
+          "blender_total_ns": 25386400,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 11,
+          "version": "0.5.0",
+          "theo_ns": 8018500,
+          "blender_ns": 25282600,
+          "skew_ns": -9200,
+          "blender_build_ns": 6082900,
+          "blender_total_ns": 25195200,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 12,
+          "version": "0.5.0",
+          "theo_ns": 7978600,
+          "blender_ns": 25481200,
+          "skew_ns": -9600,
+          "blender_build_ns": 6090900,
+          "blender_total_ns": 25381400,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 12,
+          "version": "0.4.0",
+          "theo_ns": 20187500,
+          "blender_ns": 25153600,
+          "skew_ns": -8700,
+          "blender_build_ns": 5852500,
+          "blender_total_ns": 25067100,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 13,
+          "version": "0.4.0",
+          "theo_ns": 20039000,
+          "blender_ns": 25085300,
+          "skew_ns": -8900,
+          "blender_build_ns": 5646700,
+          "blender_total_ns": 25006600,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 13,
+          "version": "0.5.0",
+          "theo_ns": 7917500,
+          "blender_ns": 25246200,
+          "skew_ns": -10400,
+          "blender_build_ns": 6063600,
+          "blender_total_ns": 25154700,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 14,
+          "version": "0.5.0",
+          "theo_ns": 7727800,
+          "blender_ns": 24763600,
+          "skew_ns": -7200,
+          "blender_build_ns": 5853100,
+          "blender_total_ns": 24681400,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 14,
+          "version": "0.4.0",
+          "theo_ns": 20068400,
+          "blender_ns": 25061600,
+          "skew_ns": -10300,
+          "blender_build_ns": 5746900,
+          "blender_total_ns": 24982500,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 15,
+          "version": "0.4.0",
+          "theo_ns": 20027300,
+          "blender_ns": 40901500,
+          "skew_ns": -9200,
+          "blender_build_ns": 5767900,
+          "blender_total_ns": 40817100,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 15,
+          "version": "0.5.0",
+          "theo_ns": 7644100,
+          "blender_ns": 25378700,
+          "skew_ns": -9400,
+          "blender_build_ns": 5923600,
+          "blender_total_ns": 25298600,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 16,
+          "version": "0.5.0",
+          "theo_ns": 7979200,
+          "blender_ns": 25728000,
+          "skew_ns": -9700,
+          "blender_build_ns": 6135900,
+          "blender_total_ns": 25645400,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 16,
+          "version": "0.4.0",
+          "theo_ns": 20478700,
+          "blender_ns": 25410300,
+          "skew_ns": -8100,
+          "blender_build_ns": 5818400,
+          "blender_total_ns": 25331300,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 17,
+          "version": "0.4.0",
+          "theo_ns": 20247400,
+          "blender_ns": 25374200,
+          "skew_ns": -8800,
+          "blender_build_ns": 5854600,
+          "blender_total_ns": 25296800,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 17,
+          "version": "0.5.0",
+          "theo_ns": 8138200,
+          "blender_ns": 26739800,
+          "skew_ns": -10200,
+          "blender_build_ns": 6613600,
+          "blender_total_ns": 26629300,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 18,
+          "version": "0.5.0",
+          "theo_ns": 8120500,
+          "blender_ns": 25668000,
+          "skew_ns": -10800,
+          "blender_build_ns": 6076300,
+          "blender_total_ns": 25580400,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 18,
+          "version": "0.4.0",
+          "theo_ns": 20116600,
+          "blender_ns": 24865400,
+          "skew_ns": -7200,
+          "blender_build_ns": 5895600,
+          "blender_total_ns": 24789000,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 19,
+          "version": "0.4.0",
+          "theo_ns": 20107700,
+          "blender_ns": 25187100,
+          "skew_ns": -7300,
+          "blender_build_ns": 5882800,
+          "blender_total_ns": 25112100,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 19,
+          "version": "0.5.0",
+          "theo_ns": 7903800,
+          "blender_ns": 25823200,
+          "skew_ns": -7900,
+          "blender_build_ns": 5949100,
+          "blender_total_ns": 25744800,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 20,
+          "version": "0.5.0",
+          "theo_ns": 7384200,
+          "blender_ns": 25390900,
+          "skew_ns": -6800,
+          "blender_build_ns": 6004100,
+          "blender_total_ns": 25305300,
+          "theo_sha256": "3c85e8c7185d388ed54393b03dbac35efff0ed5cb532a3363bdaf396d8dccc7e",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        },
+        {
+          "index": 20,
+          "version": "0.4.0",
+          "theo_ns": 20330000,
+          "blender_ns": 25397600,
+          "skew_ns": -10000,
+          "blender_build_ns": 5979200,
+          "blender_total_ns": 25314100,
+          "theo_sha256": "6dda062831cd287efd333d0f265f0ae1b35431df1bddbd6b8ddd15b812ea64cd",
+          "blender_sha256": "a84ab6b33b7d216d0d20777ce74c268a589b929c2d9788f54d6eb3219fd135d0"
+        }
+      ]
+    }
+  },
+  "validation": {
+    "blender": "5.3.0",
+    "checks": {
+      "data-glb-0.4.0": {
+        "blender_triangles": 7436,
+        "max_area_relative": 2.5265712108035743e-06,
+        "max_box_corner_m": 1.1920928955078125e-07,
+        "max_sample_m": 1.218008676779045e-07,
+        "max_volume_relative": 4.967043665260462e-06,
+        "ok": true,
+        "parts": 106,
+        "theo_triangles": 7524
+      },
+      "data-glb-0.5.0": {
+        "blender_triangles": 7436,
+        "max_area_relative": 2.5265712108035743e-06,
+        "max_box_corner_m": 1.1920928955078125e-07,
+        "max_sample_m": 1.218008676779045e-07,
+        "max_volume_relative": 4.967043665260462e-06,
+        "ok": true,
+        "parts": 106,
+        "theo_triangles": 7524
+      },
+      "operators-glb-0.4.0": {
+        "blender_triangles": 7436,
+        "max_area_relative": 2.5265712108035743e-06,
+        "max_box_corner_m": 1.1920928955078125e-07,
+        "max_sample_m": 1.218008676779045e-07,
+        "max_volume_relative": 4.967043665260462e-06,
+        "ok": true,
+        "parts": 106,
+        "theo_triangles": 7524
+      },
+      "operators-glb-0.5.0": {
+        "blender_triangles": 7436,
+        "max_area_relative": 2.5265712108035743e-06,
+        "max_box_corner_m": 1.1920928955078125e-07,
+        "max_sample_m": 1.218008676779045e-07,
+        "max_volume_relative": 4.967043665260462e-06,
+        "ok": true,
+        "parts": 106,
+        "theo_triangles": 7524
+      }
+    }
+  }
+}

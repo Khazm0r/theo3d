@@ -1,0 +1,93 @@
+# Himmelsuhr · kleines Tischplanetarium, alle Maße in Millimetern
+# Eigenständige Zierteile mit Steckverbindungen. Statisches Modell.
+mm
+
+# Vier Füße, Drechselsockel und eingefasstes Zifferblatt.
+Fuss:c11 3 32@80 80 1.5!4
+FussKugel:s10 28 14*1 1 .8@80 80 9!4
+Boden:k132 5 139 128@z18.5
+Rand1:t139 2 128 12@z21
+Holz:c139 19 128@z30.5
+Rand2:t139 1.8 128 12@z39
+Leiste:t139 .9 128 12@z26
+LeisteOben:t139 .9 128 12@z34
+Kranz:k140 6 132 128@z43
+Saum:p132 124 3 128@z47.5
+Lack:c124 2 128@z47
+Band1:t120.5 .8 128 12@z48
+Band2:t98 .65 128 12@z48
+Band3:t95 .4 128 12@z48
+Band4:t57 .6 128 12@z48
+Band5:t53 .35 128 12@z48
+Strich:b5 .93 .65@116 0 48.325!60
+Stunde:b11 1.75 1.2@113 0 48.7!12
+Index:b5 5 1.12r45@103 0 48.62!12
+Stein:s2.5 16 8*1 1 .5@103 0 49.2!12
+Stern:b12 .85 .5@73 0 48.25!24
+Kompass:b8 3 .6@64 0 48.3!8
+Rose:b4 4 .75r45@81 0 48.375!8
+Punkt:s1.4 12 6*1 1 .46@85 0 48!24
+
+# Gedrehte Mittelsäule mit drei einzeln gefassten Armen.
+Fassung:k32 8 26 80@z52
+Kern:c10 52 64@z82
+SockelRing1:t24 1.8 64 12@z56
+SockelRing2:t15.9 1.3 64 12@z60
+Hals:k18 11 11 64@z62
+Lager1:c16 9 56@z72
+Lager2:c14.5 9 56@z83
+Lager3:c13.5 9 56@z94
+Klaue:k13 16 6.5 48@z106.5
+Stab:c4 117 32@z171
+Kragen:t11 1.35 48 12@z105
+Glanz1:t15.8 1.1 64 12@z72
+Glanz2:t14.3 1.1 64 12@z83
+Glanz3:t13.3 1.1 64 12@z94
+Sattel:s8 32 16*1 1 .7@z114
+
+# Bernsteinsonne mit drei geneigten Himmelskreisen.
+Sonne:s33 80 40@z162
+Sonnenband:t33 .8 112 16r8 -16 0@z162
+BogenGross:t65 1.95 144 16r90 0 -22@z162
+BogenMittel:t55 1.1 128 16r-59 0 -22@z162
+BogenKlein:t44 1.4 112 16r4 0 -22@z162
+Polstab:c1.45 133 20ry90r-22@z162
+PolL:s3.35 20 10@65 0 0r-22@z162!2
+PolM:s2.45 18 10@55 0 0r-22@z162!2
+PolK:s2.45 18 10@44 0 0r-22@z162!2
+Zenit:k6.5 7 3 36@z229
+Perle:s5 32 16@z236
+Spitze:k2.5 8 0 24@z244
+
+# Gefasster Ringplanet im Westen.
+ArmW:c2.9 111 24ry90r167.47@-54 12 83
+KonusW:k6 9 9 32@-108 24 83
+AchseW:c2.6 93 24@-108 24 131
+ManschetteW:c5 12 32@-108 24 99
+SockelW:k5 11 8 32@-108 24 149
+West:s19 48 24@-108 24 172
+RingW1:p34 24 1.3 96r-10 24 -14@-108 24 172
+RingW2:p37.5 35.5 1 96r-10 24 -14@-108 24 172
+SpeicheW:c.8 74 12ry90r-10 24 -14@-108 24 172
+KnopfW:s3.2 20 10@-108 24 191
+
+# Türkisfarbene Erde, silberner Begleiter und schmale Mondbahn.
+ArmO:c2.8 105 24ry90r-13.5@50 -12 72
+KonusO:k6.5 8 10 32@100 -24 72
+AchseO:c3 51 24@100 -24 99
+ManschetteO:c5.5 10 32@100 -24 87
+SockelO:k4 7 9 32@100 -24 101
+Ost:s23.5 64 32@100 -24 127
+Meridian:t24.3 .8 96 16r82 -20 -10@100 -24 127
+Mondbahn:t37 .92 104 16r15 -26 0@100 -24 127
+Mond:s7.5 40 20@37 0 0r15 -26 0@100 -24 127
+Mondsteg:c.85 74 14ry90r15 -26 0@100 -24 127
+KnopfO:s3 20 10@100 -24 150.5
+
+# Kleiner innerer Planet an der Vorderseite.
+ArmS:c2.4 106 24ry90r-139.64@-40 -34 92.4
+KugelS:s6 32 16@-80 -68 92.4
+AchseS:c2.2 56 24@-80 -68 120
+SockelS:k3 12 6 24@-80 -68 135
+Sued:s13 48 24@-80 -68 153
+KappeS:s2.4 20 10@-80 -68 165

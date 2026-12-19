@@ -1,0 +1,150 @@
+//! CPU renderer. All geometry enters through a validated Theo scene.
+mod brdf;
+mod bvh;
+mod camera;
+mod color;
+mod error;
+mod filter;
+mod gltf;
+mod image;
+mod lighting;
+mod material;
+mod mesh;
+mod sample;
+mod strict;
+mod surface;
+#[cfg(test)]
+mod tests;
+mod texture;
+mod world;
+
+pub use camera::{Camera, CameraSpec};
+pub use color::Color;
+pub use error::{Error, Result};
+pub use gltf::write_gltf;
+pub use image::{Image, Pass};
+pub use material::{Mapping, MaterialSpec};
+use mesh::{Geometry, Trace};
+pub use texture::{Pattern, TextureSpec};
+use theo_geom::Vec3;
+use theo_io::Scene;
+pub use world::LightSpec;
+
+#[derive(Clone, Copy, Debug)]
+struct Ray {
+    origin: Vec3,
+    dir: Vec3,
+}
+
+/// Visual settings are independent of the model language. Reject typos at
+/// the boundary, before allocating render targets or building surfaces.
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Look {
+    pub size: [u32; 2],
+    #[serde(deserialize_with = "strict::object")]
+    pub camera: CameraSpec,
+    #[serde(deserialize_with = "strict::materials")]
+    pub materials: Vec<MaterialSpec>,
+    #[serde(deserialize_with = "strict::lights")]
+    pub lights: Vec<LightSpec>,
+    pub background: Color,
+    pub ground: Option<Color>,
+    pub transparent: bool,
+    pub exposure: f64,
+    pub environment: f64,
+    pub occlusion: f64,
+    pub bounces: u32,
+    pub denoise: bool,
+    pub samples: u32,
+    pub threads: Option<usize>,
+    pub seed: u32,
+    pub pass: Pass,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            size: [640, 640],
+            camera: CameraSpec::default(),
+            materials: vec![],
+            lights: world::studio(),
+            background: Color::Hex("17202d".into()),
+            ground: None,
+            transparent: false,
+            exposure: 0.,
+            environment: 0.66,
+            occlusion: 0.64,
+            bounces: 0,
+            denoise: false,
+            samples: 4,
+            threads: None,
+            seed: 0,
+            pass: Pass::Beauty,
+        }
+    }
+}
+
+impl Look {
+    pub fn parse(json: &str) -> Result<Self> {
+        const MAX_BYTES: usize = 8 * 1024 * 1024;
+        if json.len() > MAX_BYTES {
+            return Err(Error::Limit {
+                resource: "look bytes",
+                max: MAX_BYTES,
+            });
+        }
+        let mut d = serde_json::Deserializer::from_str(json);
+        let strict::Object(look) = serde_path_to_error::deserialize(&mut d)
+            .map_err(|e| Error::syntax(e.path().to_string(), e.inner()))?;
+        d.end().map_err(|e| Error::syntax("look".into(), &e))?;
+        Ok(look)
+    }
+}
+
+/// Render from a validated solid assembly. No files are opened here.
+pub fn render(scene: &Scene, look: &Look) -> Result<Image> {
+    image::limits(look)?;
+    let camera = Camera::new(scene, &look.camera, look.size)?;
+    let world = world::World::new(scene, camera.space, look)?;
+    let palette = material::Palette::new(
+        scene,
+        look,
+        matches!(look.pass, Pass::Albedo | Pass::Beauty),
+    )?;
+    let g = Geometry::new(scene, camera.space)?;
+    let surface = matches!(look.pass, Pass::Normal | Pass::Albedo | Pass::Beauty).then(|| {
+        surface::Surface::new(&g, scene, camera.space, &palette, look.pass != Pass::Albedo)
+    });
+    let index = bvh::Index::new(&g);
+    let trace = index.trace(&g);
+    if look.pass == Pass::Beauty {
+        let stage = lighting::Lighting {
+            g: &g,
+            trace: &trace,
+            palette: &palette,
+            surface: surface.as_ref().expect("beauty has corners"),
+            world: &world,
+        };
+        if look.denoise && look.samples > 1 {
+            return filter::render(&stage, camera, look);
+        }
+        return image::raster(look, camera, &world, |ray, stream| {
+            stage.sample(ray, stream).map(|p| p.0)
+        });
+    }
+    image::raster(look, camera, &world, |ray, _| {
+        let h = trace.nearest(ray, f64::INFINITY)?;
+        let face = h.face as usize;
+        Some(match look.pass {
+            Pass::Beauty => unreachable!(),
+            Pass::Mask => Vec3::ONE,
+            Pass::Id => Vec3::splat(g.faces[face].part as f64 + 1.),
+            Pass::Depth => {
+                Vec3::splat((camera.far - camera.depth(g.point(h))) / (camera.far - camera.near))
+            }
+            Pass::Normal => surface.as_ref()?.normal(h),
+            Pass::Albedo => surface.as_ref()?.color(h, palette.get(g.faces[face].part)),
+        })
+    })
+}

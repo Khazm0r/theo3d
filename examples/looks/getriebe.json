@@ -1,0 +1,93 @@
+{
+  "size": [960, 640],
+  "camera": {
+    "from": [-0.65, -1.2, 1.56],
+    "fov": 24,
+    "margin": 1.16,
+    "target": [-0.004, -0.007, -0.019]
+  },
+  "ground": "101827",
+  "exposure": -0.25,
+  "materials": [
+    {
+      "name": "Edelstahl",
+      "color": "c6d6de",
+      "metal": 1,
+      "roughness": 0.38,
+      "texture": {
+        "pattern": "brushed",
+        "scale": [1, 1],
+        "other": "8ea1ac",
+        "seed": 173,
+        "size": 256
+      }
+    },
+    {
+      "name": "Blaustahl",
+      "parts": ["Platte"],
+      "color": "172539",
+      "metal": 0.53,
+      "roughness": 0.3,
+      "texture": {
+        "pattern": "brushed",
+        "other": "30425b",
+        "scale": [1.6, 1.6],
+        "size": 512,
+        "seed": 65
+      }
+    },
+    {
+      "name": "Messing",
+      "parts": ["Rad", "Bund*"],
+      "color": "f4c66a",
+      "metal": 1,
+      "roughness": 0.3,
+      "texture": {
+        "pattern": "brushed",
+        "scale": [1, 1],
+        "other": "df9139",
+        "seed": 97,
+        "size": 512
+      }
+    },
+    {
+      "name": "Kupfer",
+      "parts": ["Ritzel"],
+      "color": "ec9770",
+      "metal": 1,
+      "roughness": 0.29,
+      "texture": {
+        "pattern": "brushed",
+        "scale": [1, 1],
+        "other": "c05c36",
+        "seed": 16,
+        "size": 256
+      }
+    }
+  ],
+  "seed": 1812,
+  "samples": 96,
+  "bounces": 3,
+  "environment": 0.66,
+  "lights": [
+    {
+      "from": [-0.85, -0.65, 1.35],
+      "power": 2.6,
+      "angle": 12,
+      "color": "ffe9ce"
+    },
+    {
+      "from": [0.95, -0.15, 0.85],
+      "power": 1,
+      "angle": 16,
+      "color": "bdd8ff"
+    },
+    {
+      "from": [0.2, 1, 1.45],
+      "power": 0.66,
+      "angle": 12,
+      "color": "d8ecff"
+    }
+  ],
+  "denoise": true
+}

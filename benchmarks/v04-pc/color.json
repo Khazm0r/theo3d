@@ -1,0 +1,391 @@
+{
+  "encoding": "o200k_base",
+  "version": "theo 0.4.0",
+  "blender": "Blender 5.3.0",
+  "method": "One PNG per task. Command, separate full files with comments, and success reply. The six unlit comparisons use a single self-contained script per side including output. Fragments exclude the repeated common setup, renderer and output on each side. No tools, agent, image tokens or failed attempts included.",
+  "context": {
+    "bilder.md": 2098,
+    "himmelsuhr.theo": 1605,
+    "himmelsuhr.json": 1097,
+    "spec image": 142,
+    "spec paint": 82,
+    "spec texture": 62,
+    "spec camera": 44,
+    "spec light": 52,
+    "spec image camera paint texture light": 382
+  },
+  "requests": [
+    {
+      "id": "cube",
+      "group": "development",
+      "command": "theo 'b2' --size 128 --samples 1 --pass mask --look frame.json -o x.png\n",
+      "command_tokens": 26,
+      "file_tokens": {
+        "frame.json": 16
+      },
+      "reply_tokens": 5,
+      "sha256": "cf948ba1919843434a12398a97b7a8e28b778bd5327513b7589f970ee53d8cdd",
+      "request_tokens": 42
+    },
+    {
+      "id": "oxide",
+      "group": "development",
+      "command": "theo 'c1 2 32' --size 256 --samples 1 --pass albedo --view front --paint a24835 -o x.png\n",
+      "command_tokens": 35,
+      "file_tokens": {},
+      "reply_tokens": 5,
+      "sha256": "d23a8301f92597d29a29e5a869c9c2d1ab7f0b788331cd525c6e37e70bdeccdb",
+      "request_tokens": 35
+    },
+    {
+      "id": "mill",
+      "group": "development",
+      "command": "theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o x.png\n",
+      "command_tokens": 24,
+      "file_tokens": {
+        "examples/getriebe.theo": 743,
+        "examples/looks/getriebe.json": 672
+      },
+      "reply_tokens": 5,
+      "sha256": "7b95b3fa6a48f4173373e89a2316a8046e4f7a7229e0809df920ee7f99176085",
+      "request_tokens": 1439
+    },
+    {
+      "id": "wagon",
+      "group": "development",
+      "command": "theo -f examples/handwagen.theo --look examples/looks/handwagen.json -o x.png\n",
+      "command_tokens": 24,
+      "file_tokens": {
+        "examples/handwagen.theo": 569,
+        "examples/looks/handwagen.json": 933
+      },
+      "reply_tokens": 5,
+      "sha256": "32639c08cd3e98ba9dc2c36be957c491dfe64f38d085c5807dd2d1a4b952def8",
+      "request_tokens": 1526
+    },
+    {
+      "id": "bore",
+      "group": "control",
+      "command": "theo -f examples/bohrung.theo --size 240x160 --samples 1 --pass mask --look frame.json -o x.png\n",
+      "command_tokens": 33,
+      "file_tokens": {
+        "examples/bohrung.theo": 41,
+        "frame.json": 18
+      },
+      "reply_tokens": 14,
+      "sha256": "066df425c7ad7ee62df4359555e0f30a9c78f790a93dee3a095d9ba1f11aa709",
+      "request_tokens": 92
+    },
+    {
+      "id": "inside",
+      "group": "control",
+      "command": "theo -f examples/kammer.json --size 128 --samples 1 --pass mask --look frame.json -o x.png\n",
+      "command_tokens": 28,
+      "file_tokens": {
+        "examples/kammer.json": 70,
+        "frame.json": 16
+      },
+      "reply_tokens": 14,
+      "sha256": "cf948ba1919843434a12398a97b7a8e28b778bd5327513b7589f970ee53d8cdd",
+      "request_tokens": 114
+    },
+    {
+      "id": "flange",
+      "group": "control",
+      "command": "theo -f examples/flansch.theo --size 256 --samples 1 --pass albedo --view top --paint 268383 -o x.png\n",
+      "command_tokens": 34,
+      "file_tokens": {
+        "examples/flansch.theo": 54
+      },
+      "reply_tokens": 5,
+      "sha256": "a955ce83f123e62408471d44bdd93f36ca306e96352922ca9d6cd0258d442be7",
+      "request_tokens": 88
+    },
+    {
+      "id": "ball",
+      "group": "control",
+      "command": "theo 's1 48 24' --size 192 --samples 1 --pass albedo --view front --paint 476895 -o x.png\n",
+      "command_tokens": 35,
+      "file_tokens": {},
+      "reply_tokens": 5,
+      "sha256": "9f36f708d8d86260e887ddc86156c1ce06bbd0e644748ea879e33fd75fd7fb46",
+      "request_tokens": 35
+    },
+    {
+      "id": "stopper",
+      "group": "new",
+      "command": "theo 'k1 2 .6 24' --size 192x128 --samples 1 --pass albedo --view right --paint d49843 -o x.png\n",
+      "command_tokens": 39,
+      "file_tokens": {},
+      "reply_tokens": 5,
+      "sha256": "96e65cdc4b8daf05e1bb9a10605774ad45233bd6a64f7020dfa84328b9de15d1",
+      "request_tokens": 39
+    },
+    {
+      "id": "pipe",
+      "group": "new",
+      "command": "theo 'p1 .5 2 64' --size 160 --samples 1 --pass mask --look frame.json -o x.png\n",
+      "command_tokens": 32,
+      "file_tokens": {
+        "frame.json": 16
+      },
+      "reply_tokens": 5,
+      "sha256": "920efc0ae262d3c31750882ab2f43f958dd8d3bf5a4b75e3cdc04e21a50413c9",
+      "request_tokens": 48
+    },
+    {
+      "id": "slab",
+      "group": "new",
+      "command": "theo 'b3 2 1' --size 240x120 --samples 1 --pass albedo --view back --paint a7d2ef -o x.png\n",
+      "command_tokens": 39,
+      "file_tokens": {},
+      "reply_tokens": 5,
+      "sha256": "186cea7088cc461e36c65812940c044c92ee60d1c466c803adff2e23e9b83b10",
+      "request_tokens": 39
+    },
+    {
+      "id": "two",
+      "group": "new",
+      "command": "theo 'a:b@x-1;b:b@x1' --size 192x96 --samples 1 --pass albedo --view top --paint a=aa4455 --paint b=66dd99 -o x.png\n",
+      "command_tokens": 51,
+      "file_tokens": {},
+      "reply_tokens": 5,
+      "sha256": "6ac98266dd64ecb3b32e39e435327682961e6376a13a23a6cbcc09b25d3d7c46",
+      "request_tokens": 51
+    }
+  ],
+  "unlit": [
+    {
+      "id": "oxide",
+      "group": "development",
+      "theo_source": "theo 'c1 2 32' --size 256 --samples 1 --pass albedo --view front --paint a24835 -o x.png\n",
+      "blender_source": "import bpy,os\nfrom math import *\nbpy.ops.wm.read_factory_settings(use_empty=True)\nm=bpy.ops.mesh\nc=bpy.context\ns=c.scene\nr=s.render\nm.primitive_cylinder_add()\nc.object.color=(0.361307,0.064803,0.035601,1)\nbpy.ops.object.camera_add(location=(0,-5,0),rotation=(pi/2,0,0))\nc.object.data.ortho_scale=2.26\nr.resolution_x=r.resolution_y=256\ns.camera=c.object\ns.camera.data.type='ORTHO'\nr.engine='BLENDER_WORKBENCH'\ns.display.shading.light='FLAT'\ns.display.shading.color_type='OBJECT'\ns.display.render_aa='OFF'\ns.view_settings.view_transform='Standard'\nr.film_transparent=True\nr.dither_intensity=0\nr.filepath=os.path.abspath('x.png')\nbpy.ops.render.render(write_still=True)\n",
+      "short_source": "theo 'c1 2 32' -v front:albedo:256:1 -p a24835 -o x.png\n",
+      "short": 30,
+      "theo": 35,
+      "blender": 206,
+      "theo_fragment": 18,
+      "blender_fragment": 75,
+      "pixels": 65536,
+      "mismatch_alpha": 0,
+      "mismatch_rgba": 0,
+      "errors": {
+        "mae": 0.0,
+        "rmse": 0.0,
+        "peak": 0
+      },
+      "theo_pixel_sha256": "b6abc157a043018741ffab5585e577151d54d0b18f9de6185bdf961c97d6ab82",
+      "blender_pixel_sha256": "b6abc157a043018741ffab5585e577151d54d0b18f9de6185bdf961c97d6ab82"
+    },
+    {
+      "id": "flange",
+      "group": "control",
+      "theo_source": "theo 'ring:p.25 .12 .06 64;kopf=k.022 .024 .019 6;schraube:$kopf@.188 0 .042!8' --size 256 --samples 1 --pass albedo --view top --paint 268383 -o x.png\n",
+      "blender_source": "import bpy,os\nfrom math import *\nbpy.ops.wm.read_factory_settings(use_empty=True)\nm=bpy.ops.mesh\nc=bpy.context\ns=c.scene\nr=s.render\nm.primitive_cylinder_add(vertices=64,radius=.25,depth=.06,end_fill_type='NOTHING')\nc.object.modifiers.new('s','SOLIDIFY').thickness=.13\nfor i in range(8):\n a=i*pi/4\n m.primitive_cone_add(vertices=6,radius1=.022,radius2=.019,depth=.024,location=(.188*cos(a),.188*sin(a),.042),rotation=(0,0,a-pi/2))\nfor o in s.objects:o.color=(0.019382,0.226966,0.226966,1)\nbpy.ops.object.camera_add(location=(0,0,1.054))\nc.object.data.ortho_scale=.565\nr.resolution_x=r.resolution_y=256\ns.camera=c.object\ns.camera.data.type='ORTHO'\nr.engine='BLENDER_WORKBENCH'\ns.display.shading.light='FLAT'\ns.display.shading.color_type='OBJECT'\ns.display.render_aa='OFF'\ns.view_settings.view_transform='Standard'\nr.film_transparent=True\nr.dither_intensity=0\nr.filepath=os.path.abspath('x.png')\nbpy.ops.render.render(write_still=True)\n",
+      "short_source": "theo 'ring:p.25 .12 .06 64;kopf=k.022 .024 .019 6;schraube:$kopf@.188 0 .042!8' -v top:albedo:256:1 -p 268383 -o x.png\n",
+      "short": 60,
+      "theo": 65,
+      "blender": 297,
+      "theo_fragment": 48,
+      "blender_fragment": 166,
+      "pixels": 65536,
+      "mismatch_alpha": 0,
+      "mismatch_rgba": 0,
+      "errors": {
+        "mae": 0.0,
+        "rmse": 0.0,
+        "peak": 0
+      },
+      "theo_pixel_sha256": "4ad9b58b33cd38817606d140c77f419dd60c5b4c1e0ed47e5f42375431d5b386",
+      "blender_pixel_sha256": "4ad9b58b33cd38817606d140c77f419dd60c5b4c1e0ed47e5f42375431d5b386"
+    },
+    {
+      "id": "ball",
+      "group": "control",
+      "theo_source": "theo 's1 48 24' --size 192 --samples 1 --pass albedo --view front --paint 476895 -o x.png\n",
+      "blender_source": "import bpy,os\nfrom math import *\nbpy.ops.wm.read_factory_settings(use_empty=True)\nm=bpy.ops.mesh\nc=bpy.context\ns=c.scene\nr=s.render\nm.primitive_uv_sphere_add(segments=48,ring_count=24)\nc.object.color=(0.06301,0.138432,0.300544,1)\nbpy.ops.object.camera_add(location=(0,-5,0),rotation=(pi/2,0,0))\nc.object.data.ortho_scale=2.26\nr.resolution_x=r.resolution_y=192\ns.camera=c.object\ns.camera.data.type='ORTHO'\nr.engine='BLENDER_WORKBENCH'\ns.display.shading.light='FLAT'\ns.display.shading.color_type='OBJECT'\ns.display.render_aa='OFF'\ns.view_settings.view_transform='Standard'\nr.film_transparent=True\nr.dither_intensity=0\nr.filepath=os.path.abspath('x.png')\nbpy.ops.render.render(write_still=True)\n",
+      "short_source": "theo 's1 48 24' -v front:albedo:192:1 -p 476895 -o x.png\n",
+      "short": 30,
+      "theo": 35,
+      "blender": 216,
+      "theo_fragment": 18,
+      "blender_fragment": 85,
+      "pixels": 36864,
+      "mismatch_alpha": 0,
+      "mismatch_rgba": 0,
+      "errors": {
+        "mae": 0.0,
+        "rmse": 0.0,
+        "peak": 0
+      },
+      "theo_pixel_sha256": "26a75e40f80cb4be24e33559b1c265820a714530a5112834cbac4603d51cf8b8",
+      "blender_pixel_sha256": "26a75e40f80cb4be24e33559b1c265820a714530a5112834cbac4603d51cf8b8"
+    },
+    {
+      "id": "stopper",
+      "group": "new",
+      "theo_source": "theo 'k1 2 .6 24' --size 192x128 --samples 1 --pass albedo --view right --paint d49843 -o x.png\n",
+      "blender_source": "import bpy,os\nfrom math import *\nbpy.ops.wm.read_factory_settings(use_empty=True)\nm=bpy.ops.mesh\nc=bpy.context\ns=c.scene\nr=s.render\nm.primitive_cone_add(vertices=24,radius1=1,radius2=.6,depth=2)\nc.object.color=(0.658375,0.313989,0.056128,1)\nbpy.ops.object.camera_add(location=(5,0,0),rotation=(pi/2,0,pi/2))\nc.object.data.ortho_scale=3.39\nr.resolution_x,r.resolution_y=192,128\ns.camera=c.object\ns.camera.data.type='ORTHO'\nr.engine='BLENDER_WORKBENCH'\ns.display.shading.light='FLAT'\ns.display.shading.color_type='OBJECT'\ns.display.render_aa='OFF'\ns.view_settings.view_transform='Standard'\nr.film_transparent=True\nr.dither_intensity=0\nr.filepath=os.path.abspath('x.png')\nbpy.ops.render.render(write_still=True)\n",
+      "short_source": "theo 'k1 2 .6 24' -v right:albedo:192x128:1 -p d49843 -o x.png\n",
+      "short": 34,
+      "theo": 39,
+      "blender": 227,
+      "theo_fragment": 22,
+      "blender_fragment": 96,
+      "pixels": 24576,
+      "mismatch_alpha": 0,
+      "mismatch_rgba": 0,
+      "errors": {
+        "mae": 0.0,
+        "rmse": 0.0,
+        "peak": 0
+      },
+      "theo_pixel_sha256": "5fab9779196f73ac2e5c8d4d8ccf3815d981e33cff2f49ddd7c04ff8bb93ad6a",
+      "blender_pixel_sha256": "5fab9779196f73ac2e5c8d4d8ccf3815d981e33cff2f49ddd7c04ff8bb93ad6a"
+    },
+    {
+      "id": "slab",
+      "group": "new",
+      "theo_source": "theo 'b3 2 1' --size 240x120 --samples 1 --pass albedo --view back --paint a7d2ef -o x.png\n",
+      "blender_source": "import bpy,os\nfrom math import *\nbpy.ops.wm.read_factory_settings(use_empty=True)\nm=bpy.ops.mesh\nc=bpy.context\ns=c.scene\nr=s.render\nm.primitive_cube_add(scale=(1.5,1,.5))\nc.object.color=(0.386429,0.64448,0.863157,1)\nbpy.ops.object.camera_add(location=(0,7,0),rotation=(pi/2,0,pi))\nc.object.data.ortho_scale=3.39\nr.resolution_x,r.resolution_y=240,120\ns.camera=c.object\ns.camera.data.type='ORTHO'\nr.engine='BLENDER_WORKBENCH'\ns.display.shading.light='FLAT'\ns.display.shading.color_type='OBJECT'\ns.display.render_aa='OFF'\ns.view_settings.view_transform='Standard'\nr.film_transparent=True\nr.dither_intensity=0\nr.filepath=os.path.abspath('x.png')\nbpy.ops.render.render(write_still=True)\n",
+      "short_source": "theo 'b3 2 1' -v back:albedo:240x120:1 -p a7d2ef -o x.png\n",
+      "short": 34,
+      "theo": 39,
+      "blender": 216,
+      "theo_fragment": 22,
+      "blender_fragment": 85,
+      "pixels": 28800,
+      "mismatch_alpha": 0,
+      "mismatch_rgba": 0,
+      "errors": {
+        "mae": 0.0,
+        "rmse": 0.0,
+        "peak": 0
+      },
+      "theo_pixel_sha256": "722ebcf9af773371035a47ba9f3f4db15dcee4a77e5d9accd2e83fa12b303d83",
+      "blender_pixel_sha256": "722ebcf9af773371035a47ba9f3f4db15dcee4a77e5d9accd2e83fa12b303d83"
+    },
+    {
+      "id": "two",
+      "group": "new",
+      "theo_source": "theo 'a:b@x-1;b:b@x1' --size 192x96 --samples 1 --pass albedo --view top --paint a=aa4455 --paint b=66dd99 -o x.png\n",
+      "blender_source": "import bpy,os\nfrom math import *\nbpy.ops.wm.read_factory_settings(use_empty=True)\nm=bpy.ops.mesh\nc=bpy.context\ns=c.scene\nr=s.render\nfor x,rgb in [(-1,(0.401978,0.057805,0.090842,1)),(1,(0.132868,0.723055,0.318547,1))]:\n m.primitive_cube_add(size=1,location=(x,0,0))\n c.object.color=rgb\nbpy.ops.object.camera_add(location=(0,0,6.5))\nc.object.data.ortho_scale=3.39\nr.resolution_x,r.resolution_y=192,96\ns.camera=c.object\ns.camera.data.type='ORTHO'\nr.engine='BLENDER_WORKBENCH'\ns.display.shading.light='FLAT'\ns.display.shading.color_type='OBJECT'\ns.display.render_aa='OFF'\ns.view_settings.view_transform='Standard'\nr.film_transparent=True\nr.dither_intensity=0\nr.filepath=os.path.abspath('x.png')\nbpy.ops.render.render(write_still=True)\n",
+      "short_source": "theo 'a:b@x-1;b:b@x1' -v top:albedo:192x96:1 -p a=aa4455 -p b=66dd99 -o x.png\n",
+      "short": 46,
+      "theo": 51,
+      "blender": 242,
+      "theo_fragment": 34,
+      "blender_fragment": 111,
+      "pixels": 18432,
+      "mismatch_alpha": 0,
+      "mismatch_rgba": 0,
+      "errors": {
+        "mae": 0.0,
+        "rmse": 0.0,
+        "peak": 0
+      },
+      "theo_pixel_sha256": "743961903680cfb9a32a065c0ec2392bfb5dcba4063341062aea5391b2cdc121",
+      "blender_pixel_sha256": "743961903680cfb9a32a065c0ec2392bfb5dcba4063341062aea5391b2cdc121"
+    }
+  ],
+  "totals": {
+    "development": {
+      "theo": 35,
+      "short": 30,
+      "blender": 206,
+      "theo_fragment": 18,
+      "blender_fragment": 75,
+      "pixels": 65536,
+      "mismatch_rgba": 0,
+      "mismatch_alpha": 0
+    },
+    "all": {
+      "theo": 264,
+      "short": 234,
+      "blender": 1404,
+      "theo_fragment": 162,
+      "blender_fragment": 618,
+      "pixels": 239744,
+      "mismatch_rgba": 0,
+      "mismatch_alpha": 0
+    },
+    "control": {
+      "theo": 100,
+      "short": 90,
+      "blender": 513,
+      "theo_fragment": 66,
+      "blender_fragment": 251,
+      "pixels": 102400,
+      "mismatch_rgba": 0,
+      "mismatch_alpha": 0
+    },
+    "new": {
+      "theo": 129,
+      "short": 114,
+      "blender": 685,
+      "theo_fragment": 78,
+      "blender_fragment": 292,
+      "pixels": 71808,
+      "mismatch_rgba": 0,
+      "mismatch_alpha": 0
+    }
+  },
+  "controls": [
+    {
+      "id": "bar",
+      "full": 38,
+      "short": 33,
+      "sha256": "59d604978af58dd6370f7c9a4eb9cb8c3eba75625f9456ba7a1689284a7bd7bf",
+      "same_camera_and_pixels": true
+    },
+    {
+      "id": "wall",
+      "full": 43,
+      "short": 38,
+      "sha256": "af31d621a89df6716bc1ca179792a382e63dcf544b017992d2bcd6853d0d15f3",
+      "same_camera_and_pixels": true
+    },
+    {
+      "id": "bearing",
+      "full": 38,
+      "short": 33,
+      "sha256": "408bccd11d3f60f9949a36de29d035e82f2ae8caa1a5e7417a2ce6d3b26089be",
+      "same_camera_and_pixels": true
+    },
+    {
+      "id": "dome",
+      "full": 38,
+      "short": 34,
+      "sha256": "22600ef4df0bd033aea7de64a89a1b2c0773b338f06f15611100d9943e6ea862",
+      "same_camera_and_pixels": true
+    },
+    {
+      "id": "clay",
+      "full": 41,
+      "short": 36,
+      "sha256": "f50f79cfd70a12707cb3796d7dd360ce0b0c9cae91c4169a88f97c2187612159",
+      "same_camera_and_pixels": true
+    },
+    {
+      "id": "keys",
+      "full": 44,
+      "short": 38,
+      "sha256": "338a7b7ff72bbaf09c2d5513ac2a7b2619ee22e4b39373e0dabcb9cdb48bb309",
+      "same_camera_and_pixels": true
+    },
+    {
+      "id": "washer",
+      "full": 39,
+      "short": 34,
+      "sha256": "7cd3e60476a1e5d4d8ea9c368177d6ae2cf7ec8fd7e78d32c07d0c5ec9e03fe2",
+      "same_camera_and_pixels": true
+    },
+    {
+      "id": "tiles",
+      "full": 72,
+      "short": 67,
+      "sha256": "043e22a4c4bb1027a95f74c6f9039fd4f1a7fc48737a7889671e7e49e66cc18a",
+      "same_camera_and_pixels": true
+    }
+  ]
+}

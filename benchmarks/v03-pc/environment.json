@@ -1,0 +1,141 @@
+{
+  "date_utc": "2026-12-19",
+  "target": "x86_64-pc-windows-msvc",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "os": "Windows 11 26H2 build 26300",
+  "logical_processors": 32,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "cargo": "1.100.1 (3acc79c0c 2026-11-05)",
+  "llvm": "23.1.5",
+  "flags": [],
+  "compiler_jobs": 32,
+  "test_threads": 32,
+  "version": "0.3.0",
+  "base": "0.2b",
+  "engine_source": "0.3.0-candidate",
+  "profile": "release",
+  "exe_sha256": "2028a9dd710c4c912e31fc45a31a0ffff369dbe51886820e5240c04b9c7ff31c",
+  "exe_bytes": 2290176,
+  "msrv": "1.85.0",
+  "fixture_sha256": {
+    "tools/measure/language.json": "79ab3a3bf88bc1850011130bf753ba0a86183b44ee82fdb50fd64d12c6da44b0",
+    "examples/getriebe.theo": "60644151faa3269545083f4a47dd11d3e5f1905d44343e420facb2d334bd5c0b"
+  },
+  "matrix": {
+    "fmt": {
+      "ok": true,
+      "tests": 0
+    },
+    "clippy": {
+      "ok": true,
+      "tests": 0
+    },
+    "build": {
+      "ok": true,
+      "tests": 0
+    },
+    "stable-debug": {
+      "ok": true,
+      "tests": 160
+    },
+    "stable-release": {
+      "ok": true,
+      "tests": 160
+    },
+    "doc": {
+      "ok": true,
+      "tests": 0
+    },
+    "msrv-debug": {
+      "ok": true,
+      "tests": 160
+    },
+    "msrv-release": {
+      "ok": true,
+      "tests": 160
+    },
+    "measure-fmt": {
+      "ok": true,
+      "tests": 0
+    },
+    "measure-clippy": {
+      "ok": true,
+      "tests": 0
+    },
+    "measure-debug": {
+      "ok": true,
+      "tests": 13
+    },
+    "measure-release": {
+      "ok": true,
+      "tests": 13
+    },
+    "measure-build": {
+      "ok": true,
+      "tests": 0
+    }
+  },
+  "mutations": {
+    "cases": 2097152,
+    "first": 0,
+    "accepted": 251194,
+    "rejected": 1845958,
+    "workers": 32
+  },
+  "stress": {
+    "chain_cells": {
+      "cases": 524288,
+      "operations_per_case": 4,
+      "runs": [
+        {
+          "first": 0,
+          "cases": 262144,
+          "seconds": 21.09,
+          "passed": true
+        },
+        {
+          "first": 262144,
+          "cases": 262144,
+          "seconds": 21.24,
+          "passed": true
+        }
+      ]
+    },
+    "chain_oblique": {
+      "cases": 131072,
+      "operations_per_case": 6,
+      "runs": [
+        {
+          "first": 0,
+          "cases": 65536,
+          "seconds": 290.26,
+          "passed": true
+        },
+        {
+          "first": 65536,
+          "cases": 65536,
+          "seconds": 281.95,
+          "passed": true
+        }
+      ]
+    },
+    "sets": {
+      "cases": 131072,
+      "operations_per_case": 6,
+      "runs": [
+        {
+          "first": 0,
+          "cases": 65536,
+          "seconds": 140.79,
+          "passed": true
+        },
+        {
+          "first": 65536,
+          "cases": 65536,
+          "seconds": 144.04,
+          "passed": true
+        }
+      ]
+    }
+  }
+}

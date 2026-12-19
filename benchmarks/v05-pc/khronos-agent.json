@@ -1,0 +1,47 @@
+{
+  "version": "2.0.0-dev.3.10",
+  "cases": [
+    {
+      "id": "vorher",
+      "sha256": "ebc7b208068733336a8c4943b9e619f10e37a1d7e8414a00061122d43fb83def",
+      "issues": {
+        "numErrors": 0,
+        "numWarnings": 0,
+        "numInfos": 0,
+        "numHints": 0,
+        "messages": [],
+        "truncated": false
+      },
+      "triangles": 27464,
+      "materials": 7
+    },
+    {
+      "id": "roh",
+      "sha256": "303af0eadfa4c168d664d641e68a2958d2472f8474d7eb98bf9f5c73d70000ff",
+      "issues": {
+        "numErrors": 0,
+        "numWarnings": 0,
+        "numInfos": 0,
+        "numHints": 0,
+        "messages": [],
+        "truncated": false
+      },
+      "triangles": 27464,
+      "materials": 0
+    },
+    {
+      "id": "lok",
+      "sha256": "94f327c42bedca5a79732e5d26a9954ec7e088ef183746d208709d6e0926c3e7",
+      "issues": {
+        "numErrors": 0,
+        "numWarnings": 0,
+        "numInfos": 0,
+        "numHints": 0,
+        "messages": [],
+        "truncated": false
+      },
+      "triangles": 27464,
+      "materials": 7
+    }
+  ]
+}

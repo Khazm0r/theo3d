@@ -1,0 +1,227 @@
+//! Finite studio rig. XYZ and point-light positions are in Theo metres.
+//! 'from' points to the light, i.e. opposite to the travel direction.
+use super::{
+    Color, Error, Look, Result, Vec3,
+    brdf::Basis,
+    camera::{Space, direction},
+    sample::Stream,
+};
+use serde::Deserialize;
+use theo_io::Scene;
+
+pub(crate) const MAX_LIGHTS: usize = 8;
+pub(crate) const MAX_BOUNCES: usize = 6;
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LightSpec {
+    pub from: Option<[f64; 3]>,
+    pub at: Option<[f64; 3]>,
+    pub color: Color,
+    pub power: f64,
+    /// Angular radius in degrees, directional lights only. Zero is punctual.
+    pub angle: f64,
+}
+impl Default for LightSpec {
+    fn default() -> Self {
+        Self {
+            from: None,
+            at: None,
+            color: Color::Linear([1.; 3]),
+            power: 1.,
+            angle: 0.,
+        }
+    }
+}
+pub(crate) fn studio() -> Vec<LightSpec> {
+    let lamp = |from, power, angle, rgb: &str| LightSpec {
+        from: Some(from),
+        power,
+        angle,
+        color: Color::Hex(rgb.into()),
+        ..LightSpec::default()
+    };
+    vec![
+        lamp([-0.95, -0.65, 1.5], 2.65, 5.0, "fff0dd"),
+        lamp([1., -0.42, 0.65], 0.85, 9.0, "d3e6ff"),
+        lamp([-0.28, 1., 0.87], 1.7, 6.0, "e4edff"),
+    ]
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Kind {
+    Sun { frame: Basis, spread: f64 },
+    Point { position: Vec3 },
+}
+pub(crate) struct Light {
+    pub kind: Kind,
+    pub color: Vec3,
+    pub power: f64,
+}
+
+impl Light {
+    fn new(spec: &LightSpec, space: Space, i: usize) -> Result<Self> {
+        let path = format!("lights[{i}]");
+        let color = spec.color.read(&format!("{path}.color"))?;
+        if !(0.0..=1e8).contains(&spec.power) {
+            return Err(Error::invalid(
+                format!("{path}.power"),
+                "expected 0..100000000",
+            ));
+        }
+        if !(0.0..=60.).contains(&spec.angle) {
+            return Err(Error::invalid(
+                format!("{path}.angle"),
+                "expected 0..60 degrees",
+            ));
+        }
+        let kind = match (spec.from, spec.at) {
+            (Some(d), None) => {
+                let axis = direction(Vec3::from_array(d), &format!("{path}.from"))?;
+                Kind::Sun {
+                    frame: Basis::new(axis),
+                    spread: 1. - libm::cos(spec.angle.to_radians()),
+                }
+            }
+            (None, Some(at)) => {
+                if spec.angle != 0. {
+                    return Err(Error::invalid(
+                        format!("{path}.angle"),
+                        "angle is only for directional lights",
+                    ));
+                }
+                let position = space.local(Vec3::from_array(at));
+                if !position.is_finite() || position.abs().max_element() > 1e9 {
+                    return Err(Error::invalid(
+                        format!("{path}.at"),
+                        "point light too distant for this scene",
+                    ));
+                }
+                Kind::Point { position }
+            }
+            _ => {
+                return Err(Error::invalid(
+                    path,
+                    "use exactly one of from (direction) or at (position)",
+                ));
+            }
+        };
+        Ok(Self {
+            color,
+            kind,
+            power: spec.power,
+        })
+    }
+    #[inline]
+    pub fn sample(&self, p: Vec3, unit: f64, stream: &mut Stream<'_>) -> Option<(Vec3, Vec3, f64)> {
+        match self.kind {
+            Kind::Sun { frame, spread } => {
+                let dir = if spread > 0. {
+                    frame.azimuth(1. - spread * stream.next(), stream.next())
+                } else {
+                    frame.n
+                };
+                // Uniform solid-angle disk. Its integral equals the selected
+                // illuminance on a plane perpendicular to the centre ray.
+                Some((
+                    dir,
+                    self.color * (self.power / (1. - spread * 0.5)),
+                    f64::INFINITY,
+                ))
+            }
+            Kind::Point { position } => {
+                let d = position - p;
+                let distance = d.length();
+                if distance < 1e-12 {
+                    return None;
+                }
+                let metres = unit * distance;
+                Some((
+                    d / distance,
+                    self.color * (self.power / (metres * metres).max(1e-40)),
+                    distance,
+                ))
+            }
+        }
+    }
+}
+
+pub(crate) struct World {
+    pub unit: f64,
+    pub lights: Vec<Light>,
+    pub environment: f64,
+    pub ground: Option<(f64, Vec3)>,
+    pub background: Option<Vec3>,
+    pub exposure: f64,
+    pub bounces: u32,
+    pub occlusion: f64,
+}
+
+impl World {
+    pub fn new(scene: &Scene, space: Space, look: &Look) -> Result<Self> {
+        if look.lights.len() > MAX_LIGHTS {
+            return Err(Error::Limit {
+                resource: "lights",
+                max: MAX_LIGHTS,
+            });
+        }
+        if look.bounces as usize > MAX_BOUNCES {
+            return Err(Error::Limit {
+                resource: "bounces",
+                max: MAX_BOUNCES,
+            });
+        }
+        let mut lights = vec![];
+        for (i, spec) in look.lights.iter().enumerate() {
+            lights.push(Light::new(spec, space, i)?);
+        }
+        for (key, value, lo, hi) in [
+            ("exposure", look.exposure, -24., 24.),
+            ("environment", look.environment, 0., 64.),
+            ("occlusion", look.occlusion, 0., 1.),
+        ] {
+            if !(lo..=hi).contains(&value) {
+                return Err(Error::invalid(key, format!("expected {lo}..{hi}")));
+            }
+        }
+        let bg = look.background.read("background")?;
+        let ground = look
+            .ground
+            .as_ref()
+            .map(|c| c.read("ground"))
+            .transpose()?
+            .map(|c| (space.local(scene.bounds().min).z - 2e-6, c));
+        Ok(Self {
+            unit: space.unit,
+            lights,
+            ground,
+            background: (!look.transparent).then_some(bg),
+            exposure: libm::exp2(look.exposure),
+            environment: look.environment,
+            bounces: look.bounces,
+            occlusion: look.occlusion,
+        })
+    }
+
+    /// Compact studio environment. The two broad lobes are part of the
+    /// incoming sky, separate from the direct lights. They are blurred
+    /// analytically for the fast preview only.
+    #[inline]
+    pub fn sky(&self, d: Vec3, blur: f64) -> Vec3 {
+        if self.environment == 0. {
+            return Vec3::ZERO;
+        }
+        let up = (d.z * 0.5 + 0.5).clamp(0., 1.);
+        let sky = Vec3::new(0.13, 0.16, 0.22).lerp(Vec3::new(0.76, 0.84, 0.96), up * up);
+        let panel = |axis: Vec3, k: f64| {
+            let width = 1. + k * blur * blur * 0.18;
+            let x = (1. - d.dot(axis).clamp(-1., 1.)) * k;
+            let w = width + x;
+            width / (w * w)
+        };
+        let warm = panel(Vec3::new(-0.88, 0.21, 0.43).normalize(), 14.);
+        let cold = panel(Vec3::new(0.48, 0.81, 0.34).normalize(), 17.);
+        (sky + Vec3::new(3.2, 2.85, 2.5) * warm + Vec3::new(2.3, 2.7, 3.2) * cold)
+            * self.environment
+    }
+}

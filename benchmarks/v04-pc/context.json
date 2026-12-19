@@ -1,0 +1,210 @@
+{
+  "bevel": {
+    "bytes": 95,
+    "tokens": 34
+  },
+  "box": {
+    "bytes": 21,
+    "tokens": 12
+  },
+  "csg": {
+    "bytes": 157,
+    "tokens": 51
+  },
+  "help": {
+    "bytes": 2599,
+    "tokens": 620
+  },
+  "language": {
+    "bytes": 10558,
+    "tokens": 3184
+  },
+  "method": "o200k_base, exact bytes including trailing LF for files and responses. Script counts exclude LF, shell, flags and metric selectors.",
+  "modeling": [
+    {
+      "input": {
+        "bytes": 10,
+        "tokens": 8
+      },
+      "metric": "v",
+      "program": "b2;b2@x1;+",
+      "reply": 12.0,
+      "response": {
+        "bytes": 5,
+        "tokens": 4
+      },
+      "status": 0
+    },
+    {
+      "input": {
+        "bytes": 10,
+        "tokens": 8
+      },
+      "metric": "kind",
+      "program": "b2;b2@x2;&",
+      "reply": "empty",
+      "response": {
+        "bytes": 8,
+        "tokens": 3
+      },
+      "status": 0
+    },
+    {
+      "input": {
+        "bytes": 11,
+        "tokens": 9
+      },
+      "metric": "g",
+      "program": "b2;b1 1 4;-",
+      "reply": 1,
+      "response": {
+        "bytes": 2,
+        "tokens": 2
+      },
+      "status": 0
+    },
+    {
+      "input": {
+        "bytes": 6,
+        "tokens": 4
+      },
+      "metric": "v",
+      "program": "b2;b;-",
+      "reply": 7.0,
+      "response": {
+        "bytes": 4,
+        "tokens": 4
+      },
+      "status": 0
+    },
+    {
+      "input": {
+        "bytes": 10,
+        "tokens": 8
+      },
+      "metric": "t",
+      "program": "b2;c.5 4;-",
+      "reply": 144,
+      "response": {
+        "bytes": 4,
+        "tokens": 2
+      },
+      "status": 0
+    },
+    {
+      "input": {
+        "bytes": 10,
+        "tokens": 8
+      },
+      "metric": "v",
+      "program": "b2%0 1 .25",
+      "reply": 7.9375,
+      "response": {
+        "bytes": 7,
+        "tokens": 5
+      },
+      "status": 0
+    },
+    {
+      "input": {
+        "bytes": 10,
+        "tokens": 8
+      },
+      "metric": "v",
+      "program": "b2%0 2 .25",
+      "reply": {
+        "edge": [
+          0,
+          2
+        ],
+        "err": "bevel_edge",
+        "part": 0,
+        "why": "coplanar"
+      },
+      "response": {
+        "bytes": 60,
+        "tokens": 23
+      },
+      "status": 2
+    },
+    {
+      "input": {
+        "bytes": 8,
+        "tokens": 8
+      },
+      "metric": "v",
+      "program": "b2%0 1 2",
+      "reply": {
+        "edge": [
+          0,
+          1
+        ],
+        "err": "bevel_width",
+        "max_exclusive": 2.0,
+        "part": 0,
+        "why": "width"
+      },
+      "response": {
+        "bytes": 78,
+        "tokens": 29
+      },
+      "status": 2
+    }
+  ],
+  "operations": {
+    "bytes": 248,
+    "tokens": 102
+  },
+  "protocol": {
+    "bytes": 14956,
+    "tokens": 4037
+  },
+  "repair": {
+    "bytes": 95,
+    "tokens": 28
+  },
+  "repair_count": {
+    "bytes": 2,
+    "tokens": 2
+  },
+  "repair_details": {
+    "bytes": 258,
+    "tokens": 114
+  },
+  "repair_result": {
+    "bytes": 20,
+    "tokens": 9
+  },
+  "skill": {
+    "bytes": 1572,
+    "tokens": 541
+  },
+  "spec": {
+    "bytes": 4977,
+    "tokens": 1722
+  },
+  "split": {
+    "bytes": 101,
+    "tokens": 35
+  },
+  "split_result": {
+    "bytes": 3,
+    "tokens": 2
+  },
+  "split_script": {
+    "bytes": 5,
+    "tokens": 5
+  },
+  "wagon_short_file": {
+    "bytes": 454,
+    "tokens": 270
+  },
+  "wagon_with_comments": {
+    "bytes": 1064,
+    "tokens": 569
+  },
+  "wheel": {
+    "bytes": 66,
+    "tokens": 35
+  }
+}

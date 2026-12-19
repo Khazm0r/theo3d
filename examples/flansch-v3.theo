@@ -1,0 +1,8 @@
+# Kreisförmige Senkungen und zentrische Durchgangsbohrung.
+v3
+d = 8mm
+flansch = c(45mm,d,64) + c(16mm,3*d,48)
+kreis = 33mm
+senkung = c(5mm,5mm,16) @ [kreis,0,d/2]
+bohrung = c(2.5mm,2*d,16) @ x(kreis)
+flansch - c(10mm,5*d,48) - ring(senkung,8) - ring(bohrung,8)

@@ -1,0 +1,5 @@
+# Eine hohle Insel in einer hohlen Außenhülle.
+v3
+hülle = box(10) - box(8)
+insel = box(6) - box(4)
+hülle + insel

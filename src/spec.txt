@@ -1,0 +1,65 @@
+io theo 'program' [-o f.glb|gltf|obj|stl|png] [-s|-m key] [--max-tris N]
+io Or -f FILE or stdin. m (prefix mm; or cm;), Z up, degrees. ; or LF. # comment
+io Omit trailing defaults. theo spec [topics...]
+io GLB/glTF: --look FILE.json, --paint, --view, --size, --seed or --styled add materials, camera and lights
+image -o f.png [--size N|WxH] [--view iso|front|back|left|right|top|bottom] [--look FILE.json]
+image -v VIEW[:PASS[:SIZE[:SAMPLES]]] e.g. -v top:mask:256:1 --height 4
+image --pass beauty|normal|mask|depth|albedo|id --samples 1..512 --threads 1..64 --seed U32. -m image or ?image
+image --bounces 0 (fast) or 1..6 (paths), --transparent, --denoise, --exposure stops. Default 640 square, 4 samples.
+light {"lights":[{"from":[-1,-1,2],"power":3,"angle":6},{"at":[1,2,3],"power":1,"color":"ffddaa"}],"environment":0.66,"ground":"414858"}
+paint -p or --paint [part,...=]RRGGBB[,metal[,roughness]] or brass|copper|steel|slate|porcelain|walnut. Repeatable.
+paint {"materials":[{"parts":["bolt*"],"color":"bf8037","metal":0.8,"roughness":0.36,"smooth":34}]}. Omit parts for fallback.
+texture Material fields: projection box|xy|yz|xz|cylinder|sphere, texture {"pattern":"grain","other":"734328","seed":6,"scale":[1,2],"rotate":0,"size":256,"vary":true}. Also checker|brushed|stone|weave
+camera --height M (ortho) or --fov DEG. {"camera":{"from":[1,-2,3],"fov":38}}. eye replaces from. target,up optional. m,deg
+b [side=1|X Y Z] box
+c R=1 H=2 N=32 cylinder
+k R=1 H=2 top=0 N=32 cone
+s R=1 N=32 rings=16 sphere
+i R=1 level=2 icosphere
+a R=1 H=4 N=32 m=8 capsule
+p R=1 r=.75 H=2 N=32 pipe
+t R=1 r=.25 N=48 m=12 torus
+deck W=2 H=1 T=.1 legR=.05 inset=.1 D=W N=32
+rail posts=4 R=.1 H=1 T=.1 pitch=1 D=pitch margin=pitch N=32
+wheel R=1 T=R/4 barW=T/4 spokes=8 hub=R/4 inner=R-T barD=T/2 N=32
+axle R=.5 L=4 collarR=1 T=.25 inset=T/2 N=32
+ops @X Y Z move, rX Y Z rotate XYZ, *X Y Z scale. @x2 ry30 *z.5 r45=rz45 *2 uniform
+ops Chain !N radial Z, !N@x2 linear, !NrX Y Z angle steps, ~xy mirror copies X then Y
+ops id:shape name, id=shape define, $id reuse. hub:p;pin=c.1 1;bolt:$pin@x2!8
+split /A B bisect edge by vertex indices before transforms. b/0 1/0 8. JSON part split:[[0,1],[0,8]]
+repair JSON shape.mesh.repair array: weld (exact), dedup, unused, orient. -m fix count, -s log
+bevel %A B W after splits, before transforms. b2%0 1 .25. Convex 90 deg, square ends. -m edges
+csg Two parts then ;+ union, ;& intersection, ;- difference. b2;b1 1 4;-
+csg Optional result bevel ;-%A B W on one shell. Empty or point/edge union: omit -o
+stats -s all. -m p parts, [id.]t triangles, n vertices, b bounds
+stats a area, v volume per part or CSG total. g genus per shell. edges candidates (1 shell <=4096 tris)
+stats CSG: kind contact components shells cavities exterior (area excluding cavities)
+stream -i stdin lines return triangles. ^old=>new unique edit. ? stats, ?hub.v volume
+stream Optional -i --cache-tris N (1..1000000) retains v3 nodes for one successful request. ?cache for hit counts
+v3 v3;name=expr;result  # immutable, earlier names only. LF or ;. Unmarked or v1; = compact
+v3 2mm 3cm 4m 90deg 1rad. Bare slots use metres/degrees. [x,y,z] vector. x(2mm)=[2mm,0,0]
+v3 + - & union difference intersection. @ move. Precedence high to low: unary, * /, @, &, + -
+v3 v3;w=12mm;b(w,w/2,1mm)-row(c(.5mm,3mm,8)@x(-4.5mm),4,x(3mm))
+v3 [a,b] or parts(left=a,right=b) separate instances. u([a,b]) fuses. a-tools folds in list order
+v3 row includes input. ring around Z. repeat(i,4,pin@x(i*2)) i=0..3. 1..256 items. See theo spec fn
+v3 fn name|alias. Use positional then named arguments. v3;cylinder(height=4,radius=1,segments=12)
+plan --plan prints a checked v3 graph, no tessellation. JSON {"v":3,"nodes":[["box",1,2,3]],"result":0}
+plan Also migrates compact and JSON v1 primitives. prepare composes local edits and transforms. Raw meshes stay v1
+plan Backward node indices from 0. Metres and degrees. Result index or array of indices / [name,index]
+plan 1024 nodes, 128 booleans. --max-tris charges inputs per instance, intermediates and final scene
+chamfer v3;f(b(2),0,1,.25,.5) two setbacks on a convex edge, perpendicular ends. Second defaults to first
+chamfer -m chamfers: edge, degrees, max_exclusive in m. First face uses min->max vertex. Other collisions may limit
+agent theo agent JOB.json|- [-f FILE.theo] [--check|--steps N] [--source] [--trace] [-s] [-o OUT] [--best]
+agent {"v":1,"model":"v3;w=4mm;b(w)","edit":{"w":[1,20,1]},"goals":[{"metric":"size.x","target":0.012,"tol":1e-8}]}
+agent Use model or -f. edit: numeric v3 bindings on [low,high,step] in literal units. 16 names, 32 goals, max_tris=1000000
+agent --checkpoint NEW or --resume FILE. --evidence NEW_DIR. Exit 0 solved, 4 open, 2 bad request, 3 I/O
+agent --best also writes valid partial results. --trace -s includes measured_ms for initial check and each trial
+goals Give target with optional tol, or min and/or max. Optional via lists edit names. [] protects without proposing
+goals size.x min.x max.x center.x (also .y .z), area volume genus triangles vertices. Optional part. Metres
+goals gap.x=B.min-A.max offset.x=B.center-A.center (also .y .z), part=A other=B. Scene: parts, components, cavities
+goals Image: pixels coverage width height border. view required, optional part. rect [x,y,w,h] for pixels or coverage
+goals views: {"front":{"height":0.1,"target":[0,0,0],"size":[128,128]}}. Fixed ortho, top left origin, max 512 per side
+budget {"changes":48,"tokens":16384,"ms":30000,"stall":16}. Rejections count. Changes count all attempted assignments
+budget tokens bounds compact event lines by UTF-8 bytes, not the job or final reply. Reserve worst case before each trial
+budget Soft per-call deadline between checks, including replay. Initial check always runs. No output cost included
+jobs Independent parts: THEO_JOBS=1..32, default at most 16. Rendering: --threads 1..64

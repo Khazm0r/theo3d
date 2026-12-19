@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "parts": [
+    {"id": "aussen", "shape": {"box": [2, 2, 2]}},
+    {"id": "innen", "shape": {"box": [1, 1, 1]}}
+  ],
+  "boolean": "difference"
+}

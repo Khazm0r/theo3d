@@ -1,0 +1,23 @@
+{
+  "versions": [
+    "0.3.0",
+    "0.4.0"
+  ],
+  "cases": 677,
+  "corpus_sha256": "02ccea3a4a388a44e862a08e618457fee986fa724ff25a6f3f2f1560b1bdf0c8",
+  "direct": {
+    "export": 638,
+    "rejected": 39
+  },
+  "plans": {
+    "plan": 652,
+    "plan_rejected": 25
+  },
+  "exports": {
+    "glb": 144,
+    "gltf": 164,
+    "obj": 164,
+    "stl": 166
+  },
+  "mismatches": 0
+}

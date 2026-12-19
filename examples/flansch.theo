@@ -1,0 +1,4 @@
+# Rohrring mit acht aufgesetzten Sechskantköpfen
+ring:p.25 .12 .06 64
+kopf=k.022 .024 .019 6
+schraube:$kopf@.188 0 .042!8

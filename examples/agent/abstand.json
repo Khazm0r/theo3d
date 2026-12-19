@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "model": "v3;l=-2mm;rr=2mm;parts(L=b(2mm)@x(l),R=b(2mm)@x(rr))",
+  "edit": {
+    "l": [-26, -1, 1],
+    "rr": [1, 26, 1]
+  },
+  "goals": [
+    {
+      "metric": "gap.x",
+      "part": "L",
+      "other": "R",
+      "target": 0.03,
+      "tol": 1e-9
+    },
+    {
+      "metric": "center.x",
+      "target": 0,
+      "tol": 1e-9
+    }
+  ]
+}

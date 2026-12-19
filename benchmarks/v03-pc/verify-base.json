@@ -1,0 +1,187 @@
+{
+  "blender": "5.3.0",
+  "cases": [
+    {
+      "blender_triangles": 12,
+      "id": "cube",
+      "max_area_relative": 0.0,
+      "max_box_corner_m": 0.0,
+      "max_sample_m": 0.0,
+      "max_volume_relative": 0.0,
+      "ok": true,
+      "parts": 1,
+      "theo_triangles": 12
+    },
+    {
+      "blender_triangles": 124,
+      "id": "cylinder",
+      "max_area_relative": 2.0655722354767647e-08,
+      "max_box_corner_m": 0.0,
+      "max_sample_m": 2.9432533889862433e-08,
+      "max_volume_relative": 3.100851309056907e-08,
+      "ok": true,
+      "parts": 1,
+      "theo_triangles": 128
+    },
+    {
+      "blender_triangles": 960,
+      "id": "sphere",
+      "max_area_relative": 4.917628997347379e-07,
+      "max_box_corner_m": 1.1573128604261636e-06,
+      "max_sample_m": 1.2579615712460634e-06,
+      "max_volume_relative": 7.379956465936033e-07,
+      "ok": true,
+      "parts": 1,
+      "theo_triangles": 960
+    },
+    {
+      "blender_triangles": 1152,
+      "id": "torus",
+      "max_area_relative": 1.2808112126450055e-08,
+      "max_box_corner_m": 0.0,
+      "max_sample_m": 9.464921396733396e-08,
+      "max_volume_relative": 2.6212567671990428e-08,
+      "ok": true,
+      "parts": 1,
+      "theo_triangles": 1152
+    },
+    {
+      "blender_triangles": 12,
+      "id": "beam",
+      "max_area_relative": 0.0,
+      "max_box_corner_m": 0.0,
+      "max_sample_m": 0.0,
+      "max_volume_relative": 0.0,
+      "ok": true,
+      "parts": 1,
+      "theo_triangles": 12
+    },
+    {
+      "blender_triangles": 124,
+      "id": "taper",
+      "max_area_relative": 1.915263658780475e-08,
+      "max_box_corner_m": 0.0,
+      "max_sample_m": 2.943253390846848e-08,
+      "max_volume_relative": 3.1008512979546765e-08,
+      "ok": true,
+      "parts": 1,
+      "theo_triangles": 128
+    },
+    {
+      "blender_triangles": 960,
+      "id": "offset",
+      "max_area_relative": 5.563134747310627e-07,
+      "max_box_corner_m": 5.960464477539062e-07,
+      "max_sample_m": 5.856217840485462e-07,
+      "max_volume_relative": 8.346179924956232e-07,
+      "ok": true,
+      "parts": 1,
+      "theo_triangles": 960
+    },
+    {
+      "blender_triangles": 28,
+      "id": "octagon",
+      "max_area_relative": 1.5291866217737038e-08,
+      "max_box_corner_m": 0.0,
+      "max_sample_m": 3.4228542208316935e-08,
+      "max_volume_relative": 1.711427111139585e-08,
+      "ok": true,
+      "parts": 1,
+      "theo_triangles": 32
+    },
+    {
+      "blender_triangles": 256,
+      "id": "pipe",
+      "max_area_relative": 1.8851963212718204e-08,
+      "max_box_corner_m": 0.0,
+      "max_sample_m": 5.166232560686249e-08,
+      "max_volume_relative": 1.2415544592414562e-08,
+      "ok": true,
+      "parts": 1,
+      "theo_triangles": 256
+    },
+    {
+      "blender_triangles": 1024,
+      "id": "capsule",
+      "max_area_relative": 2.5485609955744337e-08,
+      "max_box_corner_m": 5.960464477539063e-08,
+      "max_sample_m": 1.3305527124960825e-07,
+      "max_volume_relative": 4.028400357736217e-08,
+      "ok": true,
+      "parts": 1,
+      "theo_triangles": 1024
+    },
+    {
+      "blender_triangles": 60,
+      "id": "row",
+      "max_area_relative": 0.0,
+      "max_box_corner_m": 0.0,
+      "max_sample_m": 0.0,
+      "max_volume_relative": 0.0,
+      "ok": true,
+      "parts": 5,
+      "theo_triangles": 60
+    },
+    {
+      "blender_triangles": 992,
+      "id": "pins",
+      "max_area_relative": 2.7380317701997114e-07,
+      "max_box_corner_m": 9.537907255107197e-08,
+      "max_sample_m": 9.536743172944284e-08,
+      "max_volume_relative": 5.228259466472096e-07,
+      "ok": true,
+      "parts": 8,
+      "theo_triangles": 1024
+    },
+    {
+      "blender_triangles": 508,
+      "id": "table",
+      "max_area_relative": 2.8507282201495343e-07,
+      "max_box_corner_m": 4.7683715642676816e-08,
+      "max_expanded_sample_m": 2.557937841731332e-16,
+      "max_sample_m": 4.7683715642676816e-08,
+      "max_volume_relative": 5.228259466472096e-07,
+      "ok": true,
+      "parts": 5,
+      "theo_triangles": 524
+    },
+    {
+      "blender_triangles": 880,
+      "id": "rack",
+      "max_area_relative": 1.6026051352646675e-07,
+      "max_box_corner_m": 9.555351470000527e-08,
+      "max_expanded_sample_m": 4.4187800103782177e-16,
+      "max_sample_m": 9.536743172944284e-08,
+      "max_volume_relative": 2.606012938777269e-07,
+      "ok": true,
+      "parts": 8,
+      "theo_triangles": 908
+    },
+    {
+      "blender_triangles": 476,
+      "id": "wheel",
+      "max_area_relative": 1.4530882774810294e-07,
+      "max_box_corner_m": 8.434620287271569e-08,
+      "max_expanded_sample_m": 1.6813256300244838e-16,
+      "max_sample_m": 1.0332465121372498e-07,
+      "max_volume_relative": 3.2925646442638623e-07,
+      "ok": true,
+      "parts": 10,
+      "theo_triangles": 480
+    },
+    {
+      "blender_triangles": 636,
+      "id": "shaft",
+      "max_area_relative": 1.752129319410045e-08,
+      "max_box_corner_m": 0.0,
+      "max_expanded_sample_m": 8.406628150122419e-17,
+      "max_sample_m": 5.045983050748291e-08,
+      "max_volume_relative": 3.1008512979546765e-08,
+      "ok": true,
+      "parts": 3,
+      "theo_triangles": 640
+    }
+  ],
+  "passed": 16,
+  "total": 16
+}

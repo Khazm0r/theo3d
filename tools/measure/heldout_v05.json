@@ -1,0 +1,3773 @@
+{
+  "seed": "e987cd50b9fe6a2eb745ead3c1537d2f7ec99aad65f47f7a",
+  "cases": [
+    {
+      "id": "volume-4",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;s=12mm;b(s,s,26mm)",
+        "edit": {
+          "s": [
+            1,
+            25,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "volume",
+            "target": 2.6e-06,
+            "tol": 1e-13
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "s": 10
+      }
+    },
+    {
+      "id": "gap-6",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;p=40mm;parts(A=b(8mm),B=b(6mm)@x(p))",
+        "edit": {
+          "p": [
+            0,
+            60,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "gap.x",
+            "target": 0.044,
+            "tol": 1e-10,
+            "part": "A",
+            "other": "B",
+            "via": [
+              "p"
+            ]
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "p": 51
+      }
+    },
+    {
+      "id": "protected-5",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=34mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.034,
+            "tol": 1e-10
+          },
+          {
+            "metric": "size.x",
+            "target": 0.039,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 6
+        }
+      },
+      "oracle": {
+        "stop": "search",
+        "w": 34
+      }
+    },
+    {
+      "id": "occlusion-6",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;p=-4mm;parts(Key=b(16mm,4mm,12mm)@x(p),Guard=b(48mm,4mm,24mm)@y(-16mm))",
+        "edit": {
+          "p": [
+            -50,
+            50,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "pixels",
+            "target": 192,
+            "tol": 1e-10,
+            "view": "front",
+            "part": "Key",
+            "via": [
+              "p"
+            ]
+          },
+          {
+            "metric": "pixels",
+            "target": 64,
+            "tol": 1e-10,
+            "view": "top",
+            "part": "Key",
+            "via": []
+          },
+          {
+            "metric": "pixels",
+            "target": 192,
+            "tol": 1e-10,
+            "view": "front",
+            "part": "Key",
+            "rect": [
+              96,
+              58,
+              16,
+              12
+            ],
+            "via": [
+              "p"
+            ]
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        },
+        "views": {
+          "front": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          },
+          "top": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          }
+        }
+      },
+      "oracle": {
+        "p": 40
+      }
+    },
+    {
+      "id": "coupled-5",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;a=-8mm;zwei=8mm;parts(L=b(2mm)@x(a),R=b(2mm)@x(zwei))",
+        "edit": {
+          "a": [
+            -30,
+            -1,
+            1
+          ],
+          "zwei": [
+            1,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "center.x",
+            "target": 0,
+            "tol": 1e-10
+          },
+          {
+            "metric": "gap.x",
+            "target": 0.038,
+            "tol": 1e-10,
+            "part": "L",
+            "other": "R"
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "a": -20,
+        "zwei": 20
+      }
+    },
+    {
+      "id": "satisfied-5",
+      "group": "control",
+      "job": {
+        "v": 1,
+        "model": "v3;w=34mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.034,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "w": 34
+      }
+    },
+    {
+      "id": "coupled-3",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;a=-8mm;zwei=8mm;parts(L=b(2mm)@x(a),R=b(2mm)@x(zwei))",
+        "edit": {
+          "a": [
+            -30,
+            -1,
+            1
+          ],
+          "zwei": [
+            1,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "center.x",
+            "target": 0,
+            "tol": 1e-10
+          },
+          {
+            "metric": "gap.x",
+            "target": 0.038,
+            "tol": 1e-10,
+            "part": "L",
+            "other": "R"
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "a": -20,
+        "zwei": 20
+      }
+    },
+    {
+      "id": "width-2",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;w=38mm;t=6mm;b(w,51mm,t)",
+        "edit": {
+          "w": [
+            5,
+            96,
+            1
+          ],
+          "t": [
+            1,
+            9,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.058,
+            "tol": 1e-10,
+            "via": [
+              "w"
+            ]
+          },
+          {
+            "metric": "size.z",
+            "target": 0.006,
+            "tol": 1e-10,
+            "via": []
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "w": 58,
+        "t": 6
+      }
+    },
+    {
+      "id": "budget-5",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=34mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.039,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 0,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "changes",
+        "w": 34
+      }
+    },
+    {
+      "id": "frozen-1",
+      "group": "control",
+      "job": {
+        "v": 1,
+        "model": "v3;w=25mm;b(w,4mm,8mm)",
+        "edit": {},
+        "goals": [
+          {
+            "metric": "triangles",
+            "target": 12,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {}
+    },
+    {
+      "id": "holes-4",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;n=4;b(90mm,20mm,3mm)-row(c(2mm,8mm,12)@x(-30mm),n,x(10mm))",
+        "edit": {
+          "n": [
+            1,
+            7,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "genus",
+            "target": 1,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "n": 1
+      }
+    },
+    {
+      "id": "budget-3",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=16mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.021,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 0,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "changes",
+        "w": 16
+      }
+    },
+    {
+      "id": "ends-2",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;x0=14mm;w=15mm;b(w,3mm,4mm)@x(x0)",
+        "edit": {
+          "x0": [
+            -28,
+            28,
+            1
+          ],
+          "w": [
+            4,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "min.x",
+            "target": -0.0065,
+            "tol": 1e-10
+          },
+          {
+            "metric": "max.x",
+            "target": 0.0045,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "x0": -1,
+        "w": 11
+      }
+    },
+    {
+      "id": "views-1",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;w=48mm;d=54mm;b(w,d,18mm)",
+        "edit": {
+          "d": [
+            8,
+            92,
+            2
+          ],
+          "w": [
+            8,
+            92,
+            2
+          ]
+        },
+        "goals": [
+          {
+            "metric": "width",
+            "target": 40,
+            "tol": 1e-10,
+            "view": "front",
+            "via": [
+              "w"
+            ]
+          },
+          {
+            "metric": "height",
+            "target": 20,
+            "tol": 1e-10,
+            "view": "top",
+            "via": [
+              "d"
+            ]
+          },
+          {
+            "metric": "height",
+            "target": 18,
+            "tol": 1e-10,
+            "view": "front",
+            "via": []
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        },
+        "views": {
+          "top": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          },
+          "front": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          }
+        }
+      },
+      "oracle": {
+        "d": 20,
+        "w": 40
+      }
+    },
+    {
+      "id": "coupled-2",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;a=-23mm;zwei=23mm;parts(L=b(2mm)@x(a),R=b(2mm)@x(zwei))",
+        "edit": {
+          "a": [
+            -30,
+            -1,
+            1
+          ],
+          "zwei": [
+            1,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "center.x",
+            "target": 0,
+            "tol": 1e-10
+          },
+          {
+            "metric": "gap.x",
+            "target": 0.008,
+            "tol": 1e-10,
+            "part": "L",
+            "other": "R"
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "a": -5,
+        "zwei": 5
+      }
+    },
+    {
+      "id": "volume-6",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;s=5mm;b(s,s,36mm)",
+        "edit": {
+          "s": [
+            1,
+            25,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "volume",
+            "target": 1.4400000000000001e-05,
+            "tol": 1e-13
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "s": 20
+      }
+    },
+    {
+      "id": "bounds-3",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=16mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            14,
+            18,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.021,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "search",
+        "w": 18
+      }
+    },
+    {
+      "id": "bounds-2",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=18mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            16,
+            20,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.023,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "search",
+        "w": 20
+      }
+    },
+    {
+      "id": "facets-1",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;n=31;c(15mm,20mm,n)",
+        "edit": {
+          "n": [
+            5,
+            64,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "triangles",
+            "min": 172,
+            "max": 173
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "n": 43
+      }
+    },
+    {
+      "id": "facets-5",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;n=14;c(15mm,20mm,n)",
+        "edit": {
+          "n": [
+            5,
+            64,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "triangles",
+            "min": 40,
+            "max": 41
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "n": 10
+      }
+    },
+    {
+      "id": "views-5",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;w=30mm;d=16mm;b(w,d,18mm)",
+        "edit": {
+          "d": [
+            8,
+            92,
+            2
+          ],
+          "w": [
+            8,
+            92,
+            2
+          ]
+        },
+        "goals": [
+          {
+            "metric": "width",
+            "target": 68,
+            "tol": 1e-10,
+            "view": "front",
+            "via": [
+              "w"
+            ]
+          },
+          {
+            "metric": "height",
+            "target": 36,
+            "tol": 1e-10,
+            "view": "top",
+            "via": [
+              "d"
+            ]
+          },
+          {
+            "metric": "height",
+            "target": 18,
+            "tol": 1e-10,
+            "view": "front",
+            "via": []
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        },
+        "views": {
+          "top": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          },
+          "front": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          }
+        }
+      },
+      "oracle": {
+        "d": 36,
+        "w": 68
+      }
+    },
+    {
+      "id": "occlusion-2",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;p=18mm;parts(Key=b(16mm,4mm,12mm)@x(p),Guard=b(48mm,4mm,24mm)@y(-16mm))",
+        "edit": {
+          "p": [
+            -50,
+            50,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "pixels",
+            "target": 192,
+            "tol": 1e-10,
+            "view": "front",
+            "part": "Key",
+            "via": [
+              "p"
+            ]
+          },
+          {
+            "metric": "pixels",
+            "target": 64,
+            "tol": 1e-10,
+            "view": "top",
+            "part": "Key",
+            "via": []
+          },
+          {
+            "metric": "pixels",
+            "target": 192,
+            "tol": 1e-10,
+            "view": "front",
+            "part": "Key",
+            "rect": [
+              97,
+              58,
+              16,
+              12
+            ],
+            "via": [
+              "p"
+            ]
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        },
+        "views": {
+          "front": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          },
+          "top": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          }
+        }
+      },
+      "oracle": {
+        "p": 41
+      }
+    },
+    {
+      "id": "holes-5",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;n=6;b(90mm,20mm,3mm)-row(c(2mm,8mm,12)@x(-30mm),n,x(10mm))",
+        "edit": {
+          "n": [
+            1,
+            7,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "genus",
+            "target": 2,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "n": 2
+      }
+    },
+    {
+      "id": "limit-3",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=16mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.021,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 0,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "tokens",
+        "w": 16
+      }
+    },
+    {
+      "id": "frozen-6",
+      "group": "control",
+      "job": {
+        "v": 1,
+        "model": "v3;w=13mm;b(w,4mm,8mm)",
+        "edit": {},
+        "goals": [
+          {
+            "metric": "triangles",
+            "target": 12,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {}
+    },
+    {
+      "id": "gap-1",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;p=14mm;parts(A=b(4mm),B=b(8mm)@x(p))",
+        "edit": {
+          "p": [
+            0,
+            60,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "gap.x",
+            "target": 0.031,
+            "tol": 1e-10,
+            "part": "A",
+            "other": "B",
+            "via": [
+              "p"
+            ]
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "p": 37
+      }
+    },
+    {
+      "id": "holes-6",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;n=5;b(90mm,20mm,3mm)-row(c(2mm,8mm,12)@x(-30mm),n,x(10mm))",
+        "edit": {
+          "n": [
+            1,
+            7,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "genus",
+            "target": 6,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "n": 6
+      }
+    },
+    {
+      "id": "limit-5",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=34mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.039,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 0,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "tokens",
+        "w": 34
+      }
+    },
+    {
+      "id": "width-4",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;w=19mm;t=4mm;b(w,51mm,t)",
+        "edit": {
+          "w": [
+            5,
+            96,
+            1
+          ],
+          "t": [
+            1,
+            9,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.013,
+            "tol": 1e-10,
+            "via": [
+              "w"
+            ]
+          },
+          {
+            "metric": "size.z",
+            "target": 0.004,
+            "tol": 1e-10,
+            "via": []
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "w": 13,
+        "t": 4
+      }
+    },
+    {
+      "id": "width-1",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;w=11mm;t=6mm;b(w,51mm,t)",
+        "edit": {
+          "w": [
+            5,
+            96,
+            1
+          ],
+          "t": [
+            1,
+            9,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.016,
+            "tol": 1e-10,
+            "via": [
+              "w"
+            ]
+          },
+          {
+            "metric": "size.z",
+            "target": 0.006,
+            "tol": 1e-10,
+            "via": []
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "w": 16,
+        "t": 6
+      }
+    },
+    {
+      "id": "bounds-5",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=34mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            32,
+            36,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.039,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "search",
+        "w": 36
+      }
+    },
+    {
+      "id": "invalid-2",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;r=0mm;c(r,7mm,24)",
+        "edit": {
+          "r": [
+            0,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.y",
+            "target": 0.01,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "r": 5
+      }
+    },
+    {
+      "id": "ends-1",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;x0=-15mm;w=10mm;b(w,3mm,4mm)@x(x0)",
+        "edit": {
+          "x0": [
+            -28,
+            28,
+            1
+          ],
+          "w": [
+            4,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "min.x",
+            "target": 0.0005,
+            "tol": 1e-10
+          },
+          {
+            "metric": "max.x",
+            "target": 0.0175,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "x0": 9,
+        "w": 17
+      }
+    },
+    {
+      "id": "satisfied-3",
+      "group": "control",
+      "job": {
+        "v": 1,
+        "model": "v3;w=16mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.016,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "w": 16
+      }
+    },
+    {
+      "id": "protected-6",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=13mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.013,
+            "tol": 1e-10
+          },
+          {
+            "metric": "size.x",
+            "target": 0.018,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 6
+        }
+      },
+      "oracle": {
+        "stop": "search",
+        "w": 13
+      }
+    },
+    {
+      "id": "ends-6",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;x0=-20mm;w=25mm;b(w,3mm,4mm)@x(x0)",
+        "edit": {
+          "x0": [
+            -28,
+            28,
+            1
+          ],
+          "w": [
+            4,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "min.x",
+            "target": -0.0225,
+            "tol": 1e-10
+          },
+          {
+            "metric": "max.x",
+            "target": -0.0115,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "x0": -17,
+        "w": 11
+      }
+    },
+    {
+      "id": "frozen-2",
+      "group": "control",
+      "job": {
+        "v": 1,
+        "model": "v3;w=18mm;b(w,4mm,8mm)",
+        "edit": {},
+        "goals": [
+          {
+            "metric": "triangles",
+            "target": 12,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {}
+    },
+    {
+      "id": "coupled-1",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;a=-3mm;zwei=3mm;parts(L=b(2mm)@x(a),R=b(2mm)@x(zwei))",
+        "edit": {
+          "a": [
+            -30,
+            -1,
+            1
+          ],
+          "zwei": [
+            1,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "center.x",
+            "target": 0,
+            "tol": 1e-10
+          },
+          {
+            "metric": "gap.x",
+            "target": 0.022,
+            "tol": 1e-10,
+            "part": "L",
+            "other": "R"
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "a": -12,
+        "zwei": 12
+      }
+    },
+    {
+      "id": "limit-1",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=25mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.03,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 0,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "tokens",
+        "w": 25
+      }
+    },
+    {
+      "id": "width-5",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;w=48mm;t=6mm;b(w,51mm,t)",
+        "edit": {
+          "w": [
+            5,
+            96,
+            1
+          ],
+          "t": [
+            1,
+            9,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.071,
+            "tol": 1e-10,
+            "via": [
+              "w"
+            ]
+          },
+          {
+            "metric": "size.z",
+            "target": 0.006,
+            "tol": 1e-10,
+            "via": []
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "w": 71,
+        "t": 6
+      }
+    },
+    {
+      "id": "volume-3",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;s=8mm;b(s,s,21mm)",
+        "edit": {
+          "s": [
+            1,
+            25,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "volume",
+            "target": 2.5410000000000003e-06,
+            "tol": 1e-13
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "s": 11
+      }
+    },
+    {
+      "id": "occlusion-5",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;p=8mm;parts(Key=b(16mm,4mm,12mm)@x(p),Guard=b(48mm,4mm,24mm)@y(-16mm))",
+        "edit": {
+          "p": [
+            -50,
+            50,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "pixels",
+            "target": 192,
+            "tol": 1e-10,
+            "view": "front",
+            "part": "Key",
+            "via": [
+              "p"
+            ]
+          },
+          {
+            "metric": "pixels",
+            "target": 64,
+            "tol": 1e-10,
+            "view": "top",
+            "part": "Key",
+            "via": []
+          },
+          {
+            "metric": "pixels",
+            "target": 192,
+            "tol": 1e-10,
+            "view": "front",
+            "part": "Key",
+            "rect": [
+              94,
+              58,
+              16,
+              12
+            ],
+            "via": [
+              "p"
+            ]
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        },
+        "views": {
+          "front": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          },
+          "top": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          }
+        }
+      },
+      "oracle": {
+        "p": 38
+      }
+    },
+    {
+      "id": "bounds-1",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=25mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            23,
+            27,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.03,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "search",
+        "w": 27
+      }
+    },
+    {
+      "id": "frozen-5",
+      "group": "control",
+      "job": {
+        "v": 1,
+        "model": "v3;w=34mm;b(w,4mm,8mm)",
+        "edit": {},
+        "goals": [
+          {
+            "metric": "triangles",
+            "target": 12,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {}
+    },
+    {
+      "id": "budget-6",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=13mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.018,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 0,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "changes",
+        "w": 13
+      }
+    },
+    {
+      "id": "views-6",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;w=36mm;d=54mm;b(w,d,18mm)",
+        "edit": {
+          "d": [
+            8,
+            92,
+            2
+          ],
+          "w": [
+            8,
+            92,
+            2
+          ]
+        },
+        "goals": [
+          {
+            "metric": "width",
+            "target": 70,
+            "tol": 1e-10,
+            "view": "front",
+            "via": [
+              "w"
+            ]
+          },
+          {
+            "metric": "height",
+            "target": 30,
+            "tol": 1e-10,
+            "view": "top",
+            "via": [
+              "d"
+            ]
+          },
+          {
+            "metric": "height",
+            "target": 18,
+            "tol": 1e-10,
+            "view": "front",
+            "via": []
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        },
+        "views": {
+          "top": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          },
+          "front": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          }
+        }
+      },
+      "oracle": {
+        "d": 30,
+        "w": 70
+      }
+    },
+    {
+      "id": "protected-1",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=25mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.025,
+            "tol": 1e-10
+          },
+          {
+            "metric": "size.x",
+            "target": 0.03,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 6
+        }
+      },
+      "oracle": {
+        "stop": "search",
+        "w": 25
+      }
+    },
+    {
+      "id": "holes-3",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;n=2;b(90mm,20mm,3mm)-row(c(2mm,8mm,12)@x(-30mm),n,x(10mm))",
+        "edit": {
+          "n": [
+            1,
+            7,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "genus",
+            "target": 4,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "n": 4
+      }
+    },
+    {
+      "id": "holes-1",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;n=1;b(90mm,20mm,3mm)-row(c(2mm,8mm,12)@x(-30mm),n,x(10mm))",
+        "edit": {
+          "n": [
+            1,
+            7,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "genus",
+            "target": 5,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "n": 5
+      }
+    },
+    {
+      "id": "facets-6",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;n=40;c(15mm,20mm,n)",
+        "edit": {
+          "n": [
+            5,
+            64,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "triangles",
+            "min": 164,
+            "max": 165
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "n": 41
+      }
+    },
+    {
+      "id": "protected-2",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=18mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.018,
+            "tol": 1e-10
+          },
+          {
+            "metric": "size.x",
+            "target": 0.023,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 6
+        }
+      },
+      "oracle": {
+        "stop": "search",
+        "w": 18
+      }
+    },
+    {
+      "id": "satisfied-6",
+      "group": "control",
+      "job": {
+        "v": 1,
+        "model": "v3;w=13mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.013,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "w": 13
+      }
+    },
+    {
+      "id": "views-4",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;w=68mm;d=24mm;b(w,d,18mm)",
+        "edit": {
+          "d": [
+            8,
+            92,
+            2
+          ],
+          "w": [
+            8,
+            92,
+            2
+          ]
+        },
+        "goals": [
+          {
+            "metric": "width",
+            "target": 48,
+            "tol": 1e-10,
+            "view": "front",
+            "via": [
+              "w"
+            ]
+          },
+          {
+            "metric": "height",
+            "target": 54,
+            "tol": 1e-10,
+            "view": "top",
+            "via": [
+              "d"
+            ]
+          },
+          {
+            "metric": "height",
+            "target": 18,
+            "tol": 1e-10,
+            "view": "front",
+            "via": []
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        },
+        "views": {
+          "top": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          },
+          "front": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          }
+        }
+      },
+      "oracle": {
+        "d": 54,
+        "w": 48
+      }
+    },
+    {
+      "id": "frozen-3",
+      "group": "control",
+      "job": {
+        "v": 1,
+        "model": "v3;w=16mm;b(w,4mm,8mm)",
+        "edit": {},
+        "goals": [
+          {
+            "metric": "triangles",
+            "target": 12,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {}
+    },
+    {
+      "id": "occlusion-4",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;p=2mm;parts(Key=b(16mm,4mm,12mm)@x(p),Guard=b(48mm,4mm,24mm)@y(-16mm))",
+        "edit": {
+          "p": [
+            -50,
+            50,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "pixels",
+            "target": 192,
+            "tol": 1e-10,
+            "view": "front",
+            "part": "Key",
+            "via": [
+              "p"
+            ]
+          },
+          {
+            "metric": "pixels",
+            "target": 64,
+            "tol": 1e-10,
+            "view": "top",
+            "part": "Key",
+            "via": []
+          },
+          {
+            "metric": "pixels",
+            "target": 192,
+            "tol": 1e-10,
+            "view": "front",
+            "part": "Key",
+            "rect": [
+              92,
+              58,
+              16,
+              12
+            ],
+            "via": [
+              "p"
+            ]
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        },
+        "views": {
+          "front": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          },
+          "top": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          }
+        }
+      },
+      "oracle": {
+        "p": 36
+      }
+    },
+    {
+      "id": "budget-4",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=27mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.032,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 0,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "changes",
+        "w": 27
+      }
+    },
+    {
+      "id": "ends-3",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;x0=-17mm;w=14mm;b(w,3mm,4mm)@x(x0)",
+        "edit": {
+          "x0": [
+            -28,
+            28,
+            1
+          ],
+          "w": [
+            4,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "min.x",
+            "target": -0.0205,
+            "tol": 1e-10
+          },
+          {
+            "metric": "max.x",
+            "target": -0.0075,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "x0": -14,
+        "w": 13
+      }
+    },
+    {
+      "id": "width-3",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;w=72mm;t=2mm;b(w,51mm,t)",
+        "edit": {
+          "w": [
+            5,
+            96,
+            1
+          ],
+          "t": [
+            1,
+            9,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.077,
+            "tol": 1e-10,
+            "via": [
+              "w"
+            ]
+          },
+          {
+            "metric": "size.z",
+            "target": 0.002,
+            "tol": 1e-10,
+            "via": []
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "w": 77,
+        "t": 2
+      }
+    },
+    {
+      "id": "facets-4",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;n=13;c(15mm,20mm,n)",
+        "edit": {
+          "n": [
+            5,
+            64,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "triangles",
+            "min": 48,
+            "max": 49
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "n": 12
+      }
+    },
+    {
+      "id": "volume-5",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;s=17mm;b(s,s,13mm)",
+        "edit": {
+          "s": [
+            1,
+            25,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "volume",
+            "target": 2.548e-06,
+            "tol": 1e-13
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "s": 14
+      }
+    },
+    {
+      "id": "coupled-6",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;a=-9mm;zwei=9mm;parts(L=b(2mm)@x(a),R=b(2mm)@x(zwei))",
+        "edit": {
+          "a": [
+            -30,
+            -1,
+            1
+          ],
+          "zwei": [
+            1,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "center.x",
+            "target": 0,
+            "tol": 1e-10
+          },
+          {
+            "metric": "gap.x",
+            "target": 0.006,
+            "tol": 1e-10,
+            "part": "L",
+            "other": "R"
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "a": -4,
+        "zwei": 4
+      }
+    },
+    {
+      "id": "ends-5",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;x0=-20mm;w=10mm;b(w,3mm,4mm)@x(x0)",
+        "edit": {
+          "x0": [
+            -28,
+            28,
+            1
+          ],
+          "w": [
+            4,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "min.x",
+            "target": -0.0185,
+            "tol": 1e-10
+          },
+          {
+            "metric": "max.x",
+            "target": -0.0075,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "x0": -13,
+        "w": 11
+      }
+    },
+    {
+      "id": "protected-4",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=27mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.027,
+            "tol": 1e-10
+          },
+          {
+            "metric": "size.x",
+            "target": 0.032,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 6
+        }
+      },
+      "oracle": {
+        "stop": "search",
+        "w": 27
+      }
+    },
+    {
+      "id": "volume-1",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;s=22mm;b(s,s,5mm)",
+        "edit": {
+          "s": [
+            1,
+            25,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "volume",
+            "target": 2.205e-06,
+            "tol": 1e-13
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "s": 21
+      }
+    },
+    {
+      "id": "limit-4",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=27mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.032,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 0,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "time",
+        "w": 27
+      }
+    },
+    {
+      "id": "satisfied-2",
+      "group": "control",
+      "job": {
+        "v": 1,
+        "model": "v3;w=18mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.018,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "w": 18
+      }
+    },
+    {
+      "id": "protected-3",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=16mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.016,
+            "tol": 1e-10
+          },
+          {
+            "metric": "size.x",
+            "target": 0.021,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 6
+        }
+      },
+      "oracle": {
+        "stop": "search",
+        "w": 16
+      }
+    },
+    {
+      "id": "bounds-6",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=13mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            11,
+            15,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.018,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "search",
+        "w": 15
+      }
+    },
+    {
+      "id": "budget-1",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=25mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.03,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 0,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "changes",
+        "w": 25
+      }
+    },
+    {
+      "id": "invalid-5",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;r=0mm;c(r,7mm,24)",
+        "edit": {
+          "r": [
+            0,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.y",
+            "target": 0.01,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "r": 5
+      }
+    },
+    {
+      "id": "invalid-6",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;r=0mm;c(r,7mm,24)",
+        "edit": {
+          "r": [
+            0,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.y",
+            "target": 0.02,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "r": 10
+      }
+    },
+    {
+      "id": "invalid-4",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;r=0mm;c(r,7mm,24)",
+        "edit": {
+          "r": [
+            0,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.y",
+            "target": 0.028,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "r": 14
+      }
+    },
+    {
+      "id": "invalid-3",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;r=0mm;c(r,7mm,24)",
+        "edit": {
+          "r": [
+            0,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.y",
+            "target": 0.034,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "r": 17
+      }
+    },
+    {
+      "id": "gap-4",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;p=12mm;parts(A=b(6mm),B=b(2mm)@x(p))",
+        "edit": {
+          "p": [
+            0,
+            60,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "gap.x",
+            "target": 0.046,
+            "tol": 1e-10,
+            "part": "A",
+            "other": "B",
+            "via": [
+              "p"
+            ]
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "p": 50
+      }
+    },
+    {
+      "id": "invalid-1",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;r=0mm;c(r,7mm,24)",
+        "edit": {
+          "r": [
+            0,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.y",
+            "target": 0.012,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "r": 6
+      }
+    },
+    {
+      "id": "volume-2",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;s=12mm;b(s,s,7mm)",
+        "edit": {
+          "s": [
+            1,
+            25,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "volume",
+            "target": 2.023e-06,
+            "tol": 1e-13
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "s": 17
+      }
+    },
+    {
+      "id": "satisfied-4",
+      "group": "control",
+      "job": {
+        "v": 1,
+        "model": "v3;w=27mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.027,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "w": 27
+      }
+    },
+    {
+      "id": "frozen-4",
+      "group": "control",
+      "job": {
+        "v": 1,
+        "model": "v3;w=27mm;b(w,4mm,8mm)",
+        "edit": {},
+        "goals": [
+          {
+            "metric": "triangles",
+            "target": 12,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {}
+    },
+    {
+      "id": "limit-2",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=18mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.023,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 0,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "time",
+        "w": 18
+      }
+    },
+    {
+      "id": "holes-2",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;n=1;b(90mm,20mm,3mm)-row(c(2mm,8mm,12)@x(-30mm),n,x(10mm))",
+        "edit": {
+          "n": [
+            1,
+            7,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "genus",
+            "target": 6,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "n": 6
+      }
+    },
+    {
+      "id": "views-3",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;w=30mm;d=26mm;b(w,d,18mm)",
+        "edit": {
+          "d": [
+            8,
+            92,
+            2
+          ],
+          "w": [
+            8,
+            92,
+            2
+          ]
+        },
+        "goals": [
+          {
+            "metric": "width",
+            "target": 16,
+            "tol": 1e-10,
+            "view": "front",
+            "via": [
+              "w"
+            ]
+          },
+          {
+            "metric": "height",
+            "target": 28,
+            "tol": 1e-10,
+            "view": "top",
+            "via": [
+              "d"
+            ]
+          },
+          {
+            "metric": "height",
+            "target": 18,
+            "tol": 1e-10,
+            "view": "front",
+            "via": []
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        },
+        "views": {
+          "top": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          },
+          "front": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          }
+        }
+      },
+      "oracle": {
+        "d": 28,
+        "w": 16
+      }
+    },
+    {
+      "id": "occlusion-3",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;p=-12mm;parts(Key=b(16mm,4mm,12mm)@x(p),Guard=b(48mm,4mm,24mm)@y(-16mm))",
+        "edit": {
+          "p": [
+            -50,
+            50,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "pixels",
+            "target": 192,
+            "tol": 1e-10,
+            "view": "front",
+            "part": "Key",
+            "via": [
+              "p"
+            ]
+          },
+          {
+            "metric": "pixels",
+            "target": 64,
+            "tol": 1e-10,
+            "view": "top",
+            "part": "Key",
+            "via": []
+          },
+          {
+            "metric": "pixels",
+            "target": 192,
+            "tol": 1e-10,
+            "view": "front",
+            "part": "Key",
+            "rect": [
+              96,
+              58,
+              16,
+              12
+            ],
+            "via": [
+              "p"
+            ]
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        },
+        "views": {
+          "front": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          },
+          "top": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          }
+        }
+      },
+      "oracle": {
+        "p": 40
+      }
+    },
+    {
+      "id": "views-2",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;w=40mm;d=18mm;b(w,d,18mm)",
+        "edit": {
+          "d": [
+            8,
+            92,
+            2
+          ],
+          "w": [
+            8,
+            92,
+            2
+          ]
+        },
+        "goals": [
+          {
+            "metric": "width",
+            "target": 76,
+            "tol": 1e-10,
+            "view": "front",
+            "via": [
+              "w"
+            ]
+          },
+          {
+            "metric": "height",
+            "target": 58,
+            "tol": 1e-10,
+            "view": "top",
+            "via": [
+              "d"
+            ]
+          },
+          {
+            "metric": "height",
+            "target": 18,
+            "tol": 1e-10,
+            "view": "front",
+            "via": []
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        },
+        "views": {
+          "top": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          },
+          "front": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          }
+        }
+      },
+      "oracle": {
+        "d": 58,
+        "w": 76
+      }
+    },
+    {
+      "id": "coupled-4",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;a=-16mm;zwei=16mm;parts(L=b(2mm)@x(a),R=b(2mm)@x(zwei))",
+        "edit": {
+          "a": [
+            -30,
+            -1,
+            1
+          ],
+          "zwei": [
+            1,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "center.x",
+            "target": 0,
+            "tol": 1e-10
+          },
+          {
+            "metric": "gap.x",
+            "target": 0.036,
+            "tol": 1e-10,
+            "part": "L",
+            "other": "R"
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "a": -19,
+        "zwei": 19
+      }
+    },
+    {
+      "id": "width-6",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;w=25mm;t=4mm;b(w,51mm,t)",
+        "edit": {
+          "w": [
+            5,
+            96,
+            1
+          ],
+          "t": [
+            1,
+            9,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.012,
+            "tol": 1e-10,
+            "via": [
+              "w"
+            ]
+          },
+          {
+            "metric": "size.z",
+            "target": 0.004,
+            "tol": 1e-10,
+            "via": []
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "w": 12,
+        "t": 4
+      }
+    },
+    {
+      "id": "bounds-4",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=27mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            25,
+            29,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.032,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "search",
+        "w": 29
+      }
+    },
+    {
+      "id": "gap-5",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;p=46mm;parts(A=b(8mm),B=b(6mm)@x(p))",
+        "edit": {
+          "p": [
+            0,
+            60,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "gap.x",
+            "target": 0.04,
+            "tol": 1e-10,
+            "part": "A",
+            "other": "B",
+            "via": [
+              "p"
+            ]
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "p": 47
+      }
+    },
+    {
+      "id": "facets-3",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;n=22;c(15mm,20mm,n)",
+        "edit": {
+          "n": [
+            5,
+            64,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "triangles",
+            "min": 60,
+            "max": 61
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "n": 15
+      }
+    },
+    {
+      "id": "facets-2",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;n=30;c(15mm,20mm,n)",
+        "edit": {
+          "n": [
+            5,
+            64,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "triangles",
+            "min": 96,
+            "max": 97
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "n": 24
+      }
+    },
+    {
+      "id": "limit-6",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=13mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.018,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 0,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "time",
+        "w": 13
+      }
+    },
+    {
+      "id": "budget-2",
+      "group": "stop",
+      "job": {
+        "v": 1,
+        "model": "v3;w=18mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.023,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 0,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "stop": "changes",
+        "w": 18
+      }
+    },
+    {
+      "id": "ends-4",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;x0=-4mm;w=8mm;b(w,3mm,4mm)@x(x0)",
+        "edit": {
+          "x0": [
+            -28,
+            28,
+            1
+          ],
+          "w": [
+            4,
+            30,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "min.x",
+            "target": 0.0115,
+            "tol": 1e-10
+          },
+          {
+            "metric": "max.x",
+            "target": 0.0225,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "x0": 17,
+        "w": 11
+      }
+    },
+    {
+      "id": "gap-3",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;p=15mm;parts(A=b(6mm),B=b(2mm)@x(p))",
+        "edit": {
+          "p": [
+            0,
+            60,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "gap.x",
+            "target": 0.022,
+            "tol": 1e-10,
+            "part": "A",
+            "other": "B",
+            "via": [
+              "p"
+            ]
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "p": 26
+      }
+    },
+    {
+      "id": "satisfied-1",
+      "group": "control",
+      "job": {
+        "v": 1,
+        "model": "v3;w=25mm;b(w,4mm,8mm)",
+        "edit": {
+          "w": [
+            1,
+            80,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "size.x",
+            "target": 0.025,
+            "tol": 1e-10
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "w": 25
+      }
+    },
+    {
+      "id": "occlusion-1",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;p=14mm;parts(Key=b(16mm,4mm,12mm)@x(p),Guard=b(48mm,4mm,24mm)@y(-16mm))",
+        "edit": {
+          "p": [
+            -50,
+            50,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "pixels",
+            "target": 192,
+            "tol": 1e-10,
+            "view": "front",
+            "part": "Key",
+            "via": [
+              "p"
+            ]
+          },
+          {
+            "metric": "pixels",
+            "target": 64,
+            "tol": 1e-10,
+            "view": "top",
+            "part": "Key",
+            "via": []
+          },
+          {
+            "metric": "pixels",
+            "target": 192,
+            "tol": 1e-10,
+            "view": "front",
+            "part": "Key",
+            "rect": [
+              90,
+              58,
+              16,
+              12
+            ],
+            "via": [
+              "p"
+            ]
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        },
+        "views": {
+          "front": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          },
+          "top": {
+            "height": 0.128,
+            "size": [
+              128,
+              128
+            ]
+          }
+        }
+      },
+      "oracle": {
+        "p": 34
+      }
+    },
+    {
+      "id": "gap-2",
+      "group": "correct",
+      "job": {
+        "v": 1,
+        "model": "v3;p=29mm;parts(A=b(4mm),B=b(2mm)@x(p))",
+        "edit": {
+          "p": [
+            0,
+            60,
+            1
+          ]
+        },
+        "goals": [
+          {
+            "metric": "gap.x",
+            "target": 0.043,
+            "tol": 1e-10,
+            "part": "A",
+            "other": "B",
+            "via": [
+              "p"
+            ]
+          }
+        ],
+        "budget": {
+          "changes": 48,
+          "tokens": 16384,
+          "ms": 30000,
+          "stall": 20
+        }
+      },
+      "oracle": {
+        "p": 46
+      }
+    }
+  ]
+}

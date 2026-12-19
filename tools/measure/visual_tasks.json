@@ -1,0 +1,14 @@
+[
+  {"group":"development","id":"cube","model":"b2","goal":"128 square, top, 4 m frame, mask"},
+  {"group":"development","id":"oxide","model":"c1 2 32","goal":"256 square, front, #a24835 albedo"},
+  {"group":"development","id":"mill","model":"examples/getriebe.theo","goal":"960 by 640, studio, separate steel, brass and copper, fast and reflected, GLB"},
+  {"group":"development","id":"wagon","model":"examples/handwagen.theo","goal":"960 by 640, perspective, wood grain and metal groups, GLB"},
+  {"group":"control","id":"bore","model":"examples/bohrung.theo","goal":"240 by 160, top, 0.05 m frame, mask"},
+  {"group":"control","id":"inside","model":"examples/kammer.json","goal":"128 square, top, 4 m frame, depth and mask"},
+  {"group":"control","id":"flange","model":"examples/flansch.theo","goal":"256 square, top, #268383 albedo"},
+  {"group":"control","id":"ball","model":"s1 48 24","goal":"192 square, front, #476895 albedo"},
+  {"group":"new","id":"stopper","model":"k1 2 .6 24","goal":"192 by 128, right, #d49843 albedo"},
+  {"group":"new","id":"pipe","model":"p1 .5 2 64","goal":"160 square, bottom, 4 m frame, mask"},
+  {"group":"new","id":"slab","model":"b3 2 1","goal":"240 by 120, back, #a7d2ef albedo"},
+  {"group":"new","id":"two","model":"a:b@x-1;b:b@x1","goal":"192 by 96, top, #aa4455 and #66dd99 albedo, styled glTF"}
+]

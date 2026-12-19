@@ -1,0 +1,57 @@
+name: Theo
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        rust: [stable]
+        include:
+          - os: ubuntu-latest
+            rust: 1.85.0
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install ${{ matrix.rust }} --profile minimal
+      - run: cargo +${{ matrix.rust }} test --workspace --locked
+      - run: cargo +${{ matrix.rust }} test --workspace --locked --release
+
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+      - run: cargo +stable fmt --all -- --check
+      - run: cargo +stable clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo +stable doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - run: cargo +stable fmt --manifest-path tools/measure/Cargo.toml --all -- --check
+      - run: cargo +stable clippy --manifest-path tools/measure/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo +stable test --manifest-path tools/measure/Cargo.toml --release --locked
+      - run: cargo +stable build --release --locked
+      - run: cargo +stable build --manifest-path tools/measure/Cargo.toml --release --locked --bins
+      # Full volume queries have used the revised geometric precision since
+      # 0.2b. Keep comparing to the already frozen results from before 0.4.
+      - run: tools/measure/target/release/theo-measure session target/release/theo | diff -u benchmarks/v03-pc/session-base.json -
+      - run: tools/measure/target/release/theo-measure session target/release/theo --variants | diff -u benchmarks/v03-pc/session-variants.json -
+      - run: tools/measure/target/release/theo-measure session target/release/theo --wagon | diff -u benchmarks/v03-pc/session-wagon.json -
+      - run: npm ci --prefix tools/validate --ignore-scripts --no-fund --no-audit
+      - run: mkdir -p out/v05
+      - run: python3 -B tools/measure/check_v05_contract.py target/release/theo tools/measure/target/release/theo-measure --cases tools/measure/heldout_v05.json -o out/v05/agent
+      - run: python3 -B tools/measure/check_v05_mcp.py target/release/theo -o out/v05/mcp.json
+      - run: node tools/validate/agent.cjs target/release/theo out/v05/lok
+      - run: node tools/validate/check.cjs
+      - run: node tools/validate/check.cjs --million
+      - run: node tools/validate/check.cjs --styled
+      - run: node tools/validate/check.cjs --million --styled
+      - run: python3 tools/measure/check_v04_limits.py target/release/theo out/v04/limits.json
+      - run: python3 tools/measure/check_v04_images.py target/release/theo out/v04/frames

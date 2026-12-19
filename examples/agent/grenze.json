@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "model": "v3;w=4mm;b(w,6mm,2mm)",
+  "edit": {
+    "w": [1, 9, 1]
+  },
+  "goals": [
+    {
+      "metric": "size.x",
+      "target": 0.012,
+      "tol": 1e-9
+    },
+    {
+      "metric": "size.y",
+      "target": 0.006,
+      "tol": 1e-9,
+      "via": []
+    }
+  ]
+}

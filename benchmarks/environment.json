@@ -1,0 +1,40 @@
+{
+  "date_utc": "2026-12-19",
+  "os": "Debian GNU/Linux 13 (trixie)",
+  "kernel": "6.18.64",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "arch": "x86_64",
+  "libc": "glibc 2.41",
+  "cpu_affinity": "2",
+  "cgroup_cpu_max": "400000 100000",
+  "cgroup_memory_bytes": 17179869184,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "target": "x86_64-unknown-linux-gnu",
+  "rustflags": "",
+  "modeler": "cargo build --release --locked --offline",
+  "modeler_profile": {
+    "strip": "symbols",
+    "lto": "thin"
+  },
+  "geometry": "f64, libm, no fast-math",
+  "measurement": "cargo build --release --manifest-path tools/measure/Cargo.toml --bins --locked --offline",
+  "tokenizer": "tiktoken-rs 0.12.1, o200k_base, ordinary",
+  "blender": "4.3.2",
+  "validator": "gltf-validator 2.0.0-dev.3.10",
+  "node": "v24.22.3",
+  "protocol": "See docs/benchmarks.md. Load averages are per run in the corresponding raw JSON file.",
+  "sha256": {
+    "target/release/theo": "5b63d782ed5e49300dcdc989adc12d3531e9115e19c264a65bc70bad1aea62d5",
+    "Cargo.lock": "879a886241fe8e2bbd97924be5bee0e8b7e8f0e9e562aeef9687fc95aa180d18",
+    "tools/measure/Cargo.lock": "2859357f1bc062c303c1eb9292f147a0500ccbb1a9d32b9cedfeb3c57332975f",
+    "tools/measure/target/release/theo-measure": "4f2f468d94bff6648e87e7dcf981620f90655e8b38ae3e0d7e247cf3f4e9ca44",
+    "tools/measure/target/release/theo-sample": "e144011fc9f16b6173b8d7bc183ad56e5ae82fca46b5b8188da3073fa2de87af",
+    "tools/measure/cases.json": "f5c62093052acaa31724219f306ebbf4f08decd4eb892e2920b8da58570d345d",
+    "tools/measure/variants.json": "6e76f5ffe22ab5d63325a0e63b1a177e97fa78d5694843936d020661edbfbfe8",
+    "tools/measure/wagon.json": "5ba152ee7621171811c612761ee96d564e40b2f11bbaf58e6ad309211d3ecf4e",
+    "tools/validate/package-lock.json": "d9b8df949b7b944c3c1db49921760fafaa71170f1918a480e9450992830bf6d3",
+    "/usr/bin/blender": "0dfe9af0f3e67643ecf15327fa5e14e7315f61d1a81afdcafe76a71b1918e2b4",
+    "Handwagen.glb": "48a9f41fb0b0ca08f9e6e5aab578ffbd86ad6380fb80e8cced6f8eaaafd0318c"
+  }
+}

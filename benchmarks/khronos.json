@@ -1,0 +1,564 @@
+{
+  "version": "2.0.0-dev.3.10",
+  "files": 62,
+  "cases": [
+    {
+      "id": "cube",
+      "format": "glb",
+      "bytes": 760,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "cube",
+      "format": "gltf",
+      "bytes": 831,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "cylinder",
+      "format": "glb",
+      "bytes": 2156,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "cylinder",
+      "format": "gltf",
+      "bytes": 2693,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "sphere",
+      "format": "glb",
+      "bytes": 12148,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "sphere",
+      "format": "gltf",
+      "bytes": 16011,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "torus",
+      "format": "glb",
+      "bytes": 14432,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "torus",
+      "format": "gltf",
+      "bytes": 19057,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "beam",
+      "format": "glb",
+      "bytes": 760,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "beam",
+      "format": "gltf",
+      "bytes": 833,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "taper",
+      "format": "glb",
+      "bytes": 2156,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "taper",
+      "format": "gltf",
+      "bytes": 2693,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "offset",
+      "format": "glb",
+      "bytes": 12144,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "offset",
+      "format": "gltf",
+      "bytes": 16010,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "octagon",
+      "format": "glb",
+      "bytes": 1004,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "octagon",
+      "format": "gltf",
+      "bytes": 1157,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "pipe",
+      "format": "glb",
+      "bytes": 3672,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "pipe",
+      "format": "gltf",
+      "bytes": 4713,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "capsule",
+      "format": "glb",
+      "bytes": 12916,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "capsule",
+      "format": "gltf",
+      "bytes": 17035,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "row",
+      "format": "glb",
+      "bytes": 3016,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "row",
+      "format": "gltf",
+      "bytes": 3311,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "pins",
+      "format": "glb",
+      "bytes": 16388,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "pins",
+      "format": "gltf",
+      "bytes": 20566,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "table",
+      "format": "glb",
+      "bytes": 8864,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "table",
+      "format": "gltf",
+      "bytes": 11016,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "rack",
+      "format": "glb",
+      "bytes": 15000,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "rack",
+      "format": "gltf",
+      "bytes": 18714,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "wheel",
+      "format": "glb",
+      "bytes": 10628,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "wheel",
+      "format": "gltf",
+      "bytes": 12636,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "shaft",
+      "format": "glb",
+      "bytes": 9128,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "shaft",
+      "format": "gltf",
+      "bytes": 11713,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "bench",
+      "format": "glb",
+      "bytes": 5184,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "bench",
+      "format": "gltf",
+      "bytes": 6056,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "header",
+      "format": "glb",
+      "bytes": 10920,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "header",
+      "format": "gltf",
+      "bytes": 13346,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "pulley",
+      "format": "glb",
+      "bytes": 10388,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "pulley",
+      "format": "gltf",
+      "bytes": 12478,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "roller",
+      "format": "glb",
+      "bytes": 13248,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "roller",
+      "format": "gltf",
+      "bytes": 17113,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "tilt",
+      "format": "glb",
+      "bytes": 852,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "tilt",
+      "format": "gltf",
+      "bytes": 923,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "ring",
+      "format": "glb",
+      "bytes": 7608,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "ring",
+      "format": "gltf",
+      "bytes": 9927,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "bollards",
+      "format": "glb",
+      "bytes": 5580,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "bollards",
+      "format": "gltf",
+      "bytes": 6596,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "spool",
+      "format": "glb",
+      "bytes": 5192,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "spool",
+      "format": "gltf",
+      "bytes": 6385,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "sphere-u32",
+      "format": "glb",
+      "bytes": 2369152,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "sphere-u32",
+      "format": "gltf",
+      "bytes": 3158680,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "balken.json",
+      "format": "glb",
+      "bytes": 840,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "balken.json",
+      "format": "gltf",
+      "bytes": 913,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "flansch.theo",
+      "format": "glb",
+      "bytes": 13404,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "flansch.theo",
+      "format": "gltf",
+      "bytes": 16300,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "handwagen-kurz.theo",
+      "format": "glb",
+      "bytes": 146140,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "handwagen-kurz.theo",
+      "format": "gltf",
+      "bytes": 177030,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "handwagen.theo",
+      "format": "glb",
+      "bytes": 146748,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "handwagen.theo",
+      "format": "gltf",
+      "bytes": 177638,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "rad.theo",
+      "format": "glb",
+      "bytes": 10404,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "rad.theo",
+      "format": "gltf",
+      "bytes": 12494,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "tetraeder.json",
+      "format": "glb",
+      "bytes": 668,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "id": "tetraeder.json",
+      "format": "gltf",
+      "bytes": 707,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 0,
+      "numHints": 0
+    }
+  ]
+}

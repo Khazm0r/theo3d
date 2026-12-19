@@ -1,0 +1,293 @@
+{
+  "blender": "5.3.0",
+  "models": 8,
+  "results": [
+    {
+      "model": "lochplatte.theo",
+      "material_volume": 4.1327131357857174e-05,
+      "shells": [
+        {
+          "name": "p0",
+          "triangles": 540,
+          "vertices": 264,
+          "euler": -6,
+          "manifold": true,
+          "signed_volume": 4.1327131357857174e-05,
+          "area": 0.016688481604887784,
+          "relative_error": 3.752469335260855e-08
+        }
+      ]
+    },
+    {
+      "model": "lochplatte.json",
+      "material_volume": 4.1327131357857174e-05,
+      "shells": [
+        {
+          "name": "p0",
+          "triangles": 540,
+          "vertices": 264,
+          "euler": -6,
+          "manifold": true,
+          "signed_volume": 4.1327131357857174e-05,
+          "area": 0.016688481604887784,
+          "relative_error": 3.752469335260855e-08
+        }
+      ]
+    },
+    {
+      "model": "halter.theo",
+      "material_volume": 4.113828061775625e-05,
+      "shells": [
+        {
+          "name": "p0",
+          "triangles": 828,
+          "vertices": 400,
+          "euler": -14,
+          "manifold": true,
+          "signed_volume": 4.113828061775625e-05,
+          "area": 0.0166708436886438,
+          "relative_error": 3.530609937740792e-08
+        }
+      ]
+    },
+    {
+      "model": "sechskant.theo",
+      "material_volume": 7.614039298293701e-06,
+      "shells": [
+        {
+          "name": "p0",
+          "triangles": 160,
+          "vertices": 80,
+          "euler": 0,
+          "manifold": true,
+          "signed_volume": 7.614039298293701e-06,
+          "area": 0.002930712735178531,
+          "relative_error": 3.5743136228560957e-08
+        }
+      ]
+    },
+    {
+      "model": "insel.theo",
+      "material_volume": 640.0000000000001,
+      "shells": [
+        {
+          "name": "p0",
+          "triangles": 12,
+          "vertices": 8,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 1000.0000000000001,
+          "area": 600.0,
+          "relative_error": 2.220446049250313e-16
+        },
+        {
+          "name": "p0_h0",
+          "triangles": 12,
+          "vertices": 8,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": -512.0,
+          "area": 384.0,
+          "relative_error": 0.0
+        },
+        {
+          "name": "p1",
+          "triangles": 12,
+          "vertices": 8,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 216.0,
+          "area": 216.0,
+          "relative_error": 0.0
+        },
+        {
+          "name": "p1_h0",
+          "triangles": 12,
+          "vertices": 8,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": -64.0,
+          "area": 96.0,
+          "relative_error": 0.0
+        }
+      ]
+    },
+    {
+      "model": "kammer-offen.theo",
+      "material_volume": 1.2256381737684927e-05,
+      "shells": [
+        {
+          "name": "p0",
+          "triangles": 124,
+          "vertices": 64,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 1.2256381737684927e-05,
+          "area": 0.012363562802875094,
+          "relative_error": 1.1362681862081558e-07
+        }
+      ]
+    },
+    {
+      "model": "flansch-v3.theo",
+      "material_volume": 5.3752389386329654e-05,
+      "shells": [
+        {
+          "name": "p0",
+          "triangles": 1888,
+          "vertices": 928,
+          "euler": -16,
+          "manifold": true,
+          "signed_volume": 5.3752389386329654e-05,
+          "area": 0.018456629995625917,
+          "relative_error": 5.566309191351593e-08
+        }
+      ]
+    },
+    {
+      "model": "getriebe.theo",
+      "shells": [
+        {
+          "name": "Platte",
+          "triangles": 820,
+          "vertices": 400,
+          "euler": -10,
+          "manifold": true,
+          "signed_volume": 0.0002370284934752422,
+          "area": 0.06637855536109782,
+          "relative_error": 1.533442106627092e-08
+        },
+        {
+          "name": "Rad",
+          "triangles": 3328,
+          "vertices": 1632,
+          "euler": -32,
+          "manifold": true,
+          "signed_volume": 4.7404234732237034e-05,
+          "area": 0.023090573678132387,
+          "relative_error": 2.6219100890401137e-08
+        },
+        {
+          "name": "Ritzel",
+          "triangles": 2144,
+          "vertices": 1056,
+          "euler": -16,
+          "manifold": true,
+          "signed_volume": 2.7310913568672224e-05,
+          "area": 0.013177862772749904,
+          "relative_error": 3.7767407645716844e-08
+        },
+        {
+          "name": "WelleL",
+          "triangles": 192,
+          "vertices": 98,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 6.8166001570010475e-06,
+          "area": 0.0021087830546093755,
+          "relative_error": 4.3203514765721707e-08
+        },
+        {
+          "name": "WelleR",
+          "triangles": 192,
+          "vertices": 98,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 6.816600319280573e-06,
+          "area": 0.002108783122821478,
+          "relative_error": 6.701003529840932e-08
+        },
+        {
+          "name": "BundL",
+          "triangles": 384,
+          "vertices": 192,
+          "euler": 0,
+          "manifold": true,
+          "signed_volume": 9.408222003903495e-07,
+          "area": 0.0010284237901032611,
+          "relative_error": 1.6053658158377004e-07
+        },
+        {
+          "name": "BundR",
+          "triangles": 384,
+          "vertices": 192,
+          "euler": 0,
+          "manifold": true,
+          "signed_volume": 9.408222745629074e-07,
+          "area": 0.001028423824550373,
+          "relative_error": 8.169857601547648e-08
+        },
+        {
+          "name": "KopfL",
+          "triangles": 48,
+          "vertices": 26,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 1.4094559093311275e-06,
+          "area": 0.001033734295560862,
+          "relative_error": 3.08862383557873e-07
+        },
+        {
+          "name": "KopfR",
+          "triangles": 48,
+          "vertices": 26,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 1.4094560867718784e-06,
+          "area": 0.0010337343765058904,
+          "relative_error": 1.8296933879113908e-07
+        },
+        {
+          "name": "BolzenA",
+          "triangles": 248,
+          "vertices": 126,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 9.162363719030049e-07,
+          "area": 0.0007099116085100832,
+          "relative_error": 3.566496867835056e-07
+        },
+        {
+          "name": "BolzenB",
+          "triangles": 248,
+          "vertices": 126,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 9.162363719030058e-07,
+          "area": 0.0007099116014614992,
+          "relative_error": 3.566496858953272e-07
+        },
+        {
+          "name": "BolzenC",
+          "triangles": 248,
+          "vertices": 126,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 9.162363719030046e-07,
+          "area": 0.0007099116085100832,
+          "relative_error": 3.566496871165725e-07
+        },
+        {
+          "name": "BolzenD",
+          "triangles": 248,
+          "vertices": 126,
+          "euler": 2,
+          "manifold": true,
+          "signed_volume": 9.162363719030062e-07,
+          "area": 0.0007099116014614992,
+          "relative_error": 3.56649685451238e-07
+        }
+      ]
+    }
+  ],
+  "drive": {
+    "independent_parts": 13,
+    "static_pairs_disjoint": 76,
+    "static_cap_contacts": 2,
+    "gear_samples": 121,
+    "gear_surface_intersections": 0,
+    "input_rotation_deg": 15,
+    "output_rotation_deg": -22.5,
+    "smallest_sampled_vertex_distance_mm": 0.3685728588607162
+  }
+}

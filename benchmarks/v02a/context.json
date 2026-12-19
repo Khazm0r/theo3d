@@ -1,0 +1,71 @@
+{
+  "box": {
+    "bytes": 21,
+    "tokens": 12
+  },
+  "help": {
+    "bytes": 977,
+    "tokens": 254
+  },
+  "language": {
+    "bytes": 8112,
+    "tokens": 2459
+  },
+  "method": "o200k_base, exact bytes including trailing LF for files and responses, no LF for split_script",
+  "operations": {
+    "bytes": 248,
+    "tokens": 102
+  },
+  "protocol": {
+    "bytes": 10876,
+    "tokens": 2974
+  },
+  "repair": {
+    "bytes": 95,
+    "tokens": 28
+  },
+  "repair_count": {
+    "bytes": 2,
+    "tokens": 2
+  },
+  "repair_details": {
+    "bytes": 258,
+    "tokens": 114
+  },
+  "repair_result": {
+    "bytes": 20,
+    "tokens": 9
+  },
+  "skill": {
+    "bytes": 960,
+    "tokens": 313
+  },
+  "spec": {
+    "bytes": 1272,
+    "tokens": 514
+  },
+  "split": {
+    "bytes": 101,
+    "tokens": 35
+  },
+  "split_result": {
+    "bytes": 3,
+    "tokens": 2
+  },
+  "split_script": {
+    "bytes": 5,
+    "tokens": 5
+  },
+  "wagon_short_file": {
+    "bytes": 454,
+    "tokens": 270
+  },
+  "wagon_with_comments": {
+    "bytes": 1064,
+    "tokens": 569
+  },
+  "wheel": {
+    "bytes": 66,
+    "tokens": 35
+  }
+}

@@ -1,0 +1,10 @@
+[
+  {"id":"bar","model":"b.9 1.5 .4","view":"left","pass":"mask","size":"112x75","samples":4,"height":1},
+  {"id":"wall","model":"mm;b240 40 170;b20 60 100;-","view":"front","pass":"depth","size":"127","samples":9,"height":0.32},
+  {"id":"bearing","model":"p.7 .43 .14 72","view":"bottom","pass":"normal","size":"121x89","samples":7,"height":2},
+  {"id":"dome","model":"i.8 2","view":"iso","pass":"beauty","size":"94x153","samples":16,"fov":37,"paint":["copper"]},
+  {"id":"clay","model":"k1 1.5 .45 9","view":"right","pass":"albedo","size":"160x107","samples":3,"paint":["c68052"]},
+  {"id":"keys","model":"pin:c.08 .8 12@x.7!7","view":"back","pass":"id","size":"165x119","samples":1,"fov":55},
+  {"id":"washer","model":"b2;c.5 4 24;-","view":"top","pass":"mask","size":"216","samples":1,"height":2.25},
+  {"id":"tiles","model":"tile:b.3 .4 .08@x-.4!3@x.4","view":"iso","pass":"albedo","size":"170x98","samples":4,"paint":["tile_0=cee3a1","tile_1=ff8062","tile_2=bb9390"]}
+]

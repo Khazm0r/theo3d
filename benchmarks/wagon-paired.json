@@ -1,0 +1,356 @@
+{
+  "cases": [
+    {
+      "blender": {
+        "byte_identical": 21,
+        "distinct_including_warmup": 1,
+        "median_peak_rss_bytes": 264695808,
+        "median_us": 2194364,
+        "p95_us": 2376850,
+        "trials": [
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 246517760,
+            "same_as_warmup": true,
+            "wall_us": 2275460
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 258387968,
+            "same_as_warmup": true,
+            "wall_us": 2281512
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 271003648,
+            "same_as_warmup": true,
+            "wall_us": 2170086
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 277553152,
+            "same_as_warmup": true,
+            "wall_us": 2312487
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 244539392,
+            "same_as_warmup": true,
+            "wall_us": 2230751
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 270061568,
+            "same_as_warmup": true,
+            "wall_us": 2198532
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 244985856,
+            "same_as_warmup": true,
+            "wall_us": 2224595
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 270979072,
+            "same_as_warmup": true,
+            "wall_us": 2081413
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 253292544,
+            "same_as_warmup": true,
+            "wall_us": 2732917
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 255500288,
+            "same_as_warmup": true,
+            "wall_us": 2033524
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 271785984,
+            "same_as_warmup": true,
+            "wall_us": 2131715
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 259665920,
+            "same_as_warmup": true,
+            "wall_us": 2251598
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 273108992,
+            "same_as_warmup": true,
+            "wall_us": 2194364
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 269574144,
+            "same_as_warmup": true,
+            "wall_us": 2167399
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 272056320,
+            "same_as_warmup": true,
+            "wall_us": 2141015
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 248721408,
+            "same_as_warmup": true,
+            "wall_us": 2201292
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 249847808,
+            "same_as_warmup": true,
+            "wall_us": 2085823
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 264695808,
+            "same_as_warmup": true,
+            "wall_us": 2044471
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 254922752,
+            "same_as_warmup": true,
+            "wall_us": 2156136
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 273108992,
+            "same_as_warmup": true,
+            "wall_us": 2124943
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 114932,
+            "rss_bytes": 268898304,
+            "same_as_warmup": true,
+            "wall_us": 2376850
+          }
+        ]
+      },
+      "id": "wagon",
+      "theo": {
+        "byte_identical": 21,
+        "distinct_including_warmup": 1,
+        "median_peak_rss_bytes": 3682304,
+        "median_us": 27639,
+        "p95_us": 29315,
+        "trials": [
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3678208,
+            "same_as_warmup": true,
+            "wall_us": 29313
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3710976,
+            "same_as_warmup": true,
+            "wall_us": 37866
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3706880,
+            "same_as_warmup": true,
+            "wall_us": 26944
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3624960,
+            "same_as_warmup": true,
+            "wall_us": 26613
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3702784,
+            "same_as_warmup": true,
+            "wall_us": 29191
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3723264,
+            "same_as_warmup": true,
+            "wall_us": 27402
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3657728,
+            "same_as_warmup": true,
+            "wall_us": 29315
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3723264,
+            "same_as_warmup": true,
+            "wall_us": 26732
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3678208,
+            "same_as_warmup": true,
+            "wall_us": 28429
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3682304,
+            "same_as_warmup": true,
+            "wall_us": 28377
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3665920,
+            "same_as_warmup": true,
+            "wall_us": 26397
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3682304,
+            "same_as_warmup": true,
+            "wall_us": 27444
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3657728,
+            "same_as_warmup": true,
+            "wall_us": 27923
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3674112,
+            "same_as_warmup": true,
+            "wall_us": 27799
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3686400,
+            "same_as_warmup": true,
+            "wall_us": 27639
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3674112,
+            "same_as_warmup": true,
+            "wall_us": 26985
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3710976,
+            "same_as_warmup": true,
+            "wall_us": 28692
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3678208,
+            "same_as_warmup": true,
+            "wall_us": 26276
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3657728,
+            "same_as_warmup": true,
+            "wall_us": 29306
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3682304,
+            "same_as_warmup": true,
+            "wall_us": 27199
+          },
+          {
+            "file_index": 0,
+            "glb_bytes": 146140,
+            "rss_bytes": 3710976,
+            "same_as_warmup": true,
+            "wall_us": 26688
+          }
+        ]
+      }
+    }
+  ],
+  "end_load": [
+    "1.14",
+    "1.10",
+    "1.13"
+  ],
+  "host": {
+    "affinity": "2",
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "cpu_limit": "400000 100000",
+    "kernel": "6.18.64",
+    "load": [
+      "1.18",
+      "1.10",
+      "1.14"
+    ],
+    "memory_limit": "17179869184",
+    "os": "linux"
+  },
+  "reimport": {
+    "blender": "4.3.2",
+    "checks": {
+      "wagon": {
+        "blender_triangles": 7436,
+        "max_area_relative": 2.5265712108035743e-6,
+        "max_box_corner_m": 1.1920928955078125e-7,
+        "max_sample_m": 1.218008676779045e-7,
+        "max_volume_relative": 4.967043665260462e-6,
+        "ok": true,
+        "parts": 106,
+        "theo_triangles": 7524
+      }
+    }
+  },
+  "repetitions": 21,
+  "scope": "Spawn through exit, position-only GLB, serial, one discarded warm-up per case and program, alternating order for pairs. Isolated sampler with wait4 peak RSS. Reimport of every distinct pair outside timing when paired.",
+  "theo_bytes": 1366992
+}

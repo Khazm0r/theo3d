@@ -1,0 +1,293 @@
+{
+  "dev-a": {
+    "source": "0.5.0-dev-a",
+    "n": 16,
+    "seed": "theo-dev-05",
+    "summary": {
+      "cube": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 5.0
+      },
+      "oval": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 3.5
+      },
+      "panels": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 4.0
+      },
+      "centred": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 5.0
+      },
+      "mix": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 5.0
+      },
+      "reverse": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 2.0
+      },
+      "mask": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 2.0
+      },
+      "angles": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 3.0
+      },
+      "udep": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 10.0
+      },
+      "invalid": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 7.0
+      }
+    }
+  },
+  "dev-b": {
+    "source": "0.5.0-dev-b",
+    "n": 16,
+    "seed": "theo-dev-05",
+    "summary": {
+      "cube": {
+        "solved": 16,
+        "n": 16,
+        "first": 16,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 1.0
+      },
+      "oval": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 3.5
+      },
+      "panels": {
+        "solved": 16,
+        "n": 16,
+        "first": 16,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 1.0
+      },
+      "centred": {
+        "solved": 16,
+        "n": 16,
+        "first": 16,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 1.0
+      },
+      "mix": {
+        "solved": 16,
+        "n": 16,
+        "first": 16,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 1.0
+      },
+      "reverse": {
+        "solved": 16,
+        "n": 16,
+        "first": 16,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 1.0
+      },
+      "mask": {
+        "solved": 16,
+        "n": 16,
+        "first": 16,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 1.0
+      },
+      "angles": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 3.0
+      },
+      "udep": {
+        "solved": 16,
+        "n": 16,
+        "first": 16,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 1.0
+      },
+      "invalid": {
+        "solved": 16,
+        "n": 16,
+        "first": 0,
+        "stops": {
+          "solved": 16
+        },
+        "median_trials": 7.0
+      }
+    }
+  },
+  "dev-c": {
+    "source": "0.5.0-dev-b",
+    "n": 128,
+    "seed": "probe-0105",
+    "summary": {
+      "cube": {
+        "solved": 128,
+        "n": 128,
+        "first": 128,
+        "stops": {
+          "solved": 128
+        },
+        "median_trials": 1.0
+      },
+      "oval": {
+        "solved": 128,
+        "n": 128,
+        "first": 2,
+        "stops": {
+          "solved": 128
+        },
+        "median_trials": 3.0
+      },
+      "panels": {
+        "solved": 128,
+        "n": 128,
+        "first": 128,
+        "stops": {
+          "solved": 128
+        },
+        "median_trials": 1.0
+      },
+      "centred": {
+        "solved": 128,
+        "n": 128,
+        "first": 128,
+        "stops": {
+          "solved": 128
+        },
+        "median_trials": 1.0
+      },
+      "mix": {
+        "solved": 128,
+        "n": 128,
+        "first": 128,
+        "stops": {
+          "solved": 128
+        },
+        "median_trials": 1.0
+      },
+      "reverse": {
+        "solved": 128,
+        "n": 128,
+        "first": 128,
+        "stops": {
+          "solved": 128
+        },
+        "median_trials": 1.0
+      },
+      "mask": {
+        "solved": 128,
+        "n": 128,
+        "first": 128,
+        "stops": {
+          "solved": 128
+        },
+        "median_trials": 1.0
+      },
+      "angles": {
+        "solved": 128,
+        "n": 128,
+        "first": 2,
+        "stops": {
+          "solved": 128
+        },
+        "median_trials": 3.0
+      },
+      "udep": {
+        "solved": 128,
+        "n": 128,
+        "first": 128,
+        "stops": {
+          "solved": 128
+        },
+        "median_trials": 1.0
+      },
+      "invalid": {
+        "solved": 128,
+        "n": 128,
+        "first": 0,
+        "stops": {
+          "solved": 128
+        },
+        "median_trials": 7.0
+      }
+    }
+  }
+}

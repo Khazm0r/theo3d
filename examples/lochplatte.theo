@@ -1,0 +1,9 @@
+# Vier Durchgangslöcher in der Reihe, alle Längen in mm.
+v3
+breite = 120mm
+dicke = breite/20
+platte = box(width=breite, depth=60mm, height=dicke)
+stempel = cylinder(radius=5mm, height=2*dicke, segments=32)
+abstand = breite/4
+reihe = row(stempel @ x(-1.5*abstand), count=4, step=x(abstand))
+platte - reihe

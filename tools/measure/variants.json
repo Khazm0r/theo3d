@@ -1,0 +1,70 @@
+[
+  {
+    "group": "assembly",
+    "id": "bench",
+    "task": "Top 2.4x.9x.04 at Z.74, legs R.035 H.72 N12 at (±1.08,±.33,.36)",
+    "theo": "deck2.4 .72 .04 .035 .12 .9 12",
+    "bob": "x=box(2.4,.9,.04,at=(0,0,.74));y=cyl(.035,.72,12,at=[(1.08,.33,.36),(-1.08,.33,.36),(-1.08,-.33,.36),(1.08,-.33,.36)])",
+    "blender": "m=bpy.ops.mesh\nm.primitive_cube_add(scale=(1.2,.45,.02),location=(0,0,.74))\nfor x in (-1.08,1.08):\n for y in (-.33,.33):m.primitive_cylinder_add(vertices=12,radius=.035,depth=.72,location=(x,y,.36))",
+    "expanded": "b2.4 .9 .04@z.74;l=c.035 .72 12;$l@-1.08 .33 .36!2@x2.16;$l@-1.08 -.33 .36!2@x2.16"
+  },
+  {
+    "group": "assembly",
+    "id": "header",
+    "task": "Bar 2.4x.6x.12, 6 posts R.08 H.36 N24 step .4 X from -1 at Z.24",
+    "theo": "rail6 .08 .36 .12 .4 .6 .2 24",
+    "bob": "x=box(2.4,.6,.12);y=cyl(.08,.36,24,at=(-1,0,.24))|array(6,(.4,0,0))",
+    "blender": "m=bpy.ops.mesh\nm.primitive_cube_add(scale=(1.2,.3,.06))\nfor i in range(6):m.primitive_cylinder_add(vertices=24,radius=.08,depth=.36,location=(i*.4-1,0,.24))",
+    "expanded": "b2.4 .6 .12;c.08 .36 24@-1 0 .24!6@x.4"
+  },
+  {
+    "group": "assembly",
+    "id": "pulley",
+    "task": "Rim R.6 r.5 H.12 N36, hub R.12 H.12 N36, 6 spokes .38x.045x.07 at R.31",
+    "theo": "wheel.6 .12 .045 6 .12 .5 .07 36",
+    "bob": "x=pipe(.6,.5,.12,segs=36);y=cyl(.12,.12,36);z=box(.38,.045,.07)|radial(6,.31)",
+    "blender": "from math import *\nm=bpy.ops.mesh\nm.primitive_cylinder_add(vertices=36,radius=.6,depth=.12,end_fill_type='NOTHING')\nbpy.context.object.modifiers.new('s','SOLIDIFY').thickness=.1\nm.primitive_cylinder_add(vertices=36,radius=.12,depth=.12)\nfor i in range(6):\n a=i*pi/3\n m.primitive_cube_add(scale=(.19,.0225,.035),location=(.31*cos(a),.31*sin(a),0),rotation=(0,0,a))",
+    "expanded": "p.6 .5 .12 36;c.12 .12 36;b.38 .045 .07@x.31!6"
+  },
+  {
+    "group": "assembly",
+    "id": "roller",
+    "task": "Shaft R.12 H1.6 with collars R.21 r.12 H.085 at Z±.7175, all N48",
+    "theo": "axle.12 1.6 .21 .085 .04 48",
+    "bob": "x=cyl(.12,1.6,48);y=pipe(.21,.12,.085,segs=48,at=(0,0,-.7175))|array(2,(0,0,1.435))",
+    "blender": "c=bpy.ops.mesh.primitive_cylinder_add\nc(vertices=48,radius=.12,depth=1.6)\nfor z in (-.7175,.7175):\n c(vertices=48,radius=.21,depth=.085,end_fill_type='NOTHING',location=(0,0,z))\n bpy.context.object.modifiers.new('s','SOLIDIFY').thickness=.09",
+    "expanded": "c.12 1.6 48;p.21 .12 .085 48@z-.7175!2@z1.435"
+  },
+  {
+    "group": "composition",
+    "id": "tilt",
+    "task": "Box 1.2x.35x.6 at (-1,0,.4) rotated XYZ (0,20,35) degrees",
+    "theo": "b1.2 .35 .6r0 20 35@-1 0 .4",
+    "bob": "x=box(1.2,.35,.6,rot=(0,20,35),at=(-1,0,.4))",
+    "blender": "from math import radians as r\nbpy.ops.mesh.primitive_cube_add(scale=(.6,.175,.3),location=(-1,0,.4),rotation=(0,r(20),r(35)))"
+  },
+  {
+    "group": "composition",
+    "id": "ring",
+    "task": "Torus R.9 r.07 N36x8 at Z1, rotate 90 degrees about X",
+    "theo": "t.9 .07 36 8rx90@z1",
+    "bob": "x=torus(.9,.07,segs=36,rings=8,rot=(90,0,0),at=(0,0,1))",
+    "blender": "from math import pi\nbpy.ops.mesh.primitive_torus_add(major_radius=.9,minor_radius=.07,major_segments=36,minor_segments=8,rotation=(pi/2,0,0),location=(0,0,1))"
+  },
+  {
+    "group": "composition",
+    "id": "bollards",
+    "task": "5 frustums R.2 to .1 H.8 N12 at X=-2..2 with bases at Z0",
+    "theo": "k.2 .8 .1 12@-2 0 .4!5@x1",
+    "bob": "x=cone(.2,.1,.8,segs=12,at=(-2,0,.4))|array(5,(1,0,0))",
+    "blender": "for i in range(-2,3):bpy.ops.mesh.primitive_cone_add(vertices=12,radius1=.2,radius2=.1,depth=.8,location=(i,0,.4))"
+  },
+  {
+    "group": "composition",
+    "id": "spool",
+    "task": "Spool with core R.23 H1.4 and caps R.55 H.08 at Z±.74, all N24",
+    "theo": "c.23 1.4 24;c.55 .08 24@z-.74!2@z1.48",
+    "bob": "x=cyl(.23,1.4,24);y=cyl(.55,.08,24,at=(0,0,-.74))|array(2,(0,0,1.48))",
+    "blender": "c=bpy.ops.mesh.primitive_cylinder_add\nc(vertices=24,radius=.23,depth=1.4)\nfor z in (-.74,.74):c(vertices=24,radius=.55,depth=.08,location=(0,0,z))"
+  }
+]

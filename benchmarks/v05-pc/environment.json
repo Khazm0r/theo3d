@@ -1,0 +1,111 @@
+{
+  "date_utc": "2026-12-19",
+  "target": "x86_64-pc-windows-msvc",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "os": "Windows 11 26H2 build 26300",
+  "logical_processors": 32,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "cargo": "1.100.1 (3acc79c0c 2026-11-05)",
+  "llvm": "23.1.5",
+  "flags": [],
+  "compiler_jobs": 32,
+  "test_threads": 32,
+  "version": "0.5.0",
+  "base": "0.4.0",
+  "engine_source": "0.5.0-candidate",
+  "profile": "release",
+  "exe_sha256": "dab563e945d3f0c765c8e0462953d0414b611092586711a61271ca03b402d0b3",
+  "exe_bytes": 3812352,
+  "msrv": "1.85.0",
+  "fixture_sha256": {
+    "tools/measure/language.json": "79ab3a3bf88bc1850011130bf753ba0a86183b44ee82fdb50fd64d12c6da44b0",
+    "tools/measure/visual_tasks.json": "f665b61aadf88ea434c4517ececc9378b89abc2b0a89468b42b30289aeb45a56",
+    "tools/measure/visual_controls.json": "787b4f6f7c9a62023521391ba2c237bf447a882f23440424f3afc510171bf879",
+    "tools/measure/color_programs.py": "88831648864241ee6204e422adc736ad85710c07b74e8fe8d5ba9192bb33fd24",
+    "examples/getriebe.theo": "60644151faa3269545083f4a47dd11d3e5f1905d44343e420facb2d334bd5c0b",
+    "examples/handwagen.theo": "58de40c7330d6279704f782a2420db30773981dc870558e56294006dc8f9a92f",
+    "examples/himmelsuhr.theo": "3a924d69e1d4e1810a883da360f10439a74e9ac0b9f5a9f37944318ba58418c4",
+    "examples/looks/getriebe.json": "0a6ea9fb9a7d2afe15a3d0c7f9a3abb70f36ad0cb88333a88fca36d427780365",
+    "examples/looks/handwagen.json": "e3fb0359153bc9e6eb1b093866f98f2baaeef6186c10c6132bad7c30c575056c",
+    "examples/looks/himmelsuhr.json": "d4699039d486d4f7680db01fdf8da81ca335e7f7845d304ff2d76809cc8fae37",
+    "docs/bilder04/himmelsuhr.png": "437982079c0d55ebbab1cc98ae3ff93f1a3455ccc30f49fc67344661ea526e66",
+    "docs/bilder04/handwagen.png": "6d86d5ed184e23af0e00f80b6aed5d0377636f8d071a69d882c2a8fea78039ed",
+    "docs/bilder04/getriebe.png": "7576924b2c6a6c3c0c42320ace6f0dabb1dea37cc01eff7fafbf509151865725",
+    "tools/measure/heldout_v05.json": "d8a82adb216170bb1cadad507347175d45108fdd3c32bf714e60489d2fbb7170",
+    "tools/measure/wagon.json": "5ba152ee7621171811c612761ee96d564e40b2f11bbaf58e6ad309211d3ecf4e",
+    "tools/measure/wagon_data.py": "7c82e5247b84908214d5f63e6d2df1bf1c5061be7c77a34fb2de746302d6d2be",
+    "examples/agent/werkstatt.theo": "6f5f8e27bcf2e28e111cb5345ddf0f3d92e7394b16ea0a1ad716047b7bd91812",
+    "examples/agent/lok.json": "1616f4762b5f25da789abdd97da822851b66e762ccd1933869041ab6b7e1bec5",
+    "examples/agent/lok.look.json": "d248e1a63269a705789431c7f26c0dae50b41dabe6b89cc2a3c4e2c9adc06135",
+    "docs/bilder05/lok.png": "47b41377eec5b270d1893239f7e9c1f82f6c1dbd9388a28f0ddbf3af3f7bdf56",
+    "docs/bilder05/vorher.png": "18150e195a993db9d0f0c3edba948a4e892d633e940a1e8a9cea00032ed805d7"
+  },
+  "matrix": {
+    "fmt": {
+      "ok": true,
+      "tests": 0
+    },
+    "clippy": {
+      "ok": true,
+      "tests": 0
+    },
+    "build": {
+      "ok": true,
+      "tests": 0
+    },
+    "stable-debug": {
+      "ok": true,
+      "tests": 233
+    },
+    "stable-release": {
+      "ok": true,
+      "tests": 233
+    },
+    "doc": {
+      "ok": true,
+      "tests": 0
+    },
+    "msrv-debug": {
+      "ok": true,
+      "tests": 233
+    },
+    "msrv-release": {
+      "ok": true,
+      "tests": 233
+    },
+    "measure-fmt": {
+      "ok": true,
+      "tests": 0
+    },
+    "measure-clippy": {
+      "ok": true,
+      "tests": 0
+    },
+    "measure-debug": {
+      "ok": true,
+      "tests": 13
+    },
+    "measure-release": {
+      "ok": true,
+      "tests": 13
+    },
+    "measure-build": {
+      "ok": true,
+      "tests": 0
+    }
+  },
+  "previous_exe_sha256": "a845f71328779225e6435dc380e2a0b003c1f4660ab67c889a4716744249203f",
+  "reference_build": "Sparse Windows checkout. Other checkout paths can change the executable digest.",
+  "msrv_comparison": {
+    "exe_sha256": "fd88bafeb5c515ad46023d6302d175908494a732d1e434e16574033e19c8acc8",
+    "geometry": {
+      "comparisons": 551,
+      "success": 536,
+      "rejections": 15,
+      "differences": 0
+    },
+    "identical_agent_jobs": 96,
+    "identical_studio_frames": 9,
+    "identical_image_report": true
+  }
+}

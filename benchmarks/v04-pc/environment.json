@@ -1,0 +1,102 @@
+{
+  "date_utc": "2026-12-19",
+  "target": "x86_64-pc-windows-msvc",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "os": "Windows 11 26H2 build 26300",
+  "logical_processors": 32,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "cargo": "1.100.1 (3acc79c0c 2026-11-05)",
+  "llvm": "23.1.5",
+  "flags": [],
+  "compiler_jobs": 32,
+  "test_threads": 32,
+  "version": "0.4.0",
+  "base": "0.3.0",
+  "engine_source": "0.4.0-candidate",
+  "profile": "release",
+  "exe_sha256": "a845f71328779225e6435dc380e2a0b003c1f4660ab67c889a4716744249203f",
+  "exe_bytes": 3021824,
+  "msrv": "1.85.0",
+  "fixture_sha256": {
+    "tools/measure/language.json": "79ab3a3bf88bc1850011130bf753ba0a86183b44ee82fdb50fd64d12c6da44b0",
+    "tools/measure/visual_tasks.json": "f665b61aadf88ea434c4517ececc9378b89abc2b0a89468b42b30289aeb45a56",
+    "tools/measure/visual_controls.json": "787b4f6f7c9a62023521391ba2c237bf447a882f23440424f3afc510171bf879",
+    "tools/measure/color_programs.py": "88831648864241ee6204e422adc736ad85710c07b74e8fe8d5ba9192bb33fd24",
+    "examples/getriebe.theo": "60644151faa3269545083f4a47dd11d3e5f1905d44343e420facb2d334bd5c0b",
+    "examples/handwagen.theo": "58de40c7330d6279704f782a2420db30773981dc870558e56294006dc8f9a92f",
+    "examples/himmelsuhr.theo": "3a924d69e1d4e1810a883da360f10439a74e9ac0b9f5a9f37944318ba58418c4",
+    "examples/looks/getriebe.json": "0a6ea9fb9a7d2afe15a3d0c7f9a3abb70f36ad0cb88333a88fca36d427780365",
+    "examples/looks/handwagen.json": "e3fb0359153bc9e6eb1b093866f98f2baaeef6186c10c6132bad7c30c575056c",
+    "examples/looks/himmelsuhr.json": "d4699039d486d4f7680db01fdf8da81ca335e7f7845d304ff2d76809cc8fae37",
+    "docs/bilder04/himmelsuhr.png": "437982079c0d55ebbab1cc98ae3ff93f1a3455ccc30f49fc67344661ea526e66",
+    "docs/bilder04/handwagen.png": "6d86d5ed184e23af0e00f80b6aed5d0377636f8d071a69d882c2a8fea78039ed",
+    "docs/bilder04/getriebe.png": "7576924b2c6a6c3c0c42320ace6f0dabb1dea37cc01eff7fafbf509151865725"
+  },
+  "matrix": {
+    "fmt": {
+      "ok": true,
+      "tests": 0
+    },
+    "clippy": {
+      "ok": true,
+      "tests": 0
+    },
+    "build": {
+      "ok": true,
+      "tests": 0
+    },
+    "stable-debug": {
+      "ok": true,
+      "tests": 206
+    },
+    "stable-release": {
+      "ok": true,
+      "tests": 206
+    },
+    "doc": {
+      "ok": true,
+      "tests": 0
+    },
+    "msrv-debug": {
+      "ok": true,
+      "tests": 206
+    },
+    "msrv-release": {
+      "ok": true,
+      "tests": 206
+    },
+    "measure-fmt": {
+      "ok": true,
+      "tests": 0
+    },
+    "measure-clippy": {
+      "ok": true,
+      "tests": 0
+    },
+    "measure-debug": {
+      "ok": true,
+      "tests": 13
+    },
+    "measure-release": {
+      "ok": true,
+      "tests": 13
+    },
+    "measure-build": {
+      "ok": true,
+      "tests": 0
+    }
+  },
+  "previous_exe_sha256": "2028a9dd710c4c912e31fc45a31a0ffff369dbe51886820e5240c04b9c7ff31c",
+  "reference_build": "Sparse Windows checkout. Other checkout paths can change the executable digest.",
+  "msrv_comparison": {
+    "exe_sha256": "ec38f5da9bbcb06c2f1415cd901b26a4e8040e51c5882a05be587bb4dd483b90",
+    "geometry": {
+      "comparisons": 551,
+      "success": 536,
+      "rejections": 15,
+      "differences": 0
+    },
+    "identical_studio_frames": 9,
+    "identical_image_report": true
+  }
+}

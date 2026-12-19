@@ -1,0 +1,3 @@
+# Two successive splits on the lower front edge.
+# The appended midpoint is vertex 8 and can be used in the next step.
+block:b2/0 1/0 8

@@ -1,0 +1,340 @@
+//! PNG output and deterministic sampling. Each pixel has one owner and a
+//! fixed accumulation order, independent of the worker count and scheduling.
+use super::{
+    Camera, Error, Look, Ray, Result, Vec3,
+    color::byte,
+    sample::{Samples, Stream},
+};
+use png::{BitDepth, ColorType};
+use serde::Deserialize;
+use std::{io::Write, thread};
+
+pub const MAX_PIXELS: usize = 16_777_216;
+pub const MAX_SIDE: usize = 8192;
+pub const MAX_SAMPLES: usize = 512;
+pub const MAX_RAYS: usize = 268_435_456;
+pub const MAX_WORKERS: usize = 64;
+const MAX_QUERIES: usize = 3 * 1024 * 1024 * 1024;
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Pass {
+    /// Lit, exposure adjusted sRGB output.
+    Beauty,
+    /// Unlit base colour in sRGB. Alpha is coverage.
+    Albedo,
+    /// Geometric coverage. Linear grayscale 8.
+    Mask,
+    /// Linear view depth from white near to black far, plus coverage, 16 bits each.
+    Depth,
+    /// World-space shading normal remapped to 0..1. Alpha is coverage.
+    Normal,
+    /// One-based part id at the pixel centre, zero for background.
+    Id,
+}
+
+impl Pass {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Beauty => "beauty",
+            Self::Albedo => "albedo",
+            Self::Mask => "mask",
+            Self::Depth => "depth",
+            Self::Normal => "normal",
+            Self::Id => "id",
+        }
+    }
+
+    fn format(self) -> (ColorType, BitDepth, usize) {
+        use BitDepth::*;
+        use ColorType::*;
+        match self {
+            Self::Mask => (Grayscale, Eight, 1),
+            Self::Depth => (GrayscaleAlpha, Sixteen, 4),
+            Self::Id => (Grayscale, Sixteen, 2),
+            Self::Beauty | Self::Normal | Self::Albedo => (Rgba, Eight, 4),
+        }
+    }
+}
+
+impl std::str::FromStr for Pass {
+    type Err = Error;
+    fn from_str(s: &str) -> Result<Self> {
+        Self::all()
+            .into_iter()
+            .find(|p| p.name() == s)
+            .ok_or_else(|| Error::invalid("pass", "unknown image pass"))
+    }
+}
+impl Pass {
+    fn all() -> [Self; 6] {
+        [
+            Self::Mask,
+            Self::Depth,
+            Self::Normal,
+            Self::Id,
+            Self::Albedo,
+            Self::Beauty,
+        ]
+    }
+}
+
+#[derive(Debug)]
+pub struct Image {
+    pub(crate) size: [u32; 2],
+    pub(crate) pass: Pass,
+    pub(crate) pixels: Vec<u8>,
+    pub(crate) camera: Camera,
+    pub(crate) samples: u32,
+    pub(crate) workers: usize,
+}
+
+impl Image {
+    /// Interleaved rows from the top left. 16-bit integers are big-endian.
+    pub fn pixels(&self) -> &[u8] {
+        &self.pixels
+    }
+    pub fn size(&self) -> [u32; 2] {
+        self.size
+    }
+    pub fn pass(&self) -> Pass {
+        self.pass
+    }
+    pub fn camera(&self) -> Camera {
+        self.camera
+    }
+    pub fn samples(&self) -> u32 {
+        self.samples
+    }
+    pub fn workers(&self) -> usize {
+        self.workers
+    }
+
+    pub fn write_png(&self, out: impl Write) -> Result<()> {
+        let (kind, depth, _) = self.pass.format();
+        encode(
+            out,
+            self.size,
+            kind,
+            depth,
+            matches!(self.pass, Pass::Albedo | Pass::Beauty),
+            &self.pixels,
+        )
+    }
+}
+
+pub(crate) fn encode(
+    out: impl Write,
+    size: [u32; 2],
+    kind: ColorType,
+    bits: BitDepth,
+    srgb: bool,
+    bytes: &[u8],
+) -> Result<()> {
+    let mut enc = png::Encoder::new(out, size[0], size[1]);
+    enc.set_color(kind);
+    enc.set_depth(bits);
+    if srgb {
+        enc.set_source_srgb(png::SrgbRenderingIntent::RelativeColorimetric);
+    }
+    enc.set_compression(png::Compression::Fast);
+    let mut writer = enc.write_header()?;
+    writer.write_image_data(bytes)?;
+    writer.finish()?;
+    Ok(())
+}
+
+pub(crate) fn limits(look: &Look) -> Result<()> {
+    let [width, height] = look.size.map(|v| v as usize);
+    if width == 0 || height == 0 {
+        return Err(Error::invalid("size", "expected nonzero width and height"));
+    }
+    if width.max(height) > MAX_SIDE {
+        return Err(Error::Limit {
+            resource: "image side",
+            max: MAX_SIDE,
+        });
+    }
+    if width * height > MAX_PIXELS {
+        return Err(Error::Limit {
+            resource: "pixels",
+            max: MAX_PIXELS,
+        });
+    }
+    if !(1..=MAX_SAMPLES).contains(&(look.samples as usize)) {
+        return Err(Error::invalid(
+            "samples",
+            format!("expected 1..{MAX_SAMPLES}"),
+        ));
+    }
+    if width * height > MAX_RAYS / look.sample_count() as usize {
+        return Err(Error::Limit {
+            resource: "primary rays",
+            max: MAX_RAYS,
+        });
+    }
+    if look.pass == Pass::Beauty {
+        if look.denoise && width * height > crate::filter::MAX_FILTERED {
+            return Err(Error::Limit {
+                resource: "denoised pixels",
+                max: crate::filter::MAX_FILTERED,
+            });
+        }
+        let steps = (look.bounces as usize).saturating_add(1);
+        let per_primary = steps
+            .saturating_mul(look.lights.len() + 1)
+            .saturating_add(usize::from(look.bounces == 0 && look.occlusion > 0.));
+        if width * height * look.samples as usize > MAX_QUERIES / per_primary {
+            return Err(Error::Limit {
+                resource: "ray queries",
+                max: MAX_QUERIES,
+            });
+        }
+    }
+    if look
+        .threads
+        .is_some_and(|n| !(1..=MAX_WORKERS).contains(&n))
+    {
+        return Err(Error::invalid(
+            "threads",
+            format!("expected 1..{MAX_WORKERS}"),
+        ));
+    }
+    Ok(())
+}
+
+impl Look {
+    fn sample_count(&self) -> u32 {
+        if self.pass == Pass::Id {
+            1
+        } else {
+            self.samples
+        }
+    }
+}
+
+fn word(x: f64) -> [u8; 2] {
+    ((65535. * x.clamp(0., 1.) + 0.5) as u16).to_be_bytes()
+}
+
+pub(crate) fn store(
+    pass: Pass,
+    output: &mut [u8],
+    sum: Vec3,
+    hits: u32,
+    samples: u32,
+    world: &crate::world::World,
+) {
+    if hits == 0 && (pass != Pass::Beauty || world.background.is_none()) {
+        return;
+    }
+    let mean = sum / hits.max(1) as f64;
+    let coverage = hits as f64 / samples as f64;
+    match pass {
+        Pass::Beauty => {
+            let value = crate::color::display(mean * world.exposure);
+            let (rgb, alpha) = match world.background {
+                Some(bg) => (bg.lerp(value, coverage), 255),
+                None => (value, byte(coverage)),
+            };
+            output[..3].copy_from_slice(&crate::color::encode(rgb));
+            output[3] = alpha;
+        }
+        Pass::Albedo => {
+            output[..3].copy_from_slice(&crate::color::encode(mean));
+            output[3] = byte(coverage);
+        }
+        Pass::Mask => output[0] = byte(coverage),
+        Pass::Id => output.copy_from_slice(&(mean.x as u16).to_be_bytes()),
+        Pass::Depth => {
+            output[..2].copy_from_slice(&word(mean.x));
+            output[2..].copy_from_slice(&word(coverage));
+        }
+        Pass::Normal => {
+            let value = mean.normalize_or_zero() * 0.5 + Vec3::splat(0.5);
+            output[..3].copy_from_slice(&value.to_array().map(byte));
+            output[3] = byte(coverage);
+        }
+    }
+}
+
+pub(crate) fn rows<T: Send>(
+    pixels: &mut [T],
+    pitch: usize,
+    workers: usize,
+    row: impl Fn(usize, &mut [T]) + Sync,
+) -> Result<()> {
+    if workers == 1 {
+        for (y, r) in pixels.chunks_exact_mut(pitch).enumerate() {
+            row(y, r)
+        }
+    } else {
+        // Round-robin rows avoid assigning the entire central object to a
+        // small subset of threads. Buckets own disjoint mutable slices.
+        let mut jobs: Vec<Vec<_>> = (0..workers).map(|_| vec![]).collect();
+        for (y, r) in pixels.chunks_exact_mut(pitch).enumerate() {
+            jobs[y % workers].push((y, r));
+        }
+        thread::scope(|scope| -> std::io::Result<()> {
+            for rows in jobs {
+                let row = &row;
+                thread::Builder::new().spawn_scoped(scope, move || {
+                    for (y, r) in rows {
+                        row(y, r)
+                    }
+                })?;
+            }
+            Ok(())
+        })?;
+    }
+    Ok(())
+}
+
+pub(crate) fn workers(look: &Look) -> usize {
+    look.threads
+        .unwrap_or_else(|| {
+            thread::available_parallelism()
+                .map_or(1, usize::from)
+                .min(32)
+        })
+        .min(look.size[1] as usize)
+}
+
+pub(crate) fn raster(
+    look: &Look,
+    camera: Camera,
+    world: &crate::world::World,
+    shader: impl Fn(Ray, &mut Stream<'_>) -> Option<Vec3> + Sync,
+) -> Result<Image> {
+    let [w, h] = look.size.map(|n| n as usize);
+    let workers = workers(look);
+    let samples = look.sample_count();
+    let seq = Samples::new(samples, look.seed);
+    let stride = look.pass.format().2;
+    let pitch = w * stride;
+    let mut pixels = vec![0u8; pitch * h];
+    let row = |y: usize, buf: &mut [u8]| {
+        for (x, pixel) in buf.chunks_exact_mut(stride).enumerate() {
+            let mut color = Vec3::ZERO;
+            let mut hits = 0;
+            for (s, &[a, b]) in seq.offsets().iter().enumerate() {
+                let ray = camera.ray((x as f64 + a) / w as f64, (y as f64 + b) / h as f64);
+                let mut stream = seq.stream((y * w + x) as u32, s);
+                if let Some(value) = shader(ray, &mut stream) {
+                    hits += 1;
+                    color += value;
+                }
+            }
+            store(look.pass, pixel, color, hits, samples, world);
+        }
+    };
+    rows(&mut pixels, pitch, workers, row)?;
+    Ok(Image {
+        size: look.size,
+        pass: look.pass,
+        pixels,
+        camera,
+        samples,
+        workers,
+    })
+}

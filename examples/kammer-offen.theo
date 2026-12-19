@@ -1,0 +1,8 @@
+# Durch die obere Wand in die Kammer bohren.
+v3
+w = 40mm
+h = 24mm
+wand = 2mm
+aussen = box(w,w,h)
+innen = box(w-2*wand,w-2*wand,h-2*wand)
+(aussen - innen) - cylinder(6mm,3*wand,24)@z(h/2)

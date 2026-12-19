@@ -1,0 +1,135 @@
+{
+  "package": "theo-render",
+  "tests": 38,
+  "flags": [
+    "THEO_TRACE_PROFILE=1",
+    "THEO_ENERGY_PROFILE=1",
+    "--test-threads=1"
+  ],
+  "hierarchy": {
+    "rays": 16384,
+    "triangles": 2220,
+    "hits": 6038,
+    "direct_ms": 731.0348,
+    "build_ms": 0.1817,
+    "accelerated_ms": 3.7587,
+    "matching": true
+  },
+  "mixed": {
+    "rays": 131072,
+    "hits": 43158,
+    "matching": true,
+    "endpoint_checked": true
+  },
+  "furnace": {
+    "theta_steps": 768,
+    "phi_steps_over_half": 1536,
+    "metallic": [
+      0,
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "limit": 1.005,
+    "method": "Midpoint quadrature with reflection symmetry. Metal fractions are affine combinations of the two measured white endpoints.",
+    "grid": [
+      {
+        "nv": 1.0,
+        "roughness": 0.25,
+        "dielectric": 0.91754586,
+        "metal": 0.99571042
+      },
+      {
+        "nv": 1.0,
+        "roughness": 0.5,
+        "dielectric": 0.91437344,
+        "metal": 0.91581398
+      },
+      {
+        "nv": 1.0,
+        "roughness": 0.75,
+        "dielectric": 0.90283579,
+        "metal": 0.62688616
+      },
+      {
+        "nv": 1.0,
+        "roughness": 1.0,
+        "dielectric": 0.890021,
+        "metal": 0.30685308
+      },
+      {
+        "nv": 0.65,
+        "roughness": 0.25,
+        "dielectric": 0.91899864,
+        "metal": 0.99236636
+      },
+      {
+        "nv": 0.65,
+        "roughness": 0.5,
+        "dielectric": 0.91519967,
+        "metal": 0.87870917
+      },
+      {
+        "nv": 0.65,
+        "roughness": 0.75,
+        "dielectric": 0.9020582,
+        "metal": 0.64108071
+      },
+      {
+        "nv": 0.65,
+        "roughness": 1.0,
+        "dielectric": 0.89008159,
+        "metal": 0.39448754
+      },
+      {
+        "nv": 0.25,
+        "roughness": 0.25,
+        "dielectric": 0.90328635,
+        "metal": 0.96156805
+      },
+      {
+        "nv": 0.25,
+        "roughness": 0.5,
+        "dielectric": 0.78062686,
+        "metal": 0.84008277
+      },
+      {
+        "nv": 0.25,
+        "roughness": 0.75,
+        "dielectric": 0.7260376,
+        "metal": 0.74445711
+      },
+      {
+        "nv": 0.25,
+        "roughness": 1.0,
+        "dielectric": 0.70377573,
+        "metal": 0.59764136
+      },
+      {
+        "nv": 0.1,
+        "roughness": 0.25,
+        "dielectric": 0.77126539,
+        "metal": 0.89677516
+      },
+      {
+        "nv": 0.1,
+        "roughness": 0.5,
+        "dielectric": 0.52920319,
+        "metal": 0.89162365
+      },
+      {
+        "nv": 0.1,
+        "roughness": 0.75,
+        "dielectric": 0.44384699,
+        "metal": 0.84835721
+      },
+      {
+        "nv": 0.1,
+        "roughness": 1.0,
+        "dielectric": 0.41275379,
+        "metal": 0.76021237
+      }
+    ]
+  }
+}

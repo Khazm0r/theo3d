@@ -1,0 +1,14 @@
+[
+  {"id":"same","size":[2,2,2],"center":[0,0,0],"contact":"identical","volumes":[8,8,0],"difference":"empty"},
+  {"id":"coplanar","size":[2,2,2],"center":[1,0,0],"contact":"overlap","volumes":[12,4,4],"difference":"single"},
+  {"id":"face","size":[2,2,2],"center":[2,0,0],"contact":"face","volumes":[16,0,8],"difference":"single"},
+  {"id":"gap","size":[2,2,2],"center":[2.0000000009313226,0,0],"contact":"disjoint","volumes":[16,0,8],"difference":"single"},
+  {"id":"thin_intersection","size":[2,2,2],"center":[1.9999999990686774,0,0],"contact":"overlap","volumes":[15.99999999627471,3.725290298461914e-9,7.99999999627471],"difference":"single"},
+  {"id":"edge","size":[2,2,2],"center":[2,2,0],"contact":"edge","volumes":[16,0,8],"difference":"single"},
+  {"id":"point","size":[2,2,2],"center":[2,2,2],"contact":"point","volumes":[16,0,8],"difference":"single"},
+  {"id":"nested","size":[1,1,1],"center":[0,0,0],"contact":"inside","volumes":[8,1,7],"difference":"cavity"},
+  {"id":"thin_wall","size":[2,2,2],"center":[9.313225746154785e-10,0,0],"contact":"overlap","volumes":[8.00000000372529,7.99999999627471,3.725290298461914e-9],"difference":"single"},
+  {"id":"partial_face","size":[2,2,2],"center":[2,1,0],"contact":"face","volumes":[16,0,8],"difference":"single"},
+  {"id":"bisect","size":[1,4,4],"center":[0,0,0],"contact":"overlap","volumes":[20,4,4],"difference":"separate"},
+  {"id":"through","size":[1,1,4],"center":[0,0,0],"contact":"overlap","volumes":[10,2,6],"difference":"tunnel"}
+]

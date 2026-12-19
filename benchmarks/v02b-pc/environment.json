@@ -1,0 +1,124 @@
+{
+  "date_utc": "2026-12-19",
+  "target": "x86_64-pc-windows-msvc",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "os": "Windows 11 26H2 build 26300",
+  "logical_processors": 32,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "cargo": "1.100.1 (3acc79c0c 2026-11-05)",
+  "llvm": "23.1.5",
+  "flags": [],
+  "profile": "bench (inherits release, thin LTO)",
+  "load_sample": "Windows GetSystemTimes, 1 second per run, immediately before cargo bench",
+  "version": "0.2.0-alpha.2",
+  "base": "0.2a",
+  "engine_source": "0.2b-candidate",
+  "exe_sha256": "d5dd6c7a14dbd398c2e266e4ba2f774f81a362508729db17fb666955dbc6a647",
+  "exe_bytes": 1924096,
+  "comparison_before_filter_sha256": "26c28dc57594cd916cdb6aa9633127cbde7e907619cd3ee28d7d07d03067b598",
+  "compiler_jobs": 32,
+  "test_threads": 32,
+  "command": "cargo bench --locked --bench modeling -- --save out/modeling-N.json",
+  "timing": [
+    {
+      "run": 1,
+      "start": "2026-12-19T13:38:52.874449+00:00",
+      "background_percent_before": 2.51,
+      "wall_seconds": 0.788301
+    },
+    {
+      "run": 2,
+      "start": "2026-12-19T13:38:54.663708+00:00",
+      "background_percent_before": 0.73,
+      "wall_seconds": 0.654573
+    },
+    {
+      "run": 3,
+      "start": "2026-12-19T13:38:56.319360+00:00",
+      "background_percent_before": 1.31,
+      "wall_seconds": 0.658092
+    },
+    {
+      "run": 4,
+      "start": "2026-12-19T13:38:57.978147+00:00",
+      "background_percent_before": 0.63,
+      "wall_seconds": 0.656148
+    },
+    {
+      "run": 5,
+      "start": "2026-12-19T13:38:59.635311+00:00",
+      "background_percent_before": 3.22,
+      "wall_seconds": 0.676581
+    }
+  ],
+  "comparisons": {
+    "comparisons": 542,
+    "success": 527,
+    "rejections": 15,
+    "differences": 0,
+    "method": "Exit code, stdout and file SHA-256. Alternating .glb, .gltf, .obj and .stl.",
+    "input": "105 curved or limiting requests, 39 bores of varying resolution, 384 oblique operations on 128 seeded pairs, 14 public examples",
+    "baseline_source": "0.2b-before-filter",
+    "baseline_note": "Source before spatial interval filters, coordinate caching and exact subtraction for thin cavities. This fixed comparison set contains no extreme near-total void."
+  },
+  "test_profiles": {
+    "stable": "Rust 1.100.1",
+    "msrv": "Rust 1.85.0",
+    "measure": "Rust 1.100.1"
+  },
+  "checks": {
+    "stable-debug": {
+      "passed": 127,
+      "failed": 0
+    },
+    "stable-release": {
+      "passed": 127,
+      "failed": 0
+    },
+    "msrv-debug": {
+      "passed": 127,
+      "failed": 0
+    },
+    "msrv-release": {
+      "passed": 127,
+      "failed": 0
+    },
+    "measure-debug": {
+      "passed": 12,
+      "failed": 0
+    },
+    "measure-release": {
+      "passed": 12,
+      "failed": 0
+    },
+    "fmt": "ok",
+    "clippy": "ok",
+    "build": "ok",
+    "doc": "ok",
+    "measure-fmt": "ok",
+    "measure-clippy": "ok",
+    "measure-build": "ok"
+  },
+  "stress": {
+    "command": "THEO_SET_CASES=65536 cargo test --release --locked -p theo-geom --test sets",
+    "seed_indices": [
+      0,
+      65535
+    ],
+    "pairs": 65536,
+    "operations_per_pair": 6,
+    "operations": 393216,
+    "failed_tests": 0,
+    "workers": 32,
+    "seconds_for_test_binary": 144.36
+  },
+  "fixture_sha256": "c9f68067129ce4ad9770f06081a033069e634cb5f264cfc1db4e002a58607a5b",
+  "median_ns": {
+    "union": 6789,
+    "cavity": 257,
+    "tunnel": 59675,
+    "intersection_45": 2968600,
+    "bore_32": 7483100,
+    "bevel": 8186
+  }
+}

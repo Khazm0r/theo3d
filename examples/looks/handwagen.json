@@ -1,0 +1,107 @@
+{
+  "size": [960, 640],
+  "samples": 96,
+  "bounces": 3,
+  "denoise": true,
+  "seed": 1701,
+  "camera": {
+    "from": [-1.08, -1.62, 0.92],
+    "target": [-0.4, -0.01, 0.42],
+    "fov": 28,
+    "margin": 1.135
+  },
+  "lights": [
+    {
+      "from": [-0.85, -0.65, 1.35],
+      "power": 2.8,
+      "angle": 13,
+      "color": "ffeadd"
+    },
+    {
+      "from": [0.75, -0.55, 0.65],
+      "power": 1.02,
+      "angle": 17,
+      "color": "c8e3ff"
+    },
+    {
+      "from": [0.38, 1, 1.45],
+      "power": 1.6,
+      "angle": 15,
+      "color": "fff0db"
+    }
+  ],
+  "ground": "81939c",
+  "exposure": -0.15,
+  "environment": 0.76,
+  "materials": [
+    {
+      "name": "Eiche",
+      "color": "dc9757",
+      "roughness": 0.48,
+      "texture": {
+        "pattern": "grain",
+        "other": "713411",
+        "seed": 25,
+        "size": 512,
+        "scale": [1.65, 0.7],
+        "vary": true
+      }
+    },
+    {
+      "name": "Bordwände",
+      "parts": ["p72", "p73", "p74", "p75", "p76", "p77", "p78", "p79", "p80", "p81", "p82", "p83"],
+      "color": "d27a3c",
+      "roughness": 0.45,
+      "texture": {
+        "pattern": "grain",
+        "other": "72261a",
+        "seed": 31,
+        "size": 512,
+        "scale": [1.6, 0.37],
+        "vary": true
+      }
+    },
+    {
+      "name": "Sattelbraun",
+      "parts": ["holm*", "quer*", "leiste*", "stirn*"],
+      "color": "6c3525",
+      "roughness": 0.35,
+      "texture": {
+        "pattern": "grain",
+        "other": "271114",
+        "seed": 94,
+        "size": 256,
+        "scale": [1.5, 0.4],
+        "vary": true
+      }
+    },
+    {
+      "name": "Eisen",
+      "parts": ["links_0_0", "links_1_0", "rechts_0_0", "rechts_1_0", "achse*", "p50", "p51", "p52", "p53"],
+      "color": "243444",
+      "metal": 0.64,
+      "roughness": 0.43,
+      "texture": {
+        "pattern": "brushed",
+        "other": "425160",
+        "seed": 701,
+        "size": 256,
+        "vary": true
+      }
+    },
+    {
+      "name": "Messing",
+      "parts": ["ring", "links_0_1", "links_1_1", "rechts_0_1", "rechts_1_1", "p54", "p55", "p56", "p57", "p9*", "p10*"],
+      "color": "e9ae55",
+      "metal": 0.96,
+      "roughness": 0.29
+    },
+    {
+      "name": "Petrol",
+      "parts": ["p84", "p85", "p86", "p87", "p88", "p89"],
+      "color": "16565f",
+      "metal": 0.39,
+      "roughness": 0.39
+    }
+  ]
+}

@@ -1,0 +1,293 @@
+{
+  "cases": [
+    {
+      "actual_error": {
+        "at": 1,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 14,
+      "id": "cube",
+      "invalid_request": 7,
+      "one_retry": 42,
+      "request": 6,
+      "success": 1,
+      "task": 7,
+      "triangles": 12
+    },
+    {
+      "actual_error": {
+        "at": 1,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 19,
+      "id": "cylinder",
+      "invalid_request": 7,
+      "one_retry": 47,
+      "request": 6,
+      "success": 1,
+      "task": 12,
+      "triangles": 128
+    },
+    {
+      "actual_error": {
+        "at": 1,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 19,
+      "id": "sphere",
+      "invalid_request": 7,
+      "one_retry": 47,
+      "request": 6,
+      "success": 1,
+      "task": 12,
+      "triangles": 960
+    },
+    {
+      "actual_error": {
+        "at": 1,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 24,
+      "id": "torus",
+      "invalid_request": 7,
+      "one_retry": 52,
+      "request": 6,
+      "success": 2,
+      "task": 16,
+      "triangles": 1152
+    },
+    {
+      "actual_error": {
+        "at": 7,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 26,
+      "id": "beam",
+      "invalid_request": 12,
+      "one_retry": 54,
+      "request": 11,
+      "success": 1,
+      "task": 14,
+      "triangles": 12
+    },
+    {
+      "actual_error": {
+        "at": 7,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 28,
+      "id": "taper",
+      "invalid_request": 12,
+      "one_retry": 56,
+      "request": 11,
+      "success": 1,
+      "task": 16,
+      "triangles": 128
+    },
+    {
+      "actual_error": {
+        "at": 9,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 36,
+      "id": "offset",
+      "invalid_request": 15,
+      "one_retry": 64,
+      "request": 14,
+      "success": 1,
+      "task": 21,
+      "triangles": 960
+    },
+    {
+      "actual_error": {
+        "at": 7,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 25,
+      "id": "octagon",
+      "invalid_request": 12,
+      "one_retry": 53,
+      "request": 11,
+      "success": 1,
+      "task": 13,
+      "triangles": 32
+    },
+    {
+      "actual_error": {
+        "at": 1,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 22,
+      "id": "pipe",
+      "invalid_request": 7,
+      "one_retry": 50,
+      "request": 6,
+      "success": 1,
+      "task": 15,
+      "triangles": 256
+    },
+    {
+      "actual_error": {
+        "at": 1,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 27,
+      "id": "capsule",
+      "invalid_request": 7,
+      "one_retry": 55,
+      "request": 6,
+      "success": 2,
+      "task": 19,
+      "triangles": 1024
+    },
+    {
+      "actual_error": {
+        "at": 6,
+        "err": "syntax",
+        "need": "! ~ or end"
+      },
+      "edit": 9,
+      "error": 16,
+      "first_try": 29,
+      "id": "row",
+      "invalid_request": 12,
+      "one_retry": 55,
+      "request": 11,
+      "success": 1,
+      "task": 17,
+      "triangles": 60
+    },
+    {
+      "actual_error": {
+        "at": 8,
+        "err": "syntax",
+        "need": "! ~ or end"
+      },
+      "edit": 9,
+      "error": 16,
+      "first_try": 34,
+      "id": "pins",
+      "invalid_request": 14,
+      "one_retry": 60,
+      "request": 13,
+      "success": 2,
+      "task": 19,
+      "triangles": 1024
+    },
+    {
+      "actual_error": {
+        "at": 16,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 55,
+      "id": "table",
+      "invalid_request": 16,
+      "one_retry": 83,
+      "request": 15,
+      "success": 1,
+      "task": 39,
+      "triangles": 524
+    },
+    {
+      "actual_error": {
+        "at": 16,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 46,
+      "id": "rack",
+      "invalid_request": 14,
+      "one_retry": 74,
+      "request": 13,
+      "success": 1,
+      "task": 32,
+      "triangles": 908
+    },
+    {
+      "actual_error": {
+        "at": 12,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 51,
+      "id": "wheel",
+      "invalid_request": 12,
+      "one_retry": 79,
+      "request": 11,
+      "success": 1,
+      "task": 39,
+      "triangles": 480
+    },
+    {
+      "actual_error": {
+        "at": 13,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 41,
+      "id": "shaft",
+      "invalid_request": 16,
+      "one_retry": 69,
+      "request": 15,
+      "success": 1,
+      "task": 25,
+      "triangles": 640
+    }
+  ],
+  "first_try": {
+    "less_pct": 72.01,
+    "standalone_blender": 1833,
+    "stream": 513
+  },
+  "method": "One stream start per scenario, task once per case. Count JSON stdin requests including escaped LF and actual reply lines without LF. Blender uses the standalone normalized reference, not a persistent service.",
+  "one_retry": {
+    "less_pct": 72.03,
+    "standalone_blender": 3421,
+    "stream": 957
+  },
+  "start": 17,
+  "volume_query": {
+    "full": 3714,
+    "note": "Separate first-part volume readback, query and actual reply only, assuming the id is known.",
+    "selected": 254
+  }
+}

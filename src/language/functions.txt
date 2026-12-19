@@ -1,0 +1,24 @@
+fn box|b width=1 depth=width height=width
+fn cylinder|c radius=1 height=2 segments=32
+fn cone|k radius=1 height=2 top=0 segments=32
+fn sphere|s radius=1 segments=32 rings=16
+fn icosphere|i radius=1 level=2
+fn capsule|a radius=1 height=4 segments=32 rings=8
+fn pipe|p outer=1 inner=.75 height=2 segments=32
+fn torus|t major=1 minor=.25 segments=48 rings=12
+fn x value
+fn y value
+fn z value
+fn move|m body delta
+fn rotate|r body angle
+fn scale|sc body factor
+fn instance body delta=origin
+fn split body a b
+fn chamfer|f body a b first second=first
+fn row body count step
+fn ring body count
+fn repeat index count body
+fn union|u items
+fn intersection|intersect items
+fn difference|cut body tools
+fn pick items index

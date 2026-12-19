@@ -1,0 +1,157 @@
+{
+  "cases": [
+    {
+      "actual_error": {
+        "at": 30,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 65,
+      "id": "bench",
+      "invalid_request": 22,
+      "one_retry": 93,
+      "request": 21,
+      "success": 1,
+      "task": 43,
+      "triangles": 204
+    },
+    {
+      "actual_error": {
+        "at": 29,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 61,
+      "id": "header",
+      "invalid_request": 22,
+      "one_retry": 89,
+      "request": 21,
+      "success": 1,
+      "task": 39,
+      "triangles": 588
+    },
+    {
+      "actual_error": {
+        "at": 32,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 66,
+      "id": "pulley",
+      "invalid_request": 23,
+      "one_retry": 94,
+      "request": 22,
+      "success": 1,
+      "task": 43,
+      "triangles": 504
+    },
+    {
+      "actual_error": {
+        "at": 27,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 56,
+      "id": "roller",
+      "invalid_request": 22,
+      "one_retry": 84,
+      "request": 21,
+      "success": 1,
+      "task": 34,
+      "triangles": 960
+    },
+    {
+      "actual_error": {
+        "at": 27,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 61,
+      "id": "tilt",
+      "invalid_request": 27,
+      "one_retry": 89,
+      "request": 26,
+      "success": 1,
+      "task": 34,
+      "triangles": 12
+    },
+    {
+      "actual_error": {
+        "at": 19,
+        "err": "syntax",
+        "need": "@ r * ! ~ ;"
+      },
+      "edit": 9,
+      "error": 18,
+      "first_try": 47,
+      "id": "ring",
+      "invalid_request": 20,
+      "one_retry": 75,
+      "request": 19,
+      "success": 1,
+      "task": 27,
+      "triangles": 576
+    },
+    {
+      "actual_error": {
+        "at": 25,
+        "err": "syntax",
+        "need": "! ~ or end"
+      },
+      "edit": 9,
+      "error": 16,
+      "first_try": 59,
+      "id": "bollards",
+      "invalid_request": 27,
+      "one_retry": 85,
+      "request": 26,
+      "success": 1,
+      "task": 32,
+      "triangles": 240
+    },
+    {
+      "actual_error": {
+        "at": 37,
+        "err": "syntax",
+        "need": "! ~ or end"
+      },
+      "edit": 9,
+      "error": 16,
+      "first_try": 66,
+      "id": "spool",
+      "invalid_request": 33,
+      "one_retry": 92,
+      "request": 32,
+      "success": 1,
+      "task": 33,
+      "triangles": 288
+    }
+  ],
+  "first_try": {
+    "less_pct": 61.15,
+    "standalone_blender": 1282,
+    "stream": 498
+  },
+  "method": "One stream start per scenario, task once per case. Count JSON stdin requests including escaped LF and actual reply lines without LF. Blender uses the standalone normalized reference, not a persistent service.",
+  "one_retry": {
+    "less_pct": 68.93,
+    "standalone_blender": 2311,
+    "stream": 718
+  },
+  "start": 17,
+  "volume_query": {
+    "full": 2594,
+    "note": "Separate first-part volume readback, query and actual reply only, assuming the id is known.",
+    "selected": 134
+  }
+}

@@ -1,0 +1,242 @@
+[
+  {
+    "group": "development",
+    "id": "metric",
+    "task": "80 × 40 × 10 mm block. Derive depth and height from width.",
+    "short": "v3;w=8cm;b(w,w/2,w/8)",
+    "named": "v3;width=8cm;box(width=width,depth=width/2,height=width/8)",
+    "graph": {"v":3,"nodes":[["box",0.08,0.04,0.01]],"result":0},
+    "blender": "w=.08\nbpy.ops.mesh.primitive_cube_add(scale=(w/2,w/4,w/16))",
+    "fault": ["8cm","8deg","type"]
+  },
+  {
+    "group": "development",
+    "id": "turn",
+    "task": "3 × 1 × 0.5 m bar yaw 30°, centre Z=2.",
+    "short": "v3;r(b(3,1,.5),30deg)@z(2)",
+    "named": "v3;move(rotate(box(3,1,.5),angle=30deg),delta=[0,0,2])",
+    "graph": {"v":3,"nodes":[["box",3,1,0.5],["rotate",0,0,0,30],["move",1,0,0,2]],"result":2},
+    "blender": "from math import radians\nbpy.ops.mesh.primitive_cube_add(scale=(1.5,.5,.25),rotation=(0,0,radians(30)),location=(0,0,2))",
+    "fault": ["30deg","30mm","type"]
+  },
+  {
+    "group": "development",
+    "id": "posts",
+    "task": "5 cylinders R0.125 H1 N12 along +X from 0, pitch 0.75.",
+    "short": "v3;row(c(.125,1,12),5,x(.75))",
+    "named": "v3;row(body=cylinder(radius=.125,height=1,segments=12),count=5,step=[.75,0,0])",
+    "graph": {"v":3,"nodes":[["cylinder",0.125,1,12],["move",0,0.75,0,0],["move",0,1.5,0,0],["move",0,2.25,0,0],["move",0,3,0,0]],"result":[0,1,2,3,4]},
+    "blender": "for i in range(5):bpy.ops.mesh.primitive_cylinder_add(vertices=12,radius=.125,depth=1,location=(.75*i,0,0))",
+    "fault": [",5,x",",257,x","count"]
+  },
+  {
+    "group": "development",
+    "id": "studs",
+    "task": "8 cylinders R0.2 H1 N16 on radius 2, starting on +X.",
+    "short": "v3;ring(c(.2,1,16)@x(2),8)",
+    "named": "v3;ring(move(cylinder(.2,1,16),delta=x(2)),count=8)",
+    "graph": {"v":3,"nodes":[["cylinder",0.2,1,16],["move",0,2,0,0],["rotate",1,0,0,45],["rotate",1,0,0,90],["rotate",1,0,0,135],["rotate",1,0,0,180],["rotate",1,0,0,225],["rotate",1,0,0,270],["rotate",1,0,0,315]],"result":[1,2,3,4,5,6,7,8]},
+    "blender": "from math import *\nfor i in range(8):\n a=i*pi/4\n bpy.ops.mesh.primitive_cylinder_add(vertices=16,radius=.2,depth=1,location=(2*cos(a),2*sin(a),0),rotation=(0,0,a))",
+    "fault": ["16)","1)","param"]
+  },
+  {
+    "group": "development",
+    "id": "stairs",
+    "task": "4 centred boxes, width and depth 1, heights 1..4, X pitch 2.",
+    "short": "v3;repeat(i,4,b(1,1,i+1)@x(2*i))",
+    "named": "v3;repeat(index=i,count=4,body=move(box(width=1,depth=1,height=i+1),x(2*i)))",
+    "graph": {"v":3,"nodes":[["box",1,1,1],["move",0,0,0,0],["box",1,1,2],["move",2,2,0,0],["box",1,1,3],["move",4,4,0,0],["box",1,1,4],["move",6,6,0,0]],"result":[1,3,5,7]},
+    "blender": "for i in range(4):bpy.ops.mesh.primitive_cube_add(scale=(.5,.5,(i+1)/2),location=(2*i,0,0))",
+    "fault": ["2*i","2*j","undefined"]
+  },
+  {
+    "group": "development",
+    "id": "axle",
+    "task": "Separate 4 × 2 × 0.2 base and horizontal cylinder R0.2 H2 N16 along X at Z1.",
+    "short": "v3;parts(base=b(4,2,.2),axle=r(c(.2,2,16),y(90))@z(1))",
+    "named": "v3;parts(base=box(4,2,.2),axle=move(rotate(cylinder(.2,2,16),angle=[0,90deg,0]),delta=z(1)))",
+    "graph": {"v":3,"nodes":[["box",4,2,0.2],["cylinder",0.2,2,16],["rotate",1,0,90,0],["move",2,0,0,1]],"result":[["base",0],["axle",3]]},
+    "blender": "from math import pi\nm=bpy.ops.mesh\nm.primitive_cube_add(scale=(2,1,.1))\nm.primitive_cylinder_add(radius=.2,vertices=16,rotation=(0,pi/2,0),location=(0,0,1))",
+    "fault": ["axle=r","base=r","duplicate_id"]
+  },
+  {
+    "group": "development",
+    "id": "cross",
+    "task": "Union of 3 × 2 × 1 box with 1 × 1 × 3 bar centred at X0.5.",
+    "short": "v3;b(3,2,1)+b(1,1,3)@x(.5)",
+    "named": "v3;union([box(3,2,1),move(box(1,1,3),delta=x(.5))])",
+    "graph": {"v":3,"nodes":[["box",3,2,1],["box",1,1,3],["move",1,0.5,0,0],["union",0,2]],"result":3},
+    "blender": "m=bpy.ops.mesh\nm.primitive_cube_add(scale=(1.5,1,.5))\no=bpy.context\na=o.object\nm.primitive_cube_add(scale=(.5,.5,1.5),location=(.5,0,0))\nb=o.object\nf=a.modifiers.new('m','BOOLEAN')\nf.operation='UNION'\nf.object=b\no.view_layer.objects.active=a\nbpy.ops.object.modifier_apply(modifier=f.name)\nbpy.data.objects.remove(b,do_unlink=True)",
+    "fault": ["x(.5)","x(.5deg)","type"]
+  },
+  {
+    "group": "development",
+    "id": "bore",
+    "task": "4 × 3 × 1 block minus centred cylindrical through-bore R0.5 N16.",
+    "short": "v3;b(4,3,1)-c(.5,2,16)",
+    "named": "v3;difference(body=box(4,3,1),tools=cylinder(radius=.5,height=2,segments=16))",
+    "graph": {"v":3,"nodes":[["box",4,3,1],["cylinder",0.5,2,16],["difference",0,1]],"result":2},
+    "blender": "m=bpy.ops.mesh\nm.primitive_cube_add(scale=(2,1.5,.5))\no=bpy.context\na=o.object\nm.primitive_cylinder_add(vertices=16,radius=.5)\nb=o.object\nf=a.modifiers.new('m','BOOLEAN')\nf.operation='DIFFERENCE'\nf.object=b\no.view_layer.objects.active=a\nbpy.ops.object.modifier_apply(modifier=f.name)\nbpy.data.objects.remove(b,do_unlink=True)",
+    "fault": ["16)","1.5)","integer"]
+  },
+  {
+    "group": "development",
+    "id": "common",
+    "task": "Intersection of side-2 cube with cylinder R1.2 H3 N16.",
+    "short": "v3;b(2)&c(1.2,3,16)",
+    "named": "v3;intersection([box(width=2),cylinder(1.2,3,16)])",
+    "graph": {"v":3,"nodes":[["box",2,2,2],["cylinder",1.2,3,16],["intersection",0,1]],"result":2},
+    "blender": "m=bpy.ops.mesh\nm.primitive_cube_add()\no=bpy.context\na=o.object\nm.primitive_cylinder_add(vertices=16,radius=1.2,depth=3)\nb=o.object\nf=a.modifiers.new('m','BOOLEAN')\nf.operation='INTERSECT'\nf.object=b\no.view_layer.objects.active=a\nbpy.ops.object.modifier_apply(modifier=f.name)\nbpy.data.objects.remove(b,do_unlink=True)",
+    "fault": ["1.2,","1/0,","arithmetic"]
+  },
+  {
+    "group": "development",
+    "id": "corner",
+    "task": "Side-2 cube, trim the −Y −Z edge along X by 0.25 on Z and 0.5 on Y.",
+    "short": "v3;f(b(2),0,1,.25,.5)",
+    "named": "v3;chamfer(body=box(2),a=0,b=1,first=.25,second=.5)",
+    "graph": {"v":3,"nodes":[["box",2,2,2],["chamfer",0,0,1,0.25,0.5]],"result":1},
+    "blender": "p=[(-.5,-1),(1,-1),(1,1),(-1,1),(-1,-.75)]\nm=bpy.data.meshes.new('m')\nm.from_pydata([(x,y,z) for x in (-1,1) for y,z in p],[],[(4,3,2,1,0),(5,6,7,8,9)]+[(i,(i+1)%5,(i+1)%5+5,i+5) for i in range(5)])\nbpy.context.collection.objects.link(bpy.data.objects.new('a',m))",
+    "fault": [".25,","2.5,","bevel_width"]
+  },
+  {
+    "group": "development",
+    "id": "bridge",
+    "task": "Join three side-2 cubes centred at X −2, 2 and 0 using face contacts.",
+    "short": "v3;q=b(2);u([q@x(-2),q@x(2),q])",
+    "named": "v3;cube=box(2);union([move(cube,x(-2)),move(cube,x(2)),cube])",
+    "graph": {"v":3,"nodes":[["box",2,2,2],["move",0,-2,0,0],["move",0,2,0,0],["union",1,2],["union",3,0]],"result":4},
+    "blender": "m=bpy.ops.mesh\nm.primitive_cube_add(location=(-2,0,0))\no=bpy.context\na=o.object\nfor x in (2,0):\n m.primitive_cube_add(location=(x,0,0))\n b=o.object\n f=a.modifiers.new('m','BOOLEAN')\n f.operation='UNION'\n f.object=b\n o.view_layer.objects.active=a\n bpy.ops.object.modifier_apply(modifier=f.name)\n bpy.data.objects.remove(b,do_unlink=True)",
+    "fault": ["q])","missing])","undefined"]
+  },
+  {
+    "group": "development",
+    "id": "three_holes",
+    "task": "5 × 2 × 0.5 plate minus through-bores R0.375 N12 at X −1.5, 0, 1.5.",
+    "short": "v3;b(5,2,.5)-row(c(.375,1,12)@x(-1.5),3,x(1.5))",
+    "named": "v3;cut(box(5,2,.5),row(move(cylinder(.375,1,12),x(-1.5)),count=3,step=x(1.5)))",
+    "graph": {"v":3,"nodes":[["box",5,2,0.5],["cylinder",0.375,1,12],["move",1,-1.5,0,0],["move",2,1.5,0,0],["move",2,3,0,0],["difference",0,2],["difference",5,3],["difference",6,4]],"result":7},
+    "blender": "m=bpy.ops.mesh\nm.primitive_cube_add(scale=(2.5,1,.25))\no=bpy.context\na=o.object\nfor x in (-1.5,0,1.5):\n m.primitive_cylinder_add(vertices=12,radius=.375,depth=1,location=(x,0,0))\n b=o.object\n f=a.modifiers.new('m','BOOLEAN')\n f.operation='DIFFERENCE'\n f.object=b\n o.view_layer.objects.active=a\n bpy.ops.object.modifier_apply(modifier=f.name)\n bpy.data.objects.remove(b,do_unlink=True)",
+    "fault": ["3,x(","0,x(","count"]
+  },
+  {
+    "group": "control",
+    "id": "tube",
+    "task": "Pipe outer 0.8 inner 0.5 height 2, both N16.",
+    "short": "v3;p(.8,.5,2,16)",
+    "named": "v3;pipe(outer=.8,inner=.5,height=2,segments=16)",
+    "graph": {"v":3,"nodes":[["pipe",0.8,0.5,2,16]],"result":0},
+    "blender": "m=bpy.ops.mesh\nm.primitive_cylinder_add(vertices=16,radius=.8)\no=bpy.context\na=o.object\nm.primitive_cylinder_add(vertices=16,radius=.5,depth=3)\nb=o.object\nf=a.modifiers.new('m','BOOLEAN')\nf.operation='DIFFERENCE'\nf.object=b\no.view_layer.objects.active=a\nbpy.ops.object.modifier_apply(modifier=f.name)\nbpy.data.objects.remove(b,do_unlink=True)",
+    "fault": [".5,",".9,","param"]
+  },
+  {
+    "group": "control",
+    "id": "frustum",
+    "task": "N16 frustum height 2, lower radius 1 upper radius 0.25. Translate Y 25 cm.",
+    "short": "v3;k(1,2,.25,16)@y(25cm)",
+    "named": "v3;move(cone(radius=1,top=.25,height=2,segments=16),delta=y(25cm))",
+    "graph": {"v":3,"nodes":[["cone",1,2,0.25,16],["move",0,0,0.25,0]],"result":1},
+    "blender": "bpy.ops.mesh.primitive_cone_add(vertices=16,radius2=.25,location=(0,.25,0))",
+    "fault": ["25cm","25inch","unit"]
+  },
+  {
+    "group": "control",
+    "id": "reflect",
+    "task": "Mirror a 12-sided frustum of radii 1 and 0.5, H2 in Z.",
+    "short": "v3;sc(k(1,2,.5,12),[1,1,-1])",
+    "named": "v3;scale(cone(1,2,.5,12),factor=[1,1,-1])",
+    "graph": {"v":3,"nodes":[["cone",1,2,0.5,12],["scale",0,1,1,-1]],"result":1},
+    "blender": "bpy.ops.mesh.primitive_cone_add(vertices=12,radius1=.5,radius2=1)",
+    "fault": ["-1]","0]","transform"]
+  },
+  {
+    "group": "control",
+    "id": "split",
+    "task": "Bisect one physical cube edge from (−1,−1,−1) to (1,−1,−1).",
+    "short": "v3;split(b(2),0,1)",
+    "named": "v3;split(body=box(width=2),a=0,b=1)",
+    "graph": {"v":3,"nodes":[["box",2,2,2],["split",0,0,1]],"result":1},
+    "blender": "import bmesh\nbpy.ops.mesh.primitive_cube_add()\nm=bpy.context.object.data\ng=bmesh.new()\ng.from_mesh(m)\ne=next(e for e in g.edges if all(v.co.y==v.co.z==-1 for v in e.verts))\nbmesh.utils.edge_split(e,e.verts[0],.5)\ng.to_mesh(m)",
+    "fault": ["0,1","0,0","edge"]
+  },
+  {
+    "group": "control",
+    "id": "grid",
+    "task": "Six 0.5 × 1 × 1.5 blocks in two rows of three. X pitch 1 Y pitch 2.",
+    "short": "v3;q=b(.5,1,1.5);repeat(i,2,row(q@y(2*i),3,x(1)))",
+    "named": "v3;block=box(.5,1,1.5);repeat(index=i,count=2,body=row(instance(block,y(i*2)),count=3,step=x(1)))",
+    "graph": {"v":3,"nodes":[["box",0.5,1,1.5],["move",0,0,0,0],["move",1,1,0,0],["move",1,2,0,0],["move",0,0,2,0],["move",4,1,0,0],["move",4,2,0,0]],"result":[1,2,3,4,5,6]},
+    "blender": "for y in (0,2):\n for x in range(3):bpy.ops.mesh.primitive_cube_add(scale=(.25,.5,.75),location=(x,y,0))",
+    "fault": ["2*i","2*i*1deg","type"]
+  },
+  {
+    "group": "control",
+    "id": "choose",
+    "task": "Select index 3 from 5 unit cubes, Y pitch 0.5. Output only selected part.",
+    "short": "v3;pick(row(b(),5,y(.5)),3)",
+    "named": "v3;pick(items=row(box(),count=5,step=y(.5)),index=3)",
+    "graph": {"v":3,"nodes":[["box",1,1,1],["move",0,0,0.5,0],["move",0,0,1,0],["move",0,0,1.5,0],["move",0,0,2,0]],"result":3},
+    "blender": "bpy.ops.mesh.primitive_cube_add(size=1,location=(0,3*.5,0))",
+    "fault": [",3)",",5)","index"]
+  },
+  {
+    "group": "control",
+    "id": "radial_bars",
+    "task": "Six 2 × 0.4 × 0.2 bars, local X radial at radius 3, first at +X.",
+    "short": "v3;ring(b(2,.4,.2)@x(3),6)",
+    "named": "v3;ring(body=move(box(width=2,depth=.4,height=.2),x(3)),count=6)",
+    "graph": {"v":3,"nodes":[["box",2,0.4,0.2],["move",0,3,0,0],["rotate",1,0,0,60],["rotate",1,0,0,120],["rotate",1,0,0,180],["rotate",1,0,0,240],["rotate",1,0,0,300]],"result":[1,2,3,4,5,6]},
+    "blender": "from math import *\nfor i in range(6):\n a=i*pi/3\n bpy.ops.mesh.primitive_cube_add(scale=(1,.2,.1),location=(3*cos(a),3*sin(a),0),rotation=(0,0,a))",
+    "fault": ["@x(3)","@3","type"]
+  },
+  {
+    "group": "control",
+    "id": "unit_ratio",
+    "task": "Row of cylindrical posts R50 mm H10 cm N16, pitch 20 cm, count 1 m / pitch.",
+    "short": "v3;d=20cm;row(c(50mm,10cm,16),1m/d,x(d))",
+    "named": "v3;pitch=20cm;row(cylinder(50mm,10cm,16),count=1m/pitch,step=x(pitch))",
+    "graph": {"v":3,"nodes":[["cylinder",0.05,0.1,16],["move",0,0.2,0,0],["move",0,0.4,0,0],["move",0,0.6000000000000001,0,0],["move",0,0.8,0,0]],"result":[0,1,2,3,4]},
+    "blender": "d=.2\nfor i in range(int(1/d)):bpy.ops.mesh.primitive_cylinder_add(vertices=16,radius=.05,depth=.1,location=(i*d,0,0))",
+    "fault": ["1m/d","1deg/d","type"]
+  },
+  {
+    "group": "control",
+    "id": "slot",
+    "task": "Cut through-slot 2 × 0.5 at Y0.5 in a 3 × 2 × 0.25 plate.",
+    "short": "v3;b(3,2,.25)-b(2,.5,1)@y(.5)",
+    "named": "v3;difference(box(3,2,.25),move(box(2,.5,1),delta=y(.5)))",
+    "graph": {"v":3,"nodes":[["box",3,2,0.25],["box",2,0.5,1],["move",1,0,0.5,0],["difference",0,2]],"result":3},
+    "blender": "m=bpy.ops.mesh\nm.primitive_cube_add(scale=(1.5,1,.125))\no=bpy.context\na=o.object\nm.primitive_cube_add(scale=(1,.25,.5),location=(0,.5,0))\nb=o.object\nf=a.modifiers.new('m','BOOLEAN')\nf.operation='DIFFERENCE'\nf.object=b\no.view_layer.objects.active=a\nbpy.ops.object.modifier_apply(modifier=f.name)\nbpy.data.objects.remove(b,do_unlink=True)",
+    "fault": [".25)","-1)","param"]
+  },
+  {
+    "group": "control",
+    "id": "corners",
+    "task": "Side-2 cube, centred 1 × 1 × 1 notches at both ends of the top front edge.",
+    "short": "v3;q=b();b(2)-[q@[-1,-1,1],q@[1,-1,1]]",
+    "named": "v3;tool=box();cut(box(2),[instance(tool,[-1,-1,1]),instance(tool,[1,-1,1])])",
+    "graph": {"v":3,"nodes":[["box",1,1,1],["box",2,2,2],["move",0,-1,-1,1],["move",0,1,-1,1],["difference",1,2],["difference",4,3]],"result":5},
+    "blender": "m=bpy.ops.mesh\nm.primitive_cube_add()\no=bpy.context\na=o.object\nfor x in (-1,1):\n m.primitive_cube_add(size=1,location=(x,-1,1))\n b=o.object\n f=a.modifiers.new('m','BOOLEAN')\n f.operation='DIFFERENCE'\n f.object=b\n o.view_layer.objects.active=a\n bpy.ops.object.modifier_apply(modifier=f.name)\n bpy.data.objects.remove(b,do_unlink=True)",
+    "fault": ["q=b()","q=unknown()","function"]
+  },
+  {
+    "group": "control",
+    "id": "hub",
+    "task": "Cylinder R2 H0.5 N24 with integral raised hub R0.75 H1 N16 and bore R0.375 N12.",
+    "short": "v3;c(2,.5,24)+c(.75,1,16)-c(.375,2,12)",
+    "named": "v3;cut(union([cylinder(2,.5,24),cylinder(.75,1,16)]),cylinder(.375,2,12))",
+    "graph": {"v":3,"nodes":[["cylinder",2,0.5,24],["cylinder",0.75,1,16],["union",0,1],["cylinder",0.375,2,12],["difference",2,3]],"result":4},
+    "blender": "m=bpy.ops.mesh\nm.primitive_cylinder_add(vertices=24,radius=2,depth=.5)\no=bpy.context\na=o.object\nfor r,h,n,k in ((.75,1,16,'UNION'),(.375,2,12,'DIFFERENCE')):\n m.primitive_cylinder_add(vertices=n,radius=r,depth=h)\n b=o.object\n f=a.modifiers.new('m','BOOLEAN')\n f.operation=k\n f.object=b\n o.view_layer.objects.active=a\n bpy.ops.object.modifier_apply(modifier=f.name)\n bpy.data.objects.remove(b,do_unlink=True)",
+    "fault": [".375",".375rad","type"]
+  },
+  {
+    "group": "control",
+    "id": "window",
+    "task": "Subtract 1.5 × 1.5 cutouts on a 2 by 2 grid at X,Y ±1.2 in a 5 × 5 × 0.25 frame.",
+    "short": "v3;q=b(1.5,1.5,1);b(5,5,.25)-repeat(i,2,row(q@[-1.2,2.4*i-1.2,0],2,x(2.4)))",
+    "named": "v3;tool=box(1.5,1.5,1);cut(box(5,5,.25),repeat(index=i,count=2,body=row(move(tool,[-1.2,2.4*i-1.2,0]),count=2,step=x(2.4))))",
+    "graph": {"v":3,"nodes":[["box",1.5,1.5,1],["box",5,5,0.25],["move",0,-1.2,-1.2,0],["move",2,2.4,0,0],["move",0,-1.2,1.2,0],["move",4,2.4,0,0],["difference",1,2],["difference",6,3],["difference",7,4],["difference",8,5]],"result":9},
+    "blender": "m=bpy.ops.mesh\nm.primitive_cube_add(scale=(2.5,2.5,.125))\no=bpy.context\na=o.object\nfor x,y in [(-1.2,-1.2),(1.2,-1.2),(-1.2,1.2),(1.2,1.2)]:\n m.primitive_cube_add(scale=(.75,.75,.5),location=(x,y,0))\n b=o.object\n f=a.modifiers.new('m','BOOLEAN')\n f.operation='DIFFERENCE'\n f.object=b\n o.view_layer.objects.active=a\n bpy.ops.object.modifier_apply(modifier=f.name)\n bpy.data.objects.remove(b,do_unlink=True)",
+    "fault": ["2.4*i","2.4*j","undefined"]
+  }
+]

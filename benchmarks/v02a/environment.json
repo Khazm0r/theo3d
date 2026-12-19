@@ -1,0 +1,21 @@
+{
+  "date_utc": "2026-12-19",
+  "version": "0.2.0-alpha.1",
+  "target": "x86_64-unknown-linux-gnu",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "visible_vcpus": 5,
+  "cgroup_cpu_max": "400000 100000",
+  "cgroup_memory_bytes": 17179869184,
+  "benchmark_available_parallelism": 4,
+  "benchmark_toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "other_test_toolchain": "1.85.0",
+  "profile": "bench (inherits release, thin LTO)",
+  "command": "cargo bench --offline --locked --bench topology -- --save benchmarks/v02a/topology.json",
+  "runs": ["topology.json","topology-2.json","topology-3.json","topology-4.json","topology-5.json"],
+  "summary": "Median across five per-run medians. Run 2 used a clean nested checkout. No runs removed.",
+  "benchmark_sha256": "83d63178fe39d5df8e5b245b5f5dd2ea9f8042adafa064f64f724b88de93a5f6",
+  "tokenizer": "tiktoken-rs 0.12.1, o200k_base, ordinary",
+  "validator": "2.0.0-dev.3.10",
+  "engine_runtime": "Rust, CPU",
+  "comparison": "See docs/benchmarks.md. No GPU or desktop performance measured."
+}

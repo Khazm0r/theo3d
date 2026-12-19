@@ -1,0 +1,70 @@
+{
+  "date_utc": "2026-12-19",
+  "base": "0.2a",
+  "version": "0.2.0-alpha.1",
+  "target": "x86_64-pc-windows-msvc",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "os": "Windows 11 26H2 build 26300",
+  "logical_processors": 32,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "cargo": "1.100.1 (3acc79c0c 2026-11-05)",
+  "llvm": "23.1.5",
+  "flags": [],
+  "profile": "bench (inherits release, thin LTO)",
+  "command": "cargo bench --locked --bench topology -- --save out/pc-N.json",
+  "runs": [
+    "pc-1.json",
+    "pc-2.json",
+    "pc-3.json",
+    "pc-4.json",
+    "pc-5.json"
+  ],
+  "timing": [
+    {
+      "run": 1,
+      "start": "2026-12-19T12:55:20.836665+00:00",
+      "background_percent_before": 1.5,
+      "wall_seconds": 1.0975
+    },
+    {
+      "run": 2,
+      "start": "2026-12-19T12:55:22.935360+00:00",
+      "background_percent_before": 1.27,
+      "wall_seconds": 0.948872
+    },
+    {
+      "run": 3,
+      "start": "2026-12-19T12:55:24.885616+00:00",
+      "background_percent_before": 0.98,
+      "wall_seconds": 0.947731
+    },
+    {
+      "run": 4,
+      "start": "2026-12-19T12:55:26.834783+00:00",
+      "background_percent_before": 1.17,
+      "wall_seconds": 0.942432
+    },
+    {
+      "run": 5,
+      "start": "2026-12-19T12:55:28.778167+00:00",
+      "background_percent_before": 4.31,
+      "wall_seconds": 0.974319
+    }
+  ],
+  "load_sample": "Windows GetSystemTimes, 1 second per run, immediately before cargo bench",
+  "checks": {
+    "debug": 95,
+    "release": 95,
+    "split": 14,
+    "fix": 4,
+    "wagon_triangles": 7524,
+    "wagon_parts": 106
+  },
+  "sha256": {
+    "binary": "36225d96bcf3f8dfb0af0283c16cb7d31b553d8c98d7c30d8d46eef12ddb2510",
+    "benchmark": "cda31b79cf7f1378821f368cf4146675e8e2be7daae389f6266eb9a55309bffd",
+    "Cargo.lock": "27dc6f1f0e161a4d011356895d84d49e3a5d8a8a68a75a3972045480425b9a3f",
+    "benches/topology.rs": "cd7dac14e8ca001a78cbc9e47d0fb6f66bcbc7c4b8e652950d9881d8407566bf",
+    "handwagen.glb": "3ec2be69a2184b424135df633b0e4c26e97a945c5abcbca2fdb5385c6e6f9628"
+  }
+}

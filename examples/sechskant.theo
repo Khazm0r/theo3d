@@ -1,0 +1,5 @@
+# Zwei gegenüberliegende Längskanten des Sechskants.
+v3
+rohling = cylinder(12mm,24mm,6)
+fase = chamfer(rohling,1,7,first=2mm,second=4mm)
+chamfer(fase,4,10,2mm,4mm) - c(4mm,32mm,32)

@@ -1,0 +1,857 @@
+{
+  "version": "theo 0.4.0",
+  "os": "Windows",
+  "cpu": "AMD64",
+  "logical_cpus": 32,
+  "method": "Separate CLI including launch, validation, PNG encoding and publication when rendered. Discard first run per case and thread count. Alternate ascending and descending order. PeakWorkingSetSize on Windows; digests checked on every repetition.",
+  "results": [
+    {
+      "name": "start",
+      "args": [
+        "--version"
+      ],
+      "sha256": null,
+      "primary_rays": 0,
+      "rows": [
+        {
+          "threads": null,
+          "median_us": 7732,
+          "median_peak_bytes": 5038080,
+          "times_first": 1.0,
+          "primary_million_per_sec": 0.0,
+          "samples_us_bytes": [
+            [
+              7638,
+              5038080
+            ],
+            [
+              7905,
+              5038080
+            ],
+            [
+              7732,
+              5033984
+            ],
+            [
+              8042,
+              5033984
+            ],
+            [
+              7727,
+              5042176
+            ],
+            [
+              7641,
+              5042176
+            ],
+            [
+              7628,
+              5038080
+            ],
+            [
+              7381,
+              5038080
+            ],
+            [
+              8314,
+              5033984
+            ],
+            [
+              8134,
+              5054464
+            ],
+            [
+              7690,
+              5038080
+            ],
+            [
+              7778,
+              5038080
+            ],
+            [
+              7639,
+              5038080
+            ],
+            [
+              7883,
+              5033984
+            ],
+            [
+              8186,
+              5058560
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sphere-model",
+      "args": [
+        "s1 64 32",
+        "-m",
+        "t"
+      ],
+      "sha256": null,
+      "primary_rays": 0,
+      "rows": [
+        {
+          "threads": null,
+          "median_us": 10970,
+          "median_peak_bytes": 5455872,
+          "times_first": 1.0,
+          "primary_million_per_sec": 0.0,
+          "samples_us_bytes": [
+            [
+              10971,
+              5451776
+            ],
+            [
+              10723,
+              5455872
+            ],
+            [
+              11629,
+              5451776
+            ],
+            [
+              11534,
+              5451776
+            ],
+            [
+              10816,
+              5451776
+            ],
+            [
+              10970,
+              5464064
+            ],
+            [
+              10844,
+              5459968
+            ],
+            [
+              10849,
+              5455872
+            ],
+            [
+              10975,
+              5472256
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sphere-mask",
+      "args": [
+        "s1 64 32",
+        "--size",
+        "384x256",
+        "--samples",
+        "8",
+        "--pass",
+        "mask"
+      ],
+      "sha256": "16c1bc5a5172bf2ec070047797c0a906078d705cbea43e4e2a573eaf78e7eda2",
+      "primary_rays": 786432,
+      "rows": [
+        {
+          "threads": 1,
+          "median_us": 202120,
+          "median_peak_bytes": 5857280,
+          "times_first": 1.0,
+          "primary_million_per_sec": 3.8909,
+          "samples_us_bytes": [
+            [
+              204526,
+              5857280
+            ],
+            [
+              203781,
+              5857280
+            ],
+            [
+              201530,
+              5857280
+            ],
+            [
+              201328,
+              5857280
+            ],
+            [
+              202120,
+              5869568
+            ]
+          ]
+        },
+        {
+          "threads": 4,
+          "median_us": 64718,
+          "median_peak_bytes": 6021120,
+          "times_first": 3.123,
+          "primary_million_per_sec": 12.1517,
+          "samples_us_bytes": [
+            [
+              63756,
+              6021120
+            ],
+            [
+              65292,
+              6012928
+            ],
+            [
+              64629,
+              6037504
+            ],
+            [
+              65137,
+              6029312
+            ],
+            [
+              64718,
+              6012928
+            ]
+          ]
+        },
+        {
+          "threads": 8,
+          "median_us": 41153,
+          "median_peak_bytes": 6029312,
+          "times_first": 4.911,
+          "primary_million_per_sec": 19.11,
+          "samples_us_bytes": [
+            [
+              41153,
+              6008832
+            ],
+            [
+              45146,
+              6033408
+            ],
+            [
+              42396,
+              6004736
+            ],
+            [
+              40385,
+              6029312
+            ],
+            [
+              39897,
+              6033408
+            ]
+          ]
+        },
+        {
+          "threads": 16,
+          "median_us": 32892,
+          "median_peak_bytes": 6172672,
+          "times_first": 6.145,
+          "primary_million_per_sec": 23.9095,
+          "samples_us_bytes": [
+            [
+              62625,
+              6172672
+            ],
+            [
+              43416,
+              6189056
+            ],
+            [
+              32892,
+              6156288
+            ],
+            [
+              28146,
+              6201344
+            ],
+            [
+              32169,
+              6156288
+            ]
+          ]
+        },
+        {
+          "threads": 24,
+          "median_us": 28073,
+          "median_peak_bytes": 6320128,
+          "times_first": 7.2,
+          "primary_million_per_sec": 28.0138,
+          "samples_us_bytes": [
+            [
+              28073,
+              6320128
+            ],
+            [
+              56350,
+              6295552
+            ],
+            [
+              27015,
+              6332416
+            ],
+            [
+              27519,
+              6328320
+            ],
+            [
+              28094,
+              6287360
+            ]
+          ]
+        },
+        {
+          "threads": 32,
+          "median_us": 26085,
+          "median_peak_bytes": 6467584,
+          "times_first": 7.749,
+          "primary_million_per_sec": 30.1488,
+          "samples_us_bytes": [
+            [
+              29495,
+              6475776
+            ],
+            [
+              34940,
+              6467584
+            ],
+            [
+              25341,
+              6455296
+            ],
+            [
+              25438,
+              6467584
+            ],
+            [
+              26085,
+              6483968
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sphere-studio",
+      "args": [
+        "s1 64 32",
+        "--size",
+        "384x256",
+        "--samples",
+        "8",
+        "--paint",
+        "brass"
+      ],
+      "sha256": "3df2cbe00e86cca86d7efa72a139cf9f4db5a7213a6a6105abeec5cd1aae3a22",
+      "primary_rays": 786432,
+      "rows": [
+        {
+          "threads": 1,
+          "median_us": 718374,
+          "median_peak_bytes": 6242304,
+          "times_first": 1.0,
+          "primary_million_per_sec": 1.0947,
+          "samples_us_bytes": [
+            [
+              714206,
+              6250496
+            ],
+            [
+              720305,
+              6242304
+            ],
+            [
+              718374,
+              6250496
+            ],
+            [
+              718864,
+              6234112
+            ],
+            [
+              716485,
+              6238208
+            ]
+          ]
+        },
+        {
+          "threads": 4,
+          "median_us": 198660,
+          "median_peak_bytes": 6508544,
+          "times_first": 3.616,
+          "primary_million_per_sec": 3.9587,
+          "samples_us_bytes": [
+            [
+              199442,
+              6512640
+            ],
+            [
+              202306,
+              6508544
+            ],
+            [
+              195238,
+              6508544
+            ],
+            [
+              198660,
+              6508544
+            ],
+            [
+              195432,
+              6524928
+            ]
+          ]
+        },
+        {
+          "threads": 8,
+          "median_us": 110384,
+          "median_peak_bytes": 6594560,
+          "times_first": 6.508,
+          "primary_million_per_sec": 7.1245,
+          "samples_us_bytes": [
+            [
+              106425,
+              6594560
+            ],
+            [
+              110677,
+              6590464
+            ],
+            [
+              107978,
+              6623232
+            ],
+            [
+              110384,
+              6594560
+            ],
+            [
+              113514,
+              6602752
+            ]
+          ]
+        },
+        {
+          "threads": 16,
+          "median_us": 72807,
+          "median_peak_bytes": 6758400,
+          "times_first": 9.867,
+          "primary_million_per_sec": 10.8016,
+          "samples_us_bytes": [
+            [
+              67042,
+              6746112
+            ],
+            [
+              65939,
+              6766592
+            ],
+            [
+              72807,
+              6787072
+            ],
+            [
+              80000,
+              6758400
+            ],
+            [
+              73071,
+              6750208
+            ]
+          ]
+        },
+        {
+          "threads": 24,
+          "median_us": 59874,
+          "median_peak_bytes": 6914048,
+          "times_first": 11.998,
+          "primary_million_per_sec": 13.1348,
+          "samples_us_bytes": [
+            [
+              60964,
+              6901760
+            ],
+            [
+              59874,
+              6914048
+            ],
+            [
+              59078,
+              6914048
+            ],
+            [
+              60805,
+              6918144
+            ],
+            [
+              59336,
+              6914048
+            ]
+          ]
+        },
+        {
+          "threads": 32,
+          "median_us": 52634,
+          "median_peak_bytes": 7086080,
+          "times_first": 13.648,
+          "primary_million_per_sec": 14.9415,
+          "samples_us_bytes": [
+            [
+              52634,
+              7086080
+            ],
+            [
+              52721,
+              7065600
+            ],
+            [
+              53451,
+              7069696
+            ],
+            [
+              51181,
+              7090176
+            ],
+            [
+              52257,
+              7086080
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sphere-path",
+      "args": [
+        "s1 64 32",
+        "--size",
+        "384x256",
+        "--samples",
+        "8",
+        "--paint",
+        "brass",
+        "--bounces",
+        "2"
+      ],
+      "sha256": "b952ca74aa01079aa21235ebf0509a7ec0c53b2648b83fe5de147c7025448b61",
+      "primary_rays": 786432,
+      "rows": [
+        {
+          "threads": 1,
+          "median_us": 711596,
+          "median_peak_bytes": 6238208,
+          "times_first": 1.0,
+          "primary_million_per_sec": 1.1052,
+          "samples_us_bytes": [
+            [
+              708249,
+              6238208
+            ],
+            [
+              712342,
+              6234112
+            ],
+            [
+              708558,
+              6242304
+            ],
+            [
+              716311,
+              6238208
+            ],
+            [
+              711596,
+              6238208
+            ]
+          ]
+        },
+        {
+          "threads": 4,
+          "median_us": 196531,
+          "median_peak_bytes": 6512640,
+          "times_first": 3.621,
+          "primary_million_per_sec": 4.0016,
+          "samples_us_bytes": [
+            [
+              195194,
+              6512640
+            ],
+            [
+              197519,
+              6508544
+            ],
+            [
+              195469,
+              6512640
+            ],
+            [
+              196531,
+              6516736
+            ],
+            [
+              196823,
+              6516736
+            ]
+          ]
+        },
+        {
+          "threads": 8,
+          "median_us": 108349,
+          "median_peak_bytes": 6590464,
+          "times_first": 6.568,
+          "primary_million_per_sec": 7.2583,
+          "samples_us_bytes": [
+            [
+              106572,
+              6590464
+            ],
+            [
+              107746,
+              6590464
+            ],
+            [
+              108800,
+              6590464
+            ],
+            [
+              127357,
+              6586368
+            ],
+            [
+              108349,
+              6594560
+            ]
+          ]
+        },
+        {
+          "threads": 16,
+          "median_us": 78575,
+          "median_peak_bytes": 6750208,
+          "times_first": 9.056,
+          "primary_million_per_sec": 10.0087,
+          "samples_us_bytes": [
+            [
+              78575,
+              6746112
+            ],
+            [
+              81582,
+              6774784
+            ],
+            [
+              70269,
+              6762496
+            ],
+            [
+              79382,
+              6713344
+            ],
+            [
+              74897,
+              6750208
+            ]
+          ]
+        },
+        {
+          "threads": 24,
+          "median_us": 60741,
+          "median_peak_bytes": 6901760,
+          "times_first": 11.715,
+          "primary_million_per_sec": 12.9473,
+          "samples_us_bytes": [
+            [
+              60602,
+              6922240
+            ],
+            [
+              60741,
+              6905856
+            ],
+            [
+              62477,
+              6901760
+            ],
+            [
+              60632,
+              6901760
+            ],
+            [
+              62348,
+              6901760
+            ]
+          ]
+        },
+        {
+          "threads": 32,
+          "median_us": 51277,
+          "median_peak_bytes": 7077888,
+          "times_first": 13.877,
+          "primary_million_per_sec": 15.3369,
+          "samples_us_bytes": [
+            [
+              51766,
+              7081984
+            ],
+            [
+              51277,
+              7069696
+            ],
+            [
+              51016,
+              7061504
+            ],
+            [
+              51224,
+              7077888
+            ],
+            [
+              71879,
+              7077888
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clock-mask",
+      "args": [
+        "-f",
+        "examples/himmelsuhr.theo",
+        "--size",
+        "640x600",
+        "--pass",
+        "mask",
+        "--samples",
+        "4"
+      ],
+      "sha256": "afd732fa28b96e8f5d9faf50bbc566cd43a579624f0302616569beb068c8e26f",
+      "primary_rays": 1536000,
+      "rows": [
+        {
+          "threads": 32,
+          "median_us": 155532,
+          "median_peak_bytes": 22528000,
+          "times_first": 1.0,
+          "primary_million_per_sec": 9.8758,
+          "samples_us_bytes": [
+            [
+              174229,
+              22532096
+            ],
+            [
+              173664,
+              22499328
+            ],
+            [
+              155532,
+              22528000
+            ],
+            [
+              153052,
+              22560768
+            ],
+            [
+              153367,
+              22503424
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clock-preview",
+      "args": [
+        "-f",
+        "examples/himmelsuhr.theo",
+        "--size",
+        "640x600",
+        "--samples",
+        "4",
+        "--look",
+        "examples/looks/himmelsuhr.json",
+        "--bounces",
+        "0"
+      ],
+      "sha256": "d086d15c8956c4c1d1373b26a55581466c8781faaeed0e9a80c2da68d43e4c56",
+      "primary_rays": 1536000,
+      "rows": [
+        {
+          "threads": 32,
+          "median_us": 574921,
+          "median_peak_bytes": 56770560,
+          "times_first": 1.0,
+          "primary_million_per_sec": 2.6717,
+          "samples_us_bytes": [
+            [
+              581800,
+              56827904
+            ],
+            [
+              576580,
+              56745984
+            ],
+            [
+              574921,
+              56750080
+            ],
+            [
+              574756,
+              56868864
+            ],
+            [
+              571860,
+              56770560
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clock-path",
+      "args": [
+        "-f",
+        "examples/himmelsuhr.theo",
+        "--size",
+        "640x600",
+        "--samples",
+        "4",
+        "--look",
+        "examples/looks/himmelsuhr.json"
+      ],
+      "sha256": "bf7c33d3406a89de8536219a3b372e809e2ee2f53fd1a1f68874d87d069d95af",
+      "primary_rays": 1536000,
+      "rows": [
+        {
+          "threads": 32,
+          "median_us": 683179,
+          "median_peak_bytes": 56750080,
+          "times_first": 1.0,
+          "primary_million_per_sec": 2.2483,
+          "samples_us_bytes": [
+            [
+              691652,
+              56741888
+            ],
+            [
+              680862,
+              56713216
+            ],
+            [
+              683179,
+              56795136
+            ],
+            [
+              680858,
+              56750080
+            ],
+            [
+              695548,
+              56807424
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

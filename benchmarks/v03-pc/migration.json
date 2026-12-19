@@ -1,0 +1,26 @@
+{
+  "versions": [
+    "0.2.0-alpha.2",
+    "0.3.0"
+  ],
+  "executables_sha256": [
+    "d5dd6c7a14dbd398c2e266e4ba2f774f81a362508729db17fb666955dbc6a647",
+    "2028a9dd710c4c912e31fc45a31a0ffff369dbe51886820e5240c04b9c7ff31c"
+  ],
+  "cases": 573,
+  "tagged_compact": 569,
+  "direct_exports": 558,
+  "direct_differences": 0,
+  "roundtrip_exports": 556,
+  "roundtrip_differences": 0,
+  "matched_rejections": 15,
+  "raw_stay_v1": 2,
+  "successful_formats": {
+    "glb": 142,
+    "gltf": 138,
+    "obj": 138,
+    "stl": 140
+  },
+  "generator_version_excluded": true,
+  "workers": 24
+}
