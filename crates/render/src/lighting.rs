@@ -12,7 +12,11 @@ use super::{
 
 pub(crate) trait Shading: Sync {
     fn query(&self, ray: Ray) -> Option<ShadingPoint>;
-    fn blocked(&self, ray: Ray, maximum: f64) -> bool;
+    fn visibility(&self, ray: Ray, maximum: f64) -> Vec3;
+    #[cfg(test)]
+    fn blocked(&self, ray: Ray, maximum: f64) -> bool {
+        self.visibility(ray, maximum) == Vec3::ZERO
+    }
     fn distance(&self, ray: Ray, radius: f64) -> f64;
 }
 pub(crate) struct Lighting<'a, T: Shading> {
@@ -22,6 +26,7 @@ pub(crate) struct Lighting<'a, T: Shading> {
 
 pub(crate) struct Single<'a, T: Trace> {
     pub g: &'a Geometry,
+    pub space: crate::camera::Space,
     pub trace: &'a T,
     pub surface: &'a Surface,
     pub palette: &'a Palette,
@@ -29,6 +34,8 @@ pub(crate) struct Single<'a, T: Trace> {
 
 #[derive(Clone, Copy)]
 pub(crate) struct ShadingPoint {
+    pub optics: crate::optics::Optics,
+    pub guide: Vec3,
     pub p: Vec3,
     pub part: u32,
     pub base: Vec3,
@@ -37,12 +44,22 @@ pub(crate) struct ShadingPoint {
 }
 
 impl ShadingPoint {
+    pub fn interface(mut self) -> Self {
+        if let Some(glass) = self.optics.glass {
+            self.material.f0 = Vec3::splat(glass.reflectance());
+            self.material.diffuse *= 1. - glass.amount;
+        }
+        self
+    }
     #[inline]
     fn spawn(&self, dir: Vec3) -> Ray {
         // All triangles share a normalised scene frame. Offset along the
         // geometric normal even when the displayed corner normal is smooth.
         Ray {
-            origin: self.p + self.ng * (2e-12 * (1. + self.p.abs().max_element())),
+            origin: self.p
+                + self.ng
+                    * ((if dir.dot(self.ng) < 0. { -2e-12 } else { 2e-12 })
+                        * (1. + self.p.abs().max_element())),
             dir,
         }
     }
@@ -59,17 +76,47 @@ impl<T: Trace> Shading for Single<'_, T> {
             n = ng;
         }
         let base = self.surface.color(h, m);
-        let material = Brdf::new(base, m.metal, m.roughness, n, v);
-        Some(ShadingPoint {
-            p: self.g.point(h),
-            part: self.g.faces[face].part,
+        let guide = n;
+        let (base, n, rough) = m.effects.surface(
+            self.space.world(self.g.point(h)),
+            n,
             base,
+            m.roughness,
             ng,
-            material,
-        })
+            v,
+        );
+        let material = Brdf::new(base, m.metal, rough, n, v);
+        Some(
+            ShadingPoint {
+                guide,
+                optics: m.effects.optics,
+                p: self.g.point(h),
+                part: self.g.faces[face].part,
+                base,
+                ng,
+                material,
+            }
+            .interface(),
+        )
     }
-    fn blocked(&self, ray: Ray, maximum: f64) -> bool {
-        self.trace.blocked(ray, maximum)
+    fn visibility(&self, ray: Ray, maximum: f64) -> Vec3 {
+        let mut shadow = crate::shadow::Shadow::default();
+        let blocked = self.trace.occluded(ray, maximum, |h| {
+            let i = h.face as usize;
+            let part = self.g.faces[i].part;
+            let m = self.palette.get(part);
+            let Some(glass) = m.effects.optics.glass else {
+                return true;
+            };
+            shadow.record(
+                h.t,
+                (0, part),
+                self.g.normals[i].dot(ray.dir),
+                glass,
+                self.surface.color(h, m),
+            )
+        });
+        shadow.visibility(blocked, maximum, self.space.unit)
     }
     fn distance(&self, ray: Ray, radius: f64) -> f64 {
         self.trace.nearest(ray, radius).map_or(radius, |h| h.t)
@@ -77,7 +124,7 @@ impl<T: Trace> Shading for Single<'_, T> {
 }
 impl<T: Shading> Lighting<'_, T> {
     #[inline]
-    fn floor(&self, ray: Ray) -> Option<(f64, Vec3)> {
+    pub(crate) fn floor(&self, ray: Ray) -> Option<(f64, Vec3)> {
         let (z, color) = self.world.ground?;
         if ray.dir.z >= -1e-10 || ray.origin.z <= z {
             return None;
@@ -100,6 +147,8 @@ impl<T: Shading> Lighting<'_, T> {
             let p = ray.origin + distance * ray.dir;
             Some(ShadingPoint {
                 p,
+                optics: crate::optics::Optics::default(),
+                guide: Vec3::Z,
                 part: u32::MAX - 1,
                 base: color,
                 ng: Vec3::Z,
@@ -110,7 +159,12 @@ impl<T: Shading> Lighting<'_, T> {
 
     #[inline]
     fn direct(&self, point: &ShadingPoint, stream: &mut Stream<'_>) -> Vec3 {
-        let mut radiance = Vec3::ZERO;
+        let mut radiance = point.optics.emission;
+        if point.optics.glass.is_some() && point.ng.dot(point.material.v) <= 0. {
+            // Light transmitted out of the solid is accounted for on the
+            // next path segment. A back-facing BRDF can diverge here.
+            return radiance;
+        }
         for light in &self.world.lights {
             let Some((l, intensity, distance)) = light.sample(point.p, self.world.unit, stream)
             else {
@@ -123,8 +177,9 @@ impl<T: Shading> Lighting<'_, T> {
             if self.floor(ray).is_some_and(|(t, _)| t < distance) {
                 continue;
             }
-            if !self.trace.blocked(ray, distance) {
-                radiance += point.material.eval(l) * intensity;
+            let visibility = self.trace.visibility(ray, distance);
+            if visibility != Vec3::ZERO {
+                radiance += point.material.eval(l) * intensity * visibility;
             }
         }
         radiance
@@ -154,8 +209,74 @@ impl<T: Shading> Lighting<'_, T> {
     }
 
     pub fn sample(&self, ray: Ray, stream: &mut Stream<'_>) -> Option<(Vec3, ShadingPoint)> {
-        let point = self.intersect(ray, true)?;
-        Some((self.shade(point, stream), point))
+        let hit = self.intersect(ray, true);
+        let Some(air) = self.world.atmosphere else {
+            let point = hit?;
+            return Some((self.shade(point, stream), point));
+        };
+        if let Some(point) = hit {
+            let surface = self.shade(point, stream);
+            let d = ray.origin.distance(point.p);
+            Some((air.segment(self, ray, d, surface, stream), point))
+        } else {
+            // Preserve alpha for an explicitly transparent background.
+            let bg = self.world.background?;
+            let d = (air.distance / self.world.unit).min(1e15);
+            let rgb = air.segment(self, ray, d, bg, stream);
+            let n = -ray.dir;
+            Some((
+                rgb,
+                ShadingPoint {
+                    p: ray.origin + ray.dir * d,
+                    guide: n,
+                    part: u32::MAX - 2,
+                    base: bg,
+                    ng: n,
+                    optics: crate::optics::Optics::default(),
+                    material: Brdf::new(bg, 0., 1., n, n),
+                },
+            ))
+        }
+    }
+
+    // Each boundary spends one existing path bounce. There is no recursive
+    // branch and no implicit increase in the global ray budget.
+    fn dielectric(
+        &self,
+        point: ShadingPoint,
+        glass: crate::optics::Glass,
+        stream: &mut Stream<'_>,
+    ) -> (Vec3, Vec3, bool) {
+        let incoming = -point.material.v;
+        let entering = incoming.dot(point.ng) <= 0.;
+        let normal = if entering { point.ng } else { -point.ng };
+        let front = if entering { point.material.n } else { normal };
+        // Perturb the interface with bounded micro-roughness in its tangent
+        // frame. Fall back to the geometric interface across the horizon.
+        let frame = Basis::new(front);
+        let width = point.material.roughness.powi(2) * 0.43;
+        let [u, v] = stream.pair();
+        let n = (front + width * (frame.x * (2. * u - 1.) + frame.y * (2. * v - 1.)))
+            .normalize_or_zero();
+        let mut iface = glass.boundary(incoming, n, entering);
+        if n.dot(incoming) >= 0.
+            || iface.reflection.dot(normal) <= 0.
+            || iface.transmitted.is_some_and(|l| l.dot(normal) >= 0.)
+        {
+            iface = glass.boundary(incoming, normal, entering);
+        }
+        let pick = stream.next();
+        if let Some(t) = iface.transmitted {
+            if pick >= iface.fresnel {
+                let weight = if entering {
+                    point.base * glass.amount
+                } else {
+                    Vec3::ONE
+                };
+                return (t.normalize_or_zero(), weight, true);
+            }
+        }
+        (iface.reflection.normalize_or_zero(), Vec3::ONE, false)
     }
 
     fn shade(&self, mut point: ShadingPoint, stream: &mut Stream<'_>) -> Vec3 {
@@ -164,18 +285,41 @@ impl<T: Shading> Lighting<'_, T> {
             return radiance + self.preview(&point, stream);
         }
         let mut throughput = Vec3::ONE;
+        let mut medium: Option<crate::optics::Glass> = None;
         for _ in 0..self.world.bounces {
-            let Some((dir, weight)) = point.material.scatter(stream.next(), stream.pair()) else {
-                break;
+            let (dir, weight) = if let Some(glass) = point.optics.glass {
+                let (d, w, crossing) = self.dielectric(point, glass, stream);
+                if crossing {
+                    medium = if point.ng.dot(d) < 0. {
+                        Some(glass)
+                    } else {
+                        None
+                    };
+                }
+                (d, w)
+            } else {
+                let Some((dir, weight)) = point.material.scatter(stream.next(), stream.pair())
+                else {
+                    break;
+                };
+                if dir.dot(point.ng) <= 0. {
+                    break;
+                }
+                (dir, weight)
             };
-            if dir.dot(point.ng) <= 0. {
-                break;
-            }
             throughput *= weight;
             let next = point.spawn(dir);
             match self.intersect(next, false) {
                 Some(p) => {
-                    radiance += throughput * self.direct(&p, stream);
+                    if let Some(glass) = medium {
+                        throughput *= glass.absorb(point.p.distance(p.p) * self.world.unit);
+                    }
+                    let mut bounce = throughput * self.direct(&p, stream);
+                    let limit = self.world.indirect_limit;
+                    if limit > 0. && bounce.max_element() > limit {
+                        bounce *= limit / bounce.max_element();
+                    }
+                    radiance += bounce;
                     point = p;
                 }
                 None => {

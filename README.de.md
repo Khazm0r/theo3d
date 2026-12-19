@@ -1,8 +1,8 @@
-# Theo3D 1.0
+# Theo3D 1.1
 
 [English](README.md) · [Spieleexport](docs/game.md)
 
-[Befehle](docs/cli.md) · [Beispiele](examples) · [Messwerte](docs/ergebnisse-1.0.md) · [Änderungen](CHANGELOG.md) · [MIT](LICENSE)
+[Befehle](docs/cli.md) · [Beispiele](examples) · [Messwerte](docs/ergebnisse-1.1.md) · [Änderungen](CHANGELOG.md) · [MIT](LICENSE)
 
 Theo3D baut aus kurzen Programmen und JSON geprüfte 3D-Modelle. Du kannst Löcher bohren, Baugruppen zusammensetzen, Materialien zuweisen, Bilder rendern und viele Kopien eines Modells platzieren. Die Berechnung läuft lokal auf der CPU. Skripte und Agenten können die Messwerte direkt auslesen.
 
@@ -12,7 +12,7 @@ Das [Dorf](examples/world/hamlet.json) besteht aus 779 Platzierungen. Für die v
 
 ## Erstes Modell
 
-Für Version **1.0.0** brauchst du Cargo, Rust ab 1.85 und einen nativen Linker. Der erste Build benötigt die in `Cargo.lock` festgelegten Abhängigkeiten. Starte im Stammverzeichnis von Theo mit PowerShell oder einer POSIX-Shell.
+Für Version **1.1.0** brauchst du Cargo, Rust ab 1.85 und einen nativen Linker. Der erste Build benötigt die in `Cargo.lock` festgelegten Abhängigkeiten. Starte im Stammverzeichnis von Theo mit PowerShell oder einer POSIX-Shell.
 
 ```sh
 cargo install --locked --path .
@@ -23,6 +23,18 @@ theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb
 ```
 
 Der Selbsttest legt keine Dateien an. Die nächste Zeile bohrt ein Loch in einen Block und meldet das topologische Geschlecht `1`. Öffne anschließend `wheel.png` für die Ansicht des Rads von oben oder importiere das [Zahnradpaar](examples/getriebe.theo) aus `gears.glb`. Ohne Installation genügt `cargo build --release --locked`. Ersetze dann `theo` durch `target/release/theo` oder unter Windows durch `.\target\release\theo.exe`.
+
+## Die Gezeitenlaterne
+
+Die [Laterne](examples/tide-lantern.json) zeigt drei neue Formen an einem Modell mit 153 Teilen. Ein gebogener Pfad bestimmt die Form des Griffs, ein Querschnitt das gedrehte Dach und eine Folge von Ringen die hohle Glaswand. Die [Lichtdatei](examples/looks/tide-lantern.json) ergänzt Glasbrechung, Patina und sichtbare Lichtstrahlen. Eine kleine Vorschau genügt für den Einstieg.
+
+```sh
+theo -f examples/tide-lantern.json --look examples/looks/tide-lantern.json --size 360x400 --samples 6 -o lantern.png
+```
+
+<img src="docs/atelier/tide-lantern.png" alt="Von Theo gerenderte Messinglaterne mit türkisfarbenem Dach und leuchtender Flamme auf Schiefer" width="370">
+
+Die [Anleitung zu Profilen und Licht](docs/profiles.md) erklärt die Parameter sowie die Unterschiede zwischen der PNG-Ausgabe und einem GLB-Export.
 
 ## Vom Einzelteil zur Szene
 
@@ -54,7 +66,7 @@ Die [Lokomotive](examples/agent/werkstatt.theo) hat [messbare Ziele und freigege
 
 ![Astronomische Uhr aus 239 Teilen mit Messingringen und Planeten](docs/bilder04/himmelsuhr.png)
 
-Die [Himmelsuhr](examples/himmelsuhr.theo) kombiniert 239 Teile und [neun Werkstoffe](examples/looks/himmelsuhr.json). Die Version 1.0 konzentriert sich auf statische Geometrie und Bilder. Ein interaktiver Editor, Sculpting, Rigging, Animation, Simulation und die Bearbeitung bestehender Blender-Projekte gehören bisher nicht zum Funktionsumfang. Jede Hülle wird einzeln geprüft. Die Passung einer Baugruppe erfordert eine zusätzliche Kontrolle der Kontakte.
+Die [Himmelsuhr](examples/himmelsuhr.theo) kombiniert 239 Teile und [neun Werkstoffe](examples/looks/himmelsuhr.json). Die Version 1.1 konzentriert sich auf statische Geometrie und Bilder. Ein interaktiver Editor, Sculpting, Rigging, Animation, Simulation und die Bearbeitung bestehender Blender-Projekte gehören bisher nicht zum Funktionsumfang. Jede Hülle wird einzeln geprüft. Die Passung einer Baugruppe erfordert eine zusätzliche Kontrolle der Kontakte.
 
 ## Weitere Möglichkeiten
 
@@ -69,7 +81,7 @@ cargo test --workspace --locked
 cargo test --workspace --locked --release
 ```
 
-Die Standardtests brauchen keine externe Modellierungssoftware. Das [Messwerkzeug](tools/measure) hat ein eigenes Lockfile und benötigt Rust ab 1.95. Die [Entwickleranleitung](CONTRIBUTING.md) beschreibt die zusätzlichen Prüfungen. Die [Messwerte](docs/ergebnisse-1.0.md) zeigen auch die Grenzen der Vergleiche.
+Die Standardtests brauchen keine externe Modellierungssoftware. Das [Messwerkzeug](tools/measure) hat ein eigenes Lockfile und benötigt Rust ab 1.95. Die [Entwickleranleitung](CONTRIBUTING.md) beschreibt die zusätzlichen Prüfungen. Die [Messwerte](docs/ergebnisse-1.1.md) zeigen auch die Grenzen der Vergleiche.
 
 ## Dokumentation
 

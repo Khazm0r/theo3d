@@ -1,7 +1,7 @@
 // Optional external conformance check. Only the Rust executable generates assets.
 const {execFileSync} = require("node:child_process");
 const {createHash} = require("node:crypto");
-const {readFileSync, mkdtempSync, rmSync, readdirSync} = require("node:fs");
+const {existsSync, readFileSync, mkdtempSync, rmSync, readdirSync} = require("node:fs");
 const {tmpdir} = require("node:os");
 const {join, resolve} = require("node:path");
 const validator = require("gltf-validator");
@@ -28,7 +28,9 @@ if (styled) {
   const looks = join(examples, "looks");
   for (const file of readdirSync(looks).sort().filter(f => f.endsWith(".json"))) {
     const name = file.slice(0, -5);
-    fixtures.push([name + "-look", ["-f", join(examples, name + ".theo"), "--look", join(looks, file)]]);
+    const files = [".theo", ".json"].map(ext => join(examples, name + ext)).filter(p => existsSync(p));
+    if (files.length !== 1) throw new Error(name + " needs exactly one matching example");
+    fixtures.push([name + "-look", ["-f", files[0], "--look", join(looks, file)]]);
   }
   fixtures.push(["two-colors", ["a:b@x-1;b:b@x1", "--view", "top", "--paint", "a=aa4455", "--paint", "b=66dd99"]]);
 }

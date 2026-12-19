@@ -54,6 +54,8 @@ fn api_version_and_install_check_do_not_need_a_checkout() {
     assert_eq!(check["ok"], true);
     assert_eq!(check["genus"], 1);
     assert_eq!(check["agent_solved"], true);
+    assert_eq!(check["profile_triangles"], 152);
+    assert_eq!(check["optics"], true);
     assert_eq!(check["instanced_mask_pixels"], 512);
     assert_eq!(info, tested);
 }

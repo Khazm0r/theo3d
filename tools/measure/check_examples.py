@@ -1,4 +1,4 @@
-"""Run the 1.0 guide commands in isolated folders, always with an explicit local binary."""
+"""Run the 1.1 guide commands in isolated folders, always with an explicit local binary."""
 import argparse
 import json
 from pathlib import Path
@@ -17,12 +17,18 @@ COMMANDS = {
         "theo 'b2;c.5 4;-' -m g",
         "theo 'wheel2 .5 .1' -v top:beauty:384:8 -p brass -o wheel.png",
         "theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb",
+        "theo -f examples/tide-lantern.json --look examples/looks/tide-lantern.json --size 360x400 --samples 6 -o lantern.png",
         "theo game -f examples/handwagen.theo --look examples/looks/handwagen.json --texture-size 128 --lod 5000,2000 --distances 8,25 --godot -o cart",
         "theo generate examples/generate/house.json -o house --preview",
         "theo world examples/world/hamlet.json -o village --preview --look examples/world/morning.json --godot --stats",
         "theo agent examples/agent/lok.json -f examples/agent/werkstatt.theo --trace -o lok.theo",
         "theo -f lok.theo --look examples/agent/lok.look.json -o lok.glb",
         "theo -f lok.theo --look examples/agent/lok.look.json --size 640x460 --samples 8 -o lok.png"
+    ],
+    "docs/profiles.md": [
+        "theo -f examples/tide-lantern.json --look examples/looks/tide-lantern.json --size 360x400 --samples 6 -o lantern.png",
+        "theo -f examples/tide-lantern.json --look examples/looks/tide-lantern.json -o lantern.glb",
+        "theo game -f examples/tide-lantern.json --look examples/looks/tide-lantern.json -o lantern-asset",
     ],
     "docs/cli.md": [
         "theo info --check",
@@ -147,6 +153,12 @@ def main():
             for line in expected:
                 args = shlex.split(line)[1:]
                 verify_result(root, args, invoke(exe, root, args))
+                total += 1
+            if guide == "docs/profiles.md":
+                blocks = re.findall(r"```json\n(.*?)\n```", doc, re.S)
+                assert len(blocks) == 1
+                reply = invoke(exe, root, ["-s"], blocks[0].encode("utf-8"))
+                assert [p["triangles"] for p in reply["parts"]] == [76, 12, 64]
                 total += 1
             if guide in ("docs/generate.md", "docs/world.md"):
                 blocks = re.findall(r"```json\n(.*?)\n```", doc, re.S)

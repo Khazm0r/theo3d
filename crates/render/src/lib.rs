@@ -1,11 +1,19 @@
 //! CPU renderer. All geometry enters through a validated Theo scene.
+mod air;
 mod atlas;
+pub use air::{AtmosphereSpec, SpotSpec};
+mod bloom;
+pub use bloom::BloomSpec;
 mod brdf;
 mod bvh;
 pub use atlas::AtlasOptions;
 mod camera;
 mod color;
+mod detail;
 mod error;
+mod optics;
+pub use detail::{DetailSpec, FinishPattern};
+pub use optics::Transmission;
 mod filter;
 mod gltf;
 mod image;
@@ -13,6 +21,7 @@ mod lighting;
 mod material;
 mod mesh;
 mod sample;
+mod shadow;
 mod strict;
 mod surface;
 #[cfg(test)]
@@ -57,10 +66,16 @@ pub struct Look {
     pub ground: Option<Color>,
     pub transparent: bool,
     pub exposure: f64,
+    pub contrast: f64,
+    #[serde(deserialize_with = "strict::optional")]
+    pub atmosphere: Option<AtmosphereSpec>,
     pub environment: f64,
     pub occlusion: f64,
     pub bounces: u32,
     pub denoise: bool,
+    #[serde(deserialize_with = "strict::optional")]
+    pub bloom: Option<BloomSpec>,
+    pub indirect_limit: f64,
     pub samples: u32,
     pub threads: Option<usize>,
     pub seed: u32,
@@ -78,10 +93,14 @@ impl Default for Look {
             ground: None,
             transparent: false,
             exposure: 0.,
+            contrast: 1.,
+            atmosphere: None,
             environment: 0.66,
             occlusion: 0.64,
             bounces: 0,
             denoise: false,
+            bloom: None,
+            indirect_limit: 0.,
             samples: 4,
             threads: None,
             seed: 0,
@@ -127,13 +146,14 @@ pub fn render(scene: &Scene, look: &Look) -> Result<Image> {
         let stage = lighting::Lighting {
             trace: lighting::Single {
                 g: &g,
+                space: camera.space,
                 trace: &trace,
                 palette: &palette,
                 surface: surface.as_ref().expect("beauty has corners"),
             },
             world: &world,
         };
-        if look.denoise && look.samples > 1 {
+        if look.reconstruct() {
             return filter::render(&stage, camera, look);
         }
         return image::raster(look, camera, &world, |ray, stream| {
@@ -150,8 +170,21 @@ pub fn render(scene: &Scene, look: &Look) -> Result<Image> {
             Pass::Depth => {
                 Vec3::splat((camera.far - camera.depth(g.point(h))) / (camera.far - camera.near))
             }
-            Pass::Normal => surface.as_ref()?.normal(h),
-            Pass::Albedo => surface.as_ref()?.color(h, palette.get(g.faces[face].part)),
+            Pass::Normal | Pass::Albedo => {
+                let s = surface.as_ref()?;
+                let m = palette.get(g.faces[face].part);
+                let n = s.normal(h);
+                let base = s.color(h, m);
+                let (base, n, _) = m.effects.surface(
+                    camera.space.world(g.point(h)),
+                    n,
+                    base,
+                    m.roughness,
+                    g.normals[face],
+                    -ray.dir,
+                );
+                if look.pass == Pass::Normal { n } else { base }
+            }
         })
     })
 }

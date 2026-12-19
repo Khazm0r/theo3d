@@ -6,7 +6,14 @@ image -o f.png [--size N|WxH] [--view iso|front|back|left|right|top|bottom] [--l
 image -v VIEW[:PASS[:SIZE[:SAMPLES]]] e.g. -v top:mask:256:1 --height 4
 image --pass beauty|normal|mask|depth|albedo|id --samples 1..512 --threads 1..64 --seed U32. -m image or ?image
 image --bounces 0 (fast) or 1..6 (paths), --transparent, --denoise, --exposure stops. Default 640 square, 4 samples.
+sweep JSON v1 shape {"sweep":{"path":[[0,0,0,0.3],[0,0,2,0.1]],"segments":32,"steps":1}}. XYZ + radius. Optional twist (degrees), fluting 0..0.5, phase (radians), limit_bends.
+loft JSON v1 shape {"loft":{"rings":[[[0,0,0],[1,0,0],[0,1,0]],[[0,0,1],[1,0,1],[0,1,1]]],"caps":"fan"}}. Matched rings, fan or strip caps, closed joins last to first.
+lathe JSON v1 shape {"lathe":{"section":[[1,0],[2,0],[2,1],[1,1]],"segments":48}}. Positive radius and Z, omit the repeated end.
+light Spot {"at":[0,0,5],"range":9,"radius":0.1,"volume":1,"spot":{"target":[0,0,0],"inner":10,"outer":25,"breakup":0.5}}. Angles in degrees.
+light Optional look atmosphere {"density":0.02,"steps":4}, bloom {"strength":0.14}, contrast 0.25..4 and indirect_limit (0 disables).
 light {"lights":[{"from":[-1,-1,2],"power":3,"angle":6},{"at":[1,2,3],"power":1,"color":"ffddaa"}],"environment":0.66,"ground":"414858"}
+paint Material detail {"pattern":"stone","scale":2,"bump":0.18}. Patterns stone, bark, oxide, ripples, fabric.
+paint Linear emission [2,1,0] and transmission {"ior":1.33,"amount":0.9,"attenuation":"98bfdd","distance":2,"thickness":0.2}. Use metal=0, bounces>=2.
 paint -p or --paint [part,...=]RRGGBB[,metal[,roughness]] or brass|copper|steel|slate|porcelain|walnut. Repeatable.
 paint {"materials":[{"parts":["bolt*"],"color":"bf8037","metal":0.8,"roughness":0.36,"smooth":34}]}. Omit parts for fallback.
 texture Material fields: projection box|xy|yz|xz|cylinder|sphere, texture {"pattern":"grain","other":"734328","seed":6,"scale":[1,2],"rotate":0,"size":256,"vary":true}. Also checker|brushed|stone|weave
@@ -44,7 +51,7 @@ v3 [a,b] or parts(left=a,right=b) separate instances. u([a,b]) fuses. a-tools fo
 v3 row includes input. ring around Z. repeat(i,4,pin@x(i*2)) i=0..3. 1..256 items. See theo spec fn
 v3 fn name|alias. Use positional then named arguments. v3;cylinder(height=4,radius=1,segments=12)
 plan --plan prints a checked v3 graph, no tessellation. JSON {"v":3,"nodes":[["box",1,2,3]],"result":0}
-plan Also migrates compact and JSON v1 primitives. prepare composes local edits and transforms. Raw meshes stay v1
+plan Also migrates compact and JSON v1 primitives. prepare composes local edits and transforms. Raw meshes and profiles stay v1
 plan Backward node indices from 0. Metres and degrees. Result index or array of indices / [name,index]
 plan 1024 nodes, 128 booleans. --max-tris charges inputs per instance, intermediates and final scene
 chamfer v3;f(b(2),0,1,.25,.5) two setbacks on a convex edge, perpendicular ends. Second defaults to first

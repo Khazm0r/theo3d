@@ -2,6 +2,14 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
+## 1.1.0
+
+* Added [sweep, loft and lathe](docs/profiles.md) to model JSON v1, including preflight counts and ordinary topology checks. The compact language and v3 graph retain their existing formats.
+* Added five procedural surface patterns, emission, dielectric paths with absorption and coloured shadows, soft local light sources, spotlights, distance limits, single scattering, contrast and optional bloom. The [tide lantern](examples/tide-lantern.json) is a complete example.
+* Added glTF material extensions for transmission, volume, index of refraction and strong emitters. Native surface detail and atmospheric effects remain in the look file.
+* Parallelised bounded world prototype builds. Reused an identical full layout for both snapshots while keeping the files independent. Preserved distinct culling and low-detail previews.
+* Extended `info --check`, CLI help, editor schemas and integration checks. See the [local results](docs/results.md).
+
 ## 1.0.0
 
 * Established the [1.x process contract](docs/cli.md) with stable command meanings, versioned job formats and status codes. `theo info` prints capabilities and limits. `theo info --check` exercises the installed executable entirely in memory.

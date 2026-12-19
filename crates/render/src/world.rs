@@ -21,6 +21,11 @@ pub struct LightSpec {
     pub power: f64,
     /// Angular radius in degrees, directional lights only. Zero is punctual.
     pub angle: f64,
+    pub radius: f64,
+    pub range: Option<f64>,
+    #[serde(deserialize_with = "crate::strict::optional")]
+    pub spot: Option<crate::SpotSpec>,
+    pub volume: f64,
 }
 impl Default for LightSpec {
     fn default() -> Self {
@@ -30,6 +35,10 @@ impl Default for LightSpec {
             color: Color::Linear([1.; 3]),
             power: 1.,
             angle: 0.,
+            radius: 0.,
+            range: None,
+            volume: 0.,
+            spot: None,
         }
     }
 }
@@ -54,6 +63,10 @@ pub(crate) enum Kind {
     Point { position: Vec3 },
 }
 pub(crate) struct Light {
+    radius: f64,
+    pub range: Option<f64>,
+    pub volume: f64,
+    pub cone: Option<crate::air::Cone>,
     pub kind: Kind,
     pub color: Vec3,
     pub power: f64,
@@ -106,7 +119,41 @@ impl Light {
                 ));
             }
         };
+        if !(0.0..=1e5).contains(&spec.radius) || (spec.radius > 0. && spec.at.is_none()) {
+            return Err(Error::invalid(
+                format!("{path}.radius"),
+                "radius in metres requires a point or spot source and 0..100000",
+            ));
+        }
+        if spec
+            .range
+            .is_some_and(|r| !(1e-6..=2e6).contains(&r) || spec.at.is_none())
+        {
+            return Err(Error::invalid(
+                format!("{path}.range"),
+                "range requires a point or spot source and 0.000001..2000000 metres",
+            ));
+        }
+        if !(0.0..=100.).contains(&spec.volume) {
+            return Err(Error::invalid(format!("{path}.volume"), "expected 0..100"));
+        }
+        let cone = match (kind, &spec.spot) {
+            (Kind::Point { position }, Some(s)) => {
+                Some(crate::air::Cone::new(s, space, position, &path)?)
+            }
+            (Kind::Sun { .. }, Some(_)) => {
+                return Err(Error::invalid(
+                    format!("{path}.spot"),
+                    "spot needs a point source at a position",
+                ));
+            }
+            (_, None) => None,
+        };
         Ok(Self {
+            radius: spec.radius,
+            range: spec.range,
+            volume: spec.volume,
+            cone,
             color,
             kind,
             power: spec.power,
@@ -136,23 +183,54 @@ impl Light {
                     return None;
                 }
                 let metres = unit * distance;
-                Some((
-                    d / distance,
-                    self.color * (self.power / (metres * metres).max(1e-40)),
-                    distance,
-                ))
+                let unit_dir = d / distance;
+                // Smooth fourth-power distance cutoff, KHR_lights_punctual.
+                let fade = if let Some(range) = self.range {
+                    if metres >= range {
+                        return None;
+                    }
+                    1. - (metres / range).powi(4)
+                } else {
+                    1.
+                };
+                let gain = self.cone.map_or(1., |c| c.gain(-unit_dir)) * fade;
+                if gain <= 0. {
+                    return None;
+                }
+                if self.radius > 0. {
+                    // Uniform solid angle subtended by a disk facing the sample.
+                    // Conserve normal illuminance and soften close singularities.
+                    let d2 = metres * metres + self.radius * self.radius;
+                    let edge = metres / d2.sqrt();
+                    let z = 1. - (1. - edge) * stream.next();
+                    let dir = Basis::new(unit_dir).azimuth(z, stream.next());
+                    Some((
+                        dir,
+                        self.color * (self.power * gain / (d2 * (0.5 + 0.5 * edge)).max(1e-40)),
+                        distance / z.max(1e-12),
+                    ))
+                } else {
+                    Some((
+                        unit_dir,
+                        self.color * (self.power * gain / (metres * metres).max(1e-40)),
+                        distance,
+                    ))
+                }
             }
         }
     }
 }
 
 pub(crate) struct World {
+    pub indirect_limit: f64,
+    pub atmosphere: Option<crate::air::Atmosphere>,
     pub unit: f64,
     pub lights: Vec<Light>,
     pub environment: f64,
     pub ground: Option<(f64, Vec3)>,
     pub background: Option<Vec3>,
     pub exposure: f64,
+    pub contrast: f64,
     pub bounces: u32,
     pub occlusion: f64,
 }
@@ -180,6 +258,7 @@ impl World {
         }
         for (key, value, lo, hi) in [
             ("exposure", look.exposure, -24., 24.),
+            ("contrast", look.contrast, 0.25, 4.),
             ("environment", look.environment, 0., 64.),
             ("occlusion", look.occlusion, 0., 1.),
         ] {
@@ -195,15 +274,35 @@ impl World {
             .transpose()?
             .map(|c| (space.local(bounds.min).z - 2e-6, c));
         Ok(Self {
+            atmosphere: look
+                .atmosphere
+                .as_ref()
+                .map(crate::air::Atmosphere::new)
+                .transpose()?
+                .filter(|a| a.density > 0.),
             unit: space.unit,
+            indirect_limit: look.indirect_limit,
             lights,
             ground,
             background: (!look.transparent).then_some(bg),
             exposure: libm::exp2(look.exposure),
+            contrast: look.contrast,
             environment: look.environment,
             bounces: look.bounces,
             occlusion: look.occlusion,
         })
+    }
+
+    /// Adjust log luminance around 18% grey before highlight compression.
+    /// Use one multiplier rather than a power on each colour channel.
+    pub fn display(&self, value: Vec3) -> Vec3 {
+        if self.contrast == 1. {
+            return crate::color::display(value);
+        }
+        let lum = value
+            .dot(Vec3::new(0.2126, 0.7152, 0.0722))
+            .clamp(1e-20, 1e15);
+        crate::color::display(value * libm::pow(lum / 0.18, self.contrast - 1.))
     }
 
     /// Compact studio environment. The two broad lobes are part of the

@@ -87,6 +87,9 @@ enum Shape {
     Torus(Object<Torus>),
     Pipe(Object<Pipe>),
     Mesh(Object<RawMesh>),
+    Sweep(Object<Sweep>),
+    Loft(Object<Loft>),
+    Lathe(Object<Lathe>),
 }
 
 #[derive(Deserialize)]
@@ -168,6 +171,58 @@ struct RawMesh {
     repair: RepairOptions,
 }
 
+fn one_step() -> u32 {
+    1
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sweep {
+    #[serde(deserialize_with = "value::bounded::<_,_,4096>")]
+    path: Vec<[Real; 4]>,
+    #[serde(default = "segments")]
+    segments: u32,
+    #[serde(default = "one_step")]
+    steps: u32,
+    #[serde(default)]
+    twist: Real,
+    #[serde(default)]
+    fluting: Real,
+    #[serde(default)]
+    phase: Real,
+    #[serde(default)]
+    limit_bends: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct Ring(#[serde(deserialize_with = "value::bounded::<_,_,1024>")] Vec<Triple>);
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Caps {
+    #[default]
+    Fan,
+    Strip,
+    Closed,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Loft {
+    #[serde(deserialize_with = "value::bounded::<_,_,4096>")]
+    rings: Vec<Ring>,
+    #[serde(default)]
+    caps: Caps,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Lathe {
+    #[serde(deserialize_with = "value::bounded::<_,_,1024>")]
+    section: Vec<[Real; 2]>,
+    #[serde(default = "torus_segments")]
+    segments: u32,
+}
+
 fn repair_options<'de, D: serde::Deserializer<'de>>(
     d: D,
 ) -> std::result::Result<RepairOptions, D::Error> {
@@ -231,6 +286,37 @@ impl From<Shape> for Source {
                 height: p.height.0,
                 segments: p.segments,
             },
+            Shape::Sweep(Object(s)) => {
+                return Self::Profile(theo_geom::Profile::Sweep {
+                    path: s.path.into_iter().map(|p| p.map(|v| v.0)).collect(),
+                    segments: s.segments,
+                    steps: s.steps,
+                    twist: s.twist.0,
+                    fluting: s.fluting.0,
+                    phase: s.phase.0,
+                    limit_bends: s.limit_bends,
+                });
+            }
+            Shape::Loft(Object(s)) => {
+                return Self::Profile(theo_geom::Profile::Loft {
+                    rings: s
+                        .rings
+                        .into_iter()
+                        .map(|r| r.0.into_iter().map(|p| p.0).collect())
+                        .collect(),
+                    caps: match s.caps {
+                        Caps::Fan => theo_geom::Caps::Fan,
+                        Caps::Strip => theo_geom::Caps::Strip,
+                        Caps::Closed => theo_geom::Caps::Closed,
+                    },
+                });
+            }
+            Shape::Lathe(Object(s)) => {
+                return Self::Profile(theo_geom::Profile::Lathe {
+                    section: s.section.into_iter().map(|p| p.map(|v| v.0)).collect(),
+                    segments: s.segments,
+                });
+            }
             Shape::Mesh(Object(p)) => {
                 return Self::Raw(
                     Mesh {

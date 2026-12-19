@@ -1,0 +1,528 @@
+{
+  "versions": {
+    "old": "theo 1.0.0",
+    "new": "theo 1.1.0"
+  },
+  "count": 9,
+  "warmup": 2,
+  "jobs": {
+    "old": 32,
+    "new": 32,
+    "single": 1
+  },
+  "test_sha256": "e99d187bfadae14bb797973cadad4f520e477a800175e66e93875eb9d18c3701",
+  "look": {
+    "size": [
+      320,
+      180
+    ],
+    "samples": 4,
+    "bounces": 0,
+    "seed": 55,
+    "threads": 32,
+    "camera": {
+      "target": [
+        0,
+        0,
+        1.1
+      ],
+      "fov": 48
+    }
+  },
+  "instances": 144,
+  "triangles": 1133568,
+  "asset_equal_except_generator": true,
+  "png_sha256": "04431f83fc32860a2c755ae5ab5d05817647e2ddfc50967f4f32bdb27065dcd0",
+  "order": [
+    "old_build",
+    "old_preview",
+    "new_build",
+    "new_preview",
+    "single_build",
+    "single_preview",
+    "old_build",
+    "single_preview",
+    "single_build",
+    "new_preview",
+    "new_build",
+    "old_preview",
+    "new_build",
+    "new_preview",
+    "single_build",
+    "single_preview",
+    "old_build",
+    "old_preview",
+    "new_build",
+    "old_preview",
+    "old_build",
+    "single_preview",
+    "single_build",
+    "new_preview",
+    "single_build",
+    "single_preview",
+    "old_build",
+    "old_preview",
+    "new_build",
+    "new_preview",
+    "single_build",
+    "new_preview",
+    "new_build",
+    "old_preview",
+    "old_build",
+    "single_preview",
+    "old_build",
+    "old_preview",
+    "new_build",
+    "new_preview",
+    "single_build",
+    "single_preview",
+    "old_build",
+    "single_preview",
+    "single_build",
+    "new_preview",
+    "new_build",
+    "old_preview",
+    "new_build",
+    "new_preview",
+    "single_build",
+    "single_preview",
+    "old_build",
+    "old_preview"
+  ],
+  "runs": {
+    "old_build": [
+      {
+        "total_ns": 298833900,
+        "models_us": 245795,
+        "write_us": 32926,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 298300100,
+        "models_us": 246295,
+        "write_us": 35228,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 290694100,
+        "models_us": 242514,
+        "write_us": 31025,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 322277700,
+        "models_us": 267376,
+        "write_us": 34587,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 290172200,
+        "models_us": 241859,
+        "write_us": 31995,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 294770300,
+        "models_us": 243948,
+        "write_us": 34005,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 296459200,
+        "models_us": 242821,
+        "write_us": 36915,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 320109500,
+        "models_us": 262344,
+        "write_us": 39688,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 412737600,
+        "models_us": 271270,
+        "write_us": 119993,
+        "full_us": 0,
+        "view_us": 0
+      }
+    ],
+    "old_preview": [
+      {
+        "total_ns": 403272400,
+        "models_us": 244299,
+        "write_us": 33755,
+        "full_us": 53432,
+        "view_us": 53786
+      },
+      {
+        "total_ns": 413061100,
+        "models_us": 248279,
+        "write_us": 33984,
+        "full_us": 55444,
+        "view_us": 54846
+      },
+      {
+        "total_ns": 419360600,
+        "models_us": 249974,
+        "write_us": 35501,
+        "full_us": 56955,
+        "view_us": 56188
+      },
+      {
+        "total_ns": 430918100,
+        "models_us": 259649,
+        "write_us": 36063,
+        "full_us": 57349,
+        "view_us": 57485
+      },
+      {
+        "total_ns": 405370500,
+        "models_us": 240753,
+        "write_us": 35053,
+        "full_us": 55655,
+        "view_us": 55092
+      },
+      {
+        "total_ns": 417296100,
+        "models_us": 250305,
+        "write_us": 36753,
+        "full_us": 57020,
+        "view_us": 53935
+      },
+      {
+        "total_ns": 424757400,
+        "models_us": 253277,
+        "write_us": 36148,
+        "full_us": 58008,
+        "view_us": 56320
+      },
+      {
+        "total_ns": 405132700,
+        "models_us": 240943,
+        "write_us": 34188,
+        "full_us": 56355,
+        "view_us": 54963
+      },
+      {
+        "total_ns": 467490000,
+        "models_us": 272292,
+        "write_us": 37393,
+        "full_us": 71299,
+        "view_us": 62081
+      }
+    ],
+    "new_build": [
+      {
+        "total_ns": 119913900,
+        "models_us": 67247,
+        "write_us": 34330,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 118090600,
+        "models_us": 66655,
+        "write_us": 33250,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 117024800,
+        "models_us": 65931,
+        "write_us": 31317,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 115401800,
+        "models_us": 64017,
+        "write_us": 32986,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 113664000,
+        "models_us": 65105,
+        "write_us": 30956,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 116212500,
+        "models_us": 65534,
+        "write_us": 31615,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 117437000,
+        "models_us": 66172,
+        "write_us": 32400,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 117299200,
+        "models_us": 64780,
+        "write_us": 34460,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 112032700,
+        "models_us": 63949,
+        "write_us": 30616,
+        "full_us": 0,
+        "view_us": 0
+      }
+    ],
+    "new_preview": [
+      {
+        "total_ns": 174331300,
+        "models_us": 64592,
+        "write_us": 32313,
+        "full_us": 56405,
+        "view_us": 0
+      },
+      {
+        "total_ns": 178297300,
+        "models_us": 66077,
+        "write_us": 34945,
+        "full_us": 57553,
+        "view_us": 0
+      },
+      {
+        "total_ns": 170401800,
+        "models_us": 63885,
+        "write_us": 31579,
+        "full_us": 55264,
+        "view_us": 0
+      },
+      {
+        "total_ns": 174675300,
+        "models_us": 63445,
+        "write_us": 33724,
+        "full_us": 58075,
+        "view_us": 0
+      },
+      {
+        "total_ns": 179378600,
+        "models_us": 67773,
+        "write_us": 34051,
+        "full_us": 56666,
+        "view_us": 0
+      },
+      {
+        "total_ns": 177792400,
+        "models_us": 65688,
+        "write_us": 34162,
+        "full_us": 58081,
+        "view_us": 0
+      },
+      {
+        "total_ns": 175479600,
+        "models_us": 65830,
+        "write_us": 32594,
+        "full_us": 57227,
+        "view_us": 0
+      },
+      {
+        "total_ns": 172906300,
+        "models_us": 63249,
+        "write_us": 34305,
+        "full_us": 56009,
+        "view_us": 0
+      },
+      {
+        "total_ns": 176729700,
+        "models_us": 64659,
+        "write_us": 33886,
+        "full_us": 57238,
+        "view_us": 0
+      }
+    ],
+    "single_build": [
+      {
+        "total_ns": 738127000,
+        "models_us": 688793,
+        "write_us": 31385,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 782114400,
+        "models_us": 733545,
+        "write_us": 31440,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 712749400,
+        "models_us": 662229,
+        "write_us": 33204,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 715060700,
+        "models_us": 665248,
+        "write_us": 32296,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 711928600,
+        "models_us": 665641,
+        "write_us": 29957,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 701416800,
+        "models_us": 650965,
+        "write_us": 32879,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 706259800,
+        "models_us": 657454,
+        "write_us": 31529,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 724540700,
+        "models_us": 677078,
+        "write_us": 30321,
+        "full_us": 0,
+        "view_us": 0
+      },
+      {
+        "total_ns": 732568100,
+        "models_us": 684707,
+        "write_us": 30434,
+        "full_us": 0,
+        "view_us": 0
+      }
+    ],
+    "single_preview": [
+      {
+        "total_ns": 788728700,
+        "models_us": 682577,
+        "write_us": 31694,
+        "full_us": 54966,
+        "view_us": 0
+      },
+      {
+        "total_ns": 792809400,
+        "models_us": 679168,
+        "write_us": 33009,
+        "full_us": 59288,
+        "view_us": 0
+      },
+      {
+        "total_ns": 776502500,
+        "models_us": 664756,
+        "write_us": 32346,
+        "full_us": 58943,
+        "view_us": 0
+      },
+      {
+        "total_ns": 771146000,
+        "models_us": 660720,
+        "write_us": 33715,
+        "full_us": 57320,
+        "view_us": 0
+      },
+      {
+        "total_ns": 754410500,
+        "models_us": 648766,
+        "write_us": 32715,
+        "full_us": 54763,
+        "view_us": 0
+      },
+      {
+        "total_ns": 779917300,
+        "models_us": 671055,
+        "write_us": 32973,
+        "full_us": 55909,
+        "view_us": 0
+      },
+      {
+        "total_ns": 769276000,
+        "models_us": 663696,
+        "write_us": 31697,
+        "full_us": 54573,
+        "view_us": 0
+      },
+      {
+        "total_ns": 800409600,
+        "models_us": 690517,
+        "write_us": 31443,
+        "full_us": 55444,
+        "view_us": 0
+      },
+      {
+        "total_ns": 852722500,
+        "models_us": 725604,
+        "write_us": 36414,
+        "full_us": 70215,
+        "view_us": 0
+      }
+    ]
+  },
+  "medians": {
+    "old_build": {
+      "total_ns": 298300100,
+      "models_us": 245795,
+      "write_us": 34587,
+      "full_us": 0,
+      "view_us": 0
+    },
+    "old_preview": {
+      "total_ns": 417296100,
+      "models_us": 249974,
+      "write_us": 35501,
+      "full_us": 56955,
+      "view_us": 55092
+    },
+    "new_build": {
+      "total_ns": 117024800,
+      "models_us": 65534,
+      "write_us": 32400,
+      "full_us": 0,
+      "view_us": 0
+    },
+    "new_preview": {
+      "total_ns": 175479600,
+      "models_us": 64659,
+      "write_us": 33886,
+      "full_us": 57227,
+      "view_us": 0
+    },
+    "single_build": {
+      "total_ns": 715060700,
+      "models_us": 665641,
+      "write_us": 31440,
+      "full_us": 0,
+      "view_us": 0
+    },
+    "single_preview": {
+      "total_ns": 779917300,
+      "models_us": 671055,
+      "write_us": 32715,
+      "full_us": 55909,
+      "view_us": 0
+    }
+  }
+}

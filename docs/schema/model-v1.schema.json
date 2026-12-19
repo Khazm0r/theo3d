@@ -254,6 +254,135 @@
                   "vertices",
                   "triangles"
                 ]
+              },
+              "sweep": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      ],
+                      "minItems": 4,
+                      "maxItems": 4
+                    },
+                    "minItems": 2,
+                    "maxItems": 4096
+                  },
+                  "segments": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 1024
+                  },
+                  "steps": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 64
+                  },
+                  "twist": {
+                    "type": "number",
+                    "minimum": -36000,
+                    "maximum": 36000
+                  },
+                  "fluting": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 0.5
+                  },
+                  "phase": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000
+                  },
+                  "limit_bends": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "path"
+                ]
+              },
+              "loft": {
+                "type": "object",
+                "properties": {
+                  "rings": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "minItems": 3,
+                      "maxItems": 1024
+                    },
+                    "minItems": 2,
+                    "maxItems": 4096
+                  },
+                  "caps": {
+                    "enum": [
+                      "fan",
+                      "strip",
+                      "closed"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "rings"
+                ]
+              },
+              "lathe": {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "minItems": 3,
+                    "maxItems": 1024
+                  },
+                  "segments": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 4096
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "section"
+                ]
               }
             },
             "additionalProperties": false,

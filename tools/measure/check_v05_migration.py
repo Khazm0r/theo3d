@@ -25,8 +25,11 @@ def corpus():
 
 
 def compare_images(bins, versions):
-    styles = [(name, ROOT / "examples" / (name + ".theo"), look)
-              for look in sorted((ROOT / "examples/looks").glob("*.json")) for name in [look.stem]]
+    # The historical comparison is fixed at four inputs and eight outputs.
+    # Newer JSON profile examples have no matching legacy compact program.
+    styles = [(name, ROOT / "examples" / (name + ".theo"),
+               ROOT / "examples/looks" / (name + ".json"))
+              for name in ("getriebe", "handwagen", "himmelsuhr")]
     styles.append(("lok", ROOT / "examples/agent/werkstatt.theo", ROOT / "examples/agent/lok.look.json"))
     checks = []
     with tempfile.TemporaryDirectory() as tmp:

@@ -70,7 +70,7 @@ pub(super) fn lower(p: Program, limit: Option<usize>) -> Result<Graph> {
             return Err(Diagnostic::new(
                 "raw_plan",
                 json!({"part":i,"need":"primitive"}),
-                "keep raw meshes and repair logs in JSON v1",
+                "keep raw meshes, profiles and repair logs in JSON v1",
             ));
         };
         let op = if part.splits.is_empty() && part.bevel.is_none() && part.ops.is_empty() {

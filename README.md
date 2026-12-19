@@ -10,7 +10,7 @@ The [village](examples/world/hamlet.json) has 779 placements. Its full scene rep
 
 ## First model
 
-Build the **1.0.0 source release** with Cargo, Rust 1.85 or newer and a native linker. The first build needs the dependencies in `Cargo.lock`. Run from this directory in PowerShell or a POSIX shell.
+Build the **1.1.0 source release** with Cargo, Rust 1.85 or newer and a native linker. The first build needs the dependencies in `Cargo.lock`. Run from this directory in PowerShell or a POSIX shell.
 
 ```sh
 cargo install --locked --path .
@@ -21,6 +21,16 @@ theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb
 ```
 
 The self-test writes no files. The next command drills a hole through a block and prints `1` for its genus. Open `wheel.png` to see the wheel from above or import `gears.glb` into your 3D tool. To run without installing, use `cargo build --release --locked` and replace `theo` with `target/release/theo` or `.\target\release\theo.exe` on Windows.
+
+## Light the tide lantern
+
+In 1.1, three [profile shapes](docs/profiles.md) build curved handles, hollow glass and turned metal. The [lantern](examples/tide-lantern.json) combines 153 parts. Its [look](examples/looks/tide-lantern.json) sets up glass transmission, patina and a visible beam. Try a small preview first.
+
+```sh
+theo -f examples/tide-lantern.json --look examples/looks/tide-lantern.json --size 360x400 --samples 6 -o lantern.png
+```
+
+<img src="docs/atelier/tide-lantern.png" alt="A bronze lantern with a turquoise canopy and a glowing flame on a slate base, rendered in Theo3D" width="370">
 
 ## Build assets
 
@@ -58,7 +68,7 @@ An existing [locomotive program](examples/agent/werkstatt.theo) has a set of [me
 
 ![An astronomical clock rendered with Theo3D](docs/bilder04/himmelsuhr.png)
 
-Theo3D 1.0 focuses on static geometry and images. It has no interactive editor, sculpting, rigging, animation or simulation. It does not read Blender project files. Each shell is checked individually. A successful export alone cannot establish that an assembly fits together or is safe to manufacture.
+Theo3D 1.1 focuses on static geometry and images. It has no interactive editor, sculpting, rigging, animation or simulation. It does not read Blender project files. Each shell is checked individually. A successful export alone cannot establish that an assembly fits together or is safe to manufacture.
 
 ## Verification and licensing
 

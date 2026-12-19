@@ -38,7 +38,7 @@ Die folgende Datei als `stil.json` speichern. `theo 'plate:b2;pin:c.2 1@z1.5' --
 * `camera.from` zeigt vom Ziel zur Kamera, `eye` setzt stattdessen ihren Ort. `target` liegt standardmäßig im Zentrum der Hüllbox. `up` darf nicht parallel zur Blickrichtung liegen. Positionen und `height` sind in Metern, auch bei `mm;`. Alle Modellpunkte müssen vor der Kamera liegen.
 * `--height` gibt die vertikale orthografische Bildhöhe vor. `--fov` wählt die Perspektive mit vertikal 1–160 Grad. Beide schließen sich aus. Automatische Einpassung verwendet `margin` 1–10, voreingestellt 1,13. Bei fester Bildhöhe oder bei `eye` mit `fov` entfällt `margin`. Ein fester Ausschnitt kann das Modell abschneiden.
 * `-m image` liefert bei PNG unter anderem Bildgröße, Strahlen pro Pixel, Threads, Seed und Kamera. `-s` enthält diese Werte unter `image`. In `-i` gilt `?image` für die letzte erfolgreiche PNG. `-s` liefert außerdem die Reihenfolge der Teile.
-* `--size 960x640` oder `--size 512`, `--samples` 1–512, `--seed` 0–4294967295 (Standard 0), `--threads` 1–64 (automatisch bis 32). Je Seite maximal 8192 Pixel. Zusammen höchstens 16.777.216 Pixel, mit Rauschfilter im beleuchteten Bild 8.388.608, höchstens 268.435.456 Primärstrahlen. Für das beleuchtete Bild gilt zusätzlich ein [Aufwandslimit](../../../docs/render.md).
+* `--size 960x640` oder `--size 512`, `--samples` 1–512, `--seed` 0–4294967295 (Standard 0), `--threads` 1–64 (automatisch bis 32). Je Seite maximal 8192 Pixel. Zusammen höchstens 16.777.216 Pixel, mit Rauschfilter oder Bloom im beleuchteten Bild 8.388.608, höchstens 268.435.456 Primärstrahlen. Für das beleuchtete Bild gilt zusätzlich ein [Aufwandslimit](../../../docs/render.md).
 
 | `--pass` | Kanäle im PNG | Bedeutung |
 | --- | --- | --- |
@@ -57,8 +57,17 @@ Die folgende Datei als `stil.json` speichern. `theo 'plate:b2;pin:c.2 1@z1.5' --
 * Ohne `lights` gelten drei Studioleuchten. `[]` entfernt sie. Bis zu acht Lichter mit `color` (weiß), `power` (1, Bereich 0–10⁸) und entweder `from` als Richtung zur Lichtquelle (Lux) oder `at` als Position in Metern (Candela). Bei `from` setzt `angle` den Winkelradius in Grad (0–60) für weichere Schatten.
 * `background` ist standardmäßig `17202d`. `ground` fügt einen Boden unter dem Modell hinzu. `environment` steuert das Studiolicht (0–64, Standard 0,66). `--exposure` verändert die Belichtung um −24 bis +24 Stufen. `--bounces 0` nutzt die schnelle Studiovorschau mit `occlusion` 0–1 (Standard 0,64). Werte 1–6 berechnen weitere Lichtwege. `--denoise` glättet bei mehreren Stichproben und kann kleine Glanzlichter abschwächen.
 
+## Licht und Oberflächen ab 1.1
+
+Für ein vollständiges Beispiel verwende das [Laternenmodell](../../../examples/tide-lantern.json) mit seinem [Licht](../../../examples/looks/tide-lantern.json). Die [Anleitung](../../../docs/profiles.md) beschreibt die Grenzen und alle Werte.
+
+* `detail.pattern` steuert feine Strukturen direkt im Raum. Verfügbar sind `stone`, `oxide`, `bark`, `fabric` und `ripples`. `bump` verändert die Schattierung. Die Silhouette bleibt erhalten.
+* `emission` lässt Teile leuchten. Für Glas und Wasser setze `transmission` mit `ior` und nutze geschlossene Körper. Prüfe die optische Dicke an einer Seitenansicht. Brechung braucht genügend Lichtwege für Eintritt und Austritt.
+* Lichtquellen mit `at` können `radius` und `range` verwenden. `spot.target` richtet den Kegel aus. Seine Winkel sind Halbwinkel in Grad. Mit `volume` und `atmosphere` wird der Strahl im Raum sichtbar. `bloom` fügt einen Schein an hellen Stellen hinzu.
+* `contrast` regelt den Helligkeitskontrast. `indirect_limit` dämpft einzelne helle Ausreißer auf indirekten Pfaden. Ein zu niedriger Wert verdunkelt Reflexionen.
+
 ## Weitergabe
 
 Für `.glb` oder `.gltf` aktivieren `--styled`, `--look`, `-p`, eine einfache Ansicht ohne Doppelpunkte, `--height`, `--fov`, `--seed` oder `--size` die Gestaltung. Ohne diese Optionen bleibt die reine Geometrieausgabe erhalten. Eine Gestaltung kann dieselbe Datei wie bei PNG verwenden. Reine Bildoptionen auf der Befehlszeile sind dabei unzulässig. OBJ und STL sind Geometrieformate in Theo.
 
-Kamera, gerichtete und punktförmige Lichter, geglättete Normalen, Grundfarben, Metallanteil, Rauheit und für Texturen auch UVs und eingebettete PNGs werden übertragen. Andere Betrachter verwenden ihre eigene Beleuchtungsumgebung und Darstellung. Boden, Himmel, Schattenweichheit, Filter und Belichtung sind Eigenschaften der Theo-Ansicht. [Weitere Beispiele](../../../examples/looks) · [Bildberechnung](../../../docs/render.md)
+Kamera, gerichtete Lichter, Punkt- und Spotlichter, geglättete Normalen, Grundfarben, Metallanteil, Rauheit und für Texturen auch UVs und eingebettete PNGs werden übertragen. Andere Betrachter verwenden ihre eigene Beleuchtungsumgebung und Darstellung. Emission und optische Parameter nutzen optionale glTF-Erweiterungen. Boden, Himmel, feine Strukturen aus `detail`, Schattenweichheit, Atmosphäre, Filter und Belichtung bleiben in der Theo-Ansicht. Bewahre deshalb die JSON-Dateien auf. [Weitere Beispiele](../../../examples/looks) · [Bildberechnung](../../../docs/render.md)

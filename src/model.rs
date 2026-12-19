@@ -26,6 +26,7 @@ pub fn real(raw: &str) -> Option<f64> {
 #[derive(Debug)]
 pub enum Source {
     Builtin(Primitive),
+    Profile(theo_geom::Profile),
     Raw(Mesh, RepairOptions),
 }
 
@@ -91,6 +92,7 @@ pub(crate) fn preflight(plans: &[Plan], budget: usize) -> Result<usize> {
         }
         let size = match &p.source {
             Source::Builtin(shape) => shape.size(),
+            Source::Profile(profile) => profile.size(),
             Source::Raw(mesh, _) => mesh.size().check(),
         }
         .map_err(|e| Diagnostic::geometry(part, e))?;
@@ -121,6 +123,7 @@ pub(crate) fn make_solid(
     let (mesh, options) = match source {
         Source::Builtin(shape) => (shape.mesh().map_err(fail)?, RepairOptions::default()),
         Source::Raw(mesh, options) => (mesh, options),
+        Source::Profile(profile) => (profile.mesh().map_err(fail)?, RepairOptions::default()),
     };
     if options == RepairOptions::default() && splits.is_empty() && bevel.is_none() {
         return mesh.transformed(ops).and_then(Mesh::validate).map_err(fail);
@@ -176,6 +179,7 @@ pub fn evaluate(program: Program, budget: Option<usize>) -> Result<Build> {
         |p| match &p.source {
             Source::Builtin(shape) => shape.size().expect("preflighted").triangles,
             Source::Raw(mesh, _) => mesh.size().triangles,
+            Source::Profile(profile) => profile.size().expect("preflighted").triangles,
         },
         |part, p| {
             let mut logs = vec![];

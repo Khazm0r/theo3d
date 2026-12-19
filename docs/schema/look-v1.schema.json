@@ -230,7 +230,15 @@
                     ]
                   },
                   "size": {
-                    "enum": [16,32,64,128,256,512,1024]
+                    "enum": [
+                      16,
+                      32,
+                      64,
+                      128,
+                      256,
+                      512,
+                      1024
+                    ]
                   },
                   "scale": {
                     "type": "array",
@@ -269,6 +277,36 @@
                 "type": "null"
               }
             ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/detail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transmission": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/transmission"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "emission": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "minItems": 3,
+            "maxItems": 3
           }
         },
         "additionalProperties": false
@@ -338,6 +376,38 @@
             "type": "number",
             "minimum": 0,
             "maximum": 60
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "range": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 2000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "spot": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/spot"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -445,7 +515,236 @@
         "albedo",
         "id"
       ]
+    },
+    "atmosphere": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/atmosphere"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bloom": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/bloom"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "indirect_limit": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    "contrast": {
+      "type": "number",
+      "minimum": 0.25,
+      "maximum": 4
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "colour": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^#?[A-Fa-f0-9]{6}$"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      ]
+    },
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "detail": {
+      "type": "object",
+      "properties": {
+        "pattern": {
+          "enum": [
+            "stone",
+            "bark",
+            "oxide",
+            "ripples",
+            "fabric"
+          ]
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.0001,
+          "maximum": 10000
+        },
+        "axis": {
+          "$ref": "#/$defs/vec3"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "bump": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "contrast": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "variation": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "tint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/colour"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "transmission": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "number",
+          "minimum": 0.0001,
+          "maximum": 1
+        },
+        "ior": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "attenuation": {
+          "$ref": "#/$defs/colour"
+        },
+        "distance": {
+          "type": "number",
+          "minimum": 0.000001,
+          "maximum": 1000000
+        },
+        "thickness": {
+          "type": "number",
+          "minimum": 0.000001,
+          "maximum": 1000000
+        }
+      },
+      "additionalProperties": false
+    },
+    "spot": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/vec3"
+        },
+        "inner": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 89
+        },
+        "outer": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 89
+        },
+        "breakup": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "inner",
+        "outer"
+      ]
+    },
+    "atmosphere": {
+      "type": "object",
+      "properties": {
+        "density": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "color": {
+          "$ref": "#/$defs/colour"
+        },
+        "distance": {
+          "type": "number",
+          "minimum": 0.0001,
+          "maximum": 2000000
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 2000000
+        },
+        "anisotropy": {
+          "type": "number",
+          "minimum": -0.95,
+          "maximum": 0.95
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        }
+      },
+      "additionalProperties": false
+    },
+    "bloom": {
+      "type": "object",
+      "properties": {
+        "threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 0.25
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        }
+      },
+      "additionalProperties": false
+    }
+  }
 }

@@ -1,0 +1,275 @@
+{
+  "size": [
+    1080,
+    1200
+  ],
+  "camera": {
+    "eye": [
+      2.396,
+      -3.306,
+      2.132
+    ],
+    "target": [
+      0,
+      0,
+      0.704
+    ],
+    "fov": 33.25
+  },
+  "background": "071422",
+  "ground": "0a1422",
+  "exposure": -0.375,
+  "contrast": 1.212,
+  "environment": 0.361,
+  "seed": 332,
+  "samples": 48,
+  "denoise": true,
+  "bounces": 5,
+  "indirect_limit": 5.86,
+  "bloom": {
+    "strength": 0.22,
+    "threshold": 0.96,
+    "radius": 0.048
+  },
+  "atmosphere": {
+    "density": 0.043,
+    "color": "2c4556",
+    "start": 0.25,
+    "distance": 11.5,
+    "anisotropy": 0.33,
+    "steps": 6
+  },
+  "lights": [
+    {
+      "from": [
+        -0.97,
+        -0.44,
+        1
+      ],
+      "power": 2.34,
+      "color": "b9dfff",
+      "angle": 9
+    },
+    {
+      "at": [
+        1.69,
+        -1.62,
+        2.38
+      ],
+      "power": 11.49,
+      "radius": 0.467,
+      "color": "ffdbb0"
+    },
+    {
+      "at": [
+        -0.93,
+        0.694,
+        2.39
+      ],
+      "power": 34.79,
+      "radius": 0.18,
+      "range": 4.15,
+      "color": "9ae6ff",
+      "volume": 4.43,
+      "spot": {
+        "target": [
+          0.126,
+          -0.17,
+          0.392
+        ],
+        "inner": 7,
+        "outer": 26,
+        "breakup": 0.83,
+        "seed": 145
+      }
+    },
+    {
+      "at": [
+        -0.111,
+        -0.164,
+        0.513
+      ],
+      "power": 0.287,
+      "radius": 0.067,
+      "range": 1.91,
+      "color": "ff9f3c"
+    },
+    {
+      "at": [
+        0.133,
+        0.128,
+        0.614
+      ],
+      "power": 0.228,
+      "radius": 0.089,
+      "range": 2.012,
+      "color": "ffab45"
+    }
+  ],
+  "materials": [
+    {
+      "name": "HoneyBrass",
+      "color": "e5ab62",
+      "metal": 0.87,
+      "roughness": 0.269,
+      "smooth": 46,
+      "detail": {
+        "pattern": "oxide",
+        "scale": 38.73,
+        "bump": 0.074,
+        "contrast": 0.346,
+        "variation": 0.15,
+        "tint": "88431e",
+        "seed": 6842
+      }
+    },
+    {
+      "name": "BlueVitreous",
+      "parts": [
+        "Enamel*",
+        "Canopy"
+      ],
+      "color": "136461",
+      "metal": 0.43,
+      "roughness": 0.345,
+      "smooth": 44,
+      "detail": {
+        "pattern": "oxide",
+        "scale": 6.145,
+        "bump": 0.093,
+        "contrast": 0.51,
+        "variation": 0.15,
+        "tint": "051a26",
+        "seed": 6842
+      }
+    },
+    {
+      "name": "CoolIron",
+      "parts": [
+        "Iron*",
+        "Vent*"
+      ],
+      "color": "2b2726",
+      "metal": 0.81,
+      "roughness": 0.378,
+      "smooth": 35,
+      "detail": {
+        "pattern": "oxide",
+        "scale": 11.97,
+        "bump": 0.086,
+        "contrast": 0.37,
+        "variation": 0.15,
+        "tint": "1b2938",
+        "seed": 6842
+      }
+    },
+    {
+      "name": "SeaGlass",
+      "parts": [
+        "Crystal"
+      ],
+      "color": "fff8d8",
+      "metal": 0,
+      "roughness": 0.097,
+      "smooth": 65,
+      "detail": {
+        "pattern": "ripples",
+        "scale": 3.27,
+        "bump": 0.017,
+        "contrast": 0.041,
+        "variation": 0.015,
+        "tint": "d4f7ff",
+        "seed": 6842
+      },
+      "transmission": {
+        "amount": 0.983,
+        "ior": 1.413,
+        "attenuation": "ffe7ad",
+        "distance": 0.747,
+        "thickness": 0.011
+      }
+    },
+    {
+      "name": "Light",
+      "parts": [
+        "Flame"
+      ],
+      "color": "ff8423",
+      "metal": 0,
+      "roughness": 0.438,
+      "smooth": 67,
+      "emission": [
+        8.58,
+        2.524,
+        0.182
+      ]
+    },
+    {
+      "name": "Turquoise",
+      "parts": [
+        "Jade*"
+      ],
+      "color": "12b89b",
+      "metal": 0.265,
+      "roughness": 0.23,
+      "smooth": 77,
+      "detail": {
+        "pattern": "stone",
+        "scale": 30.57,
+        "bump": 0.087,
+        "contrast": 0.485,
+        "variation": 0.15,
+        "tint": "90ffe5",
+        "seed": 6842
+      },
+      "emission": [
+        0.004,
+        0.145,
+        0.076
+      ]
+    },
+    {
+      "name": "Slate",
+      "parts": [
+        "Slate"
+      ],
+      "color": "213547",
+      "metal": 0.045,
+      "roughness": 0.542,
+      "smooth": 21,
+      "detail": {
+        "pattern": "stone",
+        "scale": 7.65,
+        "bump": 0.164,
+        "contrast": 0.88,
+        "variation": 0.15,
+        "tint": "0e1e2b",
+        "seed": 6842
+      }
+    },
+    {
+      "name": "Walnut",
+      "parts": [
+        "Grip"
+      ],
+      "color": "4f2417",
+      "metal": 0.074,
+      "roughness": 0.44,
+      "smooth": 58,
+      "detail": {
+        "pattern": "bark",
+        "scale": 59,
+        "bump": 0.21,
+        "contrast": 0.56,
+        "variation": 0.15,
+        "tint": "140d0e",
+        "seed": 6842,
+        "axis": [
+          1,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

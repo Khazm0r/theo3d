@@ -1,5 +1,13 @@
 # Theo3D measurements
 
+## 1.1.0 on Windows x64
+
+The [tide lantern](profiles.md) exercises the three new profile shapes, surface detail, emissive materials, absorption, refraction and a visible spotlight. Blender 5.3.0 and a local Godot 4.8 build both imported 153 meshes, 63,988 triangles, eight materials, five lights and one camera. Keep the look JSON for the native surface detail, atmosphere and bloom.
+
+On a Ryzen 9 7950X, a [fixed world](../tools/measure/check_v11_world.py) with 36 distinct models, 144 placements and 1,133,568 placed triangles took **117.02 ms** to build and export with 1.1 versus **298.30 ms** with 1.0. With previews, the respective totals were **175.48 ms** and **417.30 ms**. These are medians of nine separate CLI runs after two warm-ups, with up to 32 workers. The view contained every instance at full detail. Parallel model builds and reuse of identical views account for the difference. Rendering the first image took about 57 ms with either version. All images were byte-identical. The GLB comparison ignored only the generator field. [Timing data](../benchmarks/v11-pc/world.json)
+
+[Release checks](../benchmarks/v11-pc/release.json) passed with Rust 1.100.1 and 1.85.0, 294 tests per profile on each compiler. The [1.0 compatibility run](../benchmarks/v11-pc/migration.json) covered 684 requests and 32 styled outputs. The glTF validator reported zero errors and warnings across 294 outputs and 630 informational notices for unused tangents in surface tests. The Linux and macOS jobs were not run locally. [Full report in German](ergebnisse-1.1.md) · [Test instructions](../CONTRIBUTING.md)
+
 ## 1.0.0 on Windows x64
 
 Local hardware was an AMD Ryzen 9 7950X with 32 logical processors. The [release checks](../benchmarks/v10-pc/release.json) ran with Rust 1.100.1 and 1.85.0 in debug and release, 268 tests in each run. The separate measurement project passed 13 tests in each profile on the current toolchain. The Linux and macOS jobs in the workflow were not run here. [Reproduction steps](../CONTRIBUTING.md) · [Full German report](ergebnisse-1.0.md)

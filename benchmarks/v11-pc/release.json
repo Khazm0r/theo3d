@@ -1,0 +1,192 @@
+{
+  "version": "1.1.0",
+  "platform": "x86_64-pc-windows-msvc",
+  "hardware": "Ryzen 9 7950X",
+  "rust": [
+    "1.100.1",
+    "1.85.0"
+  ],
+  "checks": {
+    "fmt": "pass",
+    "clippy": "pass",
+    "rustdoc": "pass",
+    "measure-fmt": "pass",
+    "measure-clippy": "pass",
+    "stable-debug": 294,
+    "stable-release": 294,
+    "msrv-debug": 294,
+    "msrv-release": 294,
+    "measure-debug": 13,
+    "measure-release": 13
+  },
+  "self_check": {
+    "agent_solved": true,
+    "generated_triangles": 1312,
+    "genus": 1,
+    "glb": true,
+    "instanced_mask_pixels": 512,
+    "mask_pixels": 256,
+    "ok": true,
+    "optics": true,
+    "png": true,
+    "profile_triangles": 152
+  },
+  "commands": {
+    "commands_and_jobs": 39,
+    "guides": {
+      "README.de.md": 11,
+      "README.md": 11,
+      "docs/cli.md": 9,
+      "docs/game.md": 3,
+      "docs/generate.md": 4,
+      "docs/profiles.md": 3,
+      "docs/surfaces.md": 3,
+      "docs/world.md": 3
+    }
+  },
+  "schema": {
+    "valid": 62,
+    "rejected": 29
+  },
+  "sessions_against_v03": [
+    "base",
+    "variants",
+    "wagon"
+  ],
+  "validator": "2.0.0-dev.3.10",
+  "groups": {
+    "normal": {
+      "files": 98,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "hints": 0
+    },
+    "styled": {
+      "files": 110,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "hints": 0
+    },
+    "agent": {
+      "files": 3,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "hints": 0
+    },
+    "million": {
+      "files": 1,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "hints": 0
+    },
+    "million-styled": {
+      "files": 1,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "hints": 0
+    },
+    "generate": {
+      "files": 40,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "hints": 0
+    },
+    "surfaces": {
+      "files": 32,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 630,
+      "hints": 0
+    },
+    "world": {
+      "files": 9,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "hints": 0
+    }
+  },
+  "validated_files_including_repeated_models": 294,
+  "migration": {
+    "versions": [
+      "1.0.0",
+      "1.1.0"
+    ],
+    "cases": 684,
+    "corpus_sha256": "5be49c9287182ff38c9fe548dd64a33d1c8463100edc2a5de447b501c56a8a45",
+    "direct": {
+      "export": 644,
+      "rejected": 40
+    },
+    "plans": {
+      "plan": 659,
+      "plan_rejected": 25
+    },
+    "exports": {
+      "glb": 145,
+      "gltf": 166,
+      "obj": 166,
+      "stl": 167
+    },
+    "mismatches": 0
+  },
+  "styled_legacy_cases": 32,
+  "shared_edges": {
+    "tiles": 64,
+    "levels": [
+      1440,
+      1000,
+      600
+    ],
+    "shared_edges": 112,
+    "positions_per_edge": 50,
+    "mismatches": 0
+  },
+  "tide_lantern": {
+    "blender": {
+      "version": "5.3.0",
+      "file": "Tide.glb",
+      "sha": "65c762e4238e290679a70ff2a596506451075bd7620d56e1f5ce6e1d464b835b",
+      "meshes": 153,
+      "triangles": 63988,
+      "cameras": 1,
+      "materials": 8,
+      "lamps": {
+        "SUN": 1,
+        "POINT": 3,
+        "SPOT": 1
+      },
+      "extensions": [
+        "KHR_lights_punctual",
+        "KHR_materials_emissive_strength",
+        "KHR_materials_ior",
+        "KHR_materials_transmission",
+        "KHR_materials_volume"
+      ]
+    },
+    "godot": {
+      "version": "4.8-stable (custom_build)",
+      "cameras": 1,
+      "colliders": 0,
+      "lights": 5,
+      "materials": [
+        "BlueVitreous",
+        "CoolIron",
+        "HoneyBrass",
+        "Light",
+        "SeaGlass",
+        "Slate",
+        "Turquoise",
+        "Walnut"
+      ],
+      "meshes": 153,
+      "triangles": 63988
+    }
+  }
+}

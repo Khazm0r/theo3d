@@ -15,6 +15,7 @@ Die Reihenfolge folgt den Abhängigkeiten im Kernel. Ein Meilenstein ist erst ab
 | 0.8 | [Pflanzen, Gelände, Bauteile](ergebnisse-0.8.md) | Wiederholbare Seeds und Anschlüsse |
 | 0.9 | [Instanzen und Szenen](ergebnisse-0.9.md) | Wiederverwendbare Geometrie und Laufzeitmessungen |
 | 1.0 | [Stabile CLI und Quellstand](ergebnisse-1.0.md) | Kompatibilität, Tests und Dokumentation |
+| 1.1 | [Profilkörper, Materialien und Licht](ergebnisse-1.1.md) | Kurven, Glas, Volumenlicht und paralleler Aufbau |
 
 ## Durchgängige Zielgrößen
 

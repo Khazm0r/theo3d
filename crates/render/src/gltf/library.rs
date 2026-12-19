@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 /// An already validated level of one prototype. Each surface is a separate
 /// indexed triangle list containing one or more original parts.
 pub struct JoinedMesh {
+    pub(super) effects: Vec<crate::optics::Effects>,
     pub(super) groups: Vec<(usize, Group)>,
     pub(super) materials: Vec<Value>,
     pub(super) pngs: Vec<(String, Vec<u8>)>,
@@ -116,6 +117,13 @@ impl Library {
         self.meshes.push((name, mesh));
         self.meshes.len() - 1
     }
+    /// Append a completed group in input order. Add the returned offset to
+    /// that group's local mesh indices before creating any layout nodes.
+    pub fn append(&mut self, other: Self) -> usize {
+        let start = self.meshes.len();
+        self.meshes.extend(other.meshes);
+        start
+    }
     /// Write every mesh once, untransformed, for consumers supporting dynamic LOD.
     pub fn write_prototypes(&self, out: impl Write) -> Result<Value> {
         let nodes = self
@@ -203,6 +211,7 @@ impl Library {
         }
         doc["bufferViews"] = Value::Array(buffer.views);
         doc["accessors"] = Value::Array(buffer.accessors);
+        super::declare_material_extensions(&mut doc);
         write_gltf_container(doc, buffer.data, Format::Glb, out)?;
         Ok(report)
     }

@@ -423,7 +423,7 @@ fn targeted_reference_preserves_full_spec_order_without_repeats() {
             "io", "b", "c", "k", "s", "i", "a", "p", "t", "deck", "rail", "wheel", "axle", "ops",
             "split", "repair", "bevel", "csg", "stats", "stream", "v3", "fn", "plan", "chamfer",
             "image", "camera", "paint", "texture", "light", "agent", "goals", "budget", "jobs",
-            "game", "atlas", "generate", "world", "info"
+            "game", "atlas", "generate", "world", "info", "sweep", "loft", "lathe"
         ])
     );
     assert_eq!(
@@ -1005,3 +1005,6 @@ fn short_view_options_reuse_camera_and_protect_output_from_conflicts() {
     );
     assert!((info["image"]["camera"]["fov"].as_f64().unwrap() - 24.).abs() < 1e-8);
 }
+
+#[path = "cli/profiles.rs"]
+mod profiles;

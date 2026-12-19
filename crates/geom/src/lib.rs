@@ -9,6 +9,8 @@ mod contact;
 mod edit;
 mod error;
 mod primitive;
+mod profile;
+pub use profile::{Caps, Profile};
 mod reduce;
 mod repair;
 mod spatial;

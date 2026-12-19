@@ -121,7 +121,10 @@ impl Resources {
             } else {
                 pbr["baseColorFactor"] = json!([m.base.x, m.base.y, m.base.z, 1.]);
             }
-            materials.push(json!({"name":m.name,"pbrMetallicRoughness":pbr}));
+            materials.push(
+                m.effects
+                    .record(json!({"name":m.name,"pbrMetallicRoughness":pbr})),
+            );
         }
 
         materials

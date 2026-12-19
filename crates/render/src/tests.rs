@@ -1005,3 +1005,5 @@ fn encoding_write_errors_propagate_instead_of_succeeding() {
         matches!(write_gltf(&cube(),&look,theo_io::Format::Glb,Short),Err(Error::Io(e)) if e.kind()==std::io::ErrorKind::BrokenPipe)
     );
 }
+
+mod optics_and_light;

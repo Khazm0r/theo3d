@@ -286,14 +286,7 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         None
     };
     let planned = start.elapsed();
-    let mut catalog = Catalog::default();
-    let mut models = vec![];
-    for (i, p) in job.prototypes.iter().enumerate() {
-        let model = catalog
-            .add(p, i, plan.counts[i])
-            .map_err(|e| e.detail("prototype", p.id.clone()))?;
-        models.push(model);
-    }
+    let (catalog, models) = Catalog::build(&job.prototypes, &plan.counts)?;
     let built = start.elapsed();
     let batches = partition(&job, &models, plan.instances)?;
     let bounds = batches
@@ -312,7 +305,21 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
     fs::write(dir.join("source.json"), &text)?;
     let preview = studio.as_ref().map(|l| (l, bounds));
     let (full, full_time) = snapshot(dir, &job, &models, &batches, &catalog, false, preview)?;
-    let (view, view_time) = snapshot(dir, &job, &models, &batches, &catalog, true, preview)?;
+    // Identical layouts share all work, but the output files remain
+    // independently editable. Counts alone cannot prove level equality.
+    let (view, view_time) = if batches.iter().all(|b| b.choice == Some(0)) {
+        let mut view = full.clone();
+        fs::copy(dir.join("world.glb"), dir.join("view.glb"))?;
+        view["file"] = json!("view.glb");
+        if preview.is_some() {
+            fs::copy(dir.join("world.png"), dir.join("view.png"))?;
+            view["preview"]["file"] = json!("view.png");
+            view["preview"]["reused_from"] = json!("world.png");
+        }
+        (view, std::time::Duration::ZERO)
+    } else {
+        snapshot(dir, &job, &models, &batches, &catalog, true, preview)?
+    };
     let lib = dir.join("library.glb");
     let mut resources = catalog.library.write_prototypes(File::create(&lib)?)?;
     resources["file"] = json!("library.glb");

@@ -146,6 +146,7 @@ impl GameMaterials {
         }
         drop(surface);
         let mut mesh = super::JoinedMesh {
+            effects: self.palette.materials.iter().map(|m| m.effects).collect(),
             groups: groups.into_iter().collect(),
             materials: self.resources.records(&self.palette, atlas.is_some()),
             clamp: atlas.is_some(),
@@ -278,6 +279,7 @@ impl GameMaterials {
         doc["meshes"] = Value::Array(meshes);
         doc["bufferViews"] = Value::Array(buffer.views);
         doc["accessors"] = Value::Array(buffer.accessors);
+        super::declare_material_extensions(&mut doc);
         write_gltf_container(doc, buffer.data, Format::Glb, out)?;
         Ok(stats)
     }

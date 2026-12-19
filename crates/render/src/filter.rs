@@ -58,7 +58,7 @@ fn sample_pixel<T: Shading>(
         let mut stream = seq.stream((y * w + x) as u32, s);
         if let Some((radiance, point)) = stage.sample(ray, &mut stream) {
             if let Some(prev) = first {
-                if prev.part != point.part || prev.material.n.dot(point.material.n) < 0.975 {
+                if prev.part != point.part || prev.guide.dot(point.guide) < 0.975 {
                     mixed = true;
                 }
             } else {
@@ -91,7 +91,7 @@ fn sample_pixel<T: Shading>(
     Pixel {
         signal: Signal::new(mean / gain, variance),
         position: point.p.to_array().map(|x| x as f32),
-        normal: point.material.n.to_array().map(|x| x as f32),
+        normal: point.guide.to_array().map(|x| x as f32),
         gain: gain.to_array().map(|x| x as f32),
         footprint: (2. * camera.half * distance / h as f64) as f32,
         hits,
@@ -167,7 +167,7 @@ pub(crate) fn render<T: Shading>(
             *p = sample_pixel(stage, camera, &seq, [w, h], x, y);
         }
     })?;
-    {
+    if look.denoise && look.samples > 1 {
         let mut next = vec![Signal::default(); w * h];
         for step in [1, 2, 4] {
             image::rows(&mut next, w, workers, |y, row| {
@@ -180,11 +180,30 @@ pub(crate) fn render<T: Shading>(
             }
         }
     }
+    let halo = look.bloom.as_ref().filter(|b| b.strength > 0.).map(|b| {
+        crate::bloom::Halo::build(w, h, b, |i| {
+            let p = frame[i];
+            let gain = Vec3::from_array(p.gain.map(f64::from));
+            p.signal.value() * gain * (p.hits as f64 / samples as f64 * stage.world.exposure)
+        })
+    });
     let mut pixels = vec![0; 4 * w * h];
     image::rows(&mut pixels, w * 4, workers, |y, row| {
-        for (pixel, p) in row.chunks_exact_mut(4).zip(&frame[y * w..]) {
+        for (x, (pixel, p)) in row.chunks_exact_mut(4).zip(&frame[y * w..]).enumerate() {
             let gain = Vec3::from_array(p.gain.map(f64::from));
-            let sum = p.signal.value() * gain * p.hits as f64;
+            let mut sum = p.signal.value() * gain * p.hits as f64;
+            if let Some(b) = &halo {
+                let extra = b.at(x, y);
+                sum += extra * (p.hits as f64 / stage.world.exposure);
+                if p.hits == 0 {
+                    if let Some(bg) = stage.world.background {
+                        let color = stage.world.display(bg + extra);
+                        pixel[..3].copy_from_slice(&crate::color::encode(color));
+                        pixel[3] = 255;
+                        continue;
+                    }
+                }
+            }
             image::store(
                 Pass::Beauty,
                 pixel,

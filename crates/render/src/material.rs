@@ -34,6 +34,11 @@ pub struct MaterialSpec {
     pub projection: Mapping,
     #[serde(deserialize_with = "crate::strict::optional")]
     pub texture: Option<TextureSpec>,
+    #[serde(deserialize_with = "crate::strict::optional")]
+    pub detail: Option<crate::DetailSpec>,
+    #[serde(deserialize_with = "crate::strict::optional")]
+    pub transmission: Option<crate::Transmission>,
+    pub emission: [f64; 3],
 }
 
 impl Default for MaterialSpec {
@@ -47,6 +52,9 @@ impl Default for MaterialSpec {
             smooth: 34.,
             projection: Mapping::Box,
             texture: None,
+            detail: None,
+            transmission: None,
+            emission: [0.; 3],
         }
     }
 }
@@ -100,6 +108,7 @@ impl MaterialSpec {
 }
 
 pub(crate) struct Finish {
+    pub effects: crate::optics::Effects,
     pub name: String,
     pub base: Vec3,
     pub metal: f64,
@@ -156,6 +165,7 @@ impl Finish {
         };
         Ok(Self {
             name,
+            effects: crate::optics::Effects::new(spec, &p)?,
             base,
             metal: spec.metal,
             roughness: spec.roughness,

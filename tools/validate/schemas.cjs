@@ -31,6 +31,18 @@ for (const kind of ['recipe', 'model', 'look', 'world', 'agent', 'plan']) {
   check(kind, { unknown: 0 }, 'unknown field', false);
 }
 example('plan', 'lochplatte');
+const lantern = example('model', 'tide-lantern');
+const light = example('look', 'looks/tide-lantern');
+const one = shape => ({v: 1, parts: [{id: 'object', shape}]});
+check('model', one({sweep: {path: [[0,0,0,1],[0,0,1,0]]}}), 'zero radius', false);
+check('model', one({loft: {rings: [[]]}}), 'empty section', false);
+check('model', one({lathe: {section: [[0,0],[1,1],[2,1]]}}), 'lathe touches axis', false);
+check('look', {atmosphere: {steps: 25}}, 'volume work', false);
+check('look', {lights: [{at:[0,0,1], spot: {inner:1, outer:20}}]}, 'missing target', false);
+check('look', {materials: [{detail: {pattern:'ston'}}]}, 'misspelt finish', false);
+check('look', {materials: [{transmission: {ior:0.99}}]}, 'ior range', false);
+check('world', {v:1,seed:1,chunk:8,view:[0,-3,1],far:8,
+  prototypes:[{id:'beacon',model:lantern,look:light}],place:[{id:'beacon',at:[0,0,0]}]}, 'inline lantern');
 for (const name of ['balken', 'kammer', 'reparatur', 'tetraeder']) example('model', name);
 for (const name of fs.readdirSync(path.join(examples, 'generate')).filter(x => x.endsWith('.json'))) {
   example('recipe', 'generate/' + name.slice(0, -5));

@@ -23,6 +23,7 @@ struct Vertex {
     uv: [f64; 2],
 }
 struct Finish {
+    effects: crate::optics::Effects,
     base: Vec3,
     tile: Option<usize>,
     metal: f64,
@@ -47,6 +48,27 @@ fn scalar(bytes: &[u8]) -> f64 {
 }
 
 impl Object {
+    fn color(&self, m: &Finish, h: Hit) -> Vec3 {
+        let obj = self;
+        let face = self.geom.faces[h.face as usize];
+        let [a, b, c] = face.indices.map(|id| &self.attributes[id as usize]);
+        let w = h.bary;
+        if let Some(tile) = m.tile {
+            let t = &obj.textures[tile];
+            let uv = std::array::from_fn(|i| {
+                let coord = a.uv[i] * w.x + b.uv[i] * w.y + c.uv[i] * w.z;
+                let half = 0.5 / t.size as f64;
+                if obj.clamp {
+                    coord.clamp(half, 1. - half)
+                } else {
+                    coord
+                }
+            });
+            t.at(uv)
+        } else {
+            m.base
+        }
+    }
     fn new(model: &JoinedMesh, texels: &mut usize) -> Result<Self> {
         let mut geom = Geometry {
             vertices: vec![],
@@ -93,6 +115,7 @@ impl Object {
             let rough = pbr["roughnessFactor"].as_f64().unwrap();
             let part = materials.len() as u32;
             materials.push(Finish {
+                effects: model.effects[*mat],
                 base,
                 tile,
                 metal,
@@ -206,6 +229,7 @@ impl Placement {
 }
 
 struct Layout {
+    space: Space,
     objects: Vec<Object>,
     placements: Vec<Placement>,
     index: Index,
@@ -235,6 +259,7 @@ impl Layout {
         }
         let index = Index::from_bounds(placements.iter().map(|p| p.bounds));
         Ok(Self {
+            space,
             objects,
             placements,
             index,
@@ -272,29 +297,22 @@ impl Layout {
             n = ng;
         }
         let p = inst.center + inst.rotate(obj.geom.point(hit)) * inst.zoom;
-        let base = if let Some(tile) = m.tile {
-            let t = &obj.textures[tile];
-            let uv = std::array::from_fn(|i| {
-                let coord = a.uv[i] * w.x + b.uv[i] * w.y + c.uv[i] * w.z;
-                let half = 0.5 / t.size as f64;
-                if obj.clamp {
-                    coord.clamp(half, 1. - half)
-                } else {
-                    coord
-                }
-            });
-            t.at(uv)
-        } else {
-            m.base
-        };
-        let material = Brdf::new(base, m.metal, m.rough, n, -ray.dir);
+        let base = obj.color(m, hit);
+        let guide = n;
+        let (base, n, rough) =
+            m.effects
+                .surface(self.space.world(p), n, base, m.rough, ng, -ray.dir);
+        let material = Brdf::new(base, m.metal, rough, n, -ray.dir);
         ShadingPoint {
+            guide,
+            optics: m.effects.optics,
             p,
             part: (hit.instance << 10) | face.part,
             base,
             ng,
             material,
         }
+        .interface()
     }
 }
 impl Shading for Layout {
@@ -302,8 +320,39 @@ impl Shading for Layout {
         self.hit::<false>(ray, f64::INFINITY)
             .map(|h| self.point(h, ray))
     }
-    fn blocked(&self, ray: Ray, maximum: f64) -> bool {
-        self.hit::<true>(ray, maximum).is_some()
+    fn visibility(&self, ray: Ray, maximum: f64) -> Vec3 {
+        let mut shadow = crate::shadow::Shadow::default();
+        let blocked = self
+            .index
+            .visit::<true>(ray, maximum, |i, limit| {
+                let p = &self.placements[i as usize];
+                let obj = &self.objects[p.mesh];
+                let local = Ray {
+                    origin: p.inverse(ray.origin - p.center) / p.zoom,
+                    dir: p.inverse(ray.dir),
+                };
+                let projection = crate::mesh::Projection::new(local);
+                obj.index.visit::<true>(local, limit / p.zoom, |face, cap| {
+                    let h = projection.test(&obj.geom, face, cap)?;
+                    let k = face as usize;
+                    let part = obj.geom.faces[k].part;
+                    let m = &obj.materials[part as usize];
+                    let Some(glass) = m.effects.optics.glass else {
+                        return Some(h);
+                    };
+                    shadow
+                        .record(
+                            h.t * p.zoom,
+                            (i, part),
+                            obj.geom.normals[k].dot(local.dir),
+                            glass,
+                            obj.color(m, h),
+                        )
+                        .then_some(h)
+                })
+            })
+            .is_some();
+        shadow.visibility(blocked, maximum, self.space.unit)
     }
     fn distance(&self, ray: Ray, radius: f64) -> f64 {
         self.hit::<false>(ray, radius).map_or(radius, |h| h.t)
@@ -346,7 +395,7 @@ impl Library {
                 trace,
                 world: &world,
             };
-            if look.denoise && look.samples > 1 {
+            if look.reconstruct() {
                 return filter::render(&stage, camera, look);
             }
             return image::raster(look, camera, &world, |ray, stream| {

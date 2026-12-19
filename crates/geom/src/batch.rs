@@ -1,6 +1,7 @@
 //! Independent solids have no shared mutable geometry. Schedule large
 //! batches by estimated work, then reduce in the original order, including
 //! error precedence. A single solid always follows the sequential path.
+use std::cell::Cell;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
@@ -9,8 +10,19 @@ const MIN_TRIS: usize = 1536;
 const DEFAULT_THREADS: usize = 16;
 const MAX_THREADS: usize = 32;
 
+// A world can parallelise across independent models. Its workers must
+// not start a second pool for each model's parts. The flag is local to
+// this thread and the guard resets it during unwinding as well.
+thread_local! { static IN_BATCH: Cell<bool> = const {Cell::new(false)}; }
+struct Active;
+impl Drop for Active {
+    fn drop(&mut self) {
+        IN_BATCH.set(false);
+    }
+}
+
 fn count(parts: usize, total: usize) -> usize {
-    if parts < 2 || total < MIN_TRIS {
+    if parts < 2 || total < MIN_TRIS || IN_BATCH.get() {
         return 1;
     }
     let cpu = thread::available_parallelism().map_or(1, usize::from);
@@ -46,6 +58,8 @@ pub fn try_parts<I: Send, O: Send, E: Send>(
     let stop = AtomicUsize::new(tasks.len());
     let queue = Mutex::new(tasks);
     let worker = || {
+        IN_BATCH.set(true);
+        let _active = Active;
         let mut results = vec![];
         loop {
             let task = queue.lock().unwrap().pop();
@@ -85,6 +99,22 @@ pub fn try_parts<I: Send, O: Send, E: Send>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn nested_work_obeys_the_outer_pool_and_restores_the_flag() {
+        let outer = count(16, 200_000);
+        let rows = try_parts(
+            0usize..16,
+            200_000,
+            |_| 1,
+            |i, _| {
+                assert_eq!(count(16, 200_000), 1);
+                Ok::<_, ()>(i)
+            },
+        )
+        .unwrap();
+        assert_eq!(rows, (0..16).collect::<Vec<_>>());
+        assert_eq!(count(16, 200_000), outer);
+    }
     #[test]
     fn stable_first_error_even_with_reversed_scheduling() {
         for n in [12, 131072] {

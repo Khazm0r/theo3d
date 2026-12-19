@@ -210,7 +210,10 @@ impl Buffer {
             } else {
                 pbr["baseColorFactor"] = json!([m.base.x, m.base.y, m.base.z, 1.0]);
             }
-            materials.push(json!({"name":m.name,"pbrMetallicRoughness":pbr}));
+            materials.push(
+                m.effects
+                    .record(json!({"name":m.name,"pbrMetallicRoughness":pbr})),
+            );
         }
         doc["materials"] = Value::Array(materials);
         if !textures.is_empty() {
@@ -273,8 +276,14 @@ fn setup(doc: &mut Value, nodes: &mut Vec<Value>, cam: Camera, world: &World) ->
                         "glTF cannot represent light position",
                     ));
                 }
-                node["translation"] = json!(pos);
-                "point"
+                if let Some(cone) = light.cone {
+                    let back = crate::brdf::Basis::new(-cone.frame.n);
+                    node["matrix"] = matrix(back.x, back.y, back.n, cam.space.world(position))?;
+                    "spot"
+                } else {
+                    node["translation"] = json!(pos);
+                    "point"
+                }
             }
             Kind::Sun { frame, .. } => {
                 // glTF shines along local -Z.
@@ -283,7 +292,14 @@ fn setup(doc: &mut Value, nodes: &mut Vec<Value>, cam: Camera, world: &World) ->
             }
         };
         nodes.push(node);
-        lamps.push(json!({"type":kind,"color":light.color.to_array(),"intensity":light.power}));
+        let mut data = json!({"type":kind,"color":light.color.to_array(),"intensity":light.power});
+        if let Some(cone) = light.cone {
+            data["spot"] = json!({"innerConeAngle":cone.inner,"outerConeAngle":cone.outer});
+        }
+        if let Some(range) = light.range {
+            data["range"] = json!(range);
+        }
+        lamps.push(data);
     }
     if !lamps.is_empty() {
         doc["extensionsUsed"] = json!(["KHR_lights_punctual"]);
@@ -331,6 +347,28 @@ pub fn write_gltf(scene: &Scene, look: &Look, format: Format, out: impl Write) -
     doc["meshes"] = Value::Array(meshes);
     doc["bufferViews"] = Value::Array(buffer.views);
     doc["accessors"] = Value::Array(buffer.accessors);
+    declare_material_extensions(&mut doc);
     write_gltf_container(doc, buffer.data, format, out)?;
     Ok(())
+}
+fn declare_material_extensions(doc: &mut Value) {
+    let mut names = std::collections::BTreeSet::new();
+    if let Some(materials) = doc["materials"].as_array() {
+        for m in materials {
+            if let Some(ext) = m["extensions"].as_object() {
+                names.extend(ext.keys().cloned());
+            }
+        }
+    }
+    if !names.is_empty() {
+        let used = doc["extensionsUsed"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        doc["extensionsUsed"] = Value::Array(
+            used.into_iter()
+                .chain(names.into_iter().map(Value::String))
+                .collect(),
+        );
+    }
 }

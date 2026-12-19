@@ -226,7 +226,12 @@ impl Trace for Accelerated<'_> {
         self.intersect::<false>(ray, maximum)
     }
     #[inline]
-    fn blocked(&self, ray: Ray, maximum: f64) -> bool {
-        self.intersect::<true>(ray, maximum).is_some()
+    fn occluded(&self, ray: Ray, maximum: f64, mut test: impl FnMut(Hit) -> bool) -> bool {
+        let projection = Projection::new(ray);
+        self.index
+            .visit::<true>(ray, maximum, |face, limit| {
+                projection.test(self.data, face, limit).filter(|h| test(*h))
+            })
+            .is_some()
     }
 }

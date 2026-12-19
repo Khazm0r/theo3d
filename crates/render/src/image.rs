@@ -145,6 +145,12 @@ pub(crate) fn encode(
 }
 
 pub(crate) fn limits(look: &Look) -> Result<()> {
+    if let Some(b) = &look.bloom {
+        b.check()?;
+    }
+    if !(0.0..=1e6).contains(&look.indirect_limit) {
+        return Err(Error::invalid("indirect_limit", "expected 0..1000000"));
+    }
     let [width, height] = look.size.map(|v| v as usize);
     if width == 0 || height == 0 {
         return Err(Error::invalid("size", "expected nonzero width and height"));
@@ -174,15 +180,24 @@ pub(crate) fn limits(look: &Look) -> Result<()> {
         });
     }
     if look.pass == Pass::Beauty {
-        if look.denoise && width * height > crate::filter::MAX_FILTERED {
+        if (look.denoise || look.reconstruct()) && width * height > crate::filter::MAX_FILTERED {
             return Err(Error::Limit {
                 resource: "denoised pixels",
                 max: crate::filter::MAX_FILTERED,
             });
         }
         let steps = (look.bounces as usize).saturating_add(1);
+        let scattering = look
+            .atmosphere
+            .as_ref()
+            .filter(|a| a.density > 0.)
+            .map_or(0, |a| {
+                (a.steps as usize)
+                    .saturating_mul(look.lights.iter().filter(|l| l.volume > 0.).count())
+            });
         let per_primary = steps
             .saturating_mul(look.lights.len() + 1)
+            .saturating_add(scattering)
             .saturating_add(usize::from(look.bounces == 0 && look.occlusion > 0.));
         if width * height * look.samples as usize > MAX_QUERIES / per_primary {
             return Err(Error::Limit {
@@ -204,6 +219,9 @@ pub(crate) fn limits(look: &Look) -> Result<()> {
 }
 
 impl Look {
+    pub(crate) fn reconstruct(&self) -> bool {
+        (self.denoise && self.samples > 1) || self.bloom.as_ref().is_some_and(|b| b.strength > 0.)
+    }
     fn sample_count(&self) -> u32 {
         if self.pass == Pass::Id {
             1
@@ -232,7 +250,7 @@ pub(crate) fn store(
     let coverage = hits as f64 / samples as f64;
     match pass {
         Pass::Beauty => {
-            let value = crate::color::display(mean * world.exposure);
+            let value = world.display(mean * world.exposure);
             let (rgb, alpha) = match world.background {
                 Some(bg) => (bg.lerp(value, coverage), 255),
                 None => (value, byte(coverage)),

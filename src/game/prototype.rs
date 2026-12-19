@@ -1,7 +1,10 @@
 //! The same reference masks and progressive schedule as `game`, with a
 //! joined output per material and a hard limit on the complete library.
 use super::{Args, Diagnostic, Format, Look, Result, collision, levels, quality};
-use crate::generate::Recipe;
+use crate::{
+    generate::Recipe,
+    model::{self, Program},
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use theo_geom::Bounds;
@@ -65,9 +68,111 @@ pub(crate) struct Catalog {
     pub bytes: usize,
 }
 impl Catalog {
-    pub fn add(&mut self, proto: &Prototype, index: usize, copies: usize) -> Result<Model> {
+    /// Inexpensive input sizes let us preflight independent single-level
+    /// models together. Limit the *combined* temporary storage of a parallel
+    /// batch. Generated recipes, simplification, booleans and larger inputs
+    /// keep the incremental path and its exact first diagnostic.
+    fn planned(protos: &[Prototype], counts: &[usize]) -> Option<Vec<(usize, Program)>> {
+        if protos.len() < 2 {
+            return None;
+        }
+        let (mut tris, mut expanded, mut texels) = (0usize, 0u64, 0u64);
+        let mut jobs = Vec::with_capacity(protos.len());
+        for (p, &copies) in protos.iter().zip(counts) {
+            if p.recipe.is_some()
+                || !p.lod.is_empty()
+                || p.atlas.is_some()
+                || p.texture_size.is_some()
+            {
+                return None;
+            }
+            let text = p
+                .program
+                .as_deref()
+                .or_else(|| p.model.as_deref().map(|m| m.get()))?;
+            let program = match crate::language::detect(text).ok()? {
+                crate::language::Input::Document => crate::document::parse(text).ok()?,
+                crate::language::Input::Compact(code) => crate::compact::parse(code).ok()?,
+                _ => return None,
+            };
+            if program.combine.is_some() {
+                return None;
+            }
+            let n = model::preflight(&program.parts, STORED).ok()?;
+            tris += n;
+            expanded += (n as u64) * (copies as u64);
+            let before = texels;
+            if let Some(look) = &p.look {
+                for t in look.materials.iter().filter_map(|m| m.texture.as_ref()) {
+                    texels = texels.checked_add(u64::from(t.size).pow(2))?;
+                }
+            }
+            if tris > 400_000 || texels > 4_194_304 || expanded > EXPANDED {
+                return None;
+            }
+            jobs.push((n + ((texels - before) / 16) as usize, program));
+        }
+        Some(jobs)
+    }
+
+    pub fn build(protos: &[Prototype], counts: &[usize]) -> Result<(Self, Vec<Model>)> {
+        let mut catalog = Self::default();
+        let mut models = Vec::with_capacity(protos.len());
+        if let Some(jobs) = Self::planned(protos, counts) {
+            let cost = jobs.iter().map(|p| p.0).sum();
+            let chunks = theo_geom::try_parts(
+                jobs.into_iter(),
+                cost,
+                |x| x.0,
+                |i, (_, program)| {
+                    let p = &protos[i];
+                    let mut local = Self::default();
+                    let model = local
+                        .add(p, i, counts[i], Some(program))
+                        .map_err(|e| e.detail("prototype", p.id.clone()))?;
+                    Ok::<_, Diagnostic>((model, local))
+                },
+            )?;
+            for (i, (mut m, chunk)) in chunks.into_iter().enumerate() {
+                catalog.bytes += chunk.bytes;
+                if catalog.bytes > PAYLOAD {
+                    return Err(Diagnostic::limit("world_mesh_bytes", PAYLOAD)
+                        .detail("prototype", protos[i].id.clone()));
+                }
+                catalog.triangles += chunk.triangles;
+                catalog.expanded += chunk.expanded;
+                debug_assert!(catalog.triangles <= STORED && catalog.expanded <= EXPANDED);
+                let base = catalog.library.append(chunk.library);
+                for l in &mut m.levels {
+                    l.mesh += base;
+                }
+                models.push(m);
+            }
+        } else {
+            for (i, p) in protos.iter().enumerate() {
+                models.push(
+                    catalog
+                        .add(p, i, counts[i], None)
+                        .map_err(|e| e.detail("prototype", p.id.clone()))?,
+                );
+            }
+        }
+        Ok((catalog, models))
+    }
+
+    fn add(
+        &mut self,
+        proto: &Prototype,
+        index: usize,
+        copies: usize,
+        prepared: Option<Program>,
+    ) -> Result<Model> {
         let generated = proto.recipe.as_ref().map(Recipe::generate).transpose()?;
-        let source = if let Some(g) = &generated {
+        let source = if let Some(program) = prepared {
+            model::evaluate(program, Some(STORED))?
+                .scene
+                .ok_or(theo_io::ExportError::EmptyResult)?
+        } else if let Some(g) = &generated {
             g.scene()?
         } else {
             let text = proto

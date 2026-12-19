@@ -74,7 +74,11 @@ pub(crate) struct Hit {
 
 pub(crate) trait Trace: Sync {
     fn nearest(&self, ray: Ray, maximum: f64) -> Option<Hit>;
-    fn blocked(&self, ray: Ray, maximum: f64) -> bool;
+    fn occluded(&self, ray: Ray, maximum: f64, test: impl FnMut(Hit) -> bool) -> bool;
+    #[cfg(test)]
+    fn blocked(&self, ray: Ray, maximum: f64) -> bool {
+        self.occluded(ray, maximum, |_| true)
+    }
 }
 
 /// Project along the largest ray component. Adjacent faces use the same
@@ -183,7 +187,9 @@ impl Trace for Direct<'_> {
         }
         best
     }
-    fn blocked(&self, ray: Ray, maximum: f64) -> bool {
-        self.nearest(ray, maximum).is_some()
+    fn occluded(&self, ray: Ray, maximum: f64, mut test: impl FnMut(Hit) -> bool) -> bool {
+        let projection = Projection::new(ray);
+        (0..self.0.faces.len() as u32)
+            .any(|i| projection.test(self.0, i, maximum).is_some_and(&mut test))
     }
 }

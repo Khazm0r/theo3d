@@ -315,3 +315,151 @@ fn snapped_placements_match_top_triangles_on_negative_and_outer_edges() {
     j["place"][2]["at"] = json!([4.01, 0, 0]);
     assert_eq!(export(&root.path().join("bad"), j, 2)["field"], "snap");
 }
+#[test]
+fn preview_reuses_only_an_identical_visible_set() {
+    let root = tempfile::tempdir().unwrap();
+    let look = root.path().join("look.json");
+    fs::write(
+        &look,
+        r#"{"size":[64,40],"camera":{"target":[0,0,0],"fov":40},"samples":2}"#,
+    )
+    .unwrap();
+    for variant in ["full", "culled", "empty", "lod"] {
+        let path = root.path().join(variant);
+        let mut job = basic();
+        if variant == "lod" {
+            job["prototypes"][0] = json!({"id":"crate","recipe":{"v":1,"seed":24681,"make":{"pine":{"height":5.8,"tiers":6}}},"lod":[800],"distances":[1]});
+        }
+        if variant == "culled" {
+            job["place"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"id":"crate","at":[51,0,0]}));
+        }
+        if variant == "empty" {
+            job["far"] = json!(0.1);
+        }
+        let report = run(
+            &[
+                "world",
+                "-",
+                "-o",
+                path.to_str().unwrap(),
+                "--stats",
+                "--look",
+                look.to_str().unwrap(),
+                "--preview",
+            ],
+            job,
+            0,
+        );
+        assert!(path.join("world.png").is_file());
+        assert_eq!(
+            report["view"]["preview"]["reused_from"] == "world.png",
+            variant == "full"
+        );
+        assert_eq!(path.join("view.png").is_file(), variant != "empty");
+        if variant == "lod" {
+            assert_ne!(
+                fs::read(path.join("view.glb")).unwrap(),
+                fs::read(path.join("world.glb")).unwrap()
+            );
+            assert_ne!(
+                fs::read(path.join("view.png")).unwrap(),
+                fs::read(path.join("world.png")).unwrap()
+            );
+        }
+        if variant == "full" {
+            assert_eq!(report["time_us"]["preview_view"], 0);
+            assert_eq!(
+                fs::read(path.join("view.png")).unwrap(),
+                fs::read(path.join("world.png")).unwrap()
+            );
+            assert_eq!(
+                fs::read(path.join("view.glb")).unwrap(),
+                fs::read(path.join("world.glb")).unwrap()
+            );
+            // Each file remains independently editable.
+            fs::write(path.join("view.png"), b"edited").unwrap();
+            assert!(
+                fs::read(path.join("world.png"))
+                    .unwrap()
+                    .starts_with(b"\x89PNG")
+            );
+        }
+    }
+}
+
+#[test]
+fn prototype_workers_preserve_order_bindings_previews_and_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut scene = basic();
+    let mut models = vec![];
+    let mut place = vec![];
+    for i in 0..12 {
+        let id = format!("model{i}");
+        let mut p = json!({"id":id,"look":{"materials":[{"color":"e3e1ff","texture":{"size":32,"seed":i},
+            "detail":{"pattern":"bark","seed":i},"emission":[0.05,0.1,0.2]}]}});
+        if i % 2 == 0 {
+            p["model"] = json!({"v":1,"parts":[{"id":"shaft","shape":{"sweep":{"segments":12+i,
+                "path":[[0,0,0,0.4],[0,0,1,0.2],[0.2,0,1.8,0.1]],"steps":4}}}]});
+        } else {
+            p["program"] = json!("s0.37 16 8");
+        }
+        models.push(p);
+        place.push(json!({"id":id,"at":[i%4,i/4,0]}));
+    }
+    scene["prototypes"] = json!(models);
+    scene["place"] = json!(place);
+    let task = dir.path().join("input.json");
+    let look = dir.path().join("look.json");
+    fs::write(
+        &look,
+        r#"{"size":[56,44],"samples":2,"threads":2,"camera":{"target":[1,1,1]}}"#,
+    )
+    .unwrap();
+    let run = |threads: &str, folder: &str, job: &Value, code| {
+        fs::write(&task, job.to_string()).unwrap();
+        let reply = Command::new(env!("CARGO_BIN_EXE_theo"))
+            .current_dir(dir.path())
+            .args([
+                "world",
+                "input.json",
+                "-o",
+                folder,
+                "--preview",
+                "--look",
+                "look.json",
+                "--godot",
+            ])
+            .env("THEO_JOBS", threads)
+            .output()
+            .unwrap();
+        let stats: Value = serde_json::from_slice(&reply.stdout).unwrap();
+        assert_eq!(reply.status.code(), Some(code), "{stats}");
+        stats
+    };
+    let one = run("1", "serial", &scene, 0);
+    let many = run("32", "workers", &scene, 0);
+    assert_eq!(one, many);
+    assert_eq!(one["library"]["meshes"], 12);
+    for entry in fs::read_dir(dir.path().join("serial")).unwrap().flatten() {
+        let file = entry.file_name();
+        if entry.path().is_file() {
+            assert_eq!(
+                fs::read(entry.path()).unwrap(),
+                fs::read(dir.path().join("workers").join(&file)).unwrap(),
+                "{file:?}"
+            );
+        }
+    }
+    for i in [3, 9] {
+        scene["prototypes"][i]["look"]["materials"][0]["detail"]["scale"] = json!(-1);
+    }
+    let one = run("1", "bad-one", &scene, 2);
+    let many = run("32", "bad-many", &scene, 2);
+    assert_eq!(one, many);
+    assert_eq!(one["prototype"], "model3");
+    assert!(!dir.path().join("bad-one").exists());
+    assert!(!dir.path().join("bad-many").exists());
+}

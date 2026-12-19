@@ -87,10 +87,27 @@ fn check() -> Result<Value> {
         view.pixels().iter().filter(|&&x| x == 255).count() == 512,
         "instances",
     )?;
+    let shaped = crate::build_with_limit(r#"{"v":1,"parts":[{"id":"handle","shape":{"sweep":{"path":[[0,0,0,0.2],[0,0.1,1,0.18],[0,0,2,0.141]],"segments":8,"steps":2,"twist":17,"phase":0.7,"fluting":0.08,"limit_bends":true}},"ops":[{"move":[2,0,0]}]},{"id":"base","shape":{"loft":{"rings":[[[-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0]],[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]],"caps":"strip"}}},{"id":"rim","shape":{"lathe":{"section":[[0.55,1],[0.75,1],[0.75,1.3],[0.55,1.3]],"segments":8}}}]}"#,Some(152),None)?.0.scene.ok_or(theo_io::ExportError::EmptyResult)?;
+    confirm(
+        shaped.size().triangles == 152
+            && shaped.parts().len() == 3
+            && shaped.parts()[2].solid.metrics().genus == 1,
+        "profiles",
+    )?;
+    let optics = Look::parse(
+        r#"{"size":[24,24],"threads":1,"samples":2,"bounces":2,"lights":[{"at":[1,1,4],"power":5,"volume":1,"spot":{"inner":6,"outer":40,"target":[0,0,0]}}],"materials":[{"detail":{"pattern":"oxide"},"emission":[1,0.4,0.1],"transmission":{"ior":1.33}}],"atmosphere":{},"bloom":{},"transparent":true}"#,
+    )?;
+    let lit = theo_render::render(&shaped, &optics)?;
+    confirm(
+        lit.pixels()
+            .chunks_exact(4)
+            .any(|p| p[3] > 0 && p[0] > p[2]),
+        "optics",
+    )?;
     confirm(crate::agent::check_install()?, "agent")?;
     Ok(
         json!({"ok":true,"genus":1,"glb":true,"generated_triangles":plant.size().triangles,
-        "mask_pixels":covered,"instanced_mask_pixels":512,"png":true,"agent_solved":true}),
+        "mask_pixels":covered,"instanced_mask_pixels":512,"png":true,"agent_solved":true,"profile_triangles":152,"optics":true}),
     )
 }
 
@@ -100,6 +117,7 @@ pub(crate) fn run(self_check: bool) -> Result<(Value, u8)> {
         "platform":{"os":std::env::consts::OS,"arch":std::env::consts::ARCH},
         "commands":["info","spec","agent","game","generate","world"],
         "models":["compact","v3","json1","json3"],
+        "profiles":["sweep","loft","lathe"],"detail":["stone","bark","oxide","ripples","fabric"],
         "contracts":{"info":1,"agent":1,"asset":1,"recipe":1,"world":1},
         "formats":["glb","gltf","obj","stl","png"],
         "passes":["beauty","normal","mask","depth","albedo","id"],
