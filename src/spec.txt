@@ -72,3 +72,4 @@ generate generate RECIPE.json [-o NEW_DIR --preview] or game --recipe RECIPE.jso
 generate {"v":1,"seed":42,"make":{"pine":{"height":5,"tiers":5}}} or oak grass rock terrain building. See docs/generate.md
 world world SCENE.json -o NEW_DIR [--godot] [--preview --look FILE] [--stats] - shared meshes, deterministic placement and distance levels
 world v1, seed, chunk, view, far, prototypes, place, scatter, ground. See docs/world.md
+info info [--check] JSON v1 capabilities, limits and optional in-memory self-test. No files written

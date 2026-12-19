@@ -1,6 +1,6 @@
 # Theo als lokales MCP-Werkzeug
 
-Der optionale Adapter arbeitet synchron über Standardeingabe und Standardausgabe. Er benötigt Python ab 3.10 und ein vertrauenswürdiges lokales Theo 0.5. Er installiert keine Pakete, öffnet keinen Port und trägt sich nirgends ein.
+Der optionale Adapter arbeitet synchron über Standardeingabe und Standardausgabe. Er benötigt Python ab 3.10 und die vertrauenswürdige lokale Theo-CLI. Der zugehörige Quellstand ist 1.0.0. Er installiert keine Pakete, öffnet keinen Port und trägt sich nirgends ein.
 
 Zum Testen aus dem Stamm von Theo mit der selbst gebauten EXE
 

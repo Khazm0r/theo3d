@@ -27,7 +27,7 @@ pub use gltf::{
     GameMaterials, GameStats, JoinedMesh, LayoutGroup, LayoutNode, Library, write_game_glb,
     write_gltf,
 };
-pub use image::{Image, Pass};
+pub use image::{Image, MAX_PIXELS, MAX_RAYS, MAX_SAMPLES, MAX_SIDE, MAX_WORKERS, Pass};
 pub use material::{Mapping, MaterialSpec};
 use mesh::{Geometry, Trace};
 pub use texture::{Pattern, TextureSpec};

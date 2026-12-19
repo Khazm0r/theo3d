@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Theo3D model v1",
+  "description": "Structural editor checks. The CLI additionally verifies references, numeric relationships, budgets and mesh validity.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+          },
+          "shape": {
+            "type": "object",
+            "properties": {
+              "box": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "cylinder": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "segments": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 2048
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "radius",
+                  "height"
+                ]
+              },
+              "cone": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "segments": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 2048
+                  },
+                  "top": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "radius",
+                  "height"
+                ]
+              },
+              "sphere": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "segments": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 2048
+                  },
+                  "rings": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 2048
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "radius"
+                ]
+              },
+              "icosphere": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "radius"
+                ]
+              },
+              "capsule": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "segments": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 2048
+                  },
+                  "rings": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2048
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "radius",
+                  "height"
+                ]
+              },
+              "torus": {
+                "type": "object",
+                "properties": {
+                  "major": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "minor": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "segments": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 2048
+                  },
+                  "rings": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 2048
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "major",
+                  "minor"
+                ]
+              },
+              "pipe": {
+                "type": "object",
+                "properties": {
+                  "outer": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "inner": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "segments": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 2048
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "outer",
+                  "inner",
+                  "height"
+                ]
+              },
+              "mesh": {
+                "type": "object",
+                "properties": {
+                  "vertices": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "minItems": 4,
+                    "maxItems": 1000000
+                  },
+                  "triangles": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4294967295
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "minItems": 4,
+                    "maxItems": 1000000
+                  },
+                  "repair": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "orient",
+                        "unused",
+                        "weld",
+                        "dedup"
+                      ]
+                    },
+                    "minItems": 0,
+                    "maxItems": 4,
+                    "uniqueItems": true
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "vertices",
+                  "triangles"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "minProperties": 1,
+            "maxProperties": 1
+          },
+          "split": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "bevel": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            ],
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "ops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "move": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "rotate": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "scale": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              },
+              "additionalProperties": false,
+              "minProperties": 1,
+              "maxProperties": 1
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "shape"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 256
+    },
+    "boolean": {
+      "enum": [
+        "union",
+        "intersection",
+        "difference"
+      ]
+    },
+    "bevel": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "parts"
+  ]
+}

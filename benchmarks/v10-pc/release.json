@@ -1,0 +1,94 @@
+{
+  "platform": "x86_64-pc-windows-msvc",
+  "rust": [
+    "1.100.1",
+    "1.85.0"
+  ],
+  "checks": {
+    "fmt": 0,
+    "clippy": 0,
+    "build": 0,
+    "stable-debug": 268,
+    "stable-release": 268,
+    "doc": 0,
+    "msrv-debug": 268,
+    "msrv-release": 268,
+    "measure-fmt": 0,
+    "measure-clippy": 0,
+    "measure-debug": 13,
+    "measure-release": 13,
+    "measure-build": 0
+  },
+  "commands": {
+    "commands_and_jobs": 34,
+    "guides": {
+      "README.md": 10,
+      "docs/cli.md": 9,
+      "docs/game.md": 3,
+      "docs/generate.md": 4,
+      "docs/surfaces.md": 3,
+      "docs/world.md": 3
+    }
+  },
+  "schema": {
+    "valid": 59,
+    "rejected": 22
+  },
+  "sessions_against_v03": [
+    "base",
+    "variants",
+    "wagon"
+  ],
+  "validator": "2.0.0-dev.3.10",
+  "groups": {
+    "khronos": {
+      "files": 96,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "khronos-styled": {
+      "files": 106,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "khronos-agent": {
+      "files": 3,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "million": {
+      "files": 1,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "khronos-large": {
+      "files": 1,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "verify-gen/validator": {
+      "files": 40,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "verify-surf/validator": {
+      "files": 32,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 630
+    },
+    "verify-world/validator": {
+      "files": 9,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    }
+  },
+  "validated_files_including_repeated_models": 288
+}

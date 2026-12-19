@@ -64,7 +64,7 @@ fn skill_commands_and_modelling_fragments() {
         .iter()
         .filter(|s| s.starts_with("theo "))
         .collect::<Vec<_>>();
-    assert_eq!(lines.len(), 9);
+    assert_eq!(lines.len(), 11);
     for line in lines {
         if *line == "theo -i" {
             let reply = execute(d, line, "hub:b2\n^b2=>b3\n?hub.v\n", 0);
@@ -72,7 +72,14 @@ fn skill_commands_and_modelling_fragments() {
             assert_eq!(last, 27.);
         } else {
             let s = execute(d, line, "", 0);
-            if line.starts_with("theo agent") {
+            if *line == "theo info --check" {
+                let info: Value = serde_json::from_str(&s).unwrap();
+                assert_eq!(info["check"]["ok"], true);
+            } else if *line == "theo spec generate game atlas world" {
+                for topic in ["generate", "game", "atlas", "world"] {
+                    assert!(s.lines().any(|row| row.split_once(' ').unwrap().0 == topic));
+                }
+            } else if line.starts_with("theo agent") {
                 let j: Value = serde_json::from_str(&s).unwrap();
                 assert_eq!(j["ok"], true);
                 assert_eq!(j["values"], json!({"l":-16.,"rr":16.}));

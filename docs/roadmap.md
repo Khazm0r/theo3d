@@ -1,6 +1,6 @@
 # Entwicklungsplan
 
-Die Reihenfolge folgt den Abhängigkeiten im Kernel. Ein Meilenstein ist erst abgeschlossen, wenn seine Messungen und Fehlerfälle wiederholbar sind. Die künftigen Abnahmekriterien sind Projektvorschläge. Den geprüften Stand der ersten Fassung hält der [Bericht](../Abschlussbericht.md) fest.
+Die Reihenfolge folgt den Abhängigkeiten im Kernel. Ein Meilenstein ist erst abgeschlossen, wenn seine Messungen und Fehlerfälle wiederholbar sind. Die ursprünglichen Ziele und Messungen bleiben zur Einordnung der Versionen erhalten. Den geprüften Stand der ersten Fassung hält der [Bericht](../Abschlussbericht.md) fest.
 
 | Stand | Nutzbares Ergebnis | Wichtigste Abhängigkeit |
 | --- | --- | --- |
@@ -10,7 +10,11 @@ Die Reihenfolge folgt den Abhängigkeiten im Kernel. Ein Meilenstein ist erst ab
 | 0.3 | Erweiterung der Kurzform zur typisierten DSL mit Quellbezug | Stabile Operationen und Budgets |
 | 0.4 | Materialien und reproduzierbare Vorschauen | Attribute, Szene und unabhängige Bildtests |
 | 0.5 | Agentenkreislauf mit gezielter Korrektur | Diagnosen, Ansichten und Benchmark-Aufträge |
-| 0.6+ | Optimierte und skalierbare Game-Assets | Qualitätsmetriken, stabile Attribute und Profiling |
+| 0.6 | [Detailstufen und Kollision](ergebnisse-0.6.md) | Volumen, Silhouette und Topologie |
+| 0.7 | [UV-Inseln und Texturen](ergebnisse-0.7.md) | Geprüfte Attribute und Materialgrenzen |
+| 0.8 | [Pflanzen, Gelände, Bauteile](ergebnisse-0.8.md) | Wiederholbare Seeds und Anschlüsse |
+| 0.9 | [Instanzen und Szenen](ergebnisse-0.9.md) | Wiederverwendbare Geometrie und Laufzeitmessungen |
+| 1.0 | [Stabile CLI und Quellstand](ergebnisse-1.0.md) | Kompatibilität, Tests und Dokumentation |
 
 ## Durchgängige Zielgrößen
 
@@ -66,9 +70,9 @@ Auf dem PC abgeschlossen. Der [vorab festgelegte Vertrag](plan-0.5.md), die [Anl
 * Korrekturschleife mit expliziten Zielbedingungen, Zeit-, Token- und Änderungsbudget. Nach jedem Schritt prüfen, Rückschritte verwerfen und bei Stagnation mit bestem gültigem Stand und offener Diagnose enden. Optionaler MCP-Adapter als eigener Prozess.
 * Abnahme über feste Aufträge mit verdeckten Testfällen, Erfolgsraten beim ersten Versuch und innerhalb des Budgets, Abbrüche, effektive Tokenkosten und nachvollziehbare Änderungsprotokolle.
 
-## v0.6 und danach · Spiele und Skalierung
+## v0.6 bis 1.0 · Spiele und Skalierung
 
-Der [Abnahmeplan](plan-0.6-1.0.md) beschreibt die fünf Schritte bis 1.0. Der [Spieleexport 0.6](ergebnisse-0.6.md), die [Oberflächen von 0.7](ergebnisse-0.7.md), die [Generatoren von 0.8](ergebnisse-0.8.md) und die [Szenen von 0.9](ergebnisse-0.9.md) sind lokal geprüft.
+Der [Abnahmeplan](plan-0.6-1.0.md) beschreibt die fünf Schritte bis 1.0. Der [Spieleexport 0.6](ergebnisse-0.6.md), die [Oberflächen von 0.7](ergebnisse-0.7.md), die [Generatoren von 0.8](ergebnisse-0.8.md), die [Szenen von 0.9](ergebnisse-0.9.md) und die [Schnittstelle der 1.0](cli.md) sind lokal geprüft.
 
 * Erst Polygonbudgets, einfache Kollisionskörper, erhaltende Vereinfachung und LOD-Folgen. Dann UV-Nähte, Packen, Normalen/Tangenten, Instanzen, Vertex-Cache und Materialgrenzen.
 * Seed-basierte Vegetation, kachelbare Landschaften und modulare Anschlussmaße. Tests auf Nahtfreiheit, stabile Anschlusspunkte, reproduzierbare Seeds und Speicher pro Instanz.

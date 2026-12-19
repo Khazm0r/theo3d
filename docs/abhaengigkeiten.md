@@ -6,9 +6,9 @@ Für den eigenen Code und die Dokumentation von Theo3D gilt die [MIT-Lizenz](../
 
 ## Cargo
 
-Das neue Paket `theo-render` verwendet `png` für die eigenständige Bildausgabe und eingebettete Texturen. Gegenüber 0.3 kommen dadurch zehn externe Paketversionen hinzu. Die Mindestversion des Hauptprojekts bleibt Rust 1.85.0.
+Das Paket `theo-render` verwendet `png` für die eigenständige Bildausgabe und eingebettete Texturen. Gegenüber 0.3 kommen dadurch zehn externe Paketversionen hinzu. Die Mindestversion des Hauptprojekts bleibt Rust 1.85.0.
 
-Die beiden Lockfiles enthalten in 0.4 47 externe Versionen im Hauptprojekt und 42 im isolierten Messprojekt. Insgesamt sind es 60 verschiedene Paare aus Name und Version. Die Tabelle erfasst auch Build-Abhängigkeiten und zielsystemspezifische Pakete. Die Spalte Rust gibt die in den Paketmetadaten genannte Mindestversion an, sofern vorhanden. Für `x86_64-pc-windows-msvc` stehen 43 externe Versionen in den gefilterten Metadaten des Hauptprojekts.
+Die beiden Rust-Lockfiles enthalten in 1.0 47 externe Versionen im Hauptprojekt und 42 im isolierten Messprojekt. Insgesamt sind es 60 verschiedene Paare aus Name und Version. Die Tabelle erfasst auch Build-Abhängigkeiten und zielsystemspezifische Pakete. Die Spalte Rust gibt die in den Paketmetadaten genannte Mindestversion an, sofern vorhanden. Für `x86_64-pc-windows-msvc` stehen 43 externe Versionen in den gefilterten Metadaten des Hauptprojekts.
 
 | Paket | Version | Bereich | Rust | Lizenzangabe |
 | --- | --- | --- | --- | --- |
@@ -87,7 +87,14 @@ Die direkten Bibliotheken der Engine bieten jeweils eine MIT-Option. Bei `unicod
 
 Die lokale Suche und der parallele Modellaufbau nutzen die bestehenden Rust-Abhängigkeiten und die Standardbibliothek. Die CLI braucht zur Laufzeit weder Python noch einen Dienst. Der optionale [MCP-Prozess](../tools/mcp/README.md) läuft mit Python ab 3.10 ohne zusätzliche Module und startet die ausgewählte Theo-Datei. Der Tokenizer bleibt im getrennten Messwerkzeug. Der Suchprozess selbst begrenzt das Änderungsprotokoll konservativ über seine UTF-8-Länge.
 
+## Vom Spieleexport bis 1.0
+
+Die Befehle `game`, `generate`, `world` und `info` verwenden den gleichen Rust-Abhängigkeitsbestand. Seit 0.8 verwendet das Hauptpaket `libm` direkt für reproduzierbare Funktionen in den Generatoren. Das Paket war bereits Teil des Lockfiles. Die Tabelle wurde gegen beide Cargo-Metadatenbestände der 1.0 geprüft.
+
 ## Externe Testsoftware
+
+* [Ajv 8.18.0](https://www.npmjs.com/package/ajv/v/8.18.0) prüft in `tools/validate/schemas.cjs` die mitgelieferten Beispiele gegen die sechs JSON-Schemas. Das separate npm-Lockfile enthält auch die vier Hilfsbibliotheken von Ajv. Beim Starten von Theo werden diese Pakete nicht geladen.
+* Godot 4 ist für die optionalen Importprüfungen in `tools/engine` vorgesehen. Theo schreibt Szenen, Daten und Skripte und enthält keine Kopie der Engine.
 
 * [glTF-Validator 2.0.0-dev.3.10](https://www.npmjs.com/package/gltf-validator/v/2.0.0-dev.3.10) gibt Apache-2.0 an. Version und Integrität stehen in `tools/validate/package-lock.json`. Das Paket wird nur zur Prüfung installiert.
 * [Blender](https://www.blender.org/about/license/) läuft über einen gesonderten Prozess. In der Cloud wurde Version 4.3.2 eingesetzt, unter Windows 5.3.0. Die lokalen Vergleichsprogramme wurden eigens für die Szenen erstellt. Es wird keine Blender-Installation mitgeliefert.

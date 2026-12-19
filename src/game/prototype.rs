@@ -8,28 +8,40 @@ use theo_geom::Bounds;
 use theo_render::{AtlasOptions, GameMaterials, Library};
 
 pub(crate) const STORED: usize = 1_000_000;
-const PAYLOAD: usize = 160 * 1024 * 1024;
-const EXPANDED: u64 = 100_000_000;
+pub(crate) const PAYLOAD: usize = 160 * 1024 * 1024;
+pub(crate) const EXPANDED: u64 = 100_000_000;
 
 #[derive(Default, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Prototype {
     pub id: String,
+    #[serde(default, deserialize_with = "crate::document::value::optional_object")]
     pub recipe: Option<Recipe>,
+    #[serde(default, deserialize_with = "crate::document::provided")]
     pub program: Option<String>,
+    #[serde(default, deserialize_with = "crate::document::provided")]
     pub model: Option<Box<serde_json::value::RawValue>>,
+    #[serde(default, deserialize_with = "crate::document::value::optional_object")]
     pub look: Option<Look>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::document::value::bounded::<_,_,7>")]
     pub lod: Vec<usize>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::document::value::bounded::<_,_,7>")]
     pub distances: Vec<f64>,
     #[serde(default)]
     pub colliders: usize,
+    #[serde(default, deserialize_with = "crate::document::provided")]
     pub texture_size: Option<u32>,
+    #[serde(default, deserialize_with = "crate::document::provided")]
     pub atlas: Option<u32>,
-    #[serde(default)]
+    #[serde(
+        default,
+        deserialize_with = "crate::document::value::bounded::<_,_,256>"
+    )]
     pub keep: Vec<String>,
-    #[serde(default)]
+    #[serde(
+        default,
+        deserialize_with = "crate::document::value::bounded::<_,_,256>"
+    )]
     pub border: Vec<String>,
 }
 pub(crate) struct Level {

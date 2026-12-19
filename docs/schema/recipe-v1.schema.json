@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Theo3D recipe v1",
+  "description": "Structural editor checks. The CLI additionally verifies references, numeric relationships, budgets and mesh validity.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "make": {
+      "type": "object",
+      "properties": {
+        "pine": {
+          "type": "object",
+          "properties": {
+            "height": {
+              "type": "number",
+              "minimum": 0.3,
+              "maximum": 60
+            },
+            "tiers": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 9
+            },
+            "snow": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "height",
+            "tiers"
+          ]
+        },
+        "oak": {
+          "type": "object",
+          "properties": {
+            "height": {
+              "type": "number",
+              "minimum": 0.3,
+              "maximum": 45
+            },
+            "branches": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 14
+            },
+            "autumn": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "height",
+            "branches"
+          ]
+        },
+        "rock": {
+          "type": "object",
+          "properties": {
+            "size": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 80
+            },
+            "moss": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "size"
+          ]
+        },
+        "grass": {
+          "type": "object",
+          "properties": {
+            "height": {
+              "type": "number",
+              "minimum": 0.04,
+              "maximum": 3
+            },
+            "blades": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 96
+            },
+            "flowers": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "height",
+            "blades"
+          ]
+        },
+        "terrain": {
+          "type": "object",
+          "properties": {
+            "tile": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": -2048,
+                "maximum": 2048
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "cells": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 128
+            },
+            "size": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 256
+            },
+            "relief": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 256
+            },
+            "base": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 100
+            },
+            "plaza": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4096
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "tile",
+            "size",
+            "cells",
+            "relief",
+            "base"
+          ]
+        },
+        "building": {
+          "type": "object",
+          "properties": {
+            "module": {
+              "enum": [
+                "house",
+                "wall",
+                "roof",
+                "gate",
+                "tower",
+                "corner",
+                "window"
+              ]
+            },
+            "span": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 30
+            },
+            "height": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "thickness": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "module",
+            "span",
+            "height",
+            "thickness"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "seed",
+    "make"
+  ]
+}

@@ -1,60 +1,46 @@
 # Theo3D
 
-**Local 3D modeling for scripts and AI agents.** Describe a part, check its geometry, render a preview, or export a mesh. Theo3D runs on the CPU and returns structured JSON. Once built, the `theo` command runs offline without a GPU, Blender, Python, or an AI service.
+[Deutsch](README.de.md) · [CLI reference](docs/cli.md) · [Examples](examples) · [Results](docs/results.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-[Deutsch](README.de.md) · [Examples](examples) · [Command reference](src/spec.txt) · [Agent guide](docs/agent.md) · [Measurements](docs/results.md) · [MIT license](LICENSE)
+Theo3D turns short programs and JSON into checked 3D models. You can cut holes, build assemblies, assign materials, render images and place thousands of copies of a shared model. It runs locally on the CPU and prints results that scripts and agents can read.
 
-| Starting model | After five accepted edits |
-| --- | --- |
-| ![Toy locomotive with a short boiler and wheels above the rails](docs/bilder05/vorher.png) | ![Toy locomotive with all six wheels on the rails](docs/bilder05/lok.png) |
+![A morning view of a hillside village with timber houses and a handcart, rendered in Theo3D](docs/atelier/hamlet.png)
 
-These are CPU renders of the same [239-part locomotive](examples/agent/werkstatt.theo). A [job file](examples/agent/lok.json) permits changes to five numbers. Theo checks ten requirements, including wheel contact, axle spacing and the visible height of the smokestack. It keeps an edit only when the model improves without moving another target further out of range.
+The [village](examples/world/hamlet.json) has 779 placements. Its full scene represents 890,400 triangles with 45,472 stored in the shared meshes. Theo rendered this image with its own [CPU renderer](docs/render.md). The [scene guide](docs/world.md) includes the camera and sampling settings.
 
-## Scenes from shared models
+## First model
 
-![A small village with timber houses and a two-axle cart, rendered by Theo on the CPU](docs/atelier/hamlet.png)
+Build the **1.0.0 source release** with Cargo, Rust 1.85 or newer and a native linker. The first build needs the dependencies in `Cargo.lock`. Run from this directory in PowerShell or a POSIX shell.
 
 ```sh
-theo world examples/world/hamlet.json -o village --preview --look examples/world/morning.json --godot
-```
-
-Version 0.9 adds [instanced scenes](docs/world.md) and a native renderer for them. The [village](examples/world/hamlet.json) has 779 placements and 890,400 full-detail triangles. Its 3.22 MB GLB stores 45,472 triangles. The camera snapshot selects fewer objects but uses several detail levels at once, so its file is larger. See the [measurements for three scenes](benchmarks/v09-pc/worlds.json), including a forest of 50,000 trees.
-
-## Seeded models
-
-```sh
-theo generate examples/generate/house.json -o house --preview
-theo game --recipe examples/generate/pine.json --lod 800,480 --godot -o fir
-```
-
-Version 0.8 adds [editable tree, rock, grass, terrain and building recipes](docs/generate.md). The [terrain checks](benchmarks/v08-pc/tiles.json) compare all shared edges of 64 tiles after binary export. The game route can also export height-field collision and a clear passage through a modular gate.
-
-## Game assets
-
-```sh
-theo game -f examples/handwagen.theo --look examples/looks/handwagen.json --lod 5000,2000 --distances 8,25 --godot -o cart
-```
-
-The [game export guide](docs/game.md) covers the GLBs, box collisions, optional Godot 4 scene and the checks on all 106 parts. See the [Blender comparison](benchmarks/v06-pc/decimate.json) for the measured limits of the method.
-
-Version 0.7 adds [UV charts and texture resizing](docs/surfaces.md). With `--texture-size 128` the full cart uses 415 KB, down from 896 KB. Its area-weighted colour error is 0.79% of the sRGB range at triangle centroids after [re-import in Blender](benchmarks/v07-pc/blender.json). Use `--atlas 512` for a single paintable base-colour map and tangent frames.
-
-## Try it
-
-Build from this checkout with Rust 1.85 or newer, Cargo and your platform's native linker. The first build needs access to the locked dependencies. The crate is named `theo3d` and the executable is `theo`.
-
-```sh
-cargo install --path . --locked
-theo --version
+cargo install --locked --path .
+theo info --check
 theo 'b2;c.5 4;-' -m g
 theo 'wheel2 .5 .1' -v top:beauty:384:8 -p brass -o wheel.png
+theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb
 ```
 
-The third command drills through a block and reports `1` for its genus. The last renders a brass wheel from above. Single quotes work in PowerShell and POSIX shells. To skip installation, run `cargo build --release --locked` and use `target/release/theo` or `.\target\release\theo.exe` on Windows.
+The self-test writes no files. The next command drills a hole through a block and prints `1` for its genus. Open `wheel.png` to see the wheel from above or import `gears.glb` into your 3D tool. To run without installing, use `cargo build --release --locked` and replace `theo` with `target/release/theo` or `.\target\release\theo.exe` on Windows.
 
-### Reproduce the locomotive
+## Build assets
 
-Run these commands from the repository root. Rendering the high-sample preview takes longer than solving the job.
+Use a fresh output directory for each command. A standalone output file such as `wheel.png` can replace an older file of the same name.
+
+```sh
+theo game -f examples/handwagen.theo --look examples/looks/handwagen.json --texture-size 128 --lod 5000,2000 --distances 8,25 --godot -o cart
+theo generate examples/generate/house.json -o house --preview
+theo world examples/world/hamlet.json -o village --preview --look examples/world/morning.json --godot --stats
+```
+
+| Open | What to look for |
+| --- | --- |
+| `cart/asset.json` | A [106-part handcart](examples/handwagen.theo) at 7,524, 5,000 and 2,000 triangles, checked from four directions. The three GLBs keep the parts separate. [Detail levels](docs/game.md) · [UVs and texture sizes](docs/surfaces.md) |
+| `house/model.json` | An editable model with a separate material file and connection data. Change the [recipe](examples/generate/house.json), or edit the generated parts. [Vegetation, terrain and building modules](docs/generate.md) |
+| `village/world.png` | The complete scene. Compare `view.png` at the same camera. Open `world.glb` in a glTF viewer or copy the directory into a Godot 4 project and instantiate `world.tscn` after import. [Shared models](docs/world.md) |
+
+Use `--max-tris` for a hard limit on modelling work and `game --lod` for automatic simplification. Check the exit code and quality report. A target that cannot be met returns 4. A box collider can cover a doorway. Inspect clearances and choose dedicated collision geometry where it matters.
+
+## Let an agent correct a model
 
 ```sh
 theo agent examples/agent/lok.json -f examples/agent/werkstatt.theo --trace -o lok.theo
@@ -62,40 +48,25 @@ theo -f lok.theo --look examples/agent/lok.look.json -o lok.glb
 theo -f lok.theo --look examples/agent/lok.look.json --size 640x460 --samples 8 -o lok.png
 ```
 
-The first command writes an editable model. The GLB contains the geometry, seven materials, lighting and a camera. The PNG is a separate preview. See [specific goals, rejected edits and checkpoints](docs/agent.md) for a smaller example.
+An existing [locomotive program](examples/agent/werkstatt.theo) has a set of [measurable goals and allowed edits](examples/agent/lok.json). Theo tries parameter changes, rejects regressions and writes the corrected program. The search runs without a language model. The GLB and PNG commands use that corrected source. Read the [agent guide](docs/agent.md) for checkpoints, budgets and incomplete results.
 
-## What you can build
+## Where to go next
 
-- Combine solids with unions, intersections and cuts. Name individual parts, reuse definitions and repeat or mirror placements. Dimensions default to metres. The vertical axis is Z.
-- Inspect triangle counts, bounds, surface area, volume and topology. Use `--max-tris` to enforce a triangle budget before generation.
-- Export GLB, glTF, OBJ or binary STL. Render PNGs of the scene, base colors, normals, depth, part IDs and silhouettes.
-- Use `theo -i` to keep a process running. Submit models one line at a time, inspect the last valid result and try a targeted edit. For tool integration there is an optional [local MCP adapter](tools/mcp) and a [modeling skill](skills/theo/SKILL.md).
-- Correct a supplied parametric model against numerical and multi-view goals. An external agent can design the model or write the job. The built-in search has no language model and accepts only explicitly editable parameters.
+* Use `theo spec` to learn the compact language. `theo -i` accepts successive edits and queries. See the [command line contract](docs/cli.md) for exit codes, resource limits and six editor schemas.
+* Model in metres with Z up. Export GLB, glTF, OBJ or binary STL. Render PNGs of the lit scene, base colour, normals, depth, part IDs or silhouettes. The [astronomical clock](examples/himmelsuhr.theo) combines 239 parts and [nine materials](examples/looks/himmelsuhr.json).
+* Integrate the CLI directly, use the [local MCP adapter](tools/mcp) or follow the [modelling skill](skills/theo/SKILL.md). The adapter and inspection tools are optional.
 
-```sh
-theo spec wheel ops
-theo spec agent goals budget
-theo -f examples/handwagen.theo --max-tris 8000 -o cart.glb
-theo -f examples/himmelsuhr.theo --look examples/looks/himmelsuhr.json -o clock.glb
-```
+![An astronomical clock rendered with Theo3D](docs/bilder04/himmelsuhr.png)
 
-![Astronomical clock with brass rings, dial and planets rendered by Theo3D](docs/bilder04/himmelsuhr.png)
+Theo3D 1.0 focuses on static geometry and images. It has no interactive editor, sculpting, rigging, animation or simulation. It does not read Blender project files. Each shell is checked individually. A successful export alone cannot establish that an assembly fits together or is safe to manufacture.
 
-The [astronomical clock](examples/himmelsuhr.theo) contains 99,600 triangles. The assemblies here are static examples. A valid mesh is only one part of checking an assembly. Allow for clearances, intended contacts and loads before manufacturing anything.
-
-## Tests and measurements
+## Verification and licensing
 
 ```sh
 cargo test --workspace --locked
 cargo test --workspace --locked --release
 ```
 
-The core test suite runs without external 3D tools. The [measurement tool](tools/measure) uses a separate lockfile and Rust 1.95 or newer. The optional [glTF check](tools/validate) uses Node.js. Blender is used for independent import checks and timed comparisons.
+The Rust tests work without external 3D software. See [Contributing](CONTRIBUTING.md) for optional import, schema and documentation checks. The [measurement tool](tools/measure) has a separate lockfile and needs Rust 1.95 or newer. [Measurements and limitations](docs/results.md) include cases where Blender performs better. Many in-depth engineering notes are in German.
 
-In an internal test, version 0.5.0 solved 60 of 60 parameter corrections, 42 on the first proposal. It also left 12 correct models unchanged and stopped as expected on 24 constrained jobs. The test families were known and the sampled parameters were held back. [Results and limits](docs/results.md) include all trials, hardware details, a two-script Blender comparison and examples where parallel execution provides little benefit.
-
-## Project notes
-
-- The CLI and JSON keys are in English. Detailed [language](skills/theo/references/v3.md), [rendering](skills/theo/references/bilder.md), [architecture](docs/architektur.md) and [roadmap](docs/roadmap.md) documents are currently in German.
-- This is a source release. Build, run and test locally. No installer or public package registry is required.
-- Theo3D is available under the [MIT license](LICENSE). Dependencies retain their respective [licenses](docs/abhaengigkeiten.md).
+Theo3D is available under the [MIT license](LICENSE). Dependencies retain their [own licenses](docs/abhaengigkeiten.md).

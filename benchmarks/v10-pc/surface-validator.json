@@ -1,0 +1,361 @@
+{
+  "v": 1,
+  "validator": "2.0.0-dev.3.10",
+  "files": 32,
+  "errors": 0,
+  "warnings": 0,
+  "results": [
+    {
+      "index": 0,
+      "file": "collision.glb",
+      "bytes": 2836,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 0,
+      "file": "lod0.glb",
+      "bytes": 896092,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 0,
+      "file": "lod1.glb",
+      "bytes": 839084,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 0,
+      "file": "lod2.glb",
+      "bytes": 743784,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 1,
+      "file": "collision.glb",
+      "bytes": 2836,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 1,
+      "file": "lod0.glb",
+      "bytes": 414820,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 1,
+      "file": "lod1.glb",
+      "bytes": 357812,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 1,
+      "file": "lod2.glb",
+      "bytes": 262508,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "collision.glb",
+      "bytes": 2836,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "lod0.glb",
+      "bytes": 725436,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 102,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 102
+      },
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "lod1.glb",
+      "bytes": 625464,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 104,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 104
+      },
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "lod2.glb",
+      "bytes": 473824,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 102,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 102
+      },
+      "issues": []
+    },
+    {
+      "index": 3,
+      "file": "collision.glb",
+      "bytes": 2836,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 3,
+      "file": "lod0.glb",
+      "bytes": 1335952,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 102,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 102
+      },
+      "issues": []
+    },
+    {
+      "index": 3,
+      "file": "lod1.glb",
+      "bytes": 1235748,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 104,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 104
+      },
+      "issues": []
+    },
+    {
+      "index": 3,
+      "file": "lod2.glb",
+      "bytes": 1074988,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 102,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 102
+      },
+      "issues": []
+    },
+    {
+      "index": 4,
+      "file": "collision.glb",
+      "bytes": 2124,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 4,
+      "file": "lod0.glb",
+      "bytes": 2964,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 1
+      },
+      "issues": []
+    },
+    {
+      "index": 5,
+      "file": "collision.glb",
+      "bytes": 848,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 5,
+      "file": "lod0.glb",
+      "bytes": 36988,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 1
+      },
+      "issues": []
+    },
+    {
+      "index": 5,
+      "file": "lod1.glb",
+      "bytes": 14088,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 1
+      },
+      "issues": []
+    },
+    {
+      "index": 6,
+      "file": "collision.glb",
+      "bytes": 852,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 6,
+      "file": "lod0.glb",
+      "bytes": 31376,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 1
+      },
+      "issues": []
+    },
+    {
+      "index": 6,
+      "file": "lod1.glb",
+      "bytes": 13128,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 1
+      },
+      "issues": []
+    },
+    {
+      "index": 7,
+      "file": "collision.glb",
+      "bytes": 852,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 7,
+      "file": "lod0.glb",
+      "bytes": 36304,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 1
+      },
+      "issues": []
+    },
+    {
+      "index": 8,
+      "file": "collision.glb",
+      "bytes": 1500,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 8,
+      "file": "lod0.glb",
+      "bytes": 75692,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 2,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 2
+      },
+      "issues": []
+    },
+    {
+      "index": 8,
+      "file": "lod1.glb",
+      "bytes": 71260,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 2,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 2
+      },
+      "issues": []
+    },
+    {
+      "index": 9,
+      "file": "collision.glb",
+      "bytes": 1500,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "infoCodes": {},
+      "issues": []
+    },
+    {
+      "index": 9,
+      "file": "lod0.glb",
+      "bytes": 22360,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 2,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 2
+      },
+      "issues": []
+    },
+    {
+      "index": 9,
+      "file": "lod1.glb",
+      "bytes": 18960,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 2,
+      "infoCodes": {
+        "UNUSED_MESH_TANGENT": 2
+      },
+      "issues": []
+    }
+  ]
+}

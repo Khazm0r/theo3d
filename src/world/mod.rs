@@ -17,6 +17,16 @@ use std::time::Instant;
 use theo_geom::{Bounds, Vec3};
 use theo_render::{LayoutGroup, LayoutNode};
 
+const MAX_CHUNKS: usize = 4096;
+const MAX_BATCHES: usize = 8192;
+
+pub(crate) fn limits() -> Value {
+    use crate::game::prototype::{EXPANDED, PAYLOAD, STORED};
+    json!({"instances":layout::MAX_INSTANCES,"prototypes":layout::MAX_PROTOTYPES,"colliders":layout::MAX_COLLIDERS,
+        "chunks":MAX_CHUNKS,"batches":MAX_BATCHES,"stored_triangles":STORED,
+        "expanded_triangles":EXPANDED,"mesh_payload_bytes":PAYLOAD})
+}
+
 #[derive(Debug, clap::Args)]
 pub(crate) struct Args {
     /// Version 1 world job. Pass - to read stdin.
@@ -121,11 +131,11 @@ fn partition(job: &Job, models: &[Model], instances: Vec<Instance>) -> Result<Ve
             .or_insert_with(|| (bounds, vec![]));
         pair.0 = pair.0.union(bounds);
         pair.1.push(p);
-        if cells.len() > 4096 {
-            return Err(Diagnostic::limit("chunks", 4096));
+        if cells.len() > MAX_CHUNKS {
+            return Err(Diagnostic::limit("chunks", MAX_CHUNKS));
         }
-        if groups.len() > 8192 {
-            return Err(Diagnostic::limit("batches", 8192));
+        if groups.len() > MAX_BATCHES {
+            return Err(Diagnostic::limit("batches", MAX_BATCHES));
         }
     }
     let mut first = 0;

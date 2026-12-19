@@ -1,8 +1,42 @@
-# Theo3D 0.5.0 measurements
+# Theo3D measurements
+
+## 1.0.0 on Windows x64
+
+Local hardware was an AMD Ryzen 9 7950X with 32 logical processors. The [release checks](../benchmarks/v10-pc/release.json) ran with Rust 1.100.1 and 1.85.0 in debug and release, 268 tests in each run. The separate measurement project passed 13 tests in each profile on the current toolchain. The Linux and macOS jobs in the workflow were not run here. [Reproduction steps](../CONTRIBUTING.md) · [Full German report](ergebnisse-1.0.md)
+
+### Simplification at the same triangle budgets
+
+[Blender 5.3.0 and Theo](../benchmarks/v10-pc/decimate.json) used the same starting geometry and part budgets. Both hit each requested total. Four 512-pixel orthographic masks were checked after import. Loss is the worst fraction of changed pixels over the union of foreground pixels. Volume is the largest absolute relative change in any one part.
+
+| Target | Theo silhouette | Blender silhouette | Theo volume | Blender volume |
+| --- | ---: | ---: | ---: | ---: |
+| Cart, 5,000 | 0.019% | 0.017% | 0.57% | 4.53% |
+| Cart, 2,000 | 1.34% | 1.42% | 5.23% | 35.13% |
+| Sphere, 240 | 1.39% | 1.20% | 0.07% | 1.60% |
+| Pipe, 160 | 6.90% | 9.17% | under 0.01% | 2.98% |
+
+All 106 cart parts survived. Blender matched the sphere and the 5,000-triangle cart silhouette more closely. At 2,000 triangles, the maximum displacement of a cart part's bounding plane was 0 mm for Theo and 10.63 mm for Blender. Four views cannot certify every feature or clearance.
+
+With one warm-up and five measurements per model, the median Theo run for both cart levels took 108.24 ms including the process and output. Inside it, reference images and planning took 23.47 ms and reduction took 4.59 ms. For the two levels in an already running Blender, modifier evaluation alone took 5.78 and 6.05 ms, excluding import, planning, export and image checking. These timings cover different work. [Process startup](../benchmarks/v10-pc/startup.json) was measured separately.
+
+### Storage and scaling
+
+* A [texture test](../benchmarks/v10-pc/surface-import.json) reduced the full cart GLB from 896,092 to 414,820 bytes with 128-pixel tiles. Area-weighted base colour RMSE at triangle centroids after Blender import was 0.79% of the sRGB range. Finite samples can miss local artefacts.
+* The [terrain test](../benchmarks/v10-pc/tiles.json) compared 112 shared edges on 64 tiles across three levels. All positions matched. The [Godot probes](../benchmarks/v10-pc/generators.json) checked terrain heights and the gate opening as well as importing the house and pine.
+* In the [hamlet](../benchmarks/v10-pc/worlds.json), the full arrangement stores 45,472 triangles to represent 890,400 across 779 placements. The selected view draws 557,160 triangles in 667 placements. Its file is larger, 3.71 MB versus 3.22 MB, because it stores more distinct meshes. Blender verified both layouts. Godot checked 43 meshes across the levels and 40 collision shapes.
+* At 50,000 copies of a pine, the full GLB is 12.44 MB. Median process time was 281.16 ms, with 129.51 MB median peak working set. The mixed hamlet took 643.55 ms and 25.89 MB. These are five complete local exports after warm-up, including Godot output, excluding preview rendering and import. Runtime frame rate was not measured.
+
+### Compatibility and cost
+
+* [684 old inputs and 32 styled comparisons](../benchmarks/v10-pc/checks.json) matched 0.5.0 after normalising embedded version metadata. In [16 timed tasks](../benchmarks/v10-pc/speed.json) the median 0.5-to-1.0 time ratio was 1.002. The known 96 agent jobs repeated their prior outcomes, including 24 intentional stops. All 27 MCP requests were checked locally.
+* The Khronos validator reported zero errors and zero warnings across 288 file checks, counting variants and repeated models. The [630 informational messages](../benchmarks/v10-pc/surface-validator.json) all concern atlas tangent frames supplied without a normal map. Six [unlit colour tests](../benchmarks/v10-pc/color.json) matched Blender on 239,744 RGBA pixels. That comparison does not cover lit beauty renders.
+* Across 24 [language tasks](../benchmarks/v10-pc/language.json), the short input used 534 tokens versus 2,136 for complete Blender scripts and 1,776 for fragments with setup excluded. The reductions were 75% and 69.93%. These are program costs only. The broader goals for total agent traffic remain open.
+
+## Historical 0.5.0 measurements
 
 These local Windows tests used an AMD Ryzen 9 7950X, 32 logical processors, Rust 1.100.1 and Blender 5.3.0. The comparison measures scripted geometry creation and file output on one computer. It does not measure a person working in the Blender interface or the time a language model needs to write a script.
 
-## Parameter correction
+### Parameter correction
 
 The [test design](plan-0.5.md) specified ten correction families. The developer knew the families. The actual parameter draws were set aside before implementation. They are [public test inputs](../tools/measure/heldout_v05.json) now, so future runs on these inputs count as regression checks.
 
@@ -19,7 +53,7 @@ The optional MCP exchange took 44,181 text tokens using `o200k_base` including t
 
 The separate [locomotive job](../examples/agent/lok.json) took a median of 299.41 ms inside Theo across 21 runs after three warm-ups. This includes geometry checks and two fixed camera measurements per state. It excludes program startup, file export and presentation renders. [Raw timings](../benchmarks/v05-pc/lok-time.json) · [Blender reimport](../benchmarks/v05-pc/import-agent.json) · [glTF validation](../benchmarks/v05-pc/khronos-agent.json)
 
-## Handcart with 106 parts
+### Handcart with 106 parts
 
 Each pair ran concurrently in two warmed processes. The controller used a shared start barrier and measured until it received a response. Each table cell is the median of 21 measurements after three warm-ups. The benchmark alternated Theo versions and repeated the Blender side for each. The largest measured start skew across included pairs was 16.5 microseconds.
 
@@ -36,7 +70,7 @@ Independent imports found all 106 parts in each export. Triangulation differs, w
 
 In separate [Theo-only runs](../benchmarks/v05-pc/speed.json) building 32 simple boxes took 0.173 ms in 0.4 and 0.181 ms in 0.5. A single sphere was nearly unchanged. The benefit is concentrated in assemblies with enough independent work. `THEO_JOBS` sets the maximum number of modeling threads. [Worker counts and timings](../benchmarks/v05-pc/workers.json)
 
-## Repeat the checks
+### Repeat the checks
 
 These commands start from a clean checkout with Python 3.10 or later, Node.js, npm and Rust 1.95 or newer for the optional measurement tool. The CLI itself supports Rust 1.85. Use `python3` on systems where `python` is not Python 3. On Windows append `.exe` to the executable names.
 

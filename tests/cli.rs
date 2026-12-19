@@ -423,7 +423,7 @@ fn targeted_reference_preserves_full_spec_order_without_repeats() {
             "io", "b", "c", "k", "s", "i", "a", "p", "t", "deck", "rail", "wheel", "axle", "ops",
             "split", "repair", "bevel", "csg", "stats", "stream", "v3", "fn", "plan", "chamfer",
             "image", "camera", "paint", "texture", "light", "agent", "goals", "budget", "jobs",
-            "game", "atlas", "generate", "world"
+            "game", "atlas", "generate", "world", "info"
         ])
     );
     assert_eq!(

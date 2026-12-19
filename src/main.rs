@@ -5,6 +5,7 @@ mod diagnostic;
 mod document;
 mod game;
 mod generate;
+mod info;
 mod language;
 mod model;
 mod output;
@@ -61,6 +62,12 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Report the versioned CLI contract, supported formats and resource limits.
+    Info {
+        /// Check the model, render, export, generator and agent paths in memory.
+        #[arg(long)]
+        check: bool,
+    },
     /// Print all defaults or selected topics, e.g. ops, split, repair or stats.
     Spec { topics: Vec<String> },
     /// Measure, correct and recheck a constrained model, using a local JSON job.
@@ -245,6 +252,7 @@ fn main() -> ExitCode {
         };
     }
     let result = match &cli.command {
+        Some(Command::Info { check }) => Some(info::run(*check)),
         Some(Command::Agent(args)) => Some(agent::run(args)),
         Some(Command::Game(args)) => Some(game::run(args)),
         Some(Command::Generate(args)) => Some(generate::run(args)),

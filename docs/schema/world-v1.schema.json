@@ -1,0 +1,355 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Theo3D world v1",
+  "description": "Structural editor checks. The CLI additionally verifies references, numeric relationships, budgets and mesh validity.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "chunk": {
+      "type": "number",
+      "minimum": 0.25,
+      "maximum": 65536
+    },
+    "view": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": -1000000,
+        "maximum": 1000000
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "far": {
+      "type": "number",
+      "minimum": 0.01,
+      "maximum": 4000000
+    },
+    "prototypes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+          },
+          "program": {
+            "type": "string"
+          },
+          "model": {
+            "oneOf": [
+              {
+                "$ref": "model-v1.schema.json"
+              },
+              {
+                "$ref": "model-v3.schema.json"
+              }
+            ]
+          },
+          "recipe": {
+            "$ref": "recipe-v1.schema.json"
+          },
+          "look": {
+            "$ref": "look-v1.schema.json"
+          },
+          "lod": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            },
+            "minItems": 0,
+            "maxItems": 7
+          },
+          "distances": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "minItems": 0,
+            "maxItems": 7
+          },
+          "colliders": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 256
+          },
+          "keep": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            },
+            "minItems": 0,
+            "maxItems": 256
+          },
+          "border": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            },
+            "minItems": 0,
+            "maxItems": 256
+          },
+          "texture_size": {
+            "enum": [16,32,64,128,256,512,1024]
+          },
+          "atlas": {
+            "enum": [32,64,128,256,512,1024,2048]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "program"
+            ]
+          },
+          {
+            "required": [
+              "model"
+            ]
+          },
+          {
+            "required": [
+              "recipe"
+            ]
+          }
+        ],
+        "not": {
+          "required": [
+            "texture_size",
+            "atlas"
+          ]
+        }
+      },
+      "minItems": 0,
+      "maxItems": 64
+    },
+    "place": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+          },
+          "at": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "yaw": {
+            "type": "number",
+            "minimum": -360000,
+            "maximum": 360000
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 1000
+          },
+          "snap": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "at"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 50000
+    },
+    "scatter": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50000
+          },
+          "rect": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            "minItems": 0,
+            "maxItems": 32
+          },
+          "spacing": {
+            "anyOf": [
+              {
+                "const": 0
+              },
+              {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 65536
+              }
+            ]
+          },
+          "z": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000
+          },
+          "scale": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 1000
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "snap": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "count",
+          "rect"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 50000
+    },
+    "ground": {
+      "type": "object",
+      "properties": {
+        "first": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -2048,
+            "maximum": 2048
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "grid": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "cells": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 128
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 256
+        },
+        "relief": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 256
+        },
+        "base": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 100
+        },
+        "plaza": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "lod": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999
+          },
+          "minItems": 0,
+          "maxItems": 7
+        },
+        "distances": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 0,
+          "maxItems": 7
+        },
+        "collision": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "first",
+        "grid",
+        "size",
+        "cells",
+        "base",
+        "relief"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "seed",
+    "chunk",
+    "view",
+    "far"
+  ]
+}

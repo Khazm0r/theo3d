@@ -5,9 +5,9 @@ use crate::generate::{Make, Recipe, hash, terrain::Terrain};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
-const MAX_INSTANCES: usize = 50_000;
-const MAX_PROTOTYPES: usize = 64;
-const MAX_COLLIDERS: usize = 8192;
+pub(super) const MAX_INSTANCES: usize = 50_000;
+pub(super) const MAX_PROTOTYPES: usize = 64;
+pub(super) const MAX_COLLIDERS: usize = 8192;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -17,12 +17,22 @@ pub(super) struct Job {
     pub chunk: f64,
     pub view: [f32; 3],
     pub far: f32,
-    #[serde(default)]
+    #[serde(
+        default,
+        deserialize_with = "crate::document::value::objects::<_,_,MAX_PROTOTYPES>"
+    )]
     pub prototypes: Vec<Prototype>,
-    #[serde(default)]
+    #[serde(
+        default,
+        deserialize_with = "crate::document::value::objects::<_,_,MAX_INSTANCES>"
+    )]
     place: Vec<Place>,
-    #[serde(default)]
+    #[serde(
+        default,
+        deserialize_with = "crate::document::value::objects::<_,_,MAX_INSTANCES>"
+    )]
     scatter: Vec<Scatter>,
+    #[serde(default, deserialize_with = "crate::document::value::optional_object")]
     ground: Option<Ground>,
 }
 fn one() -> f32 {
@@ -51,7 +61,10 @@ struct Scatter {
     rect: [f32; 4],
     #[serde(default = "unit")]
     scale: [f32; 2],
-    #[serde(default)]
+    #[serde(
+        default,
+        deserialize_with = "crate::document::value::bounded::<_,_,32>"
+    )]
     exclude: Vec<[f32; 4]>,
     #[serde(default)]
     spacing: f32,
@@ -71,9 +84,9 @@ struct Ground {
     base: f64,
     #[serde(default)]
     plaza: f64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::document::value::bounded::<_,_,7>")]
     lod: Vec<usize>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::document::value::bounded::<_,_,7>")]
     distances: Vec<f64>,
     #[serde(default)]
     collision: bool,

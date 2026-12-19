@@ -1,0 +1,544 @@
+{
+  "forest": {
+    "full": {
+      "batch_surfaces": 262,
+      "batches": 66,
+      "chunks": 65,
+      "expanded_geometry_bytes": 21138240,
+      "file": "world.glb",
+      "file_bytes": 216968,
+      "instances": 271,
+      "instances_by_level": [
+        271,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "resources": {
+        "binary_bytes": 143552,
+        "images": 2,
+        "materials": 6,
+        "meshes": 2,
+        "nodes": 271,
+        "stored_triangles": 1792,
+        "surfaces": 6
+      },
+      "triangles": 354720
+    },
+    "view": {
+      "batch_surfaces": 250,
+      "batches": 63,
+      "chunks": 62,
+      "expanded_geometry_bytes": 17201472,
+      "file": "view.glb",
+      "file_bytes": 321592,
+      "instances": 261,
+      "instances_by_level": [
+        108,
+        123,
+        30,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "resources": {
+        "binary_bytes": 244560,
+        "images": 2,
+        "materials": 14,
+        "meshes": 4,
+        "nodes": 261,
+        "stored_triangles": 3072,
+        "surfaces": 14
+      },
+      "triangles": 253664
+    },
+    "stats": {
+      "colliders": 0,
+      "index_bytes": 21552,
+      "lru16_after": 9562,
+      "lru16_before": 9562,
+      "mesh_payload_bytes": 362305,
+      "placement_bytes": 5420,
+      "prototypes": 2,
+      "triangles": 3592,
+      "vertex_bytes": 241072
+    },
+    "library": {
+      "binary_bytes": 288672,
+      "file": "library.glb",
+      "file_bytes": 304016,
+      "images": 2,
+      "materials": 18,
+      "meshes": 6,
+      "nodes": 6,
+      "stored_triangles": 3592,
+      "surfaces": 18
+    },
+    "sha256": {
+      "library.glb": "9b6102fe9209b6f90a218c5dc34514eec537d18b8f2c666f85c721f157e3aef9",
+      "placements.bin": "a7fa480d0cc09ea308dde6fdd648e4dad68fcfaab7e4093ff0bd3db994e9c56b",
+      "source.json": "d7a5058bcfb30a663b6d441358207003cff05848a201b89c472487be96412840",
+      "view.glb": "d2f0ef79c8d493e81280aa87702f69b74267178619ea3f810819e4aab5e98172",
+      "world.gd": "8e68dc9d80217635bef7b75d497c832896348dca8fd10190aa7c6ce86eb150c0",
+      "world.glb": "52607647950928156793ce4e178d1ce49b6a0a9cd284778f560f19584399f996",
+      "world.json": "3d47ff6d7792ebabed45757180917bf229cdad51e936c91cce265c3dad26efe9",
+      "world.tscn": "3249ab7196af03380d2215d3209d75859f0aa8703da0db269e1f0991b91d0e93"
+    },
+    "godot": {
+      "colliders": 0,
+      "failed": 0,
+      "godot": "4.8-stable (custom_build)",
+      "initial": [
+        261,
+        253664,
+        63
+      ],
+      "instances": 271,
+      "levels": 6,
+      "meshes": 6,
+      "stored": 3592
+    }
+  },
+  "hamlet": {
+    "full": {
+      "batch_surfaces": 1091,
+      "batches": 273,
+      "chunks": 64,
+      "expanded_geometry_bytes": 55894552,
+      "file": "world.glb",
+      "file_bytes": 3220244,
+      "instances": 779,
+      "instances_by_level": [
+        779,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "resources": {
+        "binary_bytes": 2942612,
+        "images": 18,
+        "materials": 94,
+        "meshes": 32,
+        "nodes": 779,
+        "stored_triangles": 45472,
+        "surfaces": 94
+      },
+      "triangles": 890400,
+      "blender": {
+        "blender": "5.3.0",
+        "instances": 779,
+        "meshes": 32,
+        "triangles": 890400,
+        "max_position_error": 0.0,
+        "max_scale_error": 5.960464477539062e-07,
+        "max_axis_error": 3.625608998714816e-07,
+        "import_ms": 545.8258999969985
+      }
+    },
+    "view": {
+      "batch_surfaces": 895,
+      "batches": 222,
+      "chunks": 57,
+      "expanded_geometry_bytes": 38846144,
+      "file": "view.glb",
+      "file_bytes": 3706992,
+      "instances": 667,
+      "instances_by_level": [
+        94,
+        424,
+        149,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "resources": {
+        "binary_bytes": 3430596,
+        "images": 18,
+        "materials": 130,
+        "meshes": 40,
+        "nodes": 667,
+        "stored_triangles": 49648,
+        "surfaces": 130
+      },
+      "triangles": 557160,
+      "blender": {
+        "blender": "5.3.0",
+        "instances": 667,
+        "meshes": 40,
+        "triangles": 557160,
+        "max_position_error": 0.0,
+        "max_scale_error": 5.960464477539062e-07,
+        "max_axis_error": 3.488272401904948e-07,
+        "import_ms": 591.86469999986
+      }
+    },
+    "stats": {
+      "colliders": 40,
+      "index_bytes": 363672,
+      "lru16_after": 129961,
+      "lru16_before": 130714,
+      "mesh_payload_bytes": 4544986,
+      "placement_bytes": 15580,
+      "prototypes": 32,
+      "triangles": 60612,
+      "vertex_bytes": 3279072
+    },
+    "library": {
+      "binary_bytes": 3923636,
+      "file": "library.glb",
+      "file_bytes": 4042728,
+      "images": 18,
+      "materials": 143,
+      "meshes": 43,
+      "nodes": 43,
+      "stored_triangles": 60612,
+      "surfaces": 143
+    },
+    "sha256": {
+      "library.glb": "203bc717d5bc978027f4efd01da9e013423136af7e43073eb69e681468706cc6",
+      "placements.bin": "6930db9927c9c0b298ff07a5600db7622c11e330285bf0b958c2fd19be94696e",
+      "source.json": "ae1ee12269bca0bfeea650799bd4bd4d6ed71ab12cf8a7003deacefeb4fe2f66",
+      "view.glb": "0503e036b9637e9dc1c282e0ccd659b416bf3b04d17c42aec0defb3d719601d8",
+      "world.gd": "8e68dc9d80217635bef7b75d497c832896348dca8fd10190aa7c6ce86eb150c0",
+      "world.glb": "218ac584b3d3d10a1de1de4b72325264ffa74e8b1aaa53b3a04d960b4f43682a",
+      "world.json": "d9da8ec54df93e2ea68399faa6570027a62d57bdc1120c99a49ec846cff774d5",
+      "world.tscn": "686ca9bf561654612fecd64cbc7e1f979e203488ca6ecf9fe20dba34d813a85d"
+    },
+    "godot": {
+      "colliders": 40,
+      "failed": 0,
+      "godot": "4.8-stable (custom_build)",
+      "initial": [
+        667,
+        557160,
+        222
+      ],
+      "instances": 779,
+      "levels": 43,
+      "meshes": 43,
+      "stored": 60612
+    },
+    "albedo_640": {
+      "mae": 4.16338,
+      "rmse": 22.12926,
+      "peak": 246
+    }
+  },
+  "scale": {
+    "full": {
+      "batch_surfaces": 4140,
+      "batches": 1035,
+      "chunks": 1035,
+      "expanded_geometry_bytes": 3907200000,
+      "file": "world.glb",
+      "file_bytes": 12438060,
+      "instances": 50000,
+      "instances_by_level": [
+        50000,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "resources": {
+        "binary_bytes": 82856,
+        "images": 1,
+        "materials": 4,
+        "meshes": 1,
+        "nodes": 50000,
+        "stored_triangles": 1312,
+        "surfaces": 4
+      },
+      "triangles": 65600000
+    },
+    "view": {
+      "batch_surfaces": 300,
+      "batches": 75,
+      "chunks": 75,
+      "expanded_geometry_bytes": 150952464,
+      "file": "view.glb",
+      "file_bytes": 1085120,
+      "instances": 3621,
+      "instances_by_level": [
+        192,
+        102,
+        3327,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "resources": {
+        "binary_bytes": 183864,
+        "images": 1,
+        "materials": 12,
+        "meshes": 3,
+        "nodes": 3621,
+        "stored_triangles": 2592,
+        "surfaces": 12
+      },
+      "triangles": 1930464
+    },
+    "stats": {
+      "colliders": 0,
+      "index_bytes": 15552,
+      "lru16_after": 6564,
+      "lru16_before": 6564,
+      "mesh_payload_bytes": 208831,
+      "placement_bytes": 1000000,
+      "prototypes": 1,
+      "triangles": 2592,
+      "vertex_bytes": 163600
+    },
+    "library": {
+      "binary_bytes": 183864,
+      "file": "library.glb",
+      "file_bytes": 193956,
+      "images": 1,
+      "materials": 12,
+      "meshes": 3,
+      "nodes": 3,
+      "stored_triangles": 2592,
+      "surfaces": 12
+    },
+    "sha256": {
+      "library.glb": "809c80ff59fb21bfdfb53e858ae347b1b8948c429398027e9f27e4b9fa1b1949",
+      "placements.bin": "1b9a1d6a16641c58c8ea36a069dbf468bbbba520b9f8df992c456b4e3d9f93a7",
+      "source.json": "163948d2e26d026dec975e85876af992a87fb5c0d87f302157d4738762d1b2e6",
+      "view.glb": "229566fcc56d734836f3ad95fa02486e77af3272754fd9953015b34b8ae2fec8",
+      "world.gd": "8e68dc9d80217635bef7b75d497c832896348dca8fd10190aa7c6ce86eb150c0",
+      "world.glb": "2d54454170d7ce485187b5098504cd95c17d664c867b59cfe0665100034e75d0",
+      "world.json": "40af42122d9c0aef556ca413199c951a939437615d5b8ad0701ccefd3438bc34",
+      "world.tscn": "a8cd5eadc2faf2df1fa934807ad1ccd53d41cb0c25376a2148725397d5998b41"
+    },
+    "godot": {
+      "colliders": 0,
+      "failed": 0,
+      "godot": "4.8-stable (custom_build)",
+      "initial": [
+        3621,
+        1930464,
+        75
+      ],
+      "instances": 50000,
+      "levels": 3,
+      "meshes": 3,
+      "stored": 2592
+    },
+    "albedo_640": {
+      "mae": 2.18213,
+      "rmse": 15.405,
+      "peak": 147
+    }
+  },
+  "process": [
+    {
+      "source": "scale",
+      "instances": 1,
+      "bytes_glb": 86628,
+      "placement_bytes": 20,
+      "expanded_triangles": 1312,
+      "expanded_geometry_bytes": 78144,
+      "median_us": 64601,
+      "median_peak_bytes": 8544256,
+      "raw_us_and_bytes": [
+        [
+          61880,
+          8388608
+        ],
+        [
+          65406,
+          8544256
+        ],
+        [
+          64136,
+          8589312
+        ],
+        [
+          65520,
+          8478720
+        ],
+        [
+          64601,
+          8671232
+        ]
+      ]
+    },
+    {
+      "source": "scale",
+      "instances": 256,
+      "bytes_glb": 157316,
+      "placement_bytes": 5120,
+      "expanded_triangles": 335872,
+      "expanded_geometry_bytes": 20004864,
+      "median_us": 71409,
+      "median_peak_bytes": 8810496,
+      "raw_us_and_bytes": [
+        [
+          69859,
+          8810496
+        ],
+        [
+          69794,
+          8757248
+        ],
+        [
+          72433,
+          8765440
+        ],
+        [
+          71409,
+          8925184
+        ],
+        [
+          72096,
+          8871936
+        ]
+      ]
+    },
+    {
+      "source": "scale",
+      "instances": 4096,
+      "bytes_glb": 1127320,
+      "placement_bytes": 81920,
+      "expanded_triangles": 5373952,
+      "expanded_geometry_bytes": 320077824,
+      "median_us": 89435,
+      "median_peak_bytes": 19726336,
+      "raw_us_and_bytes": [
+        [
+          89435,
+          19742720
+        ],
+        [
+          91267,
+          19451904
+        ],
+        [
+          93899,
+          19730432
+        ],
+        [
+          88909,
+          19726336
+        ],
+        [
+          87596,
+          19181568
+        ]
+      ]
+    },
+    {
+      "source": "scale",
+      "instances": 16384,
+      "bytes_glb": 4147672,
+      "placement_bytes": 327680,
+      "expanded_triangles": 21495808,
+      "expanded_geometry_bytes": 1280311296,
+      "median_us": 138933,
+      "median_peak_bytes": 48095232,
+      "raw_us_and_bytes": [
+        [
+          139280,
+          48062464
+        ],
+        [
+          140360,
+          48107520
+        ],
+        [
+          138933,
+          48357376
+        ],
+        [
+          136425,
+          48095232
+        ],
+        [
+          136723,
+          48095232
+        ]
+      ]
+    },
+    {
+      "source": "scale",
+      "instances": 50000,
+      "bytes_glb": 12438060,
+      "placement_bytes": 1000000,
+      "expanded_triangles": 65600000,
+      "expanded_geometry_bytes": 3907200000,
+      "median_us": 281159,
+      "median_peak_bytes": 129511424,
+      "raw_us_and_bytes": [
+        [
+          272387,
+          129503232
+        ],
+        [
+          275257,
+          129662976
+        ],
+        [
+          327150,
+          129564672
+        ],
+        [
+          304929,
+          129495040
+        ],
+        [
+          281159,
+          129511424
+        ]
+      ]
+    },
+    {
+      "source": "hamlet",
+      "instances": 779,
+      "bytes_glb": 3220244,
+      "placement_bytes": 15580,
+      "expanded_triangles": 890400,
+      "expanded_geometry_bytes": 55894552,
+      "median_us": 643546,
+      "median_peak_bytes": 25886720,
+      "raw_us_and_bytes": [
+        [
+          644296,
+          26583040
+        ],
+        [
+          635185,
+          26693632
+        ],
+        [
+          645197,
+          25886720
+        ],
+        [
+          637997,
+          25731072
+        ],
+        [
+          643546,
+          25088000
+        ]
+      ]
+    }
+  ]
+}

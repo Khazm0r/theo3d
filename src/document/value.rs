@@ -53,3 +53,45 @@ impl<'de> Deserialize<'de> for Triple {
         Ok(Self(Vec3::from_array(v.map(|n| n.0))))
     }
 }
+
+/// Deserialization helpers for fields whose external shape must stay named.
+pub(crate) fn named<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<T, D::Error> {
+    Object::<T>::deserialize(d).map(|v| v.0)
+}
+pub(crate) fn optional_object<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    named(d).map(Some)
+}
+pub(crate) fn objects<'de, D: Deserializer<'de>, T: Deserialize<'de>, const N: usize>(
+    d: D,
+) -> Result<Vec<T>, D::Error> {
+    bounded::<_, Object<T>, N>(d).map(|items| items.into_iter().map(|x| x.0).collect())
+}
+/// Bound the collection while decoding. A byte limit alone still allows
+/// millions of tiny strings to be allocated in a malformed journal.
+pub(crate) fn bounded<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>, const N: usize>(
+    d: D,
+) -> std::result::Result<Vec<T>, D::Error> {
+    struct List<T, const N: usize>(std::marker::PhantomData<T>);
+    impl<'de, T: Deserialize<'de>, const N: usize> Visitor<'de> for List<T, N> {
+        type Value = Vec<T>;
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(f, "at most {N} items")
+        }
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> std::result::Result<Vec<T>, A::Error> {
+            let mut out = vec![];
+            while let Some(value) = seq.next_element()? {
+                if out.len() == N {
+                    return Err(serde::de::Error::invalid_length(N + 1, &self));
+                }
+                out.push(value);
+            }
+            Ok(out)
+        }
+    }
+    d.deserialize_seq(List::<T, N>(std::marker::PhantomData))
+}

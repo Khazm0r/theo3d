@@ -1,0 +1,1028 @@
+{
+  "verify-base": {
+    "blender": "5.3.0",
+    "cases": [
+      {
+        "blender_triangles": 12,
+        "id": "cube",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_sample_m": 0.0,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 12
+      },
+      {
+        "blender_triangles": 124,
+        "id": "cylinder",
+        "max_area_relative": 2.0655722354767647e-08,
+        "max_box_corner_m": 0.0,
+        "max_sample_m": 2.9432533889862433e-08,
+        "max_volume_relative": 3.100851309056907e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 128
+      },
+      {
+        "blender_triangles": 960,
+        "id": "sphere",
+        "max_area_relative": 4.917628997347379e-07,
+        "max_box_corner_m": 1.1573128604261636e-06,
+        "max_sample_m": 1.2579615712460634e-06,
+        "max_volume_relative": 7.379956465936033e-07,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 960
+      },
+      {
+        "blender_triangles": 1152,
+        "id": "torus",
+        "max_area_relative": 1.2808112126450055e-08,
+        "max_box_corner_m": 0.0,
+        "max_sample_m": 9.464921396733396e-08,
+        "max_volume_relative": 2.6212567671990428e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 1152
+      },
+      {
+        "blender_triangles": 12,
+        "id": "beam",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_sample_m": 0.0,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 12
+      },
+      {
+        "blender_triangles": 124,
+        "id": "taper",
+        "max_area_relative": 1.915263658780475e-08,
+        "max_box_corner_m": 0.0,
+        "max_sample_m": 2.943253390846848e-08,
+        "max_volume_relative": 3.1008512979546765e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 128
+      },
+      {
+        "blender_triangles": 960,
+        "id": "offset",
+        "max_area_relative": 5.563134747310627e-07,
+        "max_box_corner_m": 5.960464477539062e-07,
+        "max_sample_m": 5.856217840485462e-07,
+        "max_volume_relative": 8.346179924956232e-07,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 960
+      },
+      {
+        "blender_triangles": 28,
+        "id": "octagon",
+        "max_area_relative": 1.5291866217737038e-08,
+        "max_box_corner_m": 0.0,
+        "max_sample_m": 3.4228542208316935e-08,
+        "max_volume_relative": 1.711427111139585e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 32
+      },
+      {
+        "blender_triangles": 256,
+        "id": "pipe",
+        "max_area_relative": 1.8851963212718204e-08,
+        "max_box_corner_m": 0.0,
+        "max_sample_m": 5.166232560686249e-08,
+        "max_volume_relative": 1.2415544592414562e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 256
+      },
+      {
+        "blender_triangles": 1024,
+        "id": "capsule",
+        "max_area_relative": 2.5485609955744337e-08,
+        "max_box_corner_m": 5.960464477539063e-08,
+        "max_sample_m": 1.3305527124960825e-07,
+        "max_volume_relative": 4.028400357736217e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 1024
+      },
+      {
+        "blender_triangles": 60,
+        "id": "row",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_sample_m": 0.0,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 5,
+        "theo_triangles": 60
+      },
+      {
+        "blender_triangles": 992,
+        "id": "pins",
+        "max_area_relative": 2.7380317701997114e-07,
+        "max_box_corner_m": 9.537907255107197e-08,
+        "max_sample_m": 9.536743172944284e-08,
+        "max_volume_relative": 5.228259466472096e-07,
+        "ok": true,
+        "parts": 8,
+        "theo_triangles": 1024
+      },
+      {
+        "blender_triangles": 508,
+        "id": "table",
+        "max_area_relative": 2.8507282201495343e-07,
+        "max_box_corner_m": 4.7683715642676816e-08,
+        "max_expanded_sample_m": 2.557937841731332e-16,
+        "max_sample_m": 4.7683715642676816e-08,
+        "max_volume_relative": 5.228259466472096e-07,
+        "ok": true,
+        "parts": 5,
+        "theo_triangles": 524
+      },
+      {
+        "blender_triangles": 880,
+        "id": "rack",
+        "max_area_relative": 1.6026051352646675e-07,
+        "max_box_corner_m": 9.555351470000527e-08,
+        "max_expanded_sample_m": 4.4187800103782177e-16,
+        "max_sample_m": 9.536743172944284e-08,
+        "max_volume_relative": 2.606012938777269e-07,
+        "ok": true,
+        "parts": 8,
+        "theo_triangles": 908
+      },
+      {
+        "blender_triangles": 476,
+        "id": "wheel",
+        "max_area_relative": 1.4530882774810294e-07,
+        "max_box_corner_m": 8.434620287271569e-08,
+        "max_expanded_sample_m": 1.6813256300244838e-16,
+        "max_sample_m": 1.0332465121372498e-07,
+        "max_volume_relative": 3.2925646442638623e-07,
+        "ok": true,
+        "parts": 10,
+        "theo_triangles": 480
+      },
+      {
+        "blender_triangles": 636,
+        "id": "shaft",
+        "max_area_relative": 1.752129319410045e-08,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 8.406628150122419e-17,
+        "max_sample_m": 5.045983050748291e-08,
+        "max_volume_relative": 3.1008512979546765e-08,
+        "ok": true,
+        "parts": 3,
+        "theo_triangles": 640
+      }
+    ],
+    "passed": 16,
+    "total": 16
+  },
+  "verify-variants": {
+    "blender": "5.3.0",
+    "cases": [
+      {
+        "blender_triangles": 188,
+        "id": "bench",
+        "max_area_relative": 4.642966588974673e-08,
+        "max_box_corner_m": 8.31735778508513e-08,
+        "max_expanded_sample_m": 1.1102230246251565e-16,
+        "max_sample_m": 8.210105773666172e-08,
+        "max_volume_relative": 9.404288542347317e-07,
+        "ok": true,
+        "parts": 5,
+        "theo_triangles": 204
+      },
+      {
+        "blender_triangles": 564,
+        "id": "header",
+        "max_area_relative": 1.8046870353671807e-07,
+        "max_box_corner_m": 4.9169542070047185e-08,
+        "max_expanded_sample_m": 1.4713748495753608e-16,
+        "max_sample_m": 4.9151249283046744e-08,
+        "max_volume_relative": 2.7423819659588844e-07,
+        "ok": true,
+        "parts": 7,
+        "theo_triangles": 588
+      },
+      {
+        "blender_triangles": 500,
+        "id": "pulley",
+        "max_area_relative": 9.357910935037239e-08,
+        "max_box_corner_m": 3.374413935230353e-08,
+        "max_expanded_sample_m": 5.80822592402949e-17,
+        "max_sample_m": 3.578718041087856e-08,
+        "max_volume_relative": 2.1905272129529862e-07,
+        "ok": true,
+        "parts": 8,
+        "theo_triangles": 504
+      },
+      {
+        "blender_triangles": 956,
+        "id": "roller",
+        "max_area_relative": 1.657871093740937e-07,
+        "max_box_corner_m": 4.857687134316742e-08,
+        "max_expanded_sample_m": 1.1102230246251565e-16,
+        "max_sample_m": 5.3785364256902894e-08,
+        "max_volume_relative": 4.292067437017266e-07,
+        "ok": true,
+        "parts": 3,
+        "theo_triangles": 960
+      },
+      {
+        "blender_triangles": 12,
+        "id": "tilt",
+        "max_area_relative": 5.473225184182695e-08,
+        "max_box_corner_m": 4.095550056508972e-08,
+        "max_sample_m": 6.444737262762401e-08,
+        "max_volume_relative": 7.584448113995279e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 12
+      },
+      {
+        "blender_triangles": 576,
+        "id": "ring",
+        "max_area_relative": 4.7242476375330966e-08,
+        "max_box_corner_m": 8.036023674526424e-08,
+        "max_sample_m": 1.1176754165609174e-07,
+        "max_volume_relative": 1.1516639397690653e-07,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 576
+      },
+      {
+        "blender_triangles": 220,
+        "id": "bollards",
+        "max_area_relative": 1.0376948833545896e-07,
+        "max_box_corner_m": 4.924151793853984e-08,
+        "max_sample_m": 9.315237916928542e-08,
+        "max_volume_relative": 1.7036311739104804e-07,
+        "ok": true,
+        "parts": 5,
+        "theo_triangles": 240
+      },
+      {
+        "blender_triangles": 276,
+        "id": "spool",
+        "max_area_relative": 7.015326963788482e-08,
+        "max_box_corner_m": 3.528272763382104e-08,
+        "max_sample_m": 3.693588578845206e-08,
+        "max_volume_relative": 5.380668308685443e-07,
+        "ok": true,
+        "parts": 3,
+        "theo_triangles": 288
+      }
+    ],
+    "passed": 8,
+    "total": 8
+  },
+  "verify-wagon": {
+    "blender": "5.3.0",
+    "cases": [
+      {
+        "blender_triangles": 7436,
+        "id": "wagon",
+        "max_area_relative": 2.1976347485130887e-06,
+        "max_box_corner_m": 8.45860471996762e-08,
+        "max_example_sample_m": 5.137746325038429e-16,
+        "max_expanded_sample_m": 5.137746325038429e-16,
+        "max_sample_m": 8.51327783634121e-08,
+        "max_volume_relative": 4.139183287010795e-06,
+        "ok": true,
+        "parts": 106,
+        "theo_triangles": 7524
+      }
+    ],
+    "passed": 1,
+    "total": 1
+  },
+  "surfaces": {
+    "blender": "5.3.0",
+    "cases": [
+      {
+        "blender_triangles": 12,
+        "id": "metric",
+        "max_area_relative": 4.470348313745376e-08,
+        "max_box_corner_m": 1.0058283815214675e-09,
+        "max_expanded_sample_m": 0.0,
+        "max_sample_m": 1.0058283815214675e-09,
+        "max_volume_relative": 6.705522415106913e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 12
+      },
+      {
+        "blender_triangles": 12,
+        "id": "turn",
+        "max_area_relative": 1.4486572830207933e-08,
+        "max_box_corner_m": 5.750512771909161e-08,
+        "max_expanded_sample_m": 5.551115123125783e-17,
+        "max_sample_m": 5.368330650265784e-08,
+        "max_volume_relative": 1.3352104422104105e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 12
+      },
+      {
+        "blender_triangles": 220,
+        "id": "posts",
+        "max_area_relative": 1.6159995497311286e-07,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 4.297950440739389e-16,
+        "max_sample_m": 6.289362558003623e-08,
+        "max_volume_relative": 2.917665831159155e-07,
+        "ok": true,
+        "parts": 5,
+        "theo_triangles": 240
+      },
+      {
+        "blender_triangles": 480,
+        "id": "studs",
+        "max_area_relative": 1.9185883881611687e-07,
+        "max_box_corner_m": 1.0166349973154184e-07,
+        "max_expanded_sample_m": 2.8759736437098293e-16,
+        "max_sample_m": 8.822761486203442e-08,
+        "max_volume_relative": 3.296573394262481e-07,
+        "ok": true,
+        "parts": 8,
+        "theo_triangles": 512
+      },
+      {
+        "blender_triangles": 48,
+        "id": "stairs",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 0.0,
+        "max_sample_m": 0.0,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 4,
+        "theo_triangles": 48
+      },
+      {
+        "blender_triangles": 72,
+        "id": "axle",
+        "max_area_relative": 2.0217914897813216e-08,
+        "max_box_corner_m": 4.777675734913695e-08,
+        "max_expanded_sample_m": 2.1743472233844854e-16,
+        "max_sample_m": 7.449322966754518e-08,
+        "max_volume_relative": 3.7120276408231234e-08,
+        "ok": true,
+        "parts": 2,
+        "theo_triangles": 76
+      },
+      {
+        "blender_triangles": 44,
+        "id": "cross",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 0.0,
+        "max_sample_m": 0.0,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 76
+      },
+      {
+        "blender_triangles": 80,
+        "id": "bore",
+        "max_area_relative": 1.945676952885833e-11,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 2.00067731736336e-17,
+        "max_sample_m": 8.392712591639049e-09,
+        "max_volume_relative": 1.7499142135335433e-09,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 80
+      },
+      {
+        "blender_triangles": 44,
+        "id": "common",
+        "max_area_relative": 1.0597319688443463e-08,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 1.9087915921451197e-17,
+        "max_sample_m": 2.30642438603044e-08,
+        "max_volume_relative": 1.0408998329936026e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 44
+      },
+      {
+        "blender_triangles": 16,
+        "id": "corner",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 4.965068306494546e-17,
+        "max_sample_m": 4.965068306494546e-17,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 16
+      },
+      {
+        "blender_triangles": 28,
+        "id": "bridge",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 0.0,
+        "max_sample_m": 0.0,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 28
+      },
+      {
+        "blender_triangles": 190,
+        "id": "three_holes",
+        "max_area_relative": 1.8709986893128416e-09,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 7.149287282841352e-17,
+        "max_sample_m": 3.1210340032643084e-08,
+        "max_volume_relative": 1.0195312372118792e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 168
+      },
+      {
+        "blender_triangles": 128,
+        "id": "tube",
+        "max_area_relative": 1.2162582274655165e-08,
+        "max_box_corner_m": 1.6858739341553915e-08,
+        "max_expanded_sample_m": 1.1114873985352e-16,
+        "max_sample_m": 3.6884801235540515e-08,
+        "max_volume_relative": 6.5683784855608e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 128
+      },
+      {
+        "blender_triangles": 60,
+        "id": "frustum",
+        "max_area_relative": 1.6350771514517248e-08,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 1.3352555765962086e-16,
+        "max_sample_m": 2.3163539066523533e-08,
+        "max_volume_relative": 2.3366687029735544e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 64
+      },
+      {
+        "blender_triangles": 44,
+        "id": "reflect",
+        "max_area_relative": 1.185313769358487e-08,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 1.0424299538118386e-16,
+        "max_sample_m": 1.5013988078859357e-08,
+        "max_volume_relative": 1.7948231234576895e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 48
+      },
+      {
+        "blender_triangles": 14,
+        "id": "split",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 0.0,
+        "max_sample_m": 0.0,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 14
+      },
+      {
+        "blender_triangles": 72,
+        "id": "grid",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 0.0,
+        "max_sample_m": 0.0,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 6,
+        "theo_triangles": 72
+      },
+      {
+        "blender_triangles": 12,
+        "id": "choose",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 0.0,
+        "max_sample_m": 0.0,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 12
+      },
+      {
+        "blender_triangles": 72,
+        "id": "radial_bars",
+        "max_area_relative": 1.5999071945049792e-07,
+        "max_box_corner_m": 2.518377563749347e-07,
+        "max_expanded_sample_m": 4.1199682554449164e-16,
+        "max_sample_m": 1.8492599998593634e-07,
+        "max_volume_relative": 2.235603365763339e-07,
+        "ok": true,
+        "parts": 6,
+        "theo_triangles": 72
+      },
+      {
+        "blender_triangles": 300,
+        "id": "unit_ratio",
+        "max_area_relative": 1.234899243973686e-07,
+        "max_box_corner_m": 3.577830540782239e-08,
+        "max_expanded_sample_m": 9.291339972130194e-17,
+        "max_sample_m": 4.200703547728348e-08,
+        "max_volume_relative": 1.859787260860557e-07,
+        "ok": true,
+        "parts": 5,
+        "theo_triangles": 320
+      },
+      {
+        "blender_triangles": 32,
+        "id": "slot",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 0.0,
+        "max_sample_m": 0.0,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 64
+      },
+      {
+        "blender_triangles": 36,
+        "id": "corners",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 0.0,
+        "max_sample_m": 0.0,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 54
+      },
+      {
+        "blender_triangles": 276,
+        "id": "hub",
+        "max_area_relative": 2.202876814294541e-08,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 1.8606325865027752e-16,
+        "max_sample_m": 4.9509404787232825e-08,
+        "max_volume_relative": 3.0188667676789294e-08,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 272
+      },
+      {
+        "blender_triangles": 92,
+        "id": "window",
+        "max_area_relative": 0.0,
+        "max_box_corner_m": 0.0,
+        "max_expanded_sample_m": 0.0,
+        "max_sample_m": 4.768371586472142e-08,
+        "max_volume_relative": 0.0,
+        "ok": true,
+        "parts": 1,
+        "theo_triangles": 124
+      }
+    ],
+    "passed": 24,
+    "total": 24
+  },
+  "roundtrip": {
+    "blender": "5.3.0",
+    "models": 8,
+    "results": [
+      {
+        "model": "lochplatte.theo",
+        "material_volume": 4.1327131357857174e-05,
+        "shells": [
+          {
+            "name": "p0",
+            "triangles": 540,
+            "vertices": 264,
+            "euler": -6,
+            "manifold": true,
+            "signed_volume": 4.1327131357857174e-05,
+            "area": 0.016688481604887784,
+            "relative_error": 3.752469335260855e-08
+          }
+        ]
+      },
+      {
+        "model": "lochplatte.json",
+        "material_volume": 4.1327131357857174e-05,
+        "shells": [
+          {
+            "name": "p0",
+            "triangles": 540,
+            "vertices": 264,
+            "euler": -6,
+            "manifold": true,
+            "signed_volume": 4.1327131357857174e-05,
+            "area": 0.016688481604887784,
+            "relative_error": 3.752469335260855e-08
+          }
+        ]
+      },
+      {
+        "model": "halter.theo",
+        "material_volume": 4.113828061775625e-05,
+        "shells": [
+          {
+            "name": "p0",
+            "triangles": 828,
+            "vertices": 400,
+            "euler": -14,
+            "manifold": true,
+            "signed_volume": 4.113828061775625e-05,
+            "area": 0.0166708436886438,
+            "relative_error": 3.530609937740792e-08
+          }
+        ]
+      },
+      {
+        "model": "sechskant.theo",
+        "material_volume": 7.614039298293701e-06,
+        "shells": [
+          {
+            "name": "p0",
+            "triangles": 160,
+            "vertices": 80,
+            "euler": 0,
+            "manifold": true,
+            "signed_volume": 7.614039298293701e-06,
+            "area": 0.002930712735178531,
+            "relative_error": 3.5743136228560957e-08
+          }
+        ]
+      },
+      {
+        "model": "insel.theo",
+        "material_volume": 640.0000000000001,
+        "shells": [
+          {
+            "name": "p0",
+            "triangles": 12,
+            "vertices": 8,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 1000.0000000000001,
+            "area": 600.0,
+            "relative_error": 2.220446049250313e-16
+          },
+          {
+            "name": "p0_h0",
+            "triangles": 12,
+            "vertices": 8,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": -512.0,
+            "area": 384.0,
+            "relative_error": 0.0
+          },
+          {
+            "name": "p1",
+            "triangles": 12,
+            "vertices": 8,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 216.0,
+            "area": 216.0,
+            "relative_error": 0.0
+          },
+          {
+            "name": "p1_h0",
+            "triangles": 12,
+            "vertices": 8,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": -64.0,
+            "area": 96.0,
+            "relative_error": 0.0
+          }
+        ]
+      },
+      {
+        "model": "kammer-offen.theo",
+        "material_volume": 1.2256381737684927e-05,
+        "shells": [
+          {
+            "name": "p0",
+            "triangles": 124,
+            "vertices": 64,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 1.2256381737684927e-05,
+            "area": 0.012363562802875094,
+            "relative_error": 1.1362681862081558e-07
+          }
+        ]
+      },
+      {
+        "model": "flansch-v3.theo",
+        "material_volume": 5.3752389386329654e-05,
+        "shells": [
+          {
+            "name": "p0",
+            "triangles": 1888,
+            "vertices": 928,
+            "euler": -16,
+            "manifold": true,
+            "signed_volume": 5.3752389386329654e-05,
+            "area": 0.018456629995625917,
+            "relative_error": 5.566309191351593e-08
+          }
+        ]
+      },
+      {
+        "model": "getriebe.theo",
+        "shells": [
+          {
+            "name": "Platte",
+            "triangles": 820,
+            "vertices": 400,
+            "euler": -10,
+            "manifold": true,
+            "signed_volume": 0.0002370284934752422,
+            "area": 0.06637855536109782,
+            "relative_error": 1.533442106627092e-08
+          },
+          {
+            "name": "Rad",
+            "triangles": 3328,
+            "vertices": 1632,
+            "euler": -32,
+            "manifold": true,
+            "signed_volume": 4.7404234732237034e-05,
+            "area": 0.023090573678132387,
+            "relative_error": 2.6219100890401137e-08
+          },
+          {
+            "name": "Ritzel",
+            "triangles": 2144,
+            "vertices": 1056,
+            "euler": -16,
+            "manifold": true,
+            "signed_volume": 2.7310913568672224e-05,
+            "area": 0.013177862772749904,
+            "relative_error": 3.7767407645716844e-08
+          },
+          {
+            "name": "WelleL",
+            "triangles": 192,
+            "vertices": 98,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 6.8166001570010475e-06,
+            "area": 0.0021087830546093755,
+            "relative_error": 4.3203514765721707e-08
+          },
+          {
+            "name": "WelleR",
+            "triangles": 192,
+            "vertices": 98,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 6.816600319280573e-06,
+            "area": 0.002108783122821478,
+            "relative_error": 6.701003529840932e-08
+          },
+          {
+            "name": "BundL",
+            "triangles": 384,
+            "vertices": 192,
+            "euler": 0,
+            "manifold": true,
+            "signed_volume": 9.408222003903495e-07,
+            "area": 0.0010284237901032611,
+            "relative_error": 1.6053658158377004e-07
+          },
+          {
+            "name": "BundR",
+            "triangles": 384,
+            "vertices": 192,
+            "euler": 0,
+            "manifold": true,
+            "signed_volume": 9.408222745629074e-07,
+            "area": 0.001028423824550373,
+            "relative_error": 8.169857601547648e-08
+          },
+          {
+            "name": "KopfL",
+            "triangles": 48,
+            "vertices": 26,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 1.4094559093311275e-06,
+            "area": 0.001033734295560862,
+            "relative_error": 3.08862383557873e-07
+          },
+          {
+            "name": "KopfR",
+            "triangles": 48,
+            "vertices": 26,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 1.4094560867718784e-06,
+            "area": 0.0010337343765058904,
+            "relative_error": 1.8296933879113908e-07
+          },
+          {
+            "name": "BolzenA",
+            "triangles": 248,
+            "vertices": 126,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 9.162363719030049e-07,
+            "area": 0.0007099116085100832,
+            "relative_error": 3.566496867835056e-07
+          },
+          {
+            "name": "BolzenB",
+            "triangles": 248,
+            "vertices": 126,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 9.162363719030058e-07,
+            "area": 0.0007099116014614992,
+            "relative_error": 3.566496858953272e-07
+          },
+          {
+            "name": "BolzenC",
+            "triangles": 248,
+            "vertices": 126,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 9.162363719030046e-07,
+            "area": 0.0007099116085100832,
+            "relative_error": 3.566496871165725e-07
+          },
+          {
+            "name": "BolzenD",
+            "triangles": 248,
+            "vertices": 126,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 9.162363719030062e-07,
+            "area": 0.0007099116014614992,
+            "relative_error": 3.56649685451238e-07
+          }
+        ]
+      }
+    ],
+    "drive": {
+      "independent_parts": 13,
+      "static_pairs_disjoint": 76,
+      "static_cap_contacts": 2,
+      "gear_samples": 121,
+      "gear_surface_intersections": 0,
+      "input_rotation_deg": 15,
+      "output_rotation_deg": -22.5,
+      "smallest_sampled_vertex_distance_mm": 0.3685728588607162
+    }
+  },
+  "roundtrip-v02b": {
+    "blender": "5.3.0",
+    "models": 6,
+    "results": [
+      {
+        "model": "bohrung.theo",
+        "material_volume": 2.575508392619364e-05,
+        "shells": [
+          {
+            "name": "p0",
+            "triangles": 208,
+            "vertices": 104,
+            "euler": 0,
+            "manifold": true,
+            "signed_volume": 2.575508392619364e-05,
+            "area": 0.007370613368038903,
+            "relative_error": 4.122281072049816e-08
+          }
+        ]
+      },
+      {
+        "model": "fase.theo",
+        "material_volume": 7.007999547958383e-05,
+        "shells": [
+          {
+            "name": "block",
+            "triangles": 16,
+            "vertices": 10,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 7.007999547958383e-05,
+            "area": 0.010454822004248854,
+            "relative_error": 6.450365519494738e-08
+          }
+        ]
+      },
+      {
+        "model": "kammer.json",
+        "material_volume": 7.0,
+        "shells": [
+          {
+            "name": "p0",
+            "triangles": 12,
+            "vertices": 8,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 8.0,
+            "area": 24.0,
+            "relative_error": 0.0
+          },
+          {
+            "name": "p0_h0",
+            "triangles": 12,
+            "vertices": 8,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": -1.0,
+            "area": 6.0,
+            "relative_error": 0.0
+          }
+        ]
+      },
+      {
+        "model": "schnittmenge.theo",
+        "material_volume": 6.627417024208478,
+        "shells": [
+          {
+            "name": "p0",
+            "triangles": 28,
+            "vertices": 16,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 6.627417024208478,
+            "area": 19.882251232862473,
+            "relative_error": 3.959153005439475e-09
+          }
+        ]
+      },
+      {
+        "model": "tunnel.theo",
+        "material_volume": 5.9843750000000036,
+        "shells": [
+          {
+            "name": "p0",
+            "triangles": 68,
+            "vertices": 34,
+            "euler": 0,
+            "manifold": true,
+            "signed_volume": 5.9843750000000036,
+            "area": 29.837928384542465,
+            "relative_error": 6.661338147750939e-16
+          }
+        ]
+      },
+      {
+        "model": "vereinigung.theo",
+        "material_volume": 3.960800054298329e-05,
+        "shells": [
+          {
+            "name": "p0",
+            "triangles": 68,
+            "vertices": 36,
+            "euler": 2,
+            "manifold": true,
+            "signed_volume": 3.960800054298329e-05,
+            "area": 0.009583999664755538,
+            "relative_error": 1.3708929991196328e-08
+          }
+        ]
+      }
+    ]
+  },
+  "verify-world/blender-full": {
+    "blender": "5.3.0",
+    "instances": 779,
+    "meshes": 32,
+    "triangles": 890400,
+    "max_position_error": 0.0,
+    "max_scale_error": 5.960464477539062e-07,
+    "max_axis_error": 3.625608998714816e-07,
+    "import_ms": 545.8258999969985
+  },
+  "verify-world/blender-view": {
+    "blender": "5.3.0",
+    "instances": 667,
+    "meshes": 40,
+    "triangles": 557160,
+    "max_position_error": 0.0,
+    "max_scale_error": 5.960464477539062e-07,
+    "max_axis_error": 3.488272401904948e-07,
+    "import_ms": 591.86469999986
+  }
+}

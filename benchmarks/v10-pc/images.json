@@ -1,0 +1,319 @@
+{
+  "tests": [
+    {
+      "id": "cube",
+      "group": "development",
+      "pixels": 16384,
+      "hits": 4096,
+      "bytes": 521,
+      "sha256": "cf948ba1919843434a12398a97b7a8e28b778bd5327513b7589f970ee53d8cdd",
+      "mismatches": 0
+    },
+    {
+      "id": "oxide",
+      "group": "development",
+      "pixels": 65536,
+      "hits": 51076,
+      "bytes": 1936,
+      "sha256": "d23a8301f92597d29a29e5a869c9c2d1ab7f0b788331cd525c6e37e70bdeccdb",
+      "mismatches": 0
+    },
+    {
+      "id": "bore",
+      "group": "control",
+      "pixels": 38400,
+      "hits": 21976,
+      "bytes": 831,
+      "sha256": "066df425c7ad7ee62df4359555e0f30a9c78f790a93dee3a095d9ba1f11aa709",
+      "mismatches": 0
+    },
+    {
+      "id": "inside",
+      "group": "control",
+      "pixels": 16384,
+      "hits": 4096,
+      "bytes": 521,
+      "sha256": "cf948ba1919843434a12398a97b7a8e28b778bd5327513b7589f970ee53d8cdd",
+      "mismatches": 0,
+      "depth_max_steps": 0.47572815532963214,
+      "depth_sha256": "5b75d9c7cbe503b01d4b8236e6221f8648798168e08f95092c4432aed0113f89"
+    },
+    {
+      "id": "flange",
+      "group": "control",
+      "pixels": 65536,
+      "hits": 30984,
+      "bytes": 4545,
+      "sha256": "a955ce83f123e62408471d44bdd93f36ca306e96352922ca9d6cd0258d442be7",
+      "mismatches": 0
+    },
+    {
+      "id": "ball",
+      "group": "control",
+      "pixels": 36864,
+      "hits": 22648,
+      "bytes": 2576,
+      "sha256": "9f36f708d8d86260e887ddc86156c1ce06bbd0e644748ea879e33fd75fd7fb46",
+      "mismatches": 0
+    },
+    {
+      "id": "stopper",
+      "group": "new",
+      "pixels": 24576,
+      "hits": 10328,
+      "bytes": 1182,
+      "sha256": "96e65cdc4b8daf05e1bb9a10605774ad45233bd6a64f7020dfa84328b9de15d1",
+      "mismatches": 0
+    },
+    {
+      "id": "pipe",
+      "group": "new",
+      "pixels": 25600,
+      "hits": 3760,
+      "bytes": 971,
+      "sha256": "920efc0ae262d3c31750882ab2f43f958dd8d3bf5a4b75e3cdc04e21a50413c9",
+      "mismatches": 0
+    },
+    {
+      "id": "slab",
+      "group": "new",
+      "pixels": 28800,
+      "hits": 14840,
+      "bytes": 983,
+      "sha256": "186cea7088cc461e36c65812940c044c92ee60d1c466c803adff2e23e9b83b10",
+      "mismatches": 0
+    },
+    {
+      "id": "two",
+      "group": "new",
+      "pixels": 18432,
+      "hits": 6384,
+      "bytes": 708,
+      "sha256": "6ac98266dd64ecb3b32e39e435327682961e6376a13a23a6cbcc09b25d3d7c46",
+      "mismatches": 0,
+      "gltf_sha256": "d2fd19bed36f5b820f85c2d332e78142c13130f8eddad6b0f6fc8508f4a5059e"
+    }
+  ],
+  "analytic_pixels": 336512,
+  "workers": [
+    {
+      "channel": "mask",
+      "workers": [
+        1,
+        4,
+        32
+      ],
+      "sha256": "7d6be8f07a5e3ecfb9769503e064c27b79653333796ee9300f1f5f521cdbad21"
+    },
+    {
+      "channel": "depth",
+      "workers": [
+        1,
+        4,
+        32
+      ],
+      "sha256": "c9762d81d6d6221262d5e1f3878be32e5cf25f142ee8d6521dde63133ea8d583"
+    },
+    {
+      "channel": "normal",
+      "workers": [
+        1,
+        4,
+        32
+      ],
+      "sha256": "0378f2604f5b578dd2a00974a20edeef933c4edfc03008da0bb517faad7af918"
+    },
+    {
+      "channel": "id",
+      "workers": [
+        1,
+        4,
+        32
+      ],
+      "sha256": "f75c2a7cc69b8eb6e30241072a074e6fc8f8e47fba70d03692b3d44f920bf7d4"
+    },
+    {
+      "channel": "albedo",
+      "workers": [
+        1,
+        4,
+        32
+      ],
+      "sha256": "e445d7251a9729c0efb48b4be0580e94e86234b348df73414621ae6cb823006c"
+    },
+    {
+      "channel": "beauty",
+      "workers": [
+        1,
+        4,
+        32
+      ],
+      "sha256": "52d45254df911e75274fe29e846beade4de8ff3445810a166ce367704045b836"
+    }
+  ],
+  "reference_required": true,
+  "studio": [
+    {
+      "name": "getriebe",
+      "glb_sha256": "1691defbec0e261ec44c265074ce5b31d54d93c90445fd3efbbcecb4e790aa60",
+      "glb_bytes": 1029976,
+      "views": {
+        "fast": {
+          "size": [
+            960,
+            640
+          ],
+          "samples": 4,
+          "bounces": 0,
+          "denoise": true,
+          "bytes": 577056,
+          "sha256": "50cf2ee4b43fd0a94677d6c46a37abb5b782edb8010337438a9689248b88a9bf"
+        },
+        "paths": {
+          "size": [
+            960,
+            640
+          ],
+          "samples": 96,
+          "bounces": 3,
+          "denoise": true,
+          "bytes": 514601,
+          "sha256": "7b95b3fa6a48f4173373e89a2316a8046e4f7a7229e0809df920ee7f99176085"
+        },
+        "small": {
+          "size": [
+            480,
+            320
+          ],
+          "samples": 96,
+          "bounces": 3,
+          "denoise": true,
+          "bytes": 149591,
+          "sha256": "7576924b2c6a6c3c0c42320ace6f0dabb1dea37cc01eff7fafbf509151865725",
+          "reference": {
+            "mae": 0.0,
+            "rmse": 0.0,
+            "peak": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "handwagen",
+      "glb_sha256": "117a9e0f300dceacadd372002cf0432c3fb117b2494b6113514547c4e4c98fc7",
+      "glb_bytes": 915844,
+      "views": {
+        "fast": {
+          "size": [
+            960,
+            640
+          ],
+          "samples": 4,
+          "bounces": 0,
+          "denoise": true,
+          "bytes": 650255,
+          "sha256": "7773522176ea3717ba4748ced0fb58902c1ffe695ed2b01dc8b21c263ef9194e"
+        },
+        "paths": {
+          "size": [
+            960,
+            640
+          ],
+          "samples": 96,
+          "bounces": 3,
+          "denoise": true,
+          "bytes": 602113,
+          "sha256": "32639c08cd3e98ba9dc2c36be957c491dfe64f38d085c5807dd2d1a4b952def8"
+        },
+        "small": {
+          "size": [
+            480,
+            320
+          ],
+          "samples": 96,
+          "bounces": 3,
+          "denoise": true,
+          "bytes": 176459,
+          "sha256": "6d86d5ed184e23af0e00f80b6aed5d0377636f8d071a69d882c2a8fea78039ed",
+          "reference": {
+            "mae": 0.0,
+            "rmse": 0.0,
+            "peak": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "himmelsuhr",
+      "glb_sha256": "6d302ec4c7d53045c41f332e7aa39ba2a85bfab5267c995fd77b078776278cbe",
+      "glb_bytes": 3430404,
+      "views": {
+        "fast": {
+          "size": [
+            960,
+            900
+          ],
+          "samples": 4,
+          "bounces": 0,
+          "denoise": true,
+          "bytes": 1003734,
+          "sha256": "b0afff9d8bf9668f0e94036018d96c58d0704a8f38b386564873056f0bb2b574"
+        },
+        "paths": {
+          "size": [
+            960,
+            900
+          ],
+          "samples": 96,
+          "bounces": 3,
+          "denoise": true,
+          "bytes": 747239,
+          "sha256": "519e9e8063c8d8c6e8771e28288169d0ea360c2529e0cba410c39f9212b3890d"
+        },
+        "small": {
+          "size": [
+            480,
+            450
+          ],
+          "samples": 96,
+          "bounces": 3,
+          "denoise": true,
+          "bytes": 231264,
+          "sha256": "1fc22aba09a9e957a613fdf7d27c0cd395d3d955d876641304b2e2c91ba36b6a",
+          "reference": {
+            "mae": 1e-05,
+            "rmse": 0.00497,
+            "peak": 3
+          }
+        }
+      }
+    }
+  ],
+  "noise": {
+    "size": [
+      420,
+      280
+    ],
+    "sha256": {
+      "reference": "d37d824d66321b883e0cbf682d5bb6fc7d89aa0f8544dbe98e9e72341946afe4",
+      "raw": "6a76c6cb71293f8ed59a5c7c357d7e1882a8ccfd833fcbbd33a99bf90dae0b18",
+      "filtered": "c88238becde4c1a4bf2244508034750d1afadc791a14c04362b374d09989d8e8"
+    },
+    "reference_samples": 512,
+    "reference_seed": 1976,
+    "samples": 16,
+    "seed": 42,
+    "errors": {
+      "raw": {
+        "mae": 4.25834,
+        "rmse": 7.07271,
+        "peak": 148
+      },
+      "filtered": {
+        "mae": 1.72413,
+        "rmse": 4.34179,
+        "peak": 124
+      }
+    }
+  }
+}

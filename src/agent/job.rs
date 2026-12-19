@@ -11,7 +11,7 @@ use crate::document::{
 use crate::language::Influence;
 use serde::{
     Deserialize, Serialize,
-    de::{MapAccess, SeqAccess, Visitor},
+    de::{MapAccess, Visitor},
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -292,30 +292,7 @@ fn unique<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>, const N: usize>
     }
     d.deserialize_map(Fields::<T, N>(std::marker::PhantomData))
 }
-/// Bound the collection while decoding. A byte limit alone still allows
-/// millions of tiny strings to be allocated in a malformed journal.
-pub(super) fn bounded<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>, const N: usize>(
-    d: D,
-) -> std::result::Result<Vec<T>, D::Error> {
-    struct List<T, const N: usize>(std::marker::PhantomData<T>);
-    impl<'de, T: Deserialize<'de>, const N: usize> Visitor<'de> for List<T, N> {
-        type Value = Vec<T>;
-        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            write!(f, "at most {N} items")
-        }
-        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> std::result::Result<Vec<T>, A::Error> {
-            let mut out = vec![];
-            while let Some(value) = seq.next_element()? {
-                if out.len() == N {
-                    return Err(serde::de::Error::invalid_length(N + 1, &self));
-                }
-                out.push(value);
-            }
-            Ok(out)
-        }
-    }
-    d.deserialize_seq(List::<T, N>(std::marker::PhantomData))
-}
+pub(super) use crate::document::value::bounded;
 fn via<'de, D: serde::Deserializer<'de>>(
     d: D,
 ) -> std::result::Result<Option<Vec<String>>, D::Error> {

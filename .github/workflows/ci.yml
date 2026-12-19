@@ -45,7 +45,14 @@ jobs:
       - run: tools/measure/target/release/theo-measure session target/release/theo --variants | diff -u benchmarks/v03-pc/session-variants.json -
       - run: tools/measure/target/release/theo-measure session target/release/theo --wagon | diff -u benchmarks/v03-pc/session-wagon.json -
       - run: npm ci --prefix tools/validate --ignore-scripts --no-fund --no-audit
-      - run: mkdir -p out/v05
+      - run: mkdir -p out/v05 out/v10
+      - run: target/release/theo info --check
+      - run: python3 -B tools/measure/check_examples.py target/release/theo
+      - run: python3 -B tools/measure/check_generators.py target/release/theo -o out/v10/generators --node node
+      - run: node tools/validate/schemas.cjs out/v10/generators
+      - run: python3 -B tools/measure/check_tiles.py target/release/theo
+      - run: python3 -B tools/measure/check_surfaces.py target/release/theo -o out/v10/surfaces --node node
+      - run: python3 -B tools/measure/check_world.py target/release/theo -o out/v10/world --node node
       - run: python3 -B tools/measure/check_v05_contract.py target/release/theo tools/measure/target/release/theo-measure --cases tools/measure/heldout_v05.json -o out/v05/agent
       - run: python3 -B tools/measure/check_v05_mcp.py target/release/theo -o out/v05/mcp.json
       - run: node tools/validate/agent.cjs target/release/theo out/v05/lok

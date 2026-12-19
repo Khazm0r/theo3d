@@ -7,6 +7,7 @@ description: Erstellt, prüft, korrigiert und rendert 3D-Modelle mit Theo (.theo
 
 Bei Bedarf `cargo build --release --locked`, dann `target/release/theo`. Hilfe gezielt laden, etwa `theo spec wheel ops`. [Kurzform](references/sprache.md) · [v3](references/v3.md) · [Protokoll](references/protokoll.md)
 
+- `theo info --check` prüft die Installation lokal. [Szenen und Export](references/assets.md) mit `theo spec generate game atlas world`. Für Einzelmodelle zuerst direkt die Kurzform nutzen.
 - [Zielprüfung und Korrektur](references/agent.md) mit `theo agent examples/agent/abstand.json --trace --source`. Erst `--check`, dann gezielt `edit` und Ziele festlegen. `ok`, `open` und `stop` lesen. `theo spec agent goals budget`.
 - [Bilder](references/bilder.md) mit `theo 'p' -p brass -v iso:beauty:384:8 -o rohr.png`. `theo spec image camera paint`. `--look stil.json` auch für GLB.
 - Parameter und mehrere Schnitte mit `v3;`. `v3;d=2mm;b(20mm,10mm,d)-row(c(d,3*d)@x(-5mm),3,x(5mm))`. `theo spec v3 fn` liefert die Signaturen. `--plan` prüft und erzeugt JSON v3. `-m chamfers` zeigt geeignete Kanten für zwei Breiten.

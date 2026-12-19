@@ -17,6 +17,17 @@ use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
+pub(crate) fn limits() -> Value {
+    json!({"job_bytes":job::MAX_BYTES,"goals":job::MAX_GOALS,"controls":job::MAX_KNOBS,"views":job::MAX_VIEWS,
+        "steps":job::MAX_STEPS,"tokens":job::MAX_TOKENS,"ms":job::MAX_MS})
+}
+
+pub(crate) fn check_install() -> Result<bool> {
+    let job = Job::parse(include_str!("../examples/agent/abstand.json"), None)?;
+    let result = Run::solve(&job, None, None, |_| Ok(()))?;
+    Ok(result.solved())
+}
+
 #[derive(Debug, clap::Args)]
 pub struct Args {
     /// Version 1 JSON job file, or - for stdin.

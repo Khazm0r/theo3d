@@ -1,0 +1,95 @@
+{
+  "check": {
+    "agent_solved": true,
+    "generated_triangles": 1312,
+    "genus": 1,
+    "glb": true,
+    "instanced_mask_pixels": 512,
+    "mask_pixels": 256,
+    "ok": true,
+    "png": true
+  },
+  "commands": [
+    "info",
+    "spec",
+    "agent",
+    "game",
+    "generate",
+    "world"
+  ],
+  "contracts": {
+    "agent": 1,
+    "asset": 1,
+    "info": 1,
+    "recipe": 1,
+    "world": 1
+  },
+  "exit": {
+    "invalid": 2,
+    "io": 3,
+    "success": 0,
+    "unmet": 4
+  },
+  "formats": [
+    "glb",
+    "gltf",
+    "obj",
+    "stl",
+    "png"
+  ],
+  "kind": "info",
+  "limits": {
+    "agent": {
+      "controls": 16,
+      "goals": 32,
+      "job_bytes": 786432,
+      "ms": 3600000,
+      "steps": 512,
+      "tokens": 2000000,
+      "views": 7
+    },
+    "image": {
+      "pixels": 16777216,
+      "primary_rays": 268435456,
+      "samples": 512,
+      "side": 8192,
+      "workers": 64
+    },
+    "input_bytes": 8388608,
+    "parts": 256,
+    "triangles": 1000000,
+    "vertices": 1000000,
+    "world": {
+      "batches": 8192,
+      "chunks": 4096,
+      "colliders": 8192,
+      "expanded_triangles": 100000000,
+      "instances": 50000,
+      "mesh_payload_bytes": 167772160,
+      "prototypes": 64,
+      "stored_triangles": 1000000
+    }
+  },
+  "models": [
+    "compact",
+    "v3",
+    "json1",
+    "json3"
+  ],
+  "name": "Theo3D",
+  "ok": true,
+  "passes": [
+    "beauty",
+    "normal",
+    "mask",
+    "depth",
+    "albedo",
+    "id"
+  ],
+  "platform": {
+    "arch": "x86_64",
+    "os": "windows"
+  },
+  "theo": "1.0.0",
+  "v": 1
+}

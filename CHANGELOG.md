@@ -1,0 +1,34 @@
+# Theo3D changes
+
+This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
+
+## 1.0.0
+
+* Established the [1.x process contract](docs/cli.md) with stable command meanings, versioned job formats and status codes. `theo info` prints capabilities and limits. `theo info --check` exercises the installed executable entirely in memory.
+* Added [editor schemas](docs/schema) for JSON models v1 and v3, material looks, recipes, scenes and agent jobs. Added isolated execution tests for the documentation and a second check of the shipped JSON examples.
+* Hardened the recipe and scene readers. Objects with named fields are required where the format calls for objects. Positional arrays that were inadvertently accepted in those positions in 0.8 or 0.9 must be converted to objects. Vectors, node tuples and lists keep their documented array syntax. Large collections are checked during parsing.
+* Verified the existing model, material, image, session, correction and MCP paths along with the new exports. See the [local release report](docs/ergebnisse-1.0.md) for measurements and platform coverage.
+
+### Upgrading from 0.5
+
+Rebuild with `cargo install --locked --path .`. If a previous executable is still on your PATH, check `theo --version` and run `theo info --check`. Existing compact, v3 and JSON v1/v3 model inputs still work. Keep using `--max-tris` for hard limits. Opt into reductions with `game --lod`. Give each directory export a fresh name. The separate MCP adapter still provides the scoped correction tools documented in [its guide](tools/mcp/README.md).
+
+## 0.9.0
+
+Added [scenes](docs/world.md) with prototypes, deterministic placement, terrain snapping, spatial chunks, shared GLB meshes, distance-selected views, CPU rendering of instances and optional Godot 4 MultiMesh export. Added scale tests up to 50,000 placements.
+
+## 0.8.0
+
+Added [editable recipes](docs/generate.md) for plants, rocks, tiled terrain and modular buildings. A seed reproduces the variation. The regular JSON model and its look can be edited independently. Terrain edges can be locked during simplification.
+
+## 0.7.0
+
+Added [surface tools](docs/surfaces.md). The exporter can shrink repeated textures or bake a base-colour atlas with UV charts, padding and tangent frames. It measures coverage, colour error and storage per level.
+
+## 0.6.0
+
+Added [asset export](docs/game.md) with bounded geometry simplification, part protection, reuse of identical meshes, four-view silhouette checks, per-part volume checks, simple collision boxes and optional Godot 4 scenes.
+
+## 0.5.0
+
+Added [local constrained corrections](skills/theo/references/agent.md), replayable checkpoints, measurement traces, evidence directories and optional MCP integration. The [earlier milestones](docs/roadmap.md) cover the solid kernel, compact language, v3 expressions and CPU rendering.

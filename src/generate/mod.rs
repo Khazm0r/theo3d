@@ -37,33 +37,45 @@ pub(crate) struct Recipe {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Pine {
+    height: f64,
+    tiers: usize,
+    #[serde(default)]
+    snow: bool,
+}
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Oak {
+    height: f64,
+    branches: usize,
+    #[serde(default)]
+    autumn: bool,
+}
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Grass {
+    height: f64,
+    blades: usize,
+    #[serde(default)]
+    flowers: bool,
+}
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Rock {
+    size: f64,
+    #[serde(default)]
+    moss: bool,
+}
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Make {
-    Pine {
-        height: f64,
-        tiers: usize,
-        #[serde(default)]
-        snow: bool,
-    },
-    Oak {
-        height: f64,
-        branches: usize,
-        #[serde(default)]
-        autumn: bool,
-    },
-    Grass {
-        height: f64,
-        blades: usize,
-        #[serde(default)]
-        flowers: bool,
-    },
-    Rock {
-        size: f64,
-        #[serde(default)]
-        moss: bool,
-    },
-    Terrain(terrain::Terrain),
-    Building(building::Building),
+    Pine(#[serde(deserialize_with = "crate::document::value::named")] Pine),
+    Oak(#[serde(deserialize_with = "crate::document::value::named")] Oak),
+    Grass(#[serde(deserialize_with = "crate::document::value::named")] Grass),
+    Rock(#[serde(deserialize_with = "crate::document::value::named")] Rock),
+    Terrain(#[serde(deserialize_with = "crate::document::value::named")] terrain::Terrain),
+    Building(#[serde(deserialize_with = "crate::document::value::named")] building::Building),
 }
 
 pub(crate) struct Generated {
@@ -105,7 +117,7 @@ pub(crate) fn parse_job<T: serde::de::DeserializeOwned>(s: &str) -> Result<T> {
             e.to_string().chars().take(350).collect::<String>(),
         )
     };
-    let job = serde_path_to_error::deserialize(&mut de)
+    let crate::document::value::Object(job) = serde_path_to_error::deserialize(&mut de)
         .map_err(|e| fail(&e.path().to_string(), e.inner()))?;
     de.end().map_err(|e| fail(".", &e))?;
     Ok(job)
@@ -125,22 +137,22 @@ impl Recipe {
         let mut craft = Craft::new(self.seed);
         let mut border = vec![];
         let (kind, info) = match self.make {
-            Make::Pine {
+            Make::Pine(Pine {
                 height,
                 tiers,
                 snow,
-            } => ("pine", flora::pine(&mut craft, height, tiers, snow)?),
-            Make::Oak {
+            }) => ("pine", flora::pine(&mut craft, height, tiers, snow)?),
+            Make::Oak(Oak {
                 height,
                 branches,
                 autumn,
-            } => ("oak", flora::oak(&mut craft, height, branches, autumn)?),
-            Make::Grass {
+            }) => ("oak", flora::oak(&mut craft, height, branches, autumn)?),
+            Make::Grass(Grass {
                 height,
                 blades,
                 flowers,
-            } => ("grass", flora::grass(&mut craft, height, blades, flowers)?),
-            Make::Rock { size, moss } => ("rock", flora::rock(&mut craft, size, moss)?),
+            }) => ("grass", flora::grass(&mut craft, height, blades, flowers)?),
+            Make::Rock(Rock { size, moss }) => ("rock", flora::rock(&mut craft, size, moss)?),
             Make::Terrain(ref t) => {
                 border.push("ground".to_string());
                 ("terrain", t.build(&mut craft, self.seed)?)
