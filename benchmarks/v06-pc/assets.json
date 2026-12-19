@@ -1,0 +1,99 @@
+{
+  "v": 1,
+  "validator": "2.0.0-dev.3.10",
+  "files": 10,
+  "errors": 0,
+  "warnings": 0,
+  "results": [
+    {
+      "index": 0,
+      "file": "collision.glb",
+      "bytes": 2836,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 0,
+      "file": "lod0.glb",
+      "bytes": 896092,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 0,
+      "file": "lod1.glb",
+      "bytes": 839772,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 0,
+      "file": "lod2.glb",
+      "bytes": 743784,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 1,
+      "file": "collision.glb",
+      "bytes": 852,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 1,
+      "file": "lod0.glb",
+      "bytes": 16316,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 1,
+      "file": "lod1.glb",
+      "bytes": 5752,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "collision.glb",
+      "bytes": 1500,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "lod0.glb",
+      "bytes": 9708,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    },
+    {
+      "index": 2,
+      "file": "lod1.glb",
+      "bytes": 8120,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "issues": []
+    }
+  ]
+}

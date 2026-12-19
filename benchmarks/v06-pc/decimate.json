@@ -1,0 +1,383 @@
+{
+  "cart": {
+    "blender": "5.3.0",
+    "source": 7524,
+    "resolution": 512,
+    "levels": [
+      {
+        "cap": 5000,
+        "theo": {
+          "bytes": 167844,
+          "triangles": 5000,
+          "parts": 106,
+          "images": 0,
+          "names_match": true,
+          "per_part_target_hits": 106,
+          "max_side_displacement_m": 0.0,
+          "max_volume_change": 0.005708718129678214,
+          "silhouettes": {
+            "front": 0.0001913265306122449,
+            "right": 5.667263618434475e-05,
+            "top": 1.669142561466175e-05,
+            "iso": 7.100255609201931e-05
+          },
+          "worst_loss": 0.0001913265306122449
+        },
+        "blender": {
+          "bytes": 310368,
+          "triangles": 5000,
+          "parts": 106,
+          "images": 0,
+          "names_match": true,
+          "per_part_target_hits": 106,
+          "max_side_displacement_m": 0.0009597539901733398,
+          "max_volume_change": 0.045314324335188894,
+          "silhouettes": {
+            "front": 9.567546880979717e-05,
+            "right": 0.0,
+            "top": 0.00016691704223001168,
+            "iso": 7.100255609201931e-05
+          },
+          "worst_loss": 0.00016691704223001168
+        },
+        "blender_times": {
+          "decimate_us": [
+            6229,
+            5359,
+            5591,
+            5574,
+            5756,
+            6162
+          ],
+          "median_warm_us": 5591,
+          "import_us": 45078,
+          "export_us": 237233,
+          "measured_triangles": 5000
+        }
+      },
+      {
+        "cap": 2000,
+        "theo": {
+          "bytes": 119188,
+          "triangles": 2000,
+          "parts": 106,
+          "images": 0,
+          "names_match": true,
+          "per_part_target_hits": 106,
+          "max_side_displacement_m": 0.0,
+          "max_volume_change": 0.0522604309680651,
+          "silhouettes": {
+            "front": 0.013408564998256569,
+            "right": 0.0003967264401169776,
+            "top": 0.0018835216855018835,
+            "iso": 0.007474950962201135
+          },
+          "worst_loss": 0.013408564998256569
+        },
+        "blender": {
+          "bytes": 168748,
+          "triangles": 2000,
+          "parts": 106,
+          "images": 0,
+          "names_match": true,
+          "per_part_target_hits": 106,
+          "max_side_displacement_m": 0.010633140802383423,
+          "max_volume_change": 0.3513197046330696,
+          "silhouettes": {
+            "front": 0.014222194191290088,
+            "right": 0.0018558334276338124,
+            "top": 0.0025356576862123614,
+            "iso": 0.008085633404104741
+          },
+          "worst_loss": 0.014222194191290088
+        },
+        "blender_times": {
+          "decimate_us": [
+            6440,
+            6039,
+            6420,
+            7044,
+            6243,
+            6327
+          ],
+          "median_warm_us": 6327,
+          "import_us": 41370,
+          "export_us": 75234,
+          "measured_triangles": 2000
+        }
+      }
+    ],
+    "theo": "0.6.0",
+    "theo_us": [
+      {
+        "prepare": 4203,
+        "reduce": 4940,
+        "reference_and_plan": 26393,
+        "total": 104025,
+        "process": 118366
+      },
+      {
+        "prepare": 4144,
+        "reduce": 5192,
+        "reference_and_plan": 23697,
+        "total": 103133,
+        "process": 117548
+      },
+      {
+        "prepare": 4228,
+        "reduce": 5614,
+        "reference_and_plan": 25941,
+        "total": 106646,
+        "process": 120812
+      },
+      {
+        "prepare": 4551,
+        "reduce": 4556,
+        "reference_and_plan": 23975,
+        "total": 98840,
+        "process": 114394
+      },
+      {
+        "prepare": 4317,
+        "reduce": 4421,
+        "reference_and_plan": 23676,
+        "total": 92352,
+        "process": 105495
+      },
+      {
+        "prepare": 3996,
+        "reduce": 4822,
+        "reference_and_plan": 22516,
+        "total": 91493,
+        "process": 104082
+      }
+    ],
+    "median_theo_us": {
+      "prepare": 4228,
+      "reduce": 4822,
+      "reference_and_plan": 23697,
+      "total": 98840,
+      "process": 114394
+    }
+  },
+  "sphere": {
+    "blender": "5.3.0",
+    "source": 960,
+    "resolution": 512,
+    "levels": [
+      {
+        "cap": 240,
+        "theo": {
+          "bytes": 5288,
+          "triangles": 240,
+          "parts": 1,
+          "images": 0,
+          "names_match": true,
+          "per_part_target_hits": 1,
+          "max_side_displacement_m": 0.0,
+          "max_volume_change": 0.0006551778418888432,
+          "silhouettes": {
+            "front": 0.010183097544659448,
+            "right": 0.010183097544659448,
+            "top": 0.01228470740060555,
+            "iso": 0.01388871780342691
+          },
+          "worst_loss": 0.01388871780342691
+        },
+        "blender": {
+          "bytes": 19564,
+          "triangles": 240,
+          "parts": 1,
+          "images": 0,
+          "names_match": true,
+          "per_part_target_hits": 1,
+          "max_side_displacement_m": 0.0015775561332702637,
+          "max_volume_change": 0.01599787574375411,
+          "silhouettes": {
+            "front": 0.010692090219570821,
+            "right": 0.011466047172102815,
+            "top": 0.012024497112129058,
+            "iso": 0.011277284504451887
+          },
+          "worst_loss": 0.012024497112129058
+        },
+        "blender_times": {
+          "decimate_us": [
+            1641,
+            1478,
+            1398,
+            1480,
+            1531,
+            1436
+          ],
+          "median_warm_us": 1478,
+          "import_us": 2065,
+          "export_us": 164802,
+          "measured_triangles": 240
+        }
+      }
+    ],
+    "theo": "0.6.0",
+    "theo_us": [
+      {
+        "prepare": 1776,
+        "reduce": 439,
+        "reference_and_plan": 20126,
+        "total": 51594,
+        "process": 62255
+      },
+      {
+        "prepare": 1867,
+        "reduce": 444,
+        "reference_and_plan": 20503,
+        "total": 50502,
+        "process": 61430
+      },
+      {
+        "prepare": 1811,
+        "reduce": 458,
+        "reference_and_plan": 20002,
+        "total": 50231,
+        "process": 61135
+      },
+      {
+        "prepare": 1850,
+        "reduce": 649,
+        "reference_and_plan": 20758,
+        "total": 51414,
+        "process": 62583
+      },
+      {
+        "prepare": 2111,
+        "reduce": 441,
+        "reference_and_plan": 20894,
+        "total": 52583,
+        "process": 63846
+      },
+      {
+        "prepare": 1925,
+        "reduce": 685,
+        "reference_and_plan": 20282,
+        "total": 51083,
+        "process": 62195
+      }
+    ],
+    "median_theo_us": {
+      "prepare": 1867,
+      "reduce": 458,
+      "reference_and_plan": 20503,
+      "total": 51083,
+      "process": 62195
+    }
+  },
+  "pipe": {
+    "blender": "5.3.0",
+    "source": 512,
+    "resolution": 512,
+    "levels": [
+      {
+        "cap": 160,
+        "theo": {
+          "bytes": 5752,
+          "triangles": 160,
+          "parts": 1,
+          "images": 0,
+          "names_match": true,
+          "per_part_target_hits": 1,
+          "max_side_displacement_m": 0.0,
+          "max_volume_change": 6.468689512928449e-07,
+          "silhouettes": {
+            "front": 0.0,
+            "right": 0.0,
+            "top": 0.06896986508636994,
+            "iso": 0.024976099426386233
+          },
+          "worst_loss": 0.06896986508636994
+        },
+        "blender": {
+          "bytes": 9500,
+          "triangles": 160,
+          "parts": 1,
+          "images": 0,
+          "names_match": true,
+          "per_part_target_hits": 1,
+          "max_side_displacement_m": 0.0006203651428222656,
+          "max_volume_change": 0.02983445306571375,
+          "silhouettes": {
+            "front": 0.004405286343612335,
+            "right": 0.004405286343612335,
+            "top": 0.09170928987748304,
+            "iso": 0.034384067268025974
+          },
+          "worst_loss": 0.09170928987748304
+        },
+        "blender_times": {
+          "decimate_us": [
+            1057,
+            864,
+            887,
+            827,
+            766,
+            878
+          ],
+          "median_warm_us": 864,
+          "import_us": 3103,
+          "export_us": 178541,
+          "measured_triangles": 160
+        }
+      }
+    ],
+    "theo": "0.6.0",
+    "theo_us": [
+      {
+        "prepare": 1274,
+        "reduce": 388,
+        "reference_and_plan": 10770,
+        "total": 31403,
+        "process": 41694
+      },
+      {
+        "prepare": 1312,
+        "reduce": 369,
+        "reference_and_plan": 10732,
+        "total": 31437,
+        "process": 42665
+      },
+      {
+        "prepare": 1338,
+        "reduce": 369,
+        "reference_and_plan": 10611,
+        "total": 31831,
+        "process": 43271
+      },
+      {
+        "prepare": 1289,
+        "reduce": 554,
+        "reference_and_plan": 11019,
+        "total": 32182,
+        "process": 43168
+      },
+      {
+        "prepare": 1407,
+        "reduce": 387,
+        "reference_and_plan": 10712,
+        "total": 31768,
+        "process": 42558
+      },
+      {
+        "prepare": 1336,
+        "reduce": 374,
+        "reference_and_plan": 10775,
+        "total": 31539,
+        "process": 42209
+      }
+    ],
+    "median_theo_us": {
+      "prepare": 1336,
+      "reduce": 374,
+      "reference_and_plan": 10732,
+      "total": 31768,
+      "process": 42665
+    }
+  }
+}

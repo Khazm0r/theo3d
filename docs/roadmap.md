@@ -68,6 +68,8 @@ Auf dem PC abgeschlossen. Der [vorab festgelegte Vertrag](plan-0.5.md), die [Anl
 
 ## v0.6 und danach · Spiele und Skalierung
 
+Der [Abnahmeplan](plan-0.6-1.0.md) beschreibt die fünf Schritte bis 1.0. Der [Spieleexport 0.6](ergebnisse-0.6.md) ist lokal geprüft.
+
 * Erst Polygonbudgets, einfache Kollisionskörper, erhaltende Vereinfachung und LOD-Folgen. Dann UV-Nähte, Packen, Normalen/Tangenten, Instanzen, Vertex-Cache und Materialgrenzen.
 * Seed-basierte Vegetation, kachelbare Landschaften und modulare Anschlussmaße. Tests auf Nahtfreiheit, stabile Anschlusspunkte, reproduzierbare Seeds und Speicher pro Instanz.
 * Profile nach Größenklasse erheben. Parallelisierung nur bei gemessenem Nutzen mit fester Zusammenführungsreihenfolge. Vergleich mit Bob und Blender auf passenden Teilmengen erst nach [gemeinsamer Abnahme](benchmarks.md).

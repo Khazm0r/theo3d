@@ -215,7 +215,7 @@ def main():
         tasks = dev.generate(n=2)
     a.o.mkdir(exist_ok=False)
     version = sp.check_output([exe, "--version"]).decode().strip()
-    assert version == "theo 0.5.0"
+    assert version.startswith("theo ") and tuple(map(int,version.split()[1].split("."))) >= (0,5,0)
     with cf.ThreadPoolExecutor(4) as pool:
         samples = list(pool.map(lambda row: capture(exe, row), tasks))
     # Persist *all* original calls before interpreting or retrying any of them.

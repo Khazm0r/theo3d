@@ -171,7 +171,7 @@ class Server:
                 return bad
             self.state = "init"
             result = {"protocolVersion": PROTOCOL, "capabilities": {"tools": {"listChanged": False}},
-                      "serverInfo": {"name": "theo-agent", "version": "0.5.0"}}
+                      "serverInfo": {"name": "theo-agent", "version": "0.6.0"}}
         elif method == "ping":
             result = {}
         elif self.state != "ready":
@@ -192,7 +192,7 @@ class Server:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--theo", required=True, type=Path, help="Local trusted Theo 0.5 executable")
+    parser.add_argument("--theo", required=True, type=Path, help="Local trusted Theo executable with agent support")
     exe = parser.parse_args().theo.resolve()
     if not exe.is_file() or (os.name == "nt" and exe.suffix.lower() != ".exe"):
         parser.error("Expected an executable file")

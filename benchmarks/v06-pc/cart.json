@@ -1,0 +1,527 @@
+{
+  "collision": {
+    "boxes": [
+      {
+        "center": [
+          0.0,
+          0.45875000953674316,
+          0.4350000023841858
+        ],
+        "parts": [
+          "links_0_0",
+          "links_0_1",
+          "links_0_3",
+          "links_0_11",
+          "links_0_6",
+          "links_0_8",
+          "links_0_4",
+          "links_0_5",
+          "links_0_10",
+          "links_0_9",
+          "links_0_2",
+          "links_0_7",
+          "links_1_0",
+          "links_1_1",
+          "links_1_3",
+          "links_1_6",
+          "links_1_11",
+          "links_1_8",
+          "links_1_9",
+          "links_1_4",
+          "links_1_5",
+          "links_1_10",
+          "links_1_2",
+          "links_1_7",
+          "p54",
+          "p55",
+          "p75",
+          "p76",
+          "p77",
+          "p87",
+          "p97",
+          "p103",
+          "p88",
+          "p98",
+          "p104",
+          "p89",
+          "p99",
+          "p105",
+          "leiste_1",
+          "p50",
+          "p51",
+          "holm_1"
+        ],
+        "size": [
+          1.8400003910064697,
+          0.3225001096725464,
+          0.8700001835823059
+        ]
+      },
+      {
+        "center": [
+          0.0,
+          -0.45875000953674316,
+          0.4350000023841858
+        ],
+        "parts": [
+          "rechts_0_0",
+          "rechts_0_1",
+          "rechts_0_3",
+          "rechts_0_11",
+          "rechts_0_6",
+          "rechts_0_8",
+          "rechts_0_4",
+          "rechts_0_5",
+          "rechts_0_10",
+          "rechts_0_9",
+          "rechts_0_2",
+          "rechts_0_7",
+          "rechts_1_0",
+          "rechts_1_1",
+          "rechts_1_3",
+          "rechts_1_6",
+          "rechts_1_11",
+          "rechts_1_8",
+          "rechts_1_9",
+          "rechts_1_4",
+          "rechts_1_5",
+          "rechts_1_10",
+          "rechts_1_2",
+          "rechts_1_7",
+          "p56",
+          "p57",
+          "p72",
+          "p73",
+          "p74",
+          "p84",
+          "p94",
+          "p100",
+          "p85",
+          "p95",
+          "p101",
+          "p86",
+          "p96",
+          "p102",
+          "leiste_0",
+          "p52",
+          "p53",
+          "holm_0"
+        ],
+        "size": [
+          1.8400003910064697,
+          0.3225001096725464,
+          0.8700001835823059
+        ]
+      },
+      {
+        "center": [
+          -0.4309999942779541,
+          0.0,
+          0.3720000088214874
+        ],
+        "parts": [
+          "achse_0",
+          "achse_1",
+          "boden_0",
+          "boden_1",
+          "boden_2",
+          "boden_3",
+          "boden_4",
+          "boden_5",
+          "boden_6",
+          "boden_7",
+          "deichsel",
+          "ring"
+        ],
+        "size": [
+          2.6620006561279297,
+          1.0400002002716064,
+          0.24000006914138794
+        ]
+      },
+      {
+        "center": [
+          0.0,
+          0.0,
+          0.6087499856948853
+        ],
+        "parts": [
+          "quer_0",
+          "p78",
+          "p79",
+          "p80",
+          "stirn_0",
+          "quer_1",
+          "p81",
+          "p82",
+          "p83",
+          "stirn_1"
+        ],
+        "size": [
+          1.8380004167556763,
+          0.8880001902580261,
+          0.5175001621246338
+        ]
+      }
+    ],
+    "file": "collision.glb",
+    "file_bytes": 2836,
+    "triangles": 48,
+    "type": "boxes"
+  },
+  "coordinates": "metres Z up, GLB and Godot use X Z -Y",
+  "godot": "asset.tscn",
+  "kind": "asset",
+  "levels": [
+    {
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 7524,
+      "distance": 0.0,
+      "file": "lod0.glb",
+      "file_bytes": 896092,
+      "image_bytes": 556629,
+      "images": 4,
+      "index_bytes": 42120,
+      "level": 0,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.0,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 7504,
+      "triangles": 7524,
+      "unique_meshes": 102,
+      "unused_vertices_removed": 0,
+      "vertex_bytes": 221408,
+      "vertices": 3956,
+      "views": {
+        "front": {
+          "changed_id_pixels": 0,
+          "loss": 0.0,
+          "union_pixels": 31354,
+          "xor_pixels": 0
+        },
+        "iso": {
+          "changed_id_pixels": 0,
+          "loss": 0.0,
+          "union_pixels": 56335,
+          "xor_pixels": 0
+        },
+        "right": {
+          "changed_id_pixels": 0,
+          "loss": 0.0,
+          "union_pixels": 88222,
+          "xor_pixels": 0
+        },
+        "top": {
+          "changed_id_pixels": 0,
+          "loss": 0.0,
+          "union_pixels": 59910,
+          "xor_pixels": 0
+        }
+      },
+      "worst_loss": 0.0
+    },
+    {
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 5000,
+      "constrained": [],
+      "distance": 8.0,
+      "file": "lod1.glb",
+      "file_bytes": 839772,
+      "image_bytes": 556629,
+      "images": 4,
+      "index_bytes": 29856,
+      "level": 1,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.00202039442238644,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 5850,
+      "triangles": 5000,
+      "unique_meshes": 104,
+      "unused_vertices_removed": 1262,
+      "vertex_bytes": 176224,
+      "vertices": 2694,
+      "views": {
+        "front": {
+          "changed_id_pixels": 32,
+          "loss": 0.0001913265306122449,
+          "union_pixels": 31360,
+          "xor_pixels": 6
+        },
+        "iso": {
+          "changed_id_pixels": 20,
+          "loss": 7.100255609201931e-05,
+          "union_pixels": 56336,
+          "xor_pixels": 4
+        },
+        "right": {
+          "changed_id_pixels": 6,
+          "loss": 5.667263618434475e-05,
+          "union_pixels": 88226,
+          "xor_pixels": 5
+        },
+        "top": {
+          "changed_id_pixels": 1,
+          "loss": 1.669142561466175e-05,
+          "union_pixels": 59911,
+          "xor_pixels": 1
+        }
+      },
+      "worst_loss": 0.0001913265306122449
+    },
+    {
+      "bounds": [
+        [
+          -1.762,
+          -0.62,
+          0.0
+        ],
+        [
+          0.92,
+          0.62,
+          0.87
+        ]
+      ],
+      "cap": 2000,
+      "constrained": [
+        {
+          "part": "links_0_1",
+          "retained": 26,
+          "why": "part_volume"
+        },
+        {
+          "part": "links_1_1",
+          "retained": 26,
+          "why": "part_volume"
+        },
+        {
+          "part": "rechts_0_1",
+          "retained": 26,
+          "why": "part_volume"
+        },
+        {
+          "part": "rechts_1_1",
+          "retained": 26,
+          "why": "part_volume"
+        },
+        {
+          "part": "achse_0",
+          "retained": 24,
+          "why": "part_volume"
+        },
+        {
+          "part": "achse_1",
+          "retained": 24,
+          "why": "part_volume"
+        },
+        {
+          "part": "p50",
+          "retained": 30,
+          "why": "part_volume"
+        },
+        {
+          "part": "p51",
+          "retained": 30,
+          "why": "part_volume"
+        },
+        {
+          "part": "p54",
+          "retained": 30,
+          "why": "part_volume"
+        },
+        {
+          "part": "p55",
+          "retained": 30,
+          "why": "part_volume"
+        },
+        {
+          "part": "p56",
+          "retained": 30,
+          "why": "part_volume"
+        },
+        {
+          "part": "p57",
+          "retained": 30,
+          "why": "part_volume"
+        },
+        {
+          "part": "ring",
+          "retained": 68,
+          "why": "part_volume"
+        },
+        {
+          "part": "p94",
+          "retained": 22,
+          "why": "part_volume"
+        },
+        {
+          "part": "p95",
+          "retained": 22,
+          "why": "part_volume"
+        },
+        {
+          "part": "p96",
+          "retained": 22,
+          "why": "part_volume"
+        },
+        {
+          "part": "p97",
+          "retained": 22,
+          "why": "part_volume"
+        },
+        {
+          "part": "p98",
+          "retained": 22,
+          "why": "part_volume"
+        },
+        {
+          "part": "p99",
+          "retained": 22,
+          "why": "part_volume"
+        },
+        {
+          "part": "p100",
+          "retained": 22,
+          "why": "part_volume"
+        },
+        {
+          "part": "p101",
+          "retained": 22,
+          "why": "part_volume"
+        },
+        {
+          "part": "p102",
+          "retained": 22,
+          "why": "part_volume"
+        },
+        {
+          "part": "p103",
+          "retained": 22,
+          "why": "part_volume"
+        },
+        {
+          "part": "p104",
+          "retained": 22,
+          "why": "part_volume"
+        },
+        {
+          "part": "p105",
+          "retained": 22,
+          "why": "part_volume"
+        }
+      ],
+      "distance": 25.0,
+      "file": "lod2.glb",
+      "file_bytes": 743784,
+      "image_bytes": 556629,
+      "images": 4,
+      "index_bytes": 11544,
+      "level": 2,
+      "materials": [
+        "Eiche",
+        "Bordwände",
+        "Sattelbraun",
+        "Eisen",
+        "Messing",
+        "Petrol"
+      ],
+      "max_volume_change": 0.052305895256592794,
+      "missed": [],
+      "ok": true,
+      "preview": null,
+      "stored_vertices": 3362,
+      "triangles": 2000,
+      "unique_meshes": 102,
+      "unused_vertices_removed": 2762,
+      "vertex_bytes": 99888,
+      "vertices": 1194,
+      "views": {
+        "front": {
+          "changed_id_pixels": 808,
+          "loss": 0.013408564998256569,
+          "union_pixels": 31547,
+          "xor_pixels": 423
+        },
+        "iso": {
+          "changed_id_pixels": 627,
+          "loss": 0.007474950962201135,
+          "union_pixels": 56589,
+          "xor_pixels": 423
+        },
+        "right": {
+          "changed_id_pixels": 51,
+          "loss": 0.0003967264401169776,
+          "union_pixels": 88222,
+          "xor_pixels": 35
+        },
+        "top": {
+          "changed_id_pixels": 113,
+          "loss": 0.0018835216855018835,
+          "union_pixels": 59994,
+          "xor_pixels": 113
+        }
+      },
+      "worst_loss": 0.013408564998256569
+    }
+  ],
+  "limits": {
+    "max_loss": 0.08,
+    "max_volume": 0.06,
+    "resolution": 512
+  },
+  "ok": true,
+  "parts": 106,
+  "protected": [],
+  "theo": "0.6.0",
+  "v": 1,
+  "written": true,
+  "xy_border": [],
+  "sha256": {
+    "asset.json": "3956d3f8b6e21c6d6b3f88f9b0f54727d374a47150f1c912943a3408a219df0b",
+    "asset.tscn": "7ba85eeb210ffc1ac8b3aa2a082f89614b2fc337bb92929b19f1ae30574a1fb3",
+    "collision.glb": "38a46719117cdd70177b844bd2159e9167b7fb29b96f2120b370374a96d7b6f2",
+    "lod.gd": "91702c43099a300920c4746be38137130285dc243a38515eb9f6e336bece1915",
+    "lod0.glb": "9b144534e7018a1fcba786bdd62706393c1113e47eb1b435f946c1a06c5ef783",
+    "lod1.glb": "d69a142f1050ee9bbb5180cb6d662f26d2a8f971ecef100d2b335830c0a07739",
+    "lod2.glb": "7528331494ef1b4f27d6bfd9da01efcba002b7e14d68b3b36e8ff24b2b9c3ba7"
+  }
+}

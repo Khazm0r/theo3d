@@ -8,7 +8,7 @@ pub(crate) fn rounded(p: Vec3) -> Vec3 {
     p.as_vec3().as_dvec3()
 }
 
-fn check(solid: &Solid) -> Result<Option<Solid>, String> {
+pub(crate) fn check(solid: &Solid) -> Result<Option<Solid>, String> {
     let source = solid.mesh();
     if source.vertices.iter().all(|&p| rounded(p) == p) {
         return Ok(None);

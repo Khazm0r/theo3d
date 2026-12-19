@@ -1,5 +1,6 @@
 //! Styled glTF 2.0. Attribute splits happen only in this encoder. The
 //! model's f64 positions, signed shell roles and face ordering are preserved.
+mod game;
 use super::{
     Camera, Error, Look, Result, Vec3, image,
     material::{Finish, Palette},
@@ -7,6 +8,7 @@ use super::{
     surface::{Corner, Surface},
     world::{Kind, World},
 };
+pub use game::{GameStats, write_game_glb};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::Write;

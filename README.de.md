@@ -1,12 +1,18 @@
-# Theo3D 0.5
+# Theo3D 0.6
 
-[English](README.md) · [Messwerte](docs/ergebnisse-0.5.md)
+[English](README.md) · [Spieleexport](docs/game.md)
 
 **Headless-3D-Modellierung in Rust für Agenten.** Ein kurzer Befehl erzeugt geschlossene Dreiecksnetze, prüft sie und schreibt bei Bedarf eine Datei. Ohne GUI, GPU, Blender, Python oder Netzwerk zur Laufzeit.
 
 Der Befehl heißt `theo`. Das lokale Cargo-Paket heißt `theo3d` zur Abgrenzung vom [gleichnamigen fremden Grafikpaket](https://crates.io/crates/theo). Für die Installation diesen Projektordner verwenden.
 
-**Neu in 0.5.0** prüft `theo agent` einen Entwurf gegen messbare Ziele. Nur ausdrücklich freigegebene Zahlen dürfen sich ändern. Jeder Vorschlag wird erneut geprüft. Bei einem Rückschritt behält Theo den bisherigen Stand. Die Suche läuft lokal und braucht kein Sprachmodell.
+**Neu in 0.6.0** erzeugt `theo game` mehrere Detailstufen, misst die Silhouette aus vier Richtungen und schreibt einfache Kollisionskörper. Für Godot 4 ist eine Szene mit Abstandswechsel enthalten. [Anleitung](docs/game.md) · [Prüfung und Blender-Vergleich](docs/ergebnisse-0.6.md)
+
+```sh
+theo game -f examples/handwagen.theo --look examples/looks/handwagen.json --lod 5000,2000 --distances 8,25 --godot -o cart
+```
+
+Seit 0.5.0 prüft `theo agent` einen Entwurf gegen messbare Ziele. Nur ausdrücklich freigegebene Zahlen dürfen sich ändern. Jeder Vorschlag wird erneut geprüft. Bei einem Rückschritt behält Theo den bisherigen Stand. Die Suche läuft lokal und braucht kein Sprachmodell.
 
 | [Ausgangsmodell](examples/agent/werkstatt.theo) | Nach fünf angenommenen Änderungen |
 | --- | --- |

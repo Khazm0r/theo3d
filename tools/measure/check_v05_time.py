@@ -15,7 +15,7 @@ def digest(f):
     return hashlib.sha256(f.read_bytes()).hexdigest()
 report=dict(version=subprocess.check_output([exe,"--version"]).decode().strip(), exe=digest(exe), files={f:digest(example/f) for f in ["lok.json","werkstatt.theo","lok.look.json"]})
 n=a.n
-assert n>0 and n%2==1 and report["version"]=="theo 0.5.0"
+assert n>0 and n%2==1 and report["version"].startswith("theo ") and tuple(map(int,report["version"].split()[1].split("."))) >= (0,5,0)
 data=[]
 common=None
 for i in range(-3 if n>1 else 0,n):

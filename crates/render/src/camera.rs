@@ -50,7 +50,7 @@ pub(crate) struct Space {
 }
 
 impl Space {
-    fn new(scene: &Scene) -> Self {
+    pub(crate) fn new(scene: &Scene) -> Self {
         let b = scene.bounds();
         Self {
             center: (b.min + b.max) * 0.5,

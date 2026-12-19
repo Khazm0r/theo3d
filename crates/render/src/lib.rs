@@ -21,7 +21,7 @@ mod world;
 pub use camera::{Camera, CameraSpec};
 pub use color::Color;
 pub use error::{Error, Result};
-pub use gltf::write_gltf;
+pub use gltf::{GameStats, write_game_glb, write_gltf};
 pub use image::{Image, Pass};
 pub use material::{Mapping, MaterialSpec};
 use mesh::{Geometry, Trace};

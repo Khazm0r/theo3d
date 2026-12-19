@@ -253,3 +253,49 @@ impl Scene {
         Ok(())
     }
 }
+/// Check a prospective replacement before committing to a level of detail.
+pub fn check_part_f32(solid: &Solid) -> Result<(), String> {
+    precision::check(solid).map(|_| ())
+}
+
+impl Scene {
+    /// Replace all parts in order, preserving dimensions, topology, ids and
+    /// any signed material boundary. A cavity must stay inside its own shell.
+    pub fn detail(&self, solids: Vec<Solid>) -> Result<Self, ExportError> {
+        self.check_boundary()?;
+        if solids.len() != self.parts.len() {
+            return Err(ExportError::PartCount);
+        }
+        let failure = |part, reason| ExportError::Precision { part, reason };
+        let mut parts = Vec::with_capacity(solids.len());
+        for (i, (solid, old)) in solids.into_iter().zip(&self.parts).enumerate() {
+            let (a, b) = (solid.metrics(), old.solid.metrics());
+            if a.bounds != b.bounds || a.genus != b.genus {
+                return Err(failure(i, "bounds or genus changed".into()));
+            }
+            parts.push(Part {
+                id: old.id.clone(),
+                solid,
+            });
+        }
+        let mut next = Self::new(parts)?;
+        next.roles.clone_from(&self.roles);
+        if self.roles.len() > 1 {
+            theo_geom::check_shell_separation(next.parts.iter().map(|p| &p.solid))
+                .map_err(|e| failure(0, e.to_string()))?;
+            let parents = |s: &Self| {
+                theo_geom::material_parents(
+                    s.parts
+                        .iter()
+                        .zip(&s.roles)
+                        .map(|(p, r)| (r.cavity, &p.solid)),
+                )
+                .map_err(|e| failure(0, e.to_string()))
+            };
+            if parents(self)? != parents(&next)? {
+                return Err(failure(0, "shell nesting changed in detail level".into()));
+            }
+        }
+        Ok(next)
+    }
+}

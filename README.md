@@ -10,6 +10,14 @@
 
 These are CPU renders of the same [239-part locomotive](examples/agent/werkstatt.theo). A [job file](examples/agent/lok.json) permits changes to five numbers. Theo checks ten requirements, including wheel contact, axle spacing and the visible height of the smokestack. It keeps an edit only when the model improves without moving another target further out of range.
 
+## Game assets in 0.6
+
+```sh
+theo game -f examples/handwagen.theo --look examples/looks/handwagen.json --lod 5000,2000 --distances 8,25 --godot -o cart
+```
+
+The [game export guide](docs/game.md) covers the GLBs, box collisions, optional Godot 4 scene and the checks on all 106 parts. See the [Blender comparison](benchmarks/v06-pc/decimate.json) for the measured limits of the method.
+
 ## Try it
 
 Build from this checkout with Rust 1.85 or newer, Cargo and your platform's native linker. The first build needs access to the locked dependencies. The crate is named `theo3d` and the executable is `theo`.

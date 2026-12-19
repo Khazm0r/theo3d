@@ -57,10 +57,11 @@ def main():
     parser.add_argument("old", type=Path)
     parser.add_argument("new", type=Path)
     parser.add_argument("--workers", type=int, default=16)
+    parser.add_argument("--versions", nargs=2, default=["0.4.0", "0.5.0"])
     args = parser.parse_args()
     binaries = [p.resolve(strict=True) for p in (args.old, args.new)]
     versions = [old.invoke(exe, "", ["--version"])[1].decode().strip().split()[1] for exe in binaries]
-    if versions != ["0.4.0", "0.5.0"]:
+    if versions != args.versions:
         raise ValueError(versions)
 
     def verify(case):

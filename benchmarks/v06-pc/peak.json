@@ -1,0 +1,10 @@
+{
+  "peak_working_set_bytes": 18694144,
+  "samples": 33,
+  "time_us": {
+    "prepare": 4605,
+    "reduce": 5013,
+    "reference_and_plan": 22624,
+    "total": 498968
+  }
+}

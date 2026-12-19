@@ -3,10 +3,12 @@ mod agent;
 mod compact;
 mod diagnostic;
 mod document;
+mod game;
 mod language;
 mod model;
 mod output;
 mod report;
+mod stage;
 mod stream;
 
 use clap::{Parser, Subcommand};
@@ -61,6 +63,8 @@ enum Command {
     Spec { topics: Vec<String> },
     /// Measure, correct and recheck a constrained model, using a local JSON job.
     Agent(Box<agent::Args>),
+    /// Optimize an asset, measure detail levels and export game-ready meshes.
+    Game(Box<game::Args>),
 }
 
 /// Shape commands double as help topics. Keep one source for full and
@@ -120,13 +124,16 @@ fn decode(buffer: Vec<u8>) -> Result<String> {
 }
 
 fn read_input(cli: &Cli) -> Result<String> {
-    if let Some(text) = &cli.program {
+    read_source(cli.program.as_deref(), cli.file.as_deref())
+}
+fn read_source(program: Option<&str>, file: Option<&Path>) -> Result<String> {
+    if let Some(text) = program {
         if text.len() > MAX_BYTES {
             return Err(Diagnostic::limit("bytes", MAX_BYTES));
         }
-        return Ok(text.clone());
+        return Ok(text.to_owned());
     }
-    if let Some(path) = cli.file.as_deref() {
+    if let Some(path) = file {
         if path != Path::new("-") {
             return read_limited(File::open(path)?);
         }
@@ -231,8 +238,13 @@ fn main() -> ExitCode {
             Err(e) => emit(&e.render(false).to_string(), 2),
         };
     }
-    if let Some(Command::Agent(args)) = &cli.command {
-        return match agent::run(args) {
+    let result = match &cli.command {
+        Some(Command::Agent(args)) => Some(agent::run(args)),
+        Some(Command::Game(args)) => Some(game::run(args)),
+        _ => None,
+    };
+    if let Some(result) = result {
+        return match result {
             Ok((answer, status)) => emit(&answer.to_string(), status),
             Err(error) => {
                 let status = error.status;
