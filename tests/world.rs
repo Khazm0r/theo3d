@@ -94,7 +94,22 @@ fn placements_reuse_geometry_but_keep_their_own_transforms() {
         load(&path.join("world.json"))["batches"][0]["chunk"],
         json!([-2, 0])
     );
-    assert_eq!(export(&path, basic(), 3)["err"], "io");
+    // The CLI rejects an existing destination before reading stdin. Supply a
+    // different valid job by file so an early exit cannot race a pipe write.
+    let replacement = root.path().join("replacement.json");
+    fs::write(&replacement, basic().to_string()).unwrap();
+    let blocked = run(
+        &[
+            "world",
+            replacement.to_str().unwrap(),
+            "-o",
+            path.to_str().unwrap(),
+            "--godot",
+        ],
+        Value::Null,
+        3,
+    );
+    assert_eq!(blocked["err"], "io");
     assert_eq!(load(&path.join("source.json")), job);
 }
 #[test]
