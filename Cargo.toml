@@ -3,7 +3,7 @@ members = ["crates/geom", "crates/io", "crates/render"]
 resolver = "3"
 
 [workspace.package]
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 rust-version = "1.85"
 publish = false
@@ -29,6 +29,10 @@ license.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+default = ["gpu"]
+gpu = ["theo-render/gpu"]
 
 [dependencies]
 theo-geom.workspace = true

@@ -28,7 +28,8 @@ if (styled) {
   const looks = join(examples, "looks");
   for (const file of readdirSync(looks).sort().filter(f => f.endsWith(".json"))) {
     const name = file.slice(0, -5);
-    const files = [".theo", ".json"].map(ext => join(examples, name + ext)).filter(p => existsSync(p));
+    const source = name === "tide-lantern-dusk" ? "tide-lantern" : name;
+    const files = [".theo", ".json"].map(ext => join(examples, source + ext)).filter(p => existsSync(p));
     if (files.length !== 1) throw new Error(name + " needs exactly one matching example");
     fixtures.push([name + "-look", ["-f", files[0], "--look", join(looks, file)]]);
   }

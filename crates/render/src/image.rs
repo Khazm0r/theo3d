@@ -45,7 +45,7 @@ impl Pass {
         }
     }
 
-    fn format(self) -> (ColorType, BitDepth, usize) {
+    pub(crate) fn format(self) -> (ColorType, BitDepth, usize) {
         use BitDepth::*;
         use ColorType::*;
         match self {
@@ -81,6 +81,7 @@ impl Pass {
 
 #[derive(Debug)]
 pub struct Image {
+    pub(crate) renderer: serde_json::Value,
     pub(crate) size: [u32; 2],
     pub(crate) pass: Pass,
     pub(crate) pixels: Vec<u8>,
@@ -90,6 +91,10 @@ pub struct Image {
 }
 
 impl Image {
+    /// Actual compute backend, including the fallback reason in automatic mode.
+    pub fn renderer(&self) -> &serde_json::Value {
+        &self.renderer
+    }
     /// Interleaved rows from the top left. 16-bit integers are big-endian.
     pub fn pixels(&self) -> &[u8] {
         &self.pixels
@@ -199,10 +204,17 @@ pub(crate) fn limits(look: &Look) -> Result<()> {
             .saturating_mul(look.lights.len() + 1)
             .saturating_add(scattering)
             .saturating_add(usize::from(look.bounces == 0 && look.occlusion > 0.));
-        if width * height * look.samples as usize > MAX_QUERIES / per_primary {
+        // The explicit GPU route runs bounded strips. Auto retains the
+        // original ceiling so that CPU fallback never exceeds its budget.
+        let max_queries = if look.device == crate::Device::Gpu {
+            24u64 * 1024 * 1024 * 1024
+        } else {
+            MAX_QUERIES as u64
+        };
+        if (width * height * look.samples as usize) as u64 > max_queries / per_primary as u64 {
             return Err(Error::Limit {
                 resource: "ray queries",
-                max: MAX_QUERIES,
+                max: usize::try_from(max_queries).unwrap_or(usize::MAX),
             });
         }
     }
@@ -222,7 +234,7 @@ impl Look {
     pub(crate) fn reconstruct(&self) -> bool {
         (self.denoise && self.samples > 1) || self.bloom.as_ref().is_some_and(|b| b.strength > 0.)
     }
-    fn sample_count(&self) -> u32 {
+    pub(crate) fn sample_count(&self) -> u32 {
         if self.pass == Pass::Id {
             1
         } else {
@@ -336,8 +348,13 @@ pub(crate) fn raster(
             let mut color = Vec3::ZERO;
             let mut hits = 0;
             for (s, &[a, b]) in seq.offsets().iter().enumerate() {
-                let ray = camera.ray((x as f64 + a) / w as f64, (y as f64 + b) / h as f64);
                 let mut stream = seq.stream((y * w + x) as u32, s);
+                let ray = camera.path_ray(
+                    (x as f64 + a) / w as f64,
+                    (y as f64 + b) / h as f64,
+                    look.pass,
+                    &mut stream,
+                );
                 if let Some(value) = shader(ray, &mut stream) {
                     hits += 1;
                     color += value;
@@ -348,6 +365,7 @@ pub(crate) fn raster(
     };
     rows(&mut pixels, pitch, workers, row)?;
     Ok(Image {
+        renderer: crate::backend::cpu_report(),
         size: look.size,
         pass: look.pass,
         pixels,

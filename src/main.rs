@@ -67,6 +67,9 @@ enum Command {
         /// Check the model, render, export, generator and agent paths in memory.
         #[arg(long)]
         check: bool,
+        /// Enumerate local Vulkan adapters and check for hardware ray queries.
+        #[arg(long)]
+        devices: bool,
     },
     /// Print all defaults or selected topics, e.g. ops, split, repair or stats.
     Spec { topics: Vec<String> },
@@ -252,7 +255,7 @@ fn main() -> ExitCode {
         };
     }
     let result = match &cli.command {
-        Some(Command::Info { check }) => Some(info::run(*check)),
+        Some(Command::Info { check, devices }) => Some(info::run(*check, *devices)),
         Some(Command::Agent(args)) => Some(agent::run(args)),
         Some(Command::Game(args)) => Some(game::run(args)),
         Some(Command::Generate(args)) => Some(generate::run(args)),

@@ -26,6 +26,8 @@ pub struct LightSpec {
     #[serde(deserialize_with = "crate::strict::optional")]
     pub spot: Option<crate::SpotSpec>,
     pub volume: f64,
+    #[serde(deserialize_with = "crate::strict::optional")]
+    pub area: Option<crate::AreaSpec>,
 }
 impl Default for LightSpec {
     fn default() -> Self {
@@ -38,6 +40,7 @@ impl Default for LightSpec {
             radius: 0.,
             range: None,
             volume: 0.,
+            area: None,
             spot: None,
         }
     }
@@ -63,10 +66,11 @@ pub(crate) enum Kind {
     Point { position: Vec3 },
 }
 pub(crate) struct Light {
-    radius: f64,
+    pub(crate) radius: f64,
     pub range: Option<f64>,
     pub volume: f64,
     pub cone: Option<crate::air::Cone>,
+    pub area: Option<crate::studio::Area>,
     pub kind: Kind,
     pub color: Vec3,
     pub power: f64,
@@ -149,7 +153,20 @@ impl Light {
             }
             (_, None) => None,
         };
+        let area = match (kind, spec.area) {
+            (_, None) => None,
+            (Kind::Point { position }, Some(s)) if cone.is_none() && spec.radius == 0. => {
+                Some(crate::studio::Area::new(s, position, space, &path)?)
+            }
+            _ => {
+                return Err(Error::invalid(
+                    format!("{path}.area"),
+                    "area requires at without radius or spot",
+                ));
+            }
+        };
         Ok(Self {
+            area,
             radius: spec.radius,
             range: spec.range,
             volume: spec.volume,
@@ -177,7 +194,15 @@ impl Light {
                 ))
             }
             Kind::Point { position } => {
-                let d = position - p;
+                let delta = position - p;
+                if self.area.is_some_and(|a| delta.dot(a.axis) >= 0.) {
+                    return None;
+                }
+                let d = if let Some(area) = self.area {
+                    delta + area.offset(stream)
+                } else {
+                    delta
+                };
                 let distance = d.length();
                 if distance < 1e-12 {
                     return None;
@@ -193,7 +218,8 @@ impl Light {
                 } else {
                     1.
                 };
-                let gain = self.cone.map_or(1., |c| c.gain(-unit_dir)) * fade;
+                let projection = self.area.map_or(1., |a| a.axis.dot(-unit_dir).max(0.));
+                let gain = self.cone.map_or(1., |c| c.gain(-unit_dir)) * fade * projection;
                 if gain <= 0. {
                     return None;
                 }
@@ -222,6 +248,8 @@ impl Light {
 }
 
 pub(crate) struct World {
+    pub film: Option<crate::FilmSpec>,
+    pub direct_limit: f64,
     pub indirect_limit: f64,
     pub atmosphere: Option<crate::air::Atmosphere>,
     pub unit: f64,
@@ -257,6 +285,7 @@ impl World {
             lights.push(Light::new(spec, space, i)?);
         }
         for (key, value, lo, hi) in [
+            ("direct_limit", look.direct_limit, 0., 1e6),
             ("exposure", look.exposure, -24., 24.),
             ("contrast", look.contrast, 0.25, 4.),
             ("environment", look.environment, 0., 64.),
@@ -280,6 +309,8 @@ impl World {
                 .map(crate::air::Atmosphere::new)
                 .transpose()?
                 .filter(|a| a.density > 0.),
+            film: look.film.map(crate::FilmSpec::checked).transpose()?,
+            direct_limit: look.direct_limit,
             unit: space.unit,
             indirect_limit: look.indirect_limit,
             lights,
@@ -296,13 +327,20 @@ impl World {
     /// Adjust log luminance around 18% grey before highlight compression.
     /// Use one multiplier rather than a power on each colour channel.
     pub fn display(&self, value: Vec3) -> Vec3 {
+        let map = |v| {
+            if let Some(film) = self.film {
+                film.map(v)
+            } else {
+                crate::color::display(v)
+            }
+        };
         if self.contrast == 1. {
-            return crate::color::display(value);
+            return map(value);
         }
         let lum = value
             .dot(Vec3::new(0.2126, 0.7152, 0.0722))
             .clamp(1e-20, 1e15);
-        crate::color::display(value * libm::pow(lum / 0.18, self.contrast - 1.))
+        map(value * libm::pow(lum / 0.18, self.contrast - 1.))
     }
 
     /// Compact studio environment. The two broad lobes are part of the

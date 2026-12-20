@@ -1,4 +1,4 @@
-# Theo3D 1.1 command line
+# Theo3D 1.2 command line
 
 Theo builds **static solids, triangle meshes, images and instanced scenes**. It accepts a program or a job, writes local files when requested and reports measurements. You can run it on a machine without a display. No account, Blender installation or running model server is required.
 
@@ -22,7 +22,7 @@ The second command counts the triangles of a pipe with outer radius 0.6 m, inner
 
 ## Process and compatibility
 
-* `theo --version` identifies the executable. `theo info` emits a JSON object with `kind` equal to `info`, `v` equal to `1`, the release in `theo`, supported formats, exit codes and limits. `--check` performs a small in-memory construction, mesh, render, instancing and correction test. Check both exit status and `check.ok`. This does not exercise your filesystem, drivers or a third-party importer.
+* `theo --version` identifies the executable. `theo info` emits a JSON object with `kind` equal to `info`, `v` equal to `1`, the release in `theo`, supported formats, exit codes and limits. `--check` performs a small in-memory construction, mesh, render, instancing and correction test. Check both exit status and `check.ok`. Add `--devices` to enumerate Vulkan adapters and compare an automatic image with a CPU mask. Check `check.renderer.device` to tell which device ran.
 * In the 1.x line, rely on documented flag names, units, exit codes, job versions and the meaning of documented report fields. Accept additional output fields. Reject unknown input versions. Keep the executable version alongside saved work when identical bytes matter. CLI help, messages, timings, image hashes and internal Rust APIs can change. The library crates are implementation details.
 * Provide one UTF-8 program as an argument, via `-f FILE` or on stdin. `-f -` explicitly selects stdin. Inputs can be compact text, typed v3 source, JSON v1 or JSON v3. `theo spec` lists language defaults. Read `theo spec fn ops` for shapes and transforms. `--plan` checks types, dependencies and static limits without constructing the final mesh. Run the model to verify actual geometry.
 * Distances are metres unless a program specifies units. Angles default to degrees. Z points up. OBJ and STL keep these coordinates. For GLB, glTF and Godot the conversion is `(x, y, z) → (x, z, −y)`. Triangle metrics count geometric faces before material and UV vertex splits. STL has no standard unit tag.
@@ -51,6 +51,12 @@ File output via `-o name.ext` selects the format by extension. A successful writ
 
 Use `--best` with `agent` or `game` to keep a valid intermediate output when a target is missed. Exit 4 still applies. An agent checkpoint or evidence directory may record an unfinished search. A scene requires all its models to pass. Never treat the existence of an older asset as proof of a successful run.
 
+## Render device
+
+Use `--device cpu|auto|gpu` for PNG and for `--preview` with `world`, `game` or `generate`. A device flag overrides the look. An unspecified device uses the CPU. Read `image.renderer` in PNG stats or [inspect the manifest](gpu.md#control-a-job) for previews. A strict GPU failure returns exit code 2 with `err` equal to `device`. Invalid settings are reported separately.
+
+The [studio guide](gpu.md) covers thin-lens perspective, rectangular sources, layered materials and tone mapping. These settings extend the existing look format. Keep the look alongside exported files.
+
 ## Profiles and light
 
 Version 1.1 adds three solids to model JSON v1. Use `theo spec sweep loft lathe` for minimal examples or follow the [lantern guide](profiles.md). The optional material, atmosphere and light settings use the existing `--look` file. The CLI keeps the 1.x job versions. Earlier executables reject the new fields. `theo info --check` now also builds all three profiles and lights a small image.
@@ -77,4 +83,4 @@ These [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/json-schema-va
 * Limit parallel part construction with `THEO_JOBS` from 1 to 32. Rendering uses `--threads` from 1 to 64. One image has at most 8,192 pixels per side, 16,777,216 pixels overall and 268,435,456 primary rays.
 * A world allows at most 64 prototypes, 50,000 placements, 4,096 chunks, 8,192 batches and 8,192 colliders. Stored triangles, expanded triangles, memory and work have separate caps. A particular job can hit a different limit first.
 
-The command line currently covers static modelling, procedural materials, geometry checks, CPU rendering and export. Interactive sculpting, animation, rigging, simulation and editing existing Blender project files fall outside the 1.1 contract.
+The command line currently covers static modelling, procedural materials, geometry checks, CPU and Vulkan rendering and export. Interactive sculpting, animation, rigging, simulation and editing existing Blender project files fall outside the 1.2 contract.

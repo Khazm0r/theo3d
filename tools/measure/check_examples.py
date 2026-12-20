@@ -1,4 +1,4 @@
-"""Run the 1.1 guide commands in isolated folders, always with an explicit local binary."""
+"""Run the guide commands in isolated folders, always with an explicit local binary."""
 import argparse
 import json
 from pathlib import Path
@@ -17,6 +17,7 @@ COMMANDS = {
         "theo 'b2;c.5 4;-' -m g",
         "theo 'wheel2 .5 .1' -v top:beauty:384:8 -p brass -o wheel.png",
         "theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb",
+        "theo -f examples/tide-lantern.json --look examples/looks/tide-lantern-dusk.json --device auto --size 396x480 --samples 8 --stats -o dusk.png",
         "theo -f examples/tide-lantern.json --look examples/looks/tide-lantern.json --size 360x400 --samples 6 -o lantern.png",
         "theo game -f examples/handwagen.theo --look examples/looks/handwagen.json --texture-size 128 --lod 5000,2000 --distances 8,25 --godot -o cart",
         "theo generate examples/generate/house.json -o house --preview",
@@ -80,6 +81,10 @@ def invoke(exe, cwd, args, data=None, expected=0):
 def verify_result(root, args, reply):
     if args[0] == "info":
         assert reply["check"]["ok"] and reply["v"] == 1
+    if "--device" in args:
+        info=reply["image"]["renderer"]
+        assert info["requested"]=="auto"
+        assert info["device"]=="gpu" or (info["device"]=="cpu" and info["fallback"])
     if "-m" in args:
         assert reply == {"g": 1, "t": 256}[args[args.index("-m") + 1]]
     if args[0] == "agent":

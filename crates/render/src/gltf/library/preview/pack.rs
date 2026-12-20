@@ -1,0 +1,39 @@
+use super::Layout;
+use crate::{Result, gpu::Packed, surface::Corner};
+impl Layout {
+    /// Mesh definitions are uploaded once, including per-corner attributes.
+    pub(super) fn pack_gpu(&self) -> Result<Packed> {
+        let mut data = Packed::default();
+        for obj in &self.objects {
+            let first = data.first_material();
+            let tiles = obj
+                .textures
+                .iter()
+                .map(|t| data.texture(t, obj.clamp))
+                .collect::<Vec<_>>();
+            for (i, m) in obj.materials.iter().enumerate() {
+                data.material(
+                    i,
+                    m.base,
+                    m.rough,
+                    m.metal,
+                    m.effects,
+                    m.tile.map(|id| &tiles[id]),
+                );
+            }
+            data.mesh(&obj.geom, first, |i| {
+                obj.geom.faces[i].indices.map(|id| {
+                    let a = &obj.attributes[id as usize];
+                    Corner {
+                        normal: a.normal.to_array().map(|n| n as f32),
+                        uv: a.uv.map(|n| n as f32),
+                    }
+                })
+            })?;
+        }
+        for p in &self.placements {
+            data.instance(p.mesh, p.center, p.zoom, p.s, p.c, p.object_id)?;
+        }
+        Ok(data)
+    }
+}

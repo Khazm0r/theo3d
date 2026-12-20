@@ -16,6 +16,7 @@ Die Reihenfolge folgt den Abhängigkeiten im Kernel. Ein Meilenstein ist erst ab
 | 0.9 | [Instanzen und Szenen](ergebnisse-0.9.md) | Wiederverwendbare Geometrie und Laufzeitmessungen |
 | 1.0 | [Stabile CLI und Quellstand](ergebnisse-1.0.md) | Kompatibilität, Tests und Dokumentation |
 | 1.1 | [Profilkörper, Materialien und Licht](ergebnisse-1.1.md) | Kurven, Glas, Volumenlicht und paralleler Aufbau |
+| 1.2 | [Nativer GPU-Renderer](ergebnisse-1.2.md) | Vulkan Ray Queries, Instanzen, Flächenlicht, Kamerablende und Schichtmaterialien |
 
 ## Durchgängige Zielgrößen
 
@@ -78,3 +79,7 @@ Der [Abnahmeplan](plan-0.6-1.0.md) beschreibt die fünf Schritte bis 1.0. Der [S
 * Erst Polygonbudgets, einfache Kollisionskörper, erhaltende Vereinfachung und LOD-Folgen. Dann UV-Nähte, Packen, Normalen/Tangenten, Instanzen, Vertex-Cache und Materialgrenzen.
 * Seed-basierte Vegetation, kachelbare Landschaften und modulare Anschlussmaße. Tests auf Nahtfreiheit, stabile Anschlusspunkte, reproduzierbare Seeds und Speicher pro Instanz.
 * Profile nach Größenklasse erheben. Parallelisierung nur bei gemessenem Nutzen mit fester Zusammenführungsreihenfolge. Vergleich mit Bob und Blender auf passenden Teilmengen erst nach [gemeinsamer Abnahme](benchmarks.md).
+
+## v1.2 · Eigener Renderer auf CPU und GPU
+
+Der [Vulkan-Pfad](gpu.md) beschleunigt Bildaufträge mit gemeinsam genutzten Netzen und hardwaregestützten Strahlen. Die neue Studiobeleuchtung, die Blende, die Materialschichten und die Tonkurve sind auch auf der CPU verfügbar. [Prüfung und Grenzen](ergebnisse-1.2.md).

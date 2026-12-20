@@ -28,6 +28,7 @@ pub struct DetailSpec {
     /// Signed variation around the underlying material's roughness.
     pub variation: f64,
     pub tint: Option<Color>,
+    pub deposit: Option<DepositSpec>,
 }
 
 impl Default for DetailSpec {
@@ -41,19 +42,21 @@ impl Default for DetailSpec {
             contrast: 0.4,
             variation: 0.16,
             tint: None,
+            deposit: None,
         }
     }
 }
 #[derive(Clone, Copy)]
 pub(crate) struct Detail {
-    kind: FinishPattern,
-    scale: f64,
-    basis: Basis,
-    seed: u32,
-    bump: f64,
-    contrast: f64,
-    variation: f64,
-    tint: Option<Vec3>,
+    pub(crate) kind: FinishPattern,
+    pub(crate) scale: f64,
+    pub(crate) basis: Basis,
+    pub(crate) seed: u32,
+    pub(crate) bump: f64,
+    pub(crate) contrast: f64,
+    pub(crate) variation: f64,
+    pub(crate) tint: Option<Vec3>,
+    pub(crate) deposit: Option<Deposit>,
 }
 
 #[derive(Clone, Copy)]
@@ -132,6 +135,81 @@ fn lattice(p: Vec3, seed: u32) -> Field {
             ),
     }
 }
+/// A second, patchy pigment layer in world metres. Positive slope bias
+/// favours sky-facing surfaces, negative bias favours undersides. Specular
+/// clearcoat, metalness and transmission are properties of the whole finish.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DepositSpec {
+    pub color: Color,
+    pub scale: f64,
+    pub coverage: f64,
+    pub roughness: f64,
+    #[serde(default)]
+    pub slope: f64,
+    #[serde(default)]
+    pub bump: f64,
+}
+#[derive(Clone, Copy)]
+pub(crate) struct Deposit {
+    pub color: Vec3,
+    pub scale: f64,
+    pub coverage: f64,
+    pub roughness: f64,
+    pub slope: f64,
+    pub bump: f64,
+}
+impl DepositSpec {
+    fn checked(&self, path: &str) -> Result<Deposit> {
+        for (k, v, min, max) in [
+            ("scale", self.scale, 0.0001, 10000.),
+            ("coverage", self.coverage, 0., 1.),
+            ("roughness", self.roughness, 0., 1.),
+            ("bump", self.bump, 0., 2.),
+            ("slope", self.slope, -1., 1.),
+        ] {
+            if !(min..=max).contains(&v) {
+                return Err(Error::invalid(
+                    format!("{path}.deposit.{k}"),
+                    format!("expected {min}..{max}"),
+                ));
+            }
+        }
+        Ok(Deposit {
+            color: self.color.read(&format!("{path}.deposit.color"))?,
+            scale: self.scale,
+            coverage: self.coverage,
+            roughness: self.roughness,
+            slope: self.slope,
+            bump: self.bump,
+        })
+    }
+}
+impl Deposit {
+    fn sample(self, point: Vec3, n: Vec3, seed: u32) -> (f64, Vec3, Vec3) {
+        let p = point * self.scale;
+        if self.coverage == 0. || !p.is_finite() || p.abs().max_element() > 1e14 {
+            return (0., self.color, Vec3::ZERO);
+        }
+        let a = lattice(p, seed ^ 0x74ef);
+        let b = lattice(p * 3.71, seed ^ 0xb2ab);
+        let c = lattice(p * 13.9, seed ^ 0x51d5);
+        let d = lattice(p * 46.3, seed ^ 0x92cc);
+        let noise = a.f + 0.52 * b.f + 0.31 * c.f + 0.24 * d.f;
+        let bias = self.slope * n.z - self.slope.abs() * 0.5;
+        let edge = 0.5 + (self.coverage - 0.5) * 6. + noise * 1.76 + bias * 1.89;
+        let t = if self.coverage == 1. {
+            1.
+        } else {
+            edge.clamp(0., 1.)
+        };
+        let coverage = t * t * (3. - 2. * t);
+        let tint = self.color * (1. + 0.26 * b.f + 0.38 * c.f + 0.54 * d.f).max(0.);
+        let ridge = (b.grad * 0.19 + c.grad * 0.48 + d.grad * 0.86) * self.bump;
+        (coverage, tint, (ridge - n * n.dot(ridge)) * coverage)
+    }
+}
+
 impl Detail {
     pub fn new(s: &DetailSpec, path: &str) -> Result<Self> {
         for (key, val, min, max) in [
@@ -161,6 +239,7 @@ impl Detail {
                 .as_ref()
                 .map(|c| c.read(&format!("{path}.tint")))
                 .transpose()?,
+            deposit: s.deposit.as_ref().map(|d| d.checked(path)).transpose()?,
         })
     }
     fn fields(&self, p: Vec3) -> (Field, f64, f64) {
@@ -260,17 +339,21 @@ impl Detail {
         let (h, v, t) = self.fields(p);
         let g = b.x * h.grad.x + b.y * h.grad.y + b.n * h.grad.z;
         let tangent = g - n * g.dot(n);
-        let slope = tangent * self.bump;
-        let normal = (n - slope / (1. + slope.length_squared() * 0.32).sqrt()).normalize_or_zero();
+        let mut slope = tangent * self.bump;
         let k = v.clamp(-1., 1.);
         let albedo = self
             .tint
             .map_or(base, |other| base.lerp(other, t * self.contrast));
-        (
-            (albedo * (1. + k * self.contrast)).clamp(Vec3::ZERO, Vec3::ONE),
-            normal,
-            (rough - self.variation * k).clamp(0., 1.),
-        )
+        let mut color = albedo * (1. + k * self.contrast);
+        let mut roughness = (rough - self.variation * k).clamp(0., 1.);
+        if let Some(d) = self.deposit {
+            let (w, tint, extra) = d.sample(point, n, self.seed);
+            color = color.lerp(tint, w);
+            roughness += (d.roughness - roughness) * w;
+            slope += extra;
+        }
+        let normal = (n - slope / (1. + slope.length_squared() * 0.32).sqrt()).normalize_or_zero();
+        (color.clamp(Vec3::ZERO, Vec3::ONE), normal, roughness)
     }
 }
 

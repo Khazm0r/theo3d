@@ -33,6 +33,13 @@ for (const kind of ['recipe', 'model', 'look', 'world', 'agent', 'plan']) {
 example('plan', 'lochplatte');
 const lantern = example('model', 'tide-lantern');
 const light = example('look', 'looks/tide-lantern');
+example('look', 'looks/tide-lantern-dusk');
+check('look', {device:'unknown'}, 'device', false);
+check('look', {film:{toe:0.22}}, 'film toe', false);
+check('look', {camera:{lens:{focus:3}}}, 'missing aperture', false);
+check('look', {lights:[{at:[0,0,1],area:{target:[0,0,0],size:[1,0]}}]}, 'flat area', false);
+check('look', {materials:[{coat:{weight:1.3,roughness:0.1}}]}, 'coat weight', false);
+check('look', {materials:[{detail:{deposit:{color:'974f21',coverage:0.2}}}]}, 'incomplete deposit', false);
 const one = shape => ({v: 1, parts: [{id: 'object', shape}]});
 check('model', one({sweep: {path: [[0,0,0,1],[0,0,1,0]]}}), 'zero radius', false);
 check('model', one({loft: {rings: [[]]}}), 'empty section', false);

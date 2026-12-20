@@ -36,6 +36,26 @@ The guide test checks fixed command arguments against the source documentation a
 
 For real engine imports, supply `--godot PATH_TO_GODOT_4` to the generator, surface or world check. The surface and world checks also accept `--blender PATH_TO_BLENDER`. The scene and probe run in separate projects. Use your own clean directories. Do not rely on an open editor session as a test environment.
 
+## Hardware checks and paired measurements
+
+The default test suite validates shader code without opening a GPU. A CPU-only build can run the standard tests with `cargo test --workspace --locked --no-default-features`. For a real hardware run, use a Vulkan ray-query device and the normal release binary. The optional process variable `THEO_GPU` selects a device by name. See [the device guide](docs/gpu.md).
+
+```sh
+cargo test -p theo-render --features gpu --release --locked hardware_ -- --ignored --nocapture
+python -B tools/measure/check_v12_devices.py target/release/theo
+python -B tools/measure/check_v12_render.py target/release/theo render.json --jobs 28 --count 5
+```
+
+For the optional paired tests, put your release `theo`, `blender` and `theo-measure` executables on PATH. The measurement tool has a separate manifest. Use an idle system for timings. The Blender jobs run Python from the local fixtures, so review the checkout before running them. No model or network service is involved in the measurements.
+
+```sh
+cargo build --manifest-path tools/measure/Cargo.toml --release --locked --bins
+python -B tools/measure/check_v12_tokens.py out/tokens.json
+python -B tools/measure/check_v12_warm.py out/warm.json --jobs 28 --count 9
+```
+
+The first script validates both exports before counting the programs and two standardised request formats. The second runs the same jobs with both processes open and checks every GLB pair independently. Keep the results separate from whole-session token usage and from cold launch timings.
+
 ## Change checklist
 
 1. Add a minimal failing example, a successful counterpart and an explicit budget or precision boundary where appropriate.

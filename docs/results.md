@@ -1,5 +1,15 @@
 # Theo3D measurements
 
+## 1.2.0 on Windows x64
+
+The [native Vulkan renderer](gpu.md) took **0.491 s** for the [dusk lantern](atelier/tide-lantern-dusk.png) at 528 × 640 and **1.223 s** for the village at 1152 × 648, both at 16 samples per pixel. The CPU took 4.081 s and 10.749 s. A tiny 96 × 96 cube at four samples finished faster on the CPU, 17 ms versus 368 ms. Each result is the median of five fresh processes after one warm-up, including file output. Hardware was a Ryzen 9 7950X with up to 28 workers and a GeForce RTX 4080 SUPER. The mean RGB channel difference for the lantern was 0.062 on an 8-bit scale, with individual differences up to 106. [Times and pixel comparisons](../benchmarks/v12-pc/render.json)
+
+With both programs already running, 25 fixed modelling tasks through GLB export took **122.44 ms** in Theo and **401.01 ms** in Blender 5.3.0. The 106-part wagon accounts for much of the difference. Excluding it gives 114.06 ms and 188.55 ms. These are medians of nine round totals after one warm-up. All 250 pairs passed a separate geometry check. [Individual timings and raw rounds](../benchmarks/v12-pc/warm.json)
+
+The same modelling programs used **498 vs 1,663** text tokens with `o200k_base`. Adding the shared task, a JSON source field and the same success response gives **1,522 vs 2,765**. Model calls, tool discovery, retries, images and billing are outside the measurement. [Per-task counts and geometry checks](../benchmarks/v12-pc/tokens.json)
+
+[Release checks](../benchmarks/v12-pc/release.json) passed on Rust 1.100.1 and 1.85.0, with 306 tests per profile and two dedicated hardware tests run separately on both NVIDIA and AMD. The [1.1 compatibility check](../benchmarks/v12-pc/migration.json) covered 684 requests and 32 styled exports. The glTF validator reported zero errors and warnings across 296 checks. Linux and macOS were not tested locally. [Detailed report in German](ergebnisse-1.2.md) · [Test instructions](../CONTRIBUTING.md)
+
 ## 1.1.0 on Windows x64
 
 The [tide lantern](profiles.md) exercises the three new profile shapes, surface detail, emissive materials, absorption, refraction and a visible spotlight. Blender 5.3.0 and a local Godot 4.8 build both imported 153 meshes, 63,988 triangles, eight materials, five lights and one camera. Keep the look JSON for the native surface detail, atmosphere and bloom.

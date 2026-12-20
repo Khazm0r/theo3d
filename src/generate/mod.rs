@@ -26,6 +26,9 @@ pub(crate) struct Args {
     /// Render a studio view with the generated materials.
     #[arg(long, requires = "out")]
     preview: bool,
+    /// Render device. The default is cpu. GPU requires Vulkan ray queries.
+    #[arg(long, requires = "preview", value_parser = ["cpu", "gpu", "auto"])]
+    device: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -211,12 +214,22 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
     let result = Recipe::from_path(&args.job)?;
     let scene = result.scene()?;
     scene.check_output(Format::Glb)?;
-    let look = Look::parse(&result.look)?;
+    let mut look = Look::parse(&result.look)?;
+    if let Some(device) = &args.device {
+        look.device = device.parse()?;
+    }
     if let Some(stage) = stage {
-        let report = result.save(stage.dir(), &scene)?;
+        let mut report = result.save(stage.dir(), &scene)?;
         if args.preview {
-            theo_render::render(&scene, &look)?
-                .write_png(File::create(stage.dir().join("preview.png"))?)?;
+            let image = theo_render::render(&scene, &look)?;
+            image.write_png(File::create(stage.dir().join("preview.png"))?)?;
+            if look.device != theo_render::Device::Cpu {
+                report["renderer"] = image.renderer().clone();
+                fs::write(
+                    stage.dir().join("generated.json"),
+                    serde_json::to_vec_pretty(&report).unwrap(),
+                )?;
+            }
         }
         stage.finish()?;
         Ok((report, 0))

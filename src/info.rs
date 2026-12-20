@@ -1,4 +1,4 @@
-//! Small, deterministic installation check. No file, network or process I/O.
+//! In-memory installation check. Driver access is opt-in via --devices.
 use crate::{Diagnostic, Result};
 use serde_json::{Value, json};
 use theo_io::Format;
@@ -15,7 +15,7 @@ fn confirm(ok: bool, step: &'static str) -> Result<()> {
         ))
     }
 }
-fn check() -> Result<Value> {
+fn check(probe: bool) -> Result<Value> {
     let scene = crate::build_with_limit("b2;c.5 4;-", Some(5000), None)?
         .0
         .scene
@@ -105,13 +105,25 @@ fn check() -> Result<Value> {
         "optics",
     )?;
     confirm(crate::agent::check_install()?, "agent")?;
-    Ok(
-        json!({"ok":true,"genus":1,"glb":true,"generated_triangles":plant.size().triangles,
-        "mask_pixels":covered,"instanced_mask_pixels":512,"png":true,"agent_solved":true,"profile_triangles":152,"optics":true}),
-    )
+    let mut report = json!({"ok":true,"genus":1,"glb":true,"generated_triangles":plant.size().triangles,
+        "mask_pixels":covered,"instanced_mask_pixels":512,"png":true,"agent_solved":true,"profile_triangles":152,"optics":true});
+    if probe {
+        let run = library.render(
+            &groups,
+            b,
+            &Look {
+                device: theo_render::Device::Auto,
+                ..studio
+            },
+        )?;
+        confirm(run.pixels() == view.pixels(), "auto_instances")?;
+        report["renderer"] = run.renderer().clone();
+        report["matched_cpu_mask"] = json!(true);
+    }
+    Ok(report)
 }
 
-pub(crate) fn run(self_check: bool) -> Result<(Value, u8)> {
+pub(crate) fn run(self_check: bool, devices: bool) -> Result<(Value, u8)> {
     let mut out = json!({
         "v":1,"kind":"info","name":"Theo3D","theo":env!("CARGO_PKG_VERSION"),"ok":true,
         "platform":{"os":std::env::consts::OS,"arch":std::env::consts::ARCH},
@@ -127,8 +139,11 @@ pub(crate) fn run(self_check: bool) -> Result<(Value, u8)> {
                 "primary_rays":theo_render::MAX_RAYS,"workers":theo_render::MAX_WORKERS}},
         "exit":{"success":0,"invalid":2,"io":3,"unmet":4}
     });
+    if devices {
+        out["devices"] = theo_render::devices();
+    }
     if self_check {
-        out["check"] = check()?;
+        out["check"] = check(devices)?;
     }
     Ok((out, 0))
 }

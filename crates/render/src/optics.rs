@@ -25,6 +25,29 @@ impl Default for Transmission {
         }
     }
 }
+/// Transparent dielectric over a base material. Both layers share the
+/// shading normal, with independent perceptual roughness.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CoatSpec {
+    pub weight: f64,
+    pub roughness: f64,
+}
+impl CoatSpec {
+    fn checked(self, path: &str) -> Result<Self> {
+        if !(0.0..=1.).contains(&self.weight) || !(0.0..=1.).contains(&self.roughness) {
+            return Err(Error::invalid(
+                format!("{path}.coat"),
+                "expected weight and roughness in 0..1",
+            ));
+        }
+        Ok(self)
+    }
+    pub(crate) fn share(self, cosine: f64) -> f64 {
+        let t = 1. - cosine.clamp(0., 1.);
+        self.weight * (0.04 + 0.96 * t * t * t * t * t)
+    }
+}
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Effects {
     pub detail: Option<Detail>,
@@ -34,6 +57,7 @@ pub(crate) struct Effects {
 pub(crate) struct Optics {
     pub emission: Vec3,
     pub glass: Option<Glass>,
+    pub coat: Option<CoatSpec>,
 }
 #[derive(Clone, Copy)]
 pub(crate) struct Glass {
@@ -42,7 +66,7 @@ pub(crate) struct Glass {
     pub attenuation: Vec3,
     pub distance: f64,
     pub thickness: f64,
-    absorption: Vec3,
+    pub(crate) absorption: Vec3,
 }
 pub(crate) struct Interface {
     pub reflection: Vec3,
@@ -144,6 +168,11 @@ impl Effects {
                 .transpose()?,
             optics: Optics {
                 emission: Vec3::from_array(s.emission),
+                coat: s
+                    .coat
+                    .map(|c| c.checked(path))
+                    .transpose()?
+                    .filter(|c| c.weight > 0.),
                 glass: s
                     .transmission
                     .as_ref()
@@ -174,6 +203,10 @@ impl Effects {
     pub fn record(&self, mut material: serde_json::Value) -> serde_json::Value {
         use serde_json::json;
         let e = self.optics.emission;
+        if let Some(c) = self.optics.coat {
+            material["extensions"]["KHR_materials_clearcoat"] =
+                json!({"clearcoatFactor":c.weight,"clearcoatRoughnessFactor":c.roughness});
+        }
         if e.max_element() > 0. {
             let scale = e.max_element().max(1.);
             material["emissiveFactor"] = json!((e / scale).to_array());

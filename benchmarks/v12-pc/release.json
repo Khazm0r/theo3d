@@ -1,0 +1,471 @@
+{
+  "version": "1.2.0",
+  "platform": "x86_64-pc-windows-msvc",
+  "cpu": "Ryzen 9 7950X",
+  "rust": [
+    "1.100.1",
+    "1.85.0"
+  ],
+  "counts": "passed, failed, ignored. Debug profiles use opt-level 1 with debug symbols disabled. rtx and amd select the two ignored tests in release builds.",
+  "tests": {
+    "bin-tests": [
+      3,
+      0,
+      0
+    ],
+    "bins-cpu": [
+      3,
+      0,
+      0
+    ],
+    "optimized": [
+      306,
+      0,
+      2
+    ],
+    "cpu": [
+      305,
+      0,
+      0
+    ],
+    "measuretest": [
+      13,
+      0,
+      0
+    ],
+    "measuredebug": [
+      13,
+      0,
+      0
+    ],
+    "cpu-release": [
+      305,
+      0,
+      0
+    ],
+    "release": [
+      306,
+      0,
+      2
+    ],
+    "msrv": [
+      306,
+      0,
+      2
+    ],
+    "msrv-release": [
+      306,
+      0,
+      2
+    ],
+    "rtx": [
+      2,
+      0,
+      0
+    ],
+    "amd": [
+      2,
+      0,
+      0
+    ]
+  },
+  "formatting": true,
+  "clippy_both": true,
+  "rustdoc": true,
+  "self_check": {
+    "agent_solved": true,
+    "generated_triangles": 1312,
+    "genus": 1,
+    "glb": true,
+    "instanced_mask_pixels": 512,
+    "mask_pixels": 256,
+    "ok": true,
+    "optics": true,
+    "png": true,
+    "profile_triangles": 152
+  },
+  "hardware": [
+    {
+      "theo": "1.2.0",
+      "adapter": "NVIDIA GeForce RTX 4080 SUPER",
+      "results": {
+        "game": {
+          "previews": {
+            "cpu": 3,
+            "gpu": 3,
+            "auto": 3
+          },
+          "dimensions": {
+            "lod0.png": [
+              384,
+              256
+            ],
+            "lod1.png": [
+              384,
+              256
+            ],
+            "lod2.png": [
+              384,
+              256
+            ]
+          },
+          "identical_models": [
+            "collision.glb",
+            "lod0.glb",
+            "lod1.glb",
+            "lod2.glb"
+          ]
+        },
+        "world": {
+          "previews": {
+            "cpu": 2,
+            "gpu": 2,
+            "auto": 2
+          },
+          "dimensions": {
+            "world.png": [
+              320,
+              180
+            ],
+            "view.png": [
+              320,
+              180
+            ]
+          },
+          "identical_models": [
+            "library.glb",
+            "view.glb",
+            "world.glb"
+          ]
+        },
+        "generate": {
+          "previews": {
+            "cpu": 1,
+            "gpu": 1,
+            "auto": 1
+          },
+          "dimensions": {
+            "preview.png": [
+              800,
+              800
+            ]
+          },
+          "identical_models": [
+            "model.json"
+          ]
+        }
+      },
+      "mae_vs_cpu": {
+        "Mask": [
+          0.0
+        ],
+        "Id": [
+          0.0
+        ],
+        "Depth": [
+          0.0
+        ],
+        "Albedo": [
+          4e-05,
+          0.0
+        ],
+        "Normal": [
+          0.0,
+          6e-05
+        ],
+        "Beauty": [
+          0.00052,
+          0.00056,
+          0.0002,
+          0.00015,
+          0.00015
+        ]
+      }
+    },
+    {
+      "theo": "1.2.0",
+      "adapter": "AMD Radeon(TM) Graphics",
+      "results": {
+        "game": {
+          "previews": {
+            "cpu": 3,
+            "gpu": 3,
+            "auto": 3
+          },
+          "dimensions": {
+            "lod0.png": [
+              384,
+              256
+            ],
+            "lod1.png": [
+              384,
+              256
+            ],
+            "lod2.png": [
+              384,
+              256
+            ]
+          },
+          "identical_models": [
+            "collision.glb",
+            "lod0.glb",
+            "lod1.glb",
+            "lod2.glb"
+          ]
+        },
+        "world": {
+          "previews": {
+            "cpu": 2,
+            "gpu": 2,
+            "auto": 2
+          },
+          "dimensions": {
+            "world.png": [
+              320,
+              180
+            ],
+            "view.png": [
+              320,
+              180
+            ]
+          },
+          "identical_models": [
+            "library.glb",
+            "view.glb",
+            "world.glb"
+          ]
+        },
+        "generate": {
+          "previews": {
+            "cpu": 1,
+            "gpu": 1,
+            "auto": 1
+          },
+          "dimensions": {
+            "preview.png": [
+              800,
+              800
+            ]
+          },
+          "identical_models": [
+            "model.json"
+          ]
+        }
+      },
+      "mae_vs_cpu": {
+        "Mask": [
+          0.0
+        ],
+        "Id": [
+          0.0
+        ],
+        "Depth": [
+          0.0
+        ],
+        "Albedo": [
+          0.0,
+          5e-05
+        ],
+        "Normal": [
+          0.0,
+          0.00014
+        ],
+        "Beauty": [
+          0.01765,
+          0.0048,
+          0.00158,
+          0.00102,
+          0.00725
+        ]
+      }
+    }
+  ],
+  "commands": {
+    "commands_and_jobs": 40,
+    "guides": {
+      "README.de.md": 12,
+      "README.md": 12,
+      "docs/cli.md": 9,
+      "docs/game.md": 3,
+      "docs/generate.md": 4,
+      "docs/profiles.md": 3,
+      "docs/surfaces.md": 3,
+      "docs/world.md": 3
+    }
+  },
+  "schemas": {
+    "valid": 63,
+    "rejected": 35
+  },
+  "sessions_against_v03": [
+    "base",
+    "variants",
+    "wagon"
+  ],
+  "validator": "2.0.0-dev.3.10",
+  "groups": {
+    "normal": {
+      "files": 98,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "styled": {
+      "files": 112,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "lok": {
+      "files": 3,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "million": {
+      "files": 1,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "million-styled": {
+      "files": 1,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "generators": {
+      "files": 40,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "surfaces": {
+      "files": 32,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 630
+    },
+    "world": {
+      "files": 9,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    }
+  },
+  "including_repeated_outputs": {
+    "files": 296,
+    "errors": 0,
+    "warnings": 0,
+    "infos": 630
+  },
+  "shared_edges": {
+    "tiles": 64,
+    "levels": [
+      1440,
+      1000,
+      600
+    ],
+    "shared_edges": 112,
+    "positions_per_edge": 50,
+    "mismatches": 0
+  },
+  "seeded_jobs": 448,
+  "analytics": 336512,
+  "agent": {
+    "accepted": true,
+    "groups": {
+      "correct": {
+        "n": 60,
+        "stops": {
+          "solved": 60
+        },
+        "met": 60,
+        "initial": 0,
+        "first": 42,
+        "trials": 90,
+        "changes": 108,
+        "rejected": 22,
+        "kept": 68,
+        "token_bound": 9654
+      },
+      "control": {
+        "n": 12,
+        "stops": {
+          "solved": 12
+        },
+        "met": 12,
+        "initial": 12,
+        "first": 0,
+        "trials": 0,
+        "changes": 0,
+        "rejected": 0,
+        "kept": 0,
+        "token_bound": 0
+      },
+      "stop": {
+        "n": 24,
+        "stops": {
+          "stalled": 6,
+          "changes": 6,
+          "exhausted": 6,
+          "tokens": 3,
+          "time": 3
+        },
+        "met": 24,
+        "initial": 0,
+        "first": 0,
+        "trials": 60,
+        "changes": 60,
+        "rejected": 54,
+        "kept": 6,
+        "token_bound": 6880
+      }
+    },
+    "inputs": 96,
+    "mcp": true
+  },
+  "tide_lantern": {
+    "blender": {
+      "version": "5.3.0",
+      "coated": 4,
+      "file": "Tide.glb",
+      "sha": "945f18974b8d812885fc8d2084bb7fa91f444bc294fd8366472a7284aa7e5fef",
+      "meshes": 153,
+      "triangles": 63988,
+      "cameras": 1,
+      "materials": 8,
+      "lamps": {
+        "SUN": 1,
+        "POINT": 4,
+        "SPOT": 1
+      },
+      "extensions": [
+        "KHR_lights_punctual",
+        "KHR_materials_clearcoat",
+        "KHR_materials_emissive_strength",
+        "KHR_materials_ior",
+        "KHR_materials_transmission",
+        "KHR_materials_volume"
+      ]
+    },
+    "godot": {
+      "version": "4.8-stable (custom_build)",
+      "cameras": 1,
+      "colliders": 0,
+      "lights": 6,
+      "materials": [
+        "BlueVitreous",
+        "CoolIron",
+        "HoneyBrass",
+        "Light",
+        "SeaGlass",
+        "Slate",
+        "Turquoise",
+        "Walnut"
+      ],
+      "meshes": 153,
+      "triangles": 63988
+    }
+  }
+}

@@ -14,6 +14,8 @@ use crate::{
     world::World,
 };
 use std::io::Cursor;
+#[cfg(feature = "gpu")]
+mod pack;
 #[cfg(test)]
 mod tests;
 use theo_geom::Bounds;
@@ -390,30 +392,40 @@ impl Library {
         let camera = Camera::frame(space, &look.camera, look.size, corners, true)?;
         let world = World::in_bounds(bounds, space, look)?;
         let trace = Layout::build(self, groups, space)?;
-        if look.pass == Pass::Beauty {
-            let stage = Lighting {
-                trace,
-                world: &world,
-            };
-            if look.reconstruct() {
-                return filter::render(&stage, camera, look);
-            }
-            return image::raster(look, camera, &world, |ray, stream| {
-                stage.sample(ray, stream).map(|p| p.0)
-            });
-        }
-        image::raster(look, camera, &world, |ray, _| {
-            let h = trace.hit::<false>(ray, f64::INFINITY)?;
-            Some(match look.pass {
-                Pass::Beauty => unreachable!(),
-                Pass::Mask => Vec3::ONE,
-                Pass::Id => Vec3::splat(trace.placements[h.instance as usize].object_id as f64),
-                Pass::Depth => Vec3::splat(
-                    (camera.far - camera.depth(trace.point(h, ray).p)) / (camera.far - camera.near),
-                ),
-                Pass::Normal => trace.point(h, ray).material.n,
-                Pass::Albedo => trace.point(h, ray).base,
-            })
-        })
+        crate::backend::choose(
+            look,
+            #[cfg(feature = "gpu")]
+            || crate::gpu::render(trace.pack_gpu()?, camera, &world, look),
+            || {
+                if look.pass == Pass::Beauty {
+                    let stage = Lighting {
+                        trace: &trace,
+                        world: &world,
+                    };
+                    if look.reconstruct() {
+                        return filter::render(&stage, camera, look);
+                    }
+                    return image::raster(look, camera, &world, |ray, stream| {
+                        stage.sample(ray, stream).map(|p| p.0)
+                    });
+                }
+                image::raster(look, camera, &world, |ray, _| {
+                    let h = trace.hit::<false>(ray, f64::INFINITY)?;
+                    Some(match look.pass {
+                        Pass::Beauty => unreachable!(),
+                        Pass::Mask => Vec3::ONE,
+                        Pass::Id => {
+                            Vec3::splat(trace.placements[h.instance as usize].object_id as f64)
+                        }
+                        Pass::Depth => Vec3::splat(
+                            (camera.far - camera.depth(trace.point(h, ray).p))
+                                / (camera.far - camera.near),
+                        ),
+                        Pass::Normal => trace.point(h, ray).material.n,
+                        Pass::Albedo => trace.point(h, ray).base,
+                    })
+                })
+            },
+        )
     }
 }

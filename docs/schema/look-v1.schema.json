@@ -111,6 +111,16 @@
               "type": "null"
             }
           ]
+        },
+        "lens": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/lens"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -307,6 +317,16 @@
             },
             "minItems": 3,
             "maxItems": 3
+          },
+          "coat": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/coat"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -403,6 +423,16 @@
             "anyOf": [
               {
                 "$ref": "#/$defs/spot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "area": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/area"
               },
               {
                 "type": "null"
@@ -545,6 +575,28 @@
       "type": "number",
       "minimum": 0.25,
       "maximum": 4
+    },
+    "device": {
+      "enum": [
+        "cpu",
+        "auto",
+        "gpu"
+      ]
+    },
+    "direct_limit": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    "film": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/film"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "additionalProperties": false,
@@ -619,6 +671,16 @@
           "anyOf": [
             {
               "$ref": "#/$defs/colour"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deposit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/deposit"
             },
             {
               "type": "null"
@@ -739,6 +801,145 @@
           "maximum": 0.25
         },
         "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        }
+      },
+      "additionalProperties": false
+    },
+    "lens": {
+      "type": "object",
+      "required": [
+        "radius",
+        "focus"
+      ],
+      "properties": {
+        "radius": {
+          "type": "number",
+          "minimum": 1e-8,
+          "maximum": 100
+        },
+        "focus": {
+          "type": "number",
+          "minimum": 0.000001,
+          "maximum": 2000000
+        }
+      },
+      "additionalProperties": false
+    },
+    "film": {
+      "type": "object",
+      "properties": {
+        "toe": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.15
+        },
+        "shoulder": {
+          "type": "number",
+          "minimum": 0.18,
+          "maximum": 0.95
+        },
+        "saturation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "bleach": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "area": {
+      "type": "object",
+      "required": [
+        "target",
+        "size"
+      ],
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/vec3"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0.00001,
+            "maximum": 100000
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "up": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vec3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "coat": {
+      "type": "object",
+      "required": [
+        "weight",
+        "roughness"
+      ],
+      "properties": {
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "roughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "deposit": {
+      "type": "object",
+      "required": [
+        "color",
+        "scale",
+        "coverage",
+        "roughness"
+      ],
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/colour"
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.0001,
+          "maximum": 10000
+        },
+        "coverage": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "roughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "slope": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "bump": {
           "type": "number",
           "minimum": 0,
           "maximum": 2

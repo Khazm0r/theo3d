@@ -1,8 +1,8 @@
 # Theo3D
 
-[Deutsch](README.de.md) · [CLI reference](docs/cli.md) · [Examples](examples) · [Results](docs/results.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+[Deutsch](README.de.md) · [CLI reference](docs/cli.md) · [GPU rendering](docs/gpu.md) · [Examples](examples) · [Results](docs/results.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-Theo3D turns short programs and JSON into checked 3D models. You can cut holes, build assemblies, assign materials, render images and place thousands of copies of a shared model. It runs locally on the CPU and prints results that scripts and agents can read.
+Theo3D turns short programs and JSON into checked 3D models. You can cut holes, build assemblies, assign materials, render images and place thousands of copies of a shared model. It runs locally, supports CPU and Vulkan GPU rendering and prints results that scripts and agents can read.
 
 ![A morning view of a hillside village with timber houses and a handcart, rendered in Theo3D](docs/atelier/hamlet.png)
 
@@ -10,7 +10,7 @@ The [village](examples/world/hamlet.json) has 779 placements. Its full scene rep
 
 ## First model
 
-Build the **1.1.0 source release** with Cargo, Rust 1.85 or newer and a native linker. The first build needs the dependencies in `Cargo.lock`. Run from this directory in PowerShell or a POSIX shell.
+Build the **1.2.0 source release** with Cargo, Rust 1.85 or newer and a native linker. The first build needs the dependencies in `Cargo.lock`. Run from this directory in PowerShell or a POSIX shell.
 
 ```sh
 cargo install --locked --path .
@@ -21,6 +21,18 @@ theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb
 ```
 
 The self-test writes no files. The next command drills a hole through a block and prints `1` for its genus. Open `wheel.png` to see the wheel from above or import `gears.glb` into your 3D tool. To run without installing, use `cargo build --release --locked` and replace `theo` with `target/release/theo` or `.\target\release\theo.exe` on Windows.
+
+## Try the GPU renderer
+
+Use `theo info --devices --check` to test camera rays against an instanced scene. The new [dusk look](examples/looks/tide-lantern-dusk.json) combines rectangular light sources, a thin lens, weathered surfaces and clearcoat.
+
+```sh
+theo -f examples/tide-lantern.json --look examples/looks/tide-lantern-dusk.json --device auto --size 396x480 --samples 8 --stats -o dusk.png
+```
+
+Read `image.renderer.device` in the result. `auto` uses the GPU when possible and reports a CPU fallback. Request `--device gpu` to require Vulkan ray queries. A job without a device setting uses the CPU. The [rendering guide](docs/gpu.md) covers adapter selection, precision, memory limits and building without GPU support.
+
+<img src="docs/atelier/tide-lantern-dusk.png" alt="The weathered lantern at dusk with warm light on the metal and a blue rim highlight" width="370">
 
 ## Light the tide lantern
 
@@ -68,7 +80,7 @@ An existing [locomotive program](examples/agent/werkstatt.theo) has a set of [me
 
 ![An astronomical clock rendered with Theo3D](docs/bilder04/himmelsuhr.png)
 
-Theo3D 1.1 focuses on static geometry and images. It has no interactive editor, sculpting, rigging, animation or simulation. It does not read Blender project files. Each shell is checked individually. A successful export alone cannot establish that an assembly fits together or is safe to manufacture.
+Theo3D 1.2 focuses on static geometry and images. It has no interactive editor, sculpting, rigging, animation or simulation. It does not read Blender project files. Each shell is checked individually. A successful export alone cannot establish that an assembly fits together or is safe to manufacture.
 
 ## Verification and licensing
 

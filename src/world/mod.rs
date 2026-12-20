@@ -37,9 +37,12 @@ pub(crate) struct Args {
     /// Add a portable Godot 4 MultiMesh scene and static collision resources.
     #[arg(long)]
     godot: bool,
-    /// Trace both full-detail and distance-selected layouts on the CPU.
+    /// Trace both full-detail and distance-selected layouts.
     #[arg(long)]
     preview: bool,
+    /// Render device. The default is cpu. GPU requires Vulkan ray queries.
+    #[arg(long, requires = "preview", value_parser = ["cpu", "gpu", "auto"])]
+    device: Option<String>,
     /// Optional studio look. Camera position is specified by the job's view.
     #[arg(long, requires = "preview")]
     look: Option<PathBuf>,
@@ -230,6 +233,9 @@ fn snapshot(
             let image = catalog.library.render(&groups, bounds, look)?;
             image.write_png(File::create(dir.join(file))?)?;
             report["preview"] = json!({"file":file,"size":image.size(),"samples":image.samples(),"pass":image.pass().name()});
+            if look.device != theo_render::Device::Cpu {
+                report["preview"]["renderer"] = image.renderer().clone();
+            }
             time = begin.elapsed();
         }
     }
@@ -269,6 +275,9 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
                 ..Default::default()
             }
         };
+        if let Some(device) = &args.device {
+            look.device = device.parse()?;
+        }
         if look.camera.from.is_some()
             || look
                 .camera

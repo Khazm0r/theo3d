@@ -1,10 +1,10 @@
-# Theo3D 1.1
+# Theo3D 1.2
 
 [English](README.md) · [Spieleexport](docs/game.md)
 
-[Befehle](docs/cli.md) · [Beispiele](examples) · [Messwerte](docs/ergebnisse-1.1.md) · [Änderungen](CHANGELOG.md) · [MIT](LICENSE)
+[Befehle](docs/cli.md) · [GPU-Rendering](docs/gpu.md) · [Beispiele](examples) · [Messwerte](docs/ergebnisse-1.2.md) · [Änderungen](CHANGELOG.md) · [MIT](LICENSE)
 
-Theo3D baut aus kurzen Programmen und JSON geprüfte 3D-Modelle. Du kannst Löcher bohren, Baugruppen zusammensetzen, Materialien zuweisen, Bilder rendern und viele Kopien eines Modells platzieren. Die Berechnung läuft lokal auf der CPU. Skripte und Agenten können die Messwerte direkt auslesen.
+Theo3D baut aus kurzen Programmen und JSON geprüfte 3D-Modelle. Du kannst Löcher bohren, Baugruppen zusammensetzen, Materialien zuweisen, Bilder rendern und viele Kopien eines Modells platzieren. Die Berechnung läuft lokal. Für Bilder kannst du die CPU oder eine Vulkan-GPU verwenden. Skripte und Agenten können die Messwerte direkt auslesen.
 
 ![Morgensonne im Dorf, mit Theo3D gerendert](docs/atelier/hamlet.png)
 
@@ -12,7 +12,7 @@ Das [Dorf](examples/world/hamlet.json) besteht aus 779 Platzierungen. Für die v
 
 ## Erstes Modell
 
-Für Version **1.1.0** brauchst du Cargo, Rust ab 1.85 und einen nativen Linker. Der erste Build benötigt die in `Cargo.lock` festgelegten Abhängigkeiten. Starte im Stammverzeichnis von Theo mit PowerShell oder einer POSIX-Shell.
+Für Version **1.2.0** brauchst du Cargo, Rust ab 1.85 und einen nativen Linker. Der erste Build benötigt die in `Cargo.lock` festgelegten Abhängigkeiten. Starte im Stammverzeichnis von Theo mit PowerShell oder einer POSIX-Shell.
 
 ```sh
 cargo install --locked --path .
@@ -23,6 +23,18 @@ theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb
 ```
 
 Der Selbsttest legt keine Dateien an. Die nächste Zeile bohrt ein Loch in einen Block und meldet das topologische Geschlecht `1`. Öffne anschließend `wheel.png` für die Ansicht des Rads von oben oder importiere das [Zahnradpaar](examples/getriebe.theo) aus `gears.glb`. Ohne Installation genügt `cargo build --release --locked`. Ersetze dann `theo` durch `target/release/theo` oder unter Windows durch `.\target\release\theo.exe`.
+
+## Die GPU ausprobieren
+
+Mit `theo info --devices --check` prüfst du die Strahlenverfolgung an zwei Instanzen eines Würfels. Die [Abendbeleuchtung](examples/looks/tide-lantern-dusk.json) kombiniert Flächenlichter, Tiefenschärfe, Patina und Klarlack.
+
+```sh
+theo -f examples/tide-lantern.json --look examples/looks/tide-lantern-dusk.json --device auto --size 396x480 --samples 8 --stats -o dusk.png
+```
+
+Unter `image.renderer.device` steht, welches Gerät das Bild berechnet hat. `auto` wechselt bei Bedarf auf die CPU und nennt den Grund. `--device gpu` verlangt Vulkan mit Ray Queries. Ohne Geräteangabe verwendet Theo die CPU. Die [Anleitung](docs/gpu.md) erklärt Gerätewahl, Genauigkeit, Speichergrenzen und den Build ohne GPU-Unterstützung.
+
+<img src="docs/atelier/tide-lantern-dusk.png" alt="Die verwitterte Laterne im Abendlicht mit warmen Reflexen und blauem Streiflicht" width="370">
 
 ## Die Gezeitenlaterne
 
@@ -66,7 +78,7 @@ Die [Lokomotive](examples/agent/werkstatt.theo) hat [messbare Ziele und freigege
 
 ![Astronomische Uhr aus 239 Teilen mit Messingringen und Planeten](docs/bilder04/himmelsuhr.png)
 
-Die [Himmelsuhr](examples/himmelsuhr.theo) kombiniert 239 Teile und [neun Werkstoffe](examples/looks/himmelsuhr.json). Die Version 1.1 konzentriert sich auf statische Geometrie und Bilder. Ein interaktiver Editor, Sculpting, Rigging, Animation, Simulation und die Bearbeitung bestehender Blender-Projekte gehören bisher nicht zum Funktionsumfang. Jede Hülle wird einzeln geprüft. Die Passung einer Baugruppe erfordert eine zusätzliche Kontrolle der Kontakte.
+Die [Himmelsuhr](examples/himmelsuhr.theo) kombiniert 239 Teile und [neun Werkstoffe](examples/looks/himmelsuhr.json). Die Version 1.2 konzentriert sich auf statische Geometrie und Bilder. Ein interaktiver Editor, Sculpting, Rigging, Animation, Simulation und die Bearbeitung bestehender Blender-Projekte gehören bisher nicht zum Funktionsumfang. Jede Hülle wird einzeln geprüft. Die Passung einer Baugruppe erfordert eine zusätzliche Kontrolle der Kontakte.
 
 ## Weitere Möglichkeiten
 
@@ -81,7 +93,7 @@ cargo test --workspace --locked
 cargo test --workspace --locked --release
 ```
 
-Die Standardtests brauchen keine externe Modellierungssoftware. Das [Messwerkzeug](tools/measure) hat ein eigenes Lockfile und benötigt Rust ab 1.95. Die [Entwickleranleitung](CONTRIBUTING.md) beschreibt die zusätzlichen Prüfungen. Die [Messwerte](docs/ergebnisse-1.1.md) zeigen auch die Grenzen der Vergleiche.
+Die Standardtests brauchen keine externe Modellierungssoftware. Das [Messwerkzeug](tools/measure) hat ein eigenes Lockfile und benötigt Rust ab 1.95. Die [Entwickleranleitung](CONTRIBUTING.md) beschreibt die zusätzlichen Prüfungen. Die [Messwerte](docs/ergebnisse-1.2.md) zeigen auch die Grenzen der Vergleiche.
 
 ## Dokumentation
 

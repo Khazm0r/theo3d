@@ -39,9 +39,9 @@ pub(crate) struct Atmosphere {
     pub density: f64,
     pub color: Vec3,
     pub distance: f64,
-    start: f64,
-    g: f64,
-    steps: u32,
+    pub(crate) start: f64,
+    pub(crate) g: f64,
+    pub(crate) steps: u32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -61,11 +61,11 @@ pub(crate) struct Cone {
     pub frame: Basis,
     pub inner: f64,
     pub outer: f64,
-    cosine: f64,
-    feather: f64,
-    stretch: f64,
-    breakup: f64,
-    seed: u32,
+    pub(crate) cosine: f64,
+    pub(crate) feather: f64,
+    pub(crate) stretch: f64,
+    pub(crate) breakup: f64,
+    pub(crate) seed: u32,
 }
 impl Cone {
     pub fn new(s: &SpotSpec, space: Space, p: Vec3, path: &str) -> Result<Self> {
@@ -242,24 +242,25 @@ impl Atmosphere {
                 };
             // Restrict strata to the illuminated sphere as well as the
             // cone, so a nearby fill light cannot disappear between steps.
-            let (start, end) = if let (Some(range), Kind::Point { position }) =
-                (light.range, light.kind)
-            {
-                let v = position - ray.origin;
-                let mid = v.dot(ray.dir);
-                let half_squared = (range / unit).powi(2) - (v - mid * ray.dir).length_squared();
-                if half_squared <= 0. {
-                    continue;
-                }
-                let half = half_squared.sqrt();
-                let span = (start.max(mid - half), end.min(mid + half));
-                if span.0 >= span.1 {
-                    continue;
-                }
-                span
-            } else {
-                (start, end)
-            };
+            let (start, end) =
+                if let (Some(range), Kind::Point { position }) = (light.range, light.kind) {
+                    let v = position - ray.origin;
+                    let mid = v.dot(ray.dir);
+                    let extent = light.area.map_or(0., |a| (a.x + a.y).length() * 0.5);
+                    let half_squared =
+                        (range / unit + extent).powi(2) - (v - mid * ray.dir).length_squared();
+                    if half_squared <= 0. {
+                        continue;
+                    }
+                    let half = half_squared.sqrt();
+                    let span = (start.max(mid - half), end.min(mid + half));
+                    if span.0 >= span.1 {
+                        continue;
+                    }
+                    span
+                } else {
+                    (start, end)
+                };
             let step = (end - start) / self.steps as f64;
             let jitter = stream.next();
             for i in 0..self.steps {

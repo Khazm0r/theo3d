@@ -35,7 +35,10 @@ pub struct Visual {
     /// Primary samples per pixel (1..512). ID always uses one centre ray.
     #[arg(long)]
     samples: Option<u32>,
-    /// Rendering threads (1..64, default automatic up to 32).
+    /// PNG backend. CPU is the deterministic default, gpu requires Vulkan ray queries.
+    #[arg(long, value_parser = ["cpu", "gpu", "auto"])]
+    device: Option<String>,
+    /// CPU render and reconstruction threads (1..64, default automatic up to 32).
     #[arg(long)]
     threads: Option<usize>,
     /// Reproducible sampling seed.
@@ -126,6 +129,9 @@ impl Visual {
         if let Some(samples) = self.samples {
             look.samples = samples;
         }
+        if let Some(device) = &self.device {
+            look.device = device.parse()?;
+        }
         if let Some(threads) = self.threads {
             look.threads = Some(threads);
         }
@@ -153,7 +159,10 @@ impl Visual {
 
 enum Mode {
     Model(Format),
-    Png(Box<Look>),
+    Png {
+        look: Box<Look>,
+        report_device: bool,
+    },
     Styled(Format, Box<Look>),
 }
 
@@ -162,7 +171,7 @@ pub struct Target<'a> {
     mode: Mode,
 }
 
-fn image_stats(image: &Image, look: &Look) -> Value {
+fn image_stats(image: &Image, look: &Look, report_device: bool) -> Value {
     let c = image.camera();
     let [width, height] = image.size();
     let mut camera = json!({
@@ -171,12 +180,19 @@ fn image_stats(image: &Image, look: &Look) -> Value {
         "near":c.near, "far":c.far,
     });
     if let Some(radians) = c.fov_radians {
-        camera["fov"] = json!(radians.to_degrees())
+        camera["fov"] = json!(radians.to_degrees());
+        if let Some(lens) = &look.camera.lens {
+            camera["lens"] = json!({"radius":lens.radius,"focus":lens.focus,"active":image.pass()==Pass::Beauty});
+        }
     } else {
         camera["height"] = json!(c.height())
     }
     let mut stats = json!({"width":width,"height":height,"pass":image.pass().name(),"samples":image.samples(),
            "threads":image.workers(),"camera":camera,"seed":look.seed});
+    // Keep legacy CPU session replies byte-stable, including token counts.
+    if report_device || look.device != theo_render::Device::Cpu {
+        stats["renderer"] = image.renderer().clone();
+    }
     if image.pass() == Pass::Beauty {
         stats["bounces"] = json!(look.bounces);
         stats["denoise"] = json!(look.denoise && image.samples() > 1);
@@ -237,12 +253,16 @@ pub fn prepare_for<'a>(
                 "--styled selects a glTF scene",
             ));
         }
-        None => Mode::Png(Box::new(v.settings()?)),
+        None => Mode::Png {
+            look: Box::new(v.settings()?),
+            report_device: v.device.is_some(),
+        },
         Some(f @ (Format::Glb | Format::Gltf)) if visual => {
             if v.pass.is_some()
                 || v.view.as_ref().is_some_and(|s| s.contains(':'))
                 || v.samples.is_some()
                 || v.threads.is_some()
+                || v.device.is_some()
                 || v.exposure.is_some()
                 || v.bounces.is_some()
                 || v.denoise
@@ -251,7 +271,7 @@ pub fn prepare_for<'a>(
                 return Err(Diagnostic::new(
                     "format",
                     json!({"need":"png"}),
-                    "image pass, exposure, sampling and threads require a PNG",
+                    "image pass, device, exposure, sampling and threads require a PNG",
                 ));
             }
             Mode::Styled(f, Box::new(v.settings()?))
@@ -269,7 +289,7 @@ pub fn prepare_for<'a>(
 }
 
 pub fn wants_image(target: Option<&Target<'_>>) -> bool {
-    target.is_some_and(|t| matches!(t.mode, Mode::Png(_)))
+    target.is_some_and(|t| matches!(t.mode, Mode::Png { .. }))
 }
 
 pub fn with_image(mut stats: Value, image: Option<&Value>) -> Value {
@@ -303,10 +323,13 @@ pub fn export(scene: Option<&Scene>, target: Option<&Target<'_>>) -> Result<Opti
                 theo_render::write_gltf(scene, look, *f, &mut writer)?;
                 None
             }
-            Mode::Png(look) => {
+            Mode::Png {
+                look,
+                report_device,
+            } => {
                 let image = theo_render::render(scene, look)?;
                 image.write_png(&mut writer)?;
-                Some(image_stats(&image, look))
+                Some(image_stats(&image, look, *report_device))
             }
         };
         writer.flush()?;

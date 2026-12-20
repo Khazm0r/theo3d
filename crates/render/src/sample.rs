@@ -72,7 +72,7 @@ const DIMENSIONS: [u32; 32] = [
 
 pub(crate) struct Samples {
     film: Vec<[f64; 2]>,
-    paths: Vec<[f64; DIMENSIONS.len()]>,
+    pub(crate) paths: Vec<[f64; DIMENSIONS.len()]>,
     seed: u32,
 }
 

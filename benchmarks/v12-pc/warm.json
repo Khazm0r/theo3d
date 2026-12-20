@@ -1,0 +1,1486 @@
+{
+  "versions": {
+    "theo": "theo 1.2.0",
+    "blender": "Blender 5.3.0"
+  },
+  "fixtures": {
+    "cases": "f5c62093052acaa31724219f306ebbf4f08decd4eb892e2920b8da58570d345d",
+    "variants": "6e76f5ffe22ab5d63325a0e63b1a177e97fa78d5694843936d020661edbfbfe8",
+    "wagon": "5ba152ee7621171811c612761ee96d564e40b2f11bbaf58e6ad309211d3ecf4e"
+  },
+  "workers": 28,
+  "count": 9,
+  "warmups": 1,
+  "method": "Local program over stdin to completed GLB and response. Both processes warm. No Theo graph cache. No startup, scene reset, file move or validation time.",
+  "verified_pairs": [
+    25,
+    25,
+    25,
+    25,
+    25,
+    25,
+    25,
+    25,
+    25,
+    25
+  ],
+  "faster_theo_by_case": 25,
+  "totals": {
+    "theo": {
+      "median_ns": 122440900,
+      "min_ns": 107713200,
+      "max_ns": 145181700,
+      "mad_ns": 9997900
+    },
+    "blender": {
+      "median_ns": 401012400,
+      "min_ns": 366427900,
+      "max_ns": 442256200,
+      "mad_ns": 17532400
+    }
+  },
+  "cases": {
+    "cube": {
+      "theo": {
+        "median_ns": 3457300,
+        "min_ns": 2642700,
+        "max_ns": 3895400,
+        "mad_ns": 273700
+      },
+      "blender": {
+        "median_ns": 6260300,
+        "min_ns": 4932700,
+        "max_ns": 7209000,
+        "mad_ns": 375100
+      }
+    },
+    "cylinder": {
+      "theo": {
+        "median_ns": 3601800,
+        "min_ns": 3232200,
+        "max_ns": 24253500,
+        "mad_ns": 229400
+      },
+      "blender": {
+        "median_ns": 3702900,
+        "min_ns": 3202900,
+        "max_ns": 4380900,
+        "mad_ns": 291700
+      }
+    },
+    "sphere": {
+      "theo": {
+        "median_ns": 5760300,
+        "min_ns": 5342400,
+        "max_ns": 6648700,
+        "mad_ns": 244000
+      },
+      "blender": {
+        "median_ns": 8131900,
+        "min_ns": 7706300,
+        "max_ns": 25015800,
+        "mad_ns": 375500
+      }
+    },
+    "torus": {
+      "theo": {
+        "median_ns": 6041100,
+        "min_ns": 5462200,
+        "max_ns": 7284600,
+        "mad_ns": 315600
+      },
+      "blender": {
+        "median_ns": 8363500,
+        "min_ns": 7089000,
+        "max_ns": 10140000,
+        "mad_ns": 654300
+      }
+    },
+    "beam": {
+      "theo": {
+        "median_ns": 3317500,
+        "min_ns": 2422600,
+        "max_ns": 4184800,
+        "mad_ns": 270600
+      },
+      "blender": {
+        "median_ns": 3978200,
+        "min_ns": 3425900,
+        "max_ns": 6203100,
+        "mad_ns": 351200
+      }
+    },
+    "taper": {
+      "theo": {
+        "median_ns": 3461000,
+        "min_ns": 3260700,
+        "max_ns": 4402400,
+        "mad_ns": 171400
+      },
+      "blender": {
+        "median_ns": 3867100,
+        "min_ns": 2964100,
+        "max_ns": 4186500,
+        "mad_ns": 229400
+      }
+    },
+    "offset": {
+      "theo": {
+        "median_ns": 5763600,
+        "min_ns": 4695600,
+        "max_ns": 6211500,
+        "mad_ns": 257400
+      },
+      "blender": {
+        "median_ns": 8102200,
+        "min_ns": 7451600,
+        "max_ns": 9417100,
+        "mad_ns": 496200
+      }
+    },
+    "octagon": {
+      "theo": {
+        "median_ns": 3752700,
+        "min_ns": 2801800,
+        "max_ns": 4201200,
+        "mad_ns": 439400
+      },
+      "blender": {
+        "median_ns": 4068300,
+        "min_ns": 2773600,
+        "max_ns": 6346600,
+        "mad_ns": 487100
+      }
+    },
+    "pipe": {
+      "theo": {
+        "median_ns": 3909300,
+        "min_ns": 3398200,
+        "max_ns": 5005200,
+        "mad_ns": 511100
+      },
+      "blender": {
+        "median_ns": 4448000,
+        "min_ns": 3840600,
+        "max_ns": 5190800,
+        "mad_ns": 379800
+      }
+    },
+    "capsule": {
+      "theo": {
+        "median_ns": 5599500,
+        "min_ns": 5292100,
+        "max_ns": 6322700,
+        "mad_ns": 186200
+      },
+      "blender": {
+        "median_ns": 10640200,
+        "min_ns": 9218700,
+        "max_ns": 12440100,
+        "mad_ns": 715600
+      }
+    },
+    "row": {
+      "theo": {
+        "median_ns": 3262200,
+        "min_ns": 2725200,
+        "max_ns": 4820800,
+        "mad_ns": 198000
+      },
+      "blender": {
+        "median_ns": 7615500,
+        "min_ns": 6856200,
+        "max_ns": 8422900,
+        "mad_ns": 205400
+      }
+    },
+    "pins": {
+      "theo": {
+        "median_ns": 5596500,
+        "min_ns": 5076800,
+        "max_ns": 6017100,
+        "mad_ns": 114900
+      },
+      "blender": {
+        "median_ns": 11212200,
+        "min_ns": 10517800,
+        "max_ns": 13373100,
+        "mad_ns": 605900
+      }
+    },
+    "table": {
+      "theo": {
+        "median_ns": 4612200,
+        "min_ns": 3738000,
+        "max_ns": 5486200,
+        "mad_ns": 392400
+      },
+      "blender": {
+        "median_ns": 8294900,
+        "min_ns": 7623600,
+        "max_ns": 9114300,
+        "mad_ns": 325300
+      }
+    },
+    "rack": {
+      "theo": {
+        "median_ns": 5283700,
+        "min_ns": 4830000,
+        "max_ns": 5873800,
+        "mad_ns": 228600
+      },
+      "blender": {
+        "median_ns": 10854600,
+        "min_ns": 10086100,
+        "max_ns": 42121100,
+        "mad_ns": 760400
+      }
+    },
+    "wheel": {
+      "theo": {
+        "median_ns": 4907500,
+        "min_ns": 3706500,
+        "max_ns": 5511500,
+        "mad_ns": 350100
+      },
+      "blender": {
+        "median_ns": 13424700,
+        "min_ns": 11492800,
+        "max_ns": 16688800,
+        "mad_ns": 514600
+      }
+    },
+    "shaft": {
+      "theo": {
+        "median_ns": 5084300,
+        "min_ns": 4589700,
+        "max_ns": 6794900,
+        "mad_ns": 301400
+      },
+      "blender": {
+        "median_ns": 6848800,
+        "min_ns": 5663800,
+        "max_ns": 7659500,
+        "mad_ns": 638900
+      }
+    },
+    "bench": {
+      "theo": {
+        "median_ns": 3951800,
+        "min_ns": 3109100,
+        "max_ns": 4267000,
+        "mad_ns": 315200
+      },
+      "blender": {
+        "median_ns": 8012800,
+        "min_ns": 6988300,
+        "max_ns": 8868500,
+        "mad_ns": 204300
+      }
+    },
+    "header": {
+      "theo": {
+        "median_ns": 4698000,
+        "min_ns": 4086600,
+        "max_ns": 5286300,
+        "mad_ns": 330700
+      },
+      "blender": {
+        "median_ns": 10030200,
+        "min_ns": 8503700,
+        "max_ns": 12187900,
+        "mad_ns": 678200
+      }
+    },
+    "pulley": {
+      "theo": {
+        "median_ns": 4676800,
+        "min_ns": 3615400,
+        "max_ns": 5309100,
+        "mad_ns": 296800
+      },
+      "blender": {
+        "median_ns": 11476800,
+        "min_ns": 10145200,
+        "max_ns": 12672500,
+        "mad_ns": 445300
+      }
+    },
+    "roller": {
+      "theo": {
+        "median_ns": 6242500,
+        "min_ns": 5858400,
+        "max_ns": 7119400,
+        "mad_ns": 225400
+      },
+      "blender": {
+        "median_ns": 6890300,
+        "min_ns": 6429000,
+        "max_ns": 8095900,
+        "mad_ns": 272500
+      }
+    },
+    "tilt": {
+      "theo": {
+        "median_ns": 3329200,
+        "min_ns": 2679800,
+        "max_ns": 3997400,
+        "mad_ns": 316400
+      },
+      "blender": {
+        "median_ns": 3862800,
+        "min_ns": 3270500,
+        "max_ns": 4835200,
+        "mad_ns": 210000
+      }
+    },
+    "ring": {
+      "theo": {
+        "median_ns": 5165800,
+        "min_ns": 4283900,
+        "max_ns": 6413000,
+        "mad_ns": 293500
+      },
+      "blender": {
+        "median_ns": 5928000,
+        "min_ns": 5141900,
+        "max_ns": 7084800,
+        "mad_ns": 501500
+      }
+    },
+    "bollards": {
+      "theo": {
+        "median_ns": 3881700,
+        "min_ns": 3231000,
+        "max_ns": 5060800,
+        "mad_ns": 341400
+      },
+      "blender": {
+        "median_ns": 8086900,
+        "min_ns": 7241400,
+        "max_ns": 8994300,
+        "mad_ns": 617400
+      }
+    },
+    "spool": {
+      "theo": {
+        "median_ns": 3964600,
+        "min_ns": 3559000,
+        "max_ns": 4783100,
+        "mad_ns": 247500
+      },
+      "blender": {
+        "median_ns": 6110300,
+        "min_ns": 5230900,
+        "max_ns": 7139500,
+        "mad_ns": 159600
+      }
+    },
+    "wagon": {
+      "theo": {
+        "median_ns": 8384400,
+        "min_ns": 7396600,
+        "max_ns": 9783700,
+        "mad_ns": 561200
+      },
+      "blender": {
+        "median_ns": 212327500,
+        "min_ns": 198680900,
+        "max_ns": 251635700,
+        "mad_ns": 6702500
+      }
+    }
+  },
+  "samples": [
+    {
+      "iteration": -1,
+      "jobs_ns": {
+        "pulley": {
+          "blender": 483341100,
+          "theo": 6002000
+        },
+        "roller": {
+          "theo": 6252300,
+          "blender": 8021100
+        },
+        "tilt": {
+          "blender": 3883600,
+          "theo": 3129600
+        },
+        "ring": {
+          "theo": 5012300,
+          "blender": 8246600
+        },
+        "bollards": {
+          "blender": 8584000,
+          "theo": 4638900
+        },
+        "spool": {
+          "theo": 4203400,
+          "blender": 6609200
+        },
+        "wagon": {
+          "blender": 260022800,
+          "theo": 10107900
+        },
+        "cube": {
+          "theo": 3834500,
+          "blender": 6705900
+        },
+        "cylinder": {
+          "blender": 4266000,
+          "theo": 3946400
+        },
+        "sphere": {
+          "theo": 5688200,
+          "blender": 8618800
+        },
+        "torus": {
+          "blender": 8543200,
+          "theo": 6680700
+        },
+        "beam": {
+          "theo": 2986700,
+          "blender": 4476900
+        },
+        "taper": {
+          "blender": 3623700,
+          "theo": 3517500
+        },
+        "offset": {
+          "theo": 5161000,
+          "blender": 8856900
+        },
+        "octagon": {
+          "blender": 3605100,
+          "theo": 3294200
+        },
+        "pipe": {
+          "theo": 3950100,
+          "blender": 4204900
+        },
+        "capsule": {
+          "blender": 10728200,
+          "theo": 5631200
+        },
+        "row": {
+          "theo": 3213500,
+          "blender": 7434500
+        },
+        "pins": {
+          "blender": 11461200,
+          "theo": 5474800
+        },
+        "table": {
+          "theo": 4420900,
+          "blender": 8311000
+        },
+        "rack": {
+          "blender": 10930500,
+          "theo": 5286300
+        },
+        "wheel": {
+          "theo": 4674200,
+          "blender": 13380900
+        },
+        "shaft": {
+          "blender": 7310000,
+          "theo": 5196100
+        },
+        "bench": {
+          "theo": 3616700,
+          "blender": 11287900
+        },
+        "header": {
+          "blender": 9624000,
+          "theo": 6301800
+        }
+      },
+      "sum_ns": {
+        "theo": 122221200,
+        "blender": 922078000
+      }
+    },
+    {
+      "iteration": 0,
+      "jobs_ns": {
+        "cube": {
+          "theo": 3574000,
+          "blender": 4932700
+        },
+        "cylinder": {
+          "blender": 4380900,
+          "theo": 4082200
+        },
+        "sphere": {
+          "theo": 5869100,
+          "blender": 8457900
+        },
+        "torus": {
+          "blender": 9842900,
+          "theo": 6624700
+        },
+        "beam": {
+          "theo": 3429900,
+          "blender": 4728300
+        },
+        "taper": {
+          "blender": 4173300,
+          "theo": 4402400
+        },
+        "offset": {
+          "theo": 5763600,
+          "blender": 8898300
+        },
+        "octagon": {
+          "blender": 4329200,
+          "theo": 3752700
+        },
+        "pipe": {
+          "theo": 3903000,
+          "blender": 4068200
+        },
+        "capsule": {
+          "blender": 10640200,
+          "theo": 6166700
+        },
+        "row": {
+          "theo": 3932500,
+          "blender": 7615500
+        },
+        "pins": {
+          "blender": 13356500,
+          "theo": 5636100
+        },
+        "table": {
+          "theo": 5004900,
+          "blender": 8329200
+        },
+        "rack": {
+          "blender": 11992100,
+          "theo": 5512300
+        },
+        "wheel": {
+          "theo": 4907500,
+          "blender": 13424700
+        },
+        "shaft": {
+          "blender": 7462500,
+          "theo": 5352200
+        },
+        "bench": {
+          "theo": 4066400,
+          "blender": 8184300
+        },
+        "header": {
+          "blender": 10578900,
+          "theo": 4957900
+        },
+        "pulley": {
+          "theo": 4662900,
+          "blender": 12672500
+        },
+        "roller": {
+          "blender": 6861300,
+          "theo": 7119400
+        },
+        "tilt": {
+          "theo": 3475400,
+          "blender": 4366600
+        },
+        "ring": {
+          "blender": 6471500,
+          "theo": 5427200
+        },
+        "bollards": {
+          "theo": 3823800,
+          "blender": 8742700
+        },
+        "spool": {
+          "blender": 6110300,
+          "theo": 4338100
+        },
+        "wagon": {
+          "theo": 9783700,
+          "blender": 251635700
+        }
+      },
+      "sum_ns": {
+        "theo": 125568600,
+        "blender": 442256200
+      }
+    },
+    {
+      "iteration": 1,
+      "jobs_ns": {
+        "octagon": {
+          "blender": 6346600,
+          "theo": 3788300
+        },
+        "pipe": {
+          "theo": 4690200,
+          "blender": 4448000
+        },
+        "capsule": {
+          "blender": 10448400,
+          "theo": 5501600
+        },
+        "row": {
+          "theo": 3888800,
+          "blender": 8422900
+        },
+        "pins": {
+          "blender": 10703900,
+          "theo": 5596500
+        },
+        "table": {
+          "theo": 4219800,
+          "blender": 8196600
+        },
+        "rack": {
+          "blender": 10854600,
+          "theo": 5313600
+        },
+        "wheel": {
+          "theo": 4705900,
+          "blender": 15594800
+        },
+        "shaft": {
+          "blender": 6417800,
+          "theo": 6234300
+        },
+        "bench": {
+          "theo": 3565200,
+          "blender": 8262600
+        },
+        "header": {
+          "blender": 10708400,
+          "theo": 4641000
+        },
+        "pulley": {
+          "theo": 4973600,
+          "blender": 11590700
+        },
+        "roller": {
+          "blender": 6864000,
+          "theo": 6235900
+        },
+        "tilt": {
+          "theo": 3012800,
+          "blender": 4835200
+        },
+        "ring": {
+          "blender": 5637800,
+          "theo": 5459300
+        },
+        "bollards": {
+          "theo": 3982500,
+          "blender": 7993300
+        },
+        "spool": {
+          "blender": 6209400,
+          "theo": 4473200
+        },
+        "wagon": {
+          "theo": 8384400,
+          "blender": 212281300
+        },
+        "cube": {
+          "blender": 7209000,
+          "theo": 3895400
+        },
+        "cylinder": {
+          "theo": 4432600,
+          "blender": 3743900
+        },
+        "sphere": {
+          "blender": 8594000,
+          "theo": 6070900
+        },
+        "torus": {
+          "theo": 7284600,
+          "blender": 10140000
+        },
+        "beam": {
+          "blender": 3685500,
+          "theo": 3228700
+        },
+        "taper": {
+          "theo": 3388100,
+          "blender": 4186500
+        },
+        "offset": {
+          "blender": 7637200,
+          "theo": 5473700
+        }
+      },
+      "sum_ns": {
+        "theo": 122440900,
+        "blender": 401012400
+      }
+    },
+    {
+      "iteration": 2,
+      "jobs_ns": {
+        "wheel": {
+          "theo": 5410100,
+          "blender": 13727700
+        },
+        "shaft": {
+          "blender": 7107400,
+          "theo": 4987300
+        },
+        "bench": {
+          "theo": 4267000,
+          "blender": 8152100
+        },
+        "header": {
+          "blender": 11056200,
+          "theo": 4698000
+        },
+        "pulley": {
+          "theo": 4801400,
+          "blender": 10911100
+        },
+        "roller": {
+          "blender": 6442700,
+          "theo": 6851200
+        },
+        "tilt": {
+          "theo": 3783500,
+          "blender": 4622800
+        },
+        "ring": {
+          "blender": 6429100,
+          "theo": 6413000
+        },
+        "bollards": {
+          "theo": 4223100,
+          "blender": 8116900
+        },
+        "spool": {
+          "blender": 6269300,
+          "theo": 3856600
+        },
+        "wagon": {
+          "theo": 8833400,
+          "blender": 217331600
+        },
+        "cube": {
+          "blender": 6862600,
+          "theo": 3372800
+        },
+        "cylinder": {
+          "theo": 24253500,
+          "blender": 3702900
+        },
+        "sphere": {
+          "blender": 8883800,
+          "theo": 5760300
+        },
+        "torus": {
+          "theo": 5907100,
+          "blender": 8387300
+        },
+        "beam": {
+          "blender": 4130600,
+          "theo": 3472000
+        },
+        "taper": {
+          "theo": 4282300,
+          "blender": 4051800
+        },
+        "offset": {
+          "blender": 7829200,
+          "theo": 6021000
+        },
+        "octagon": {
+          "theo": 3839500,
+          "blender": 4068300
+        },
+        "pipe": {
+          "blender": 5190800,
+          "theo": 5005200
+        },
+        "capsule": {
+          "theo": 5413300,
+          "blender": 12440100
+        },
+        "row": {
+          "blender": 7820900,
+          "theo": 3262200
+        },
+        "pins": {
+          "theo": 5711400,
+          "blender": 11926300
+        },
+        "table": {
+          "blender": 8294900,
+          "theo": 4882700
+        },
+        "rack": {
+          "theo": 5873800,
+          "blender": 12127100
+        }
+      },
+      "sum_ns": {
+        "theo": 145181700,
+        "blender": 405883500
+      }
+    },
+    {
+      "iteration": 3,
+      "jobs_ns": {
+        "ring": {
+          "blender": 7084800,
+          "theo": 4913700
+        },
+        "bollards": {
+          "theo": 3881700,
+          "blender": 7469500
+        },
+        "spool": {
+          "blender": 7139500,
+          "theo": 3964600
+        },
+        "wagon": {
+          "theo": 8945600,
+          "blender": 219030000
+        },
+        "cube": {
+          "blender": 6532300,
+          "theo": 3731000
+        },
+        "cylinder": {
+          "theo": 3396700,
+          "blender": 3876900
+        },
+        "sphere": {
+          "blender": 7777000,
+          "theo": 6424200
+        },
+        "torus": {
+          "theo": 6041100,
+          "blender": 9005000
+        },
+        "beam": {
+          "blender": 4329400,
+          "theo": 4184800
+        },
+        "taper": {
+          "theo": 3500300,
+          "blender": 3803400
+        },
+        "offset": {
+          "blender": 9417100,
+          "theo": 5988600
+        },
+        "octagon": {
+          "theo": 4201200,
+          "blender": 3623800
+        },
+        "pipe": {
+          "blender": 4691100,
+          "theo": 4550900
+        },
+        "capsule": {
+          "theo": 6249600,
+          "blender": 11897700
+        },
+        "row": {
+          "blender": 7589800,
+          "theo": 3357600
+        },
+        "pins": {
+          "theo": 6017100,
+          "blender": 11212200
+        },
+        "table": {
+          "blender": 9114300,
+          "theo": 4612200
+        },
+        "rack": {
+          "theo": 4830000,
+          "blender": 42121100
+        },
+        "wheel": {
+          "blender": 16688800,
+          "theo": 5328700
+        },
+        "shaft": {
+          "theo": 6794900,
+          "blender": 7659500
+        },
+        "bench": {
+          "blender": 8868500,
+          "theo": 3951800
+        },
+        "header": {
+          "theo": 5177600,
+          "blender": 9768100
+        },
+        "pulley": {
+          "blender": 11503800,
+          "theo": 5309100
+        },
+        "roller": {
+          "theo": 6242500,
+          "blender": 7607400
+        },
+        "tilt": {
+          "blender": 3728400,
+          "theo": 3153100
+        }
+      },
+      "sum_ns": {
+        "theo": 124748600,
+        "blender": 441539400
+      }
+    },
+    {
+      "iteration": 4,
+      "jobs_ns": {
+        "torus": {
+          "theo": 6432200,
+          "blender": 8363500
+        },
+        "beam": {
+          "blender": 6203100,
+          "theo": 3864500
+        },
+        "taper": {
+          "theo": 3893600,
+          "blender": 4096500
+        },
+        "offset": {
+          "blender": 8600200,
+          "theo": 5823600
+        },
+        "octagon": {
+          "theo": 3818300,
+          "blender": 4555400
+        },
+        "pipe": {
+          "blender": 4656800,
+          "theo": 4646900
+        },
+        "capsule": {
+          "theo": 6322700,
+          "blender": 11456400
+        },
+        "row": {
+          "blender": 8018700,
+          "theo": 4820800
+        },
+        "pins": {
+          "theo": 5499500,
+          "blender": 13373100
+        },
+        "table": {
+          "blender": 8620200,
+          "theo": 5486200
+        },
+        "rack": {
+          "theo": 5419400,
+          "blender": 11196800
+        },
+        "wheel": {
+          "blender": 13582600,
+          "theo": 5045000
+        },
+        "shaft": {
+          "theo": 5490700,
+          "blender": 7655400
+        },
+        "bench": {
+          "blender": 8012800,
+          "theo": 4254100
+        },
+        "header": {
+          "theo": 5286300,
+          "blender": 12187900
+        },
+        "pulley": {
+          "blender": 11476800,
+          "theo": 4986600
+        },
+        "roller": {
+          "theo": 6467900,
+          "blender": 8095900
+        },
+        "tilt": {
+          "blender": 3927700,
+          "theo": 3431700
+        },
+        "ring": {
+          "theo": 5594600,
+          "blender": 6429500
+        },
+        "bollards": {
+          "blender": 8994300,
+          "theo": 5060800
+        },
+        "spool": {
+          "theo": 4783100,
+          "blender": 6269900
+        },
+        "wagon": {
+          "blender": 224416200,
+          "theo": 9406900
+        },
+        "cube": {
+          "theo": 3457300,
+          "blender": 7174800
+        },
+        "cylinder": {
+          "blender": 3202900,
+          "theo": 3790500
+        },
+        "sphere": {
+          "theo": 6648700,
+          "blender": 7977400
+        }
+      },
+      "sum_ns": {
+        "theo": 129731900,
+        "blender": 418544800
+      }
+    },
+    {
+      "iteration": 5,
+      "jobs_ns": {
+        "row": {
+          "blender": 7160800,
+          "theo": 3127100
+        },
+        "pins": {
+          "theo": 5076800,
+          "blender": 11818100
+        },
+        "table": {
+          "blender": 7623600,
+          "theo": 5101900
+        },
+        "rack": {
+          "theo": 5109700,
+          "blender": 10094200
+        },
+        "wheel": {
+          "blender": 11492800,
+          "theo": 4715300
+        },
+        "shaft": {
+          "theo": 5084300,
+          "blender": 6848800
+        },
+        "bench": {
+          "blender": 6988300,
+          "theo": 4134400
+        },
+        "header": {
+          "theo": 4367300,
+          "blender": 9667800
+        },
+        "pulley": {
+          "blender": 11808300,
+          "theo": 4419700
+        },
+        "roller": {
+          "theo": 6302600,
+          "blender": 7162800
+        },
+        "tilt": {
+          "blender": 3652800,
+          "theo": 3329200
+        },
+        "ring": {
+          "theo": 5165800,
+          "blender": 5862400
+        },
+        "bollards": {
+          "blender": 7241400,
+          "theo": 4438500
+        },
+        "spool": {
+          "theo": 3989400,
+          "blender": 5233400
+        },
+        "wagon": {
+          "blender": 198680900,
+          "theo": 8176500
+        },
+        "cube": {
+          "theo": 2642700,
+          "blender": 6162700
+        },
+        "cylinder": {
+          "blender": 3279000,
+          "theo": 3232200
+        },
+        "sphere": {
+          "theo": 5342400,
+          "blender": 8131900
+        },
+        "torus": {
+          "blender": 7089000,
+          "theo": 5462200
+        },
+        "beam": {
+          "theo": 2422600,
+          "blender": 3474400
+        },
+        "taper": {
+          "blender": 2964100,
+          "theo": 3289600
+        },
+        "offset": {
+          "theo": 4753500,
+          "blender": 7451600
+        },
+        "octagon": {
+          "blender": 2773600,
+          "theo": 2801800
+        },
+        "pipe": {
+          "theo": 3398200,
+          "blender": 3840600
+        },
+        "capsule": {
+          "blender": 9924600,
+          "theo": 5292100
+        }
+      },
+      "sum_ns": {
+        "theo": 111175800,
+        "blender": 366427900
+      }
+    },
+    {
+      "iteration": 6,
+      "jobs_ns": {
+        "header": {
+          "theo": 4086600,
+          "blender": 10030200
+        },
+        "pulley": {
+          "blender": 11031500,
+          "theo": 4676800
+        },
+        "roller": {
+          "theo": 6112900,
+          "blender": 6957900
+        },
+        "tilt": {
+          "blender": 3270500,
+          "theo": 3997400
+        },
+        "ring": {
+          "theo": 4283900,
+          "blender": 5928000
+        },
+        "bollards": {
+          "blender": 8305900,
+          "theo": 3718500
+        },
+        "spool": {
+          "theo": 3897600,
+          "blender": 5585500
+        },
+        "wagon": {
+          "blender": 203256100,
+          "theo": 8055400
+        },
+        "cube": {
+          "theo": 3141900,
+          "blender": 6260300
+        },
+        "cylinder": {
+          "blender": 3411200,
+          "theo": 3601800
+        },
+        "sphere": {
+          "theo": 5516300,
+          "blender": 25015800
+        },
+        "torus": {
+          "blender": 7842000,
+          "theo": 6356700
+        },
+        "beam": {
+          "theo": 3317500,
+          "blender": 3704800
+        },
+        "taper": {
+          "blender": 3867100,
+          "theo": 3461000
+        },
+        "offset": {
+          "theo": 4695600,
+          "blender": 8226900
+        },
+        "octagon": {
+          "blender": 3293700,
+          "theo": 3008200
+        },
+        "pipe": {
+          "theo": 3909300,
+          "blender": 4430500
+        },
+        "capsule": {
+          "blender": 9218700,
+          "theo": 5599500
+        },
+        "row": {
+          "theo": 2725200,
+          "blender": 6856200
+        },
+        "pins": {
+          "blender": 10517800,
+          "theo": 5729300
+        },
+        "table": {
+          "theo": 3738000,
+          "blender": 7778600
+        },
+        "rack": {
+          "blender": 10100000,
+          "theo": 4993300
+        },
+        "wheel": {
+          "theo": 5511500,
+          "blender": 13081000
+        },
+        "shaft": {
+          "blender": 6133200,
+          "theo": 4782900
+        },
+        "bench": {
+          "theo": 3525900,
+          "blender": 7604600
+        }
+      },
+      "sum_ns": {
+        "theo": 112443000,
+        "blender": 391708000
+      }
+    },
+    {
+      "iteration": 7,
+      "jobs_ns": {
+        "wagon": {
+          "blender": 205767400,
+          "theo": 7646900
+        },
+        "cube": {
+          "theo": 2987400,
+          "blender": 6229000
+        },
+        "cylinder": {
+          "blender": 3399000,
+          "theo": 3372400
+        },
+        "sphere": {
+          "theo": 5671900,
+          "blender": 7756400
+        },
+        "torus": {
+          "blender": 7677300,
+          "theo": 5959400
+        },
+        "beam": {
+          "theo": 2981900,
+          "blender": 3978200
+        },
+        "taper": {
+          "blender": 3084900,
+          "theo": 3423100
+        },
+        "offset": {
+          "theo": 5532000,
+          "blender": 7606000
+        },
+        "octagon": {
+          "blender": 3192900,
+          "theo": 3110700
+        },
+        "pipe": {
+          "theo": 3569800,
+          "blender": 3989700
+        },
+        "capsule": {
+          "blender": 10720900,
+          "theo": 5736400
+        },
+        "row": {
+          "theo": 3133700,
+          "blender": 7752000
+        },
+        "pins": {
+          "blender": 10987400,
+          "theo": 5485500
+        },
+        "table": {
+          "theo": 4470400,
+          "blender": 8315400
+        },
+        "rack": {
+          "blender": 10086100,
+          "theo": 4989100
+        },
+        "wheel": {
+          "theo": 3706500,
+          "blender": 12699300
+        },
+        "shaft": {
+          "blender": 5663800,
+          "theo": 4589700
+        },
+        "bench": {
+          "theo": 3109100,
+          "blender": 7888200
+        },
+        "header": {
+          "blender": 8503700,
+          "theo": 4150300
+        },
+        "pulley": {
+          "theo": 3615400,
+          "blender": 10145200
+        },
+        "roller": {
+          "blender": 6429000,
+          "theo": 5972500
+        },
+        "tilt": {
+          "theo": 2805300,
+          "blender": 3862800
+        },
+        "ring": {
+          "blender": 5141900,
+          "theo": 4903800
+        },
+        "bollards": {
+          "theo": 3231000,
+          "blender": 8086900
+        },
+        "spool": {
+          "blender": 5230900,
+          "theo": 3559000
+        }
+      },
+      "sum_ns": {
+        "theo": 107713200,
+        "blender": 374194300
+      }
+    },
+    {
+      "iteration": 8,
+      "jobs_ns": {
+        "offset": {
+          "theo": 6211500,
+          "blender": 8102200
+        },
+        "octagon": {
+          "blender": 4160600,
+          "theo": 3313300
+        },
+        "pipe": {
+          "theo": 3660400,
+          "blender": 4961500
+        },
+        "capsule": {
+          "blender": 10438400,
+          "theo": 5564500
+        },
+        "row": {
+          "theo": 3064200,
+          "blender": 7607000
+        },
+        "pins": {
+          "blender": 10636300,
+          "theo": 5139000
+        },
+        "table": {
+          "theo": 4338200,
+          "blender": 7961300
+        },
+        "rack": {
+          "blender": 10258900,
+          "theo": 5283700
+        },
+        "wheel": {
+          "theo": 4557400,
+          "blender": 12910100
+        },
+        "shaft": {
+          "blender": 6209900,
+          "theo": 4868700
+        },
+        "bench": {
+          "theo": 3126200,
+          "blender": 7808500
+        },
+        "header": {
+          "blender": 8611500,
+          "theo": 4842600
+        },
+        "pulley": {
+          "theo": 4055300,
+          "blender": 10545500
+        },
+        "roller": {
+          "blender": 6890300,
+          "theo": 5858400
+        },
+        "tilt": {
+          "theo": 2679800,
+          "blender": 3856300
+        },
+        "ring": {
+          "blender": 5376800,
+          "theo": 4452200
+        },
+        "bollards": {
+          "theo": 3335300,
+          "blender": 7454800
+        },
+        "spool": {
+          "blender": 5975900,
+          "theo": 3717100
+        },
+        "wagon": {
+          "theo": 7396600,
+          "blender": 212327500
+        },
+        "cube": {
+          "blender": 5885200,
+          "theo": 3522600
+        },
+        "cylinder": {
+          "theo": 3503100,
+          "blender": 3983000
+        },
+        "sphere": {
+          "blender": 7706300,
+          "theo": 5612400
+        },
+        "torus": {
+          "theo": 5968000,
+          "blender": 7709200
+        },
+        "beam": {
+          "blender": 3425900,
+          "theo": 3046900
+        },
+        "taper": {
+          "theo": 3260700,
+          "blender": 3653000
+        }
+      },
+      "sum_ns": {
+        "theo": 110378100,
+        "blender": 384455900
+      }
+    }
+  ]
+}

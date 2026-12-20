@@ -19,6 +19,18 @@ pub(crate) trait Shading: Sync {
     }
     fn distance(&self, ray: Ray, radius: f64) -> f64;
 }
+impl<T: Shading> Shading for &T {
+    fn query(&self, ray: Ray) -> Option<ShadingPoint> {
+        T::query(*self, ray)
+    }
+    fn visibility(&self, ray: Ray, maximum: f64) -> Vec3 {
+        T::visibility(*self, ray, maximum)
+    }
+    fn distance(&self, ray: Ray, radius: f64) -> f64 {
+        T::distance(*self, ray, radius)
+    }
+}
+
 pub(crate) struct Lighting<'a, T: Shading> {
     pub trace: T,
     pub world: &'a World,
@@ -50,6 +62,18 @@ impl ShadingPoint {
             self.material.diffuse *= 1. - glass.amount;
         }
         self
+    }
+    #[inline]
+    fn coating(&self) -> Option<(Brdf, f64)> {
+        let layer = self.optics.coat?;
+        let b = self.material;
+        if self.ng.dot(b.v) <= 0. {
+            return None;
+        }
+        Some((
+            Brdf::new(Vec3::ONE, 1., layer.roughness, b.n, b.v),
+            layer.share(b.nv),
+        ))
     }
     #[inline]
     fn spawn(&self, dir: Vec3) -> Ray {
@@ -159,7 +183,8 @@ impl<T: Shading> Lighting<'_, T> {
 
     #[inline]
     fn direct(&self, point: &ShadingPoint, stream: &mut Stream<'_>) -> Vec3 {
-        let mut radiance = point.optics.emission;
+        let coating = point.coating();
+        let mut radiance = point.optics.emission * (1. - coating.map_or(0., |(_, w)| w));
         if point.optics.glass.is_some() && point.ng.dot(point.material.v) <= 0. {
             // Light transmitted out of the solid is accounted for on the
             // next path segment. A back-facing BRDF can diverge here.
@@ -179,7 +204,14 @@ impl<T: Shading> Lighting<'_, T> {
             }
             let visibility = self.trace.visibility(ray, distance);
             if visibility != Vec3::ZERO {
-                radiance += point.material.eval(l) * intensity * visibility;
+                let base = point.material.eval(l);
+                let layer = coating.map_or(base, |(coat, w)| base.lerp(coat.eval(l), w));
+                let mut value = layer * intensity * visibility;
+                let limit = self.world.direct_limit;
+                if limit > 0. && value.max_element() > limit {
+                    value *= limit / value.max_element();
+                }
+                radiance += value;
             }
         }
         radiance
@@ -205,7 +237,12 @@ impl<T: Shading> Lighting<'_, T> {
             }
             occlusion = self.world.occlusion * (1. - distance / radius).powi(2);
         }
-        (ambient + specular) * (1. - occlusion)
+        let lit = point.coating().map_or(ambient + specular, |(coat, w)| {
+            let spec = self.world.sky(reflection, coat.roughness)
+                * (1. - 0.50 * coat.roughness * coat.roughness);
+            (ambient + specular).lerp(spec, w)
+        });
+        lit * (1. - occlusion)
     }
 
     pub fn sample(&self, ray: Ray, stream: &mut Stream<'_>) -> Option<(Vec3, ShadingPoint)> {
@@ -287,7 +324,18 @@ impl<T: Shading> Lighting<'_, T> {
         let mut throughput = Vec3::ONE;
         let mut medium: Option<crate::optics::Glass> = None;
         for _ in 0..self.world.bounces {
-            let (dir, weight) = if let Some(glass) = point.optics.glass {
+            // The same Fresnel share weights direct light and selects a
+            // single secondary lobe. No splitting or extra bounce budget.
+            let coat = point.coating().filter(|(_, w)| stream.next() < *w);
+            let (dir, weight) = if let Some((brdf, _)) = coat {
+                let Some((dir, weight)) = brdf.scatter(0., stream.pair()) else {
+                    break;
+                };
+                if dir.dot(point.ng) <= 0. {
+                    break;
+                }
+                (dir, weight)
+            } else if let Some(glass) = point.optics.glass {
                 let (d, w, crossing) = self.dielectric(point, glass, stream);
                 if crossing {
                     medium = if point.ng.dot(d) < 0. {

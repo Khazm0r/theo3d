@@ -1,0 +1,107 @@
+// BLAS triangles are opaque to traversal. Material optics are evaluated
+// explicitly after the nearest intersection, including back faces.
+struct Hit { distance:f32, inst:u32, idx:u32, bary:vec3f }
+fn closest(ray:Ray,near:f32,far:f32)->Hit{
+    var q:ray_query;
+    rayQueryInitialize(&q,scene,RayDesc(0u,255u,near,far,ray.o,ray.d));
+    rayQueryProceed(&q);
+    let h=rayQueryGetCommittedIntersection(&q);
+    if h.kind==0u {return Hit(FAR,0u,0u,ZERO);}
+    let i=h.instance_custom_data;
+    let j=u32(instances[i].z)+h.primitive_index;
+    let uv=h.barycentrics;
+    return Hit(h.t,i,j,vec3f(1.-uv.x-uv.y,uv));
+}
+fn blocked(ray:Ray,far:f32)->bool{
+    var q:ray_query;
+    rayQueryInitialize(&q,scene,RayDesc(4u,255u,0.,far,ray.o,ray.d));
+    rayQueryProceed(&q);
+    return rayQueryGetCommittedIntersection(&q).kind!=0u;
+}
+fn rotate_z(x:vec3f,r:vec2f)->vec3f{
+    return vec3f(x.x*r.x-x.y*r.y,x.x*r.y+x.y*r.x,x.z);
+}
+fn floor_distance(ray:Ray)->f32{
+    if (view.options.w&4u)!=0u && ray.d.z < -1e-10 && ray.o.z>view.floor_color.w {
+        return (view.floor_color.w-ray.o.z)/ray.d.z;
+    }
+    return FAR;
+}
+struct Point {
+    p:vec3f, ng:vec3f, n:vec3f, guide:vec3f, base:vec3f, v:vec3f,
+    rough:f32, metal:f32, part:u32, emission:vec3f, glass:vec4f, ior:f32, coat:vec2f,
+}
+fn surface(hit:Hit,ray:Ray)->Point{
+    let f=faces[hit.idx];
+    let m=materials[u32(f.ng.w)];
+    let rot=instances[hit.inst].xy;
+    let ng=rotate_z(f.ng.xyz,rot);
+    let b=hit.bary;
+    var n=unit(rotate_z(f.a.xyz*b.x+f.b.xyz*b.y+f.c.xyz*b.z,rot));
+    // A standalone albedo transmittance does not request smooth normals.
+    if dot(n,-ray.d)<=1e-8 { n=ng; }
+    let base=base_color(m,f,hit.idx,b);
+    let p=ray.o+ray.d*hit.distance;
+    let layer=detail(m,p*view.scale.x+view.center.xyz,n,ng,-ray.d,base);
+    let key=(hit.inst<<10u)|u32(m.info.w);
+    return Point(p,ng,layer.n,n,layer.base,-ray.d,layer.rough,m.emission.w,key,m.emission.xyz,m.glass,m.info.x,m.coat.xy);
+}
+fn ground(ray:Ray,t:f32)->Point{
+    return Point(ray.o+t*ray.d,NORTH,NORTH,NORTH,view.floor_color.xyz,-ray.d,.9,0.,0xfffffffeu,ZERO,vec4f(0.),0.,vec2f(0.));
+}
+fn spawn(p:Point,d:vec3f)->Ray{
+    // Geometry is normalised. Use an outward offset scaled to f32 resolution.
+    let eps=(1.+peak(abs(p.p)))*2.4e-7;
+    return Ray(p.p+p.ng*select(-eps,eps,dot(d,p.ng)>=0.),d);
+}
+fn fresnel(c:f32,eta:f32)->f32{
+    if eta==1. {return 0.;}
+    let disc=1.-eta*eta*(1.-c*c);
+    if disc<=0. {return 1.;}
+    let r=sqrt(disc);
+    let s=(eta*c-r)/(eta*c+r);
+    let p=(c-eta*r)/(c+eta*r);
+    return .5*(s*s+p*p);
+}
+fn visibility(ray:Ray,far:f32)->vec3f{
+    if floor_distance(ray)<far {return ZERO;}
+    if (view.options.w&1u)==0u {return select(ONE,ZERO,blocked(ray,far));}
+    var near=0.;
+    var transmittance=ONE;
+    var absorb=ZERO;
+    var sigma=ZERO;
+    var last=0.;
+    var balance=0i;
+    for(var i=0u;i<=16u;i++){
+        let hit=closest(ray,near,far);
+        if hit.distance==FAR{
+            if balance>0i {
+                if far==FAR {return ZERO;}
+                absorb+=max(ZERO,sigma)*(far-last);
+            }
+            return transmittance*exp(-absorb*view.scale.x);
+        }
+        let f=faces[hit.idx];
+        let m=materials[u32(f.ng.w)];
+        if m.glass.w==0. || i==16u {return ZERO;}
+        let cosine=dot(ray.d,rotate_z(f.ng.xyz,instances[hit.inst].xy));
+        transmittance*=1.-fresnel(min(1.,abs(cosine)),1./m.info.x);
+        absorb+=max(ZERO,sigma)*(hit.distance-last);
+        if cosine<0. {
+            transmittance*=base_color(m,f,hit.idx,hit.bary)*m.glass.w;
+            sigma+=m.glass.xyz;
+            balance++;
+        }else if balance>0i{
+            sigma-=m.glass.xyz;
+            balance--;
+            if balance==0i {sigma=ZERO;}
+        }else{
+            // The light connection started inside this dielectric.
+            absorb+=m.glass.xyz*hit.distance;
+        }
+        last=hit.distance;
+        near=last+(1.+last)*1.5e-7;
+        if near>=far {return transmittance*exp(-absorb*view.scale.x);}
+    }
+    return ZERO;
+}

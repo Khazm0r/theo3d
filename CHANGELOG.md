@@ -2,6 +2,14 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
+## 1.2.0
+
+* Added [native Vulkan rendering](docs/gpu.md) for all six PNG passes, shared mesh instances and `game`, `world` and `generate` previews. `--device gpu` requires hardware ray queries. `--device auto` reports a fallback. The default stays on the CPU.
+* Added `info --devices`, a rendered mask comparison with `--check` and per-image device diagnostics. The default Cargo build includes GPU support. Use `--no-default-features` for CPU-only builds.
+* Added thin-lens focus, rectangular area lights, a second GGX lobe for clearcoat, slope-dependent pigment, an optional film response and per-light highlight limits to both renderers. The [dusk lantern](examples/looks/tide-lantern-dusk.json) exercises these options.
+* Styled glTF and game exports carry optional `KHR_materials_clearcoat` data. The JSON job versions remain unchanged. Older parsers reject new fields.
+* Added a [paired token check](tools/measure/check_v12_tokens.py) that reimports the actual GLB files before reporting counts.
+
 ## 1.1.0
 
 * Added [sweep, loft and lathe](docs/profiles.md) to model JSON v1, including preflight counts and ordinary topology checks. The compact language and v3 graph retain their existing formats.

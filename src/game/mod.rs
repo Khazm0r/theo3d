@@ -70,6 +70,9 @@ pub(crate) struct Args {
     /// Include rendered PNGs using the supplied look or a quick default.
     #[arg(long)]
     preview: bool,
+    /// Render device. The default is cpu. GPU requires Vulkan ray queries.
+    #[arg(long, requires = "preview", value_parser = ["cpu", "gpu", "auto"])]
+    device: Option<String>,
     /// Include a Godot 4 scene, distance selector and static collision shapes.
     #[arg(long)]
     godot: bool,
@@ -183,10 +186,14 @@ impl Export<'_> {
             stats.atlas["file"] = json!(file);
         }
         fs::write(self.dir.join(&name), &bytes)?;
+        let mut renderer = None;
         let preview = if self.args.preview {
             let file = format!("lod{index}.png");
-            theo_render::render(scene, self.look)?
-                .write_png(File::create(self.dir.join(&file))?)?;
+            let image = theo_render::render(scene, self.look)?;
+            image.write_png(File::create(self.dir.join(&file))?)?;
+            if self.look.device != theo_render::Device::Cpu {
+                renderer = Some(image.renderer().clone());
+            }
             Some(file)
         } else {
             None
@@ -222,7 +229,7 @@ impl Export<'_> {
             failed.push("color");
         }
         let b = scene.bounds();
-        Ok(json!({
+        let mut report = json!({
             "atlas":stats.atlas,"textures":stats.textures,"color_rmse":stats.color_rmse,
             "level":index,"distance":distance,"file":name,"preview":preview,"cap":cap,
             "ok":failed.is_empty(),"missed":failed,"triangles":scene.size().triangles,"vertices":scene.size().vertices,
@@ -231,7 +238,11 @@ impl Export<'_> {
             "index_bytes":stats.index_bytes,"images":stats.images,"image_bytes":stats.image_bytes,
             "materials":stats.materials,"unused_vertices_removed":self.source.size().vertices-scene.size().vertices,
             "max_volume_change":max_change,"worst_loss":loss,"views":views
-        }))
+        });
+        if let Some(renderer) = renderer {
+            report["renderer"] = renderer;
+        }
+        Ok(report)
     }
 }
 
@@ -267,11 +278,14 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         .as_deref()
         .map(|p| read_limited(File::open(p)?))
         .transpose()?;
-    let look = match (look_text.as_deref(), &generated) {
+    let mut look = match (look_text.as_deref(), &generated) {
         (Some(text), _) => Look::parse(text)?,
         (None, Some(g)) => Look::parse(&g.look)?,
         _ => read_look(None)?,
     };
+    if let Some(device) = &args.device {
+        look.device = device.parse()?;
+    }
     let atlas = args.atlas.map(|size| theo_render::AtlasOptions {
         size,
         padding: args.padding.unwrap_or(2),

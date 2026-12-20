@@ -16,6 +16,8 @@ pub struct CameraSpec {
     pub fov: Option<f64>,
     pub height: Option<f64>,
     pub margin: Option<f64>,
+    #[serde(deserialize_with = "crate::strict::optional")]
+    pub lens: Option<crate::LensSpec>,
 }
 
 impl CameraSpec {
@@ -81,6 +83,7 @@ pub struct Camera {
     pub fov_radians: Option<f64>,
     // Half-height on the image plane. For perspective, at distance 1.
     pub(crate) half: f64,
+    pub(crate) lens: Option<[f64; 2]>,
 }
 
 pub(crate) fn direction(v: Vec3, path: &str) -> Result<Vec3> {
@@ -248,6 +251,10 @@ impl Camera {
             aspect,
             near,
             far,
+            lens: spec
+                .lens
+                .map(|l| l.checked(space, fov.is_some()))
+                .transpose()?,
             fov_radians: fov,
             half,
         })
@@ -278,6 +285,30 @@ impl Camera {
                 origin: self.eye + offset,
                 dir: -self.back,
             }
+        }
+    }
+
+    pub(crate) fn path_ray(
+        &self,
+        u: f64,
+        v: f64,
+        pass: crate::Pass,
+        stream: &mut crate::sample::Stream<'_>,
+    ) -> Ray {
+        let ray = self.ray(u, v);
+        if pass != crate::Pass::Beauty {
+            return ray;
+        }
+        let Some([radius, focus]) = self.lens else {
+            return ray;
+        };
+        let [a, b] = stream.pair();
+        let (s, c) = libm::sincos(b * std::f64::consts::TAU);
+        let offset = (self.right * c + self.up * s) * (radius * a.sqrt());
+        let target = ray.dir * (focus / (-ray.dir.dot(self.back)));
+        Ray {
+            origin: self.eye + offset,
+            dir: (target - offset).normalize(),
         }
     }
 

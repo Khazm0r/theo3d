@@ -29,7 +29,7 @@ impl Signal {
 }
 
 #[derive(Clone, Copy, Default)]
-struct Pixel {
+pub(crate) struct Pixel {
     signal: Signal,
     position: [f32; 3],
     normal: [f32; 3],
@@ -54,8 +54,13 @@ fn sample_pixel<T: Shading>(
     let mut second = 0.;
     let mut hits = 0;
     for (s, &[a, b]) in seq.offsets().iter().enumerate() {
-        let ray = camera.ray((x as f64 + a) / w as f64, (y as f64 + b) / h as f64);
         let mut stream = seq.stream((y * w + x) as u32, s);
+        let ray = camera.path_ray(
+            (x as f64 + a) / w as f64,
+            (y as f64 + b) / h as f64,
+            Pass::Beauty,
+            &mut stream,
+        );
         if let Some((radiance, point)) = stage.sample(ray, &mut stream) {
             if let Some(prev) = first {
                 if prev.part != point.part || prev.guide.dot(point.guide) < 0.975 {
@@ -167,6 +172,58 @@ pub(crate) fn render<T: Shading>(
             *p = sample_pixel(stage, camera, &seq, [w, h], x, y);
         }
     })?;
+    finish(frame, camera, look, stage.world)
+}
+
+#[cfg(feature = "gpu")]
+impl Pixel {
+    /// Convert one GPU accumulation record into the same first-hit guide
+    /// used by CPU reconstruction. The accumulator is linear, before exposure.
+    pub(crate) fn from_gpu(raw: &[f32], camera: Camera, rows: u32) -> Self {
+        let v = |i: usize| Vec3::new(raw[i] as f64, raw[i + 1] as f64, raw[i + 2] as f64);
+        let hits = raw[7] as u16;
+        if hits == 0 {
+            return Self {
+                part: MIXED,
+                ..Self::default()
+            };
+        }
+        let count = hits as f64;
+        let mean = v(0) / count;
+        let gain = Vec3::splat(0.16) + v(4) * (0.84 / count);
+        let variance = (raw[3] as f64 / count - mean.dot(LUMA).powi(2)).max(0.)
+            / ((count - 1.).max(1.) * gain.dot(LUMA).powi(2));
+        let p = v(8);
+        let distance = if camera.fov_radians.is_some() {
+            camera.depth(p) / camera.space.unit
+        } else {
+            1.
+        };
+        Self {
+            signal: Signal::new(mean / gain, variance),
+            position: p.to_array().map(|x| x as f32),
+            normal: v(12).to_array().map(|x| x as f32),
+            gain: gain.to_array().map(|x| x as f32),
+            footprint: (2. * camera.half * distance / f64::from(rows)) as f32,
+            part: if raw[15] > 1. {
+                MIXED
+            } else {
+                raw[11].to_bits()
+            },
+            hits,
+        }
+    }
+}
+
+pub(crate) fn finish(
+    mut frame: Vec<Pixel>,
+    camera: Camera,
+    look: &Look,
+    world: &crate::world::World,
+) -> Result<Image> {
+    let [w, h] = look.size.map(|v| v as usize);
+    let workers = image::workers(look);
+    let samples = look.samples;
     if look.denoise && look.samples > 1 {
         let mut next = vec![Signal::default(); w * h];
         for step in [1, 2, 4] {
@@ -184,7 +241,7 @@ pub(crate) fn render<T: Shading>(
         crate::bloom::Halo::build(w, h, b, |i| {
             let p = frame[i];
             let gain = Vec3::from_array(p.gain.map(f64::from));
-            p.signal.value() * gain * (p.hits as f64 / samples as f64 * stage.world.exposure)
+            p.signal.value() * gain * (p.hits as f64 / samples as f64 * world.exposure)
         })
     });
     let mut pixels = vec![0; 4 * w * h];
@@ -194,27 +251,21 @@ pub(crate) fn render<T: Shading>(
             let mut sum = p.signal.value() * gain * p.hits as f64;
             if let Some(b) = &halo {
                 let extra = b.at(x, y);
-                sum += extra * (p.hits as f64 / stage.world.exposure);
+                sum += extra * (p.hits as f64 / world.exposure);
                 if p.hits == 0 {
-                    if let Some(bg) = stage.world.background {
-                        let color = stage.world.display(bg + extra);
+                    if let Some(bg) = world.background {
+                        let color = world.display(bg + extra);
                         pixel[..3].copy_from_slice(&crate::color::encode(color));
                         pixel[3] = 255;
                         continue;
                     }
                 }
             }
-            image::store(
-                Pass::Beauty,
-                pixel,
-                sum,
-                p.hits as u32,
-                samples,
-                stage.world,
-            );
+            image::store(Pass::Beauty, pixel, sum, p.hits as u32, samples, world);
         }
     })?;
     Ok(Image {
+        renderer: crate::backend::cpu_report(),
         size: look.size,
         pass: Pass::Beauty,
         pixels,

@@ -42,7 +42,7 @@ Vor der Implementierung wurden per `cargo info` und anhand der Paketmanifeste Ve
 | [base64 0.23.1](https://docs.rs/base64/0.23.1/base64/) | `std` ohne optionale SIMD-Pfade. Einbettung des Binärpuffers für eine eigenständige .gltf-Datei. GLB benötigt kein Base64. |
 | [tempfile 3.27.0](https://docs.rs/tempfile/3.27.0/tempfile/) | Gleiches Verzeichnis, Aufräumen bei Fehlern und plattformübergreifendes Ersetzen per `persist`. Zusätzliche System-Crates bleiben auf die CLI beschränkt. |
 | [rayon 1.12.0](https://docs.rs/rayon/1.12.0/rayon/) | Zurückgestellt. Thread-Pool und parallele Summen sind bei kleinen Aufträgen unnötig. Zunächst Arbeitsanteile messen. |
-| [wgpu 31.0.1](https://docs.rs/wgpu/31.0.1/wgpu/) | Zurückgestellt bis zur Renderphase. Backend-Auswahl, Shader und Treiber würden das Testprofil des Kerns erweitern. Benötigt mindestens Rust 1.87. |
+| [wgpu 26.0.1](https://docs.rs/wgpu/26.0.1/wgpu/) | Ab 1.2 optional für native Vulkan-Strahlen. Die Geometrie bleibt unabhängig vom Treiber. Siehe ADR 26. |
 
 Die aufgeführten direkten Bibliotheken geben MIT oder Apache-2.0 zur Wahl an, `libm` MIT. Das Lockfile fixiert den aufgelösten Stand. Eine Veröffentlichung von Binärpaketen erfordert zusätzlich die Lizenztexte und Hinweise der tatsächlich eingebundenen Versionen. Diese Auswahl trifft keine Lizenzentscheidung für Theo.
 
@@ -227,3 +227,11 @@ Jeder Versuch belastet das Budget, auch ein verworfener. Für das kompakte Ände
 Unabhängige Bauteile können mit `try_parts` in der Geometriebibliothek, im Aufbau der Kurzsprache, bei benachbarten v3-Platzierungen desselben Ausgangskörpers und bei der Prüfung der Exportpräzision parallel bearbeitet werden. Die Vorprüfung der Arbeitsmenge geschieht vor dem Start der Gruppe. Die Reihenfolge der Rückgaben, der Reparaturmeldungen und des maßgeblichen Fehlers folgt dem Auftrag. Schwere Aufgaben werden zuerst verteilt. Bei einem Fehler bleiben früher nummerierte Aufgaben maßgeblich. Globale Prüfungen bleiben erhalten.
 
 Die nach Dreiecken begrenzte Gruppe verwendet standardmäßig bis zu 16 Threads, einstellbar über `THEO_JOBS` bis maximal 32. Kleine Aufträge bleiben seriell. Mehr Threads bringen bei kleinen Gruppen keinen verlässlichen Vorteil. Die Renderer-Einstellung bleibt davon unabhängig. Die [Messreihen](../benchmarks/v05-pc/workers.json) enthalten Einzelwerte für 1, 2, 4, 8, 12, 16, 24 und 32 als Obergrenze.
+
+## ADR 26 · Rechenpfad für Bilder
+
+Die CPU bleibt die Referenz. Die neue Gerätewahl betrifft die Bildberechnung. Modellbau, Topologie, Export und die Messungen der lokalen Korrektursuche bleiben davon getrennt. Das vermeidet einen Treiberzugriff beim Modellieren. Ein Auftrag ohne Geräteoption behält seinen bisherigen CPU-Bericht. `auto` dokumentiert einen Rückfall. `gpu` liefert in diesem Fall einen Fehler, bevor die Zieldatei veröffentlicht wird.
+
+Der optionale [GPU-Pfad](../crates/render/src/gpu/mod.rs) verwendet ein gemeinsames Koordinatensystem für die vorbereiteten Netze. Für jeden Prototyp entsteht eine Beschleunigungsstruktur. Eine zweite Ebene trägt die Instanzen mit Transformation und Objektkennung. Vulkan bearbeitet die Schnittabfragen. Die eigenen Shader berechnen Oberflächen, Sichtbarkeit durch Glas, indirekte Beleuchtung und Lufteffekte. Pro Auftrag wird ein begrenzter Bildstreifen in festen Probenschritten bearbeitet. Der Prozess hält das Gerät und die Pipeline für weitere Aufträge bereit. Bei einem Fehler verwirft er sie.
+
+Die Ausgabepfade teilen sich Rekonstruktion und Tonkurve auf der CPU. Einzelpräzision und die Schnittregeln des Treibers können insbesondere bei überlappenden Flächen andere Ergebnisse liefern. Der Test der Shader ohne Grafikkarte, die CPU-Tests und die mit `--ignored` gestarteten [Gerätevergleiche](../crates/render/src/tests/studio12.rs) haben daher unterschiedliche Aufgaben. Der [Leitfaden](gpu.md) dokumentiert Grenzen und Messmethoden.

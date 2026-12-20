@@ -68,6 +68,10 @@ The geometry counts have different meanings. `full.triangles` counts every insta
 
 Batch distance is the distance from the local camera to the enclosing sphere of the transformed batch bounds, clamped to zero inside. The switch uses the last threshold at or below this distance. Larger chunks reduce the number of groups but may keep distant instances detailed. Distance selection does not test the camera frustum or occlusion. The renderer traces each ray through a top-level hierarchy of placements and one local hierarchy per used mesh. No expansion into an independent triangle array per instance is needed. A preview `look` sets target, lights, samples and pass. Use the job's `view` for the eye. The `id` pass uses the **one-based** placement record id stored as `extras.theo_id` on the GLB node.
 
+## GPU preview
+
+Use `--preview --device gpu` to accelerate primary, shadow, atmosphere and bounce rays. Repeated placements share one bottom-level structure per prototype. The top-level structure stores transforms. The same layout, camera and material bindings feed CPU and GPU rendering. Geometry construction, culling, file export and the final image filters run on the CPU. To allow CPU fallback, use `--device auto`. See the [rendering guide](gpu.md) for diagnostics and work limits.
+
 ## Work sharing
 
 In 1.1, independent single-level models can be checked and packed in parallel after preflight. The combined batch is limited to 400,000 input triangles and 4,194,304 source texture pixels. Recipes, v3 graphs, booleans, custom atlas and resize jobs, simplification and larger plans use the incremental path. Model order, material bindings and diagnostic order remain stable. `THEO_JOBS` limits the shared modelling pool to the requested worker count, capped at 32 and the machine's available parallelism. The default cap is 16. The look's `threads` controls rendering separately.

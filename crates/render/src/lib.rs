@@ -1,6 +1,10 @@
-//! CPU renderer. All geometry enters through a validated Theo scene.
+//! Native CPU and Vulkan renderer. All geometry enters through a validated Theo scene.
+mod backend;
+pub use backend::{Device, devices};
 mod air;
 mod atlas;
+#[cfg(feature = "gpu")]
+mod gpu;
 pub use air::{AtmosphereSpec, SpotSpec};
 mod bloom;
 pub use bloom::BloomSpec;
@@ -12,8 +16,8 @@ mod color;
 mod detail;
 mod error;
 mod optics;
-pub use detail::{DetailSpec, FinishPattern};
-pub use optics::Transmission;
+pub use detail::{DepositSpec, DetailSpec, FinishPattern};
+pub use optics::{CoatSpec, Transmission};
 mod filter;
 mod gltf;
 mod image;
@@ -23,6 +27,8 @@ mod mesh;
 mod sample;
 mod shadow;
 mod strict;
+mod studio;
+pub use studio::{AreaSpec, FilmSpec, LensSpec};
 mod surface;
 #[cfg(test)]
 mod tests;
@@ -55,6 +61,7 @@ struct Ray {
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Look {
+    pub device: Device,
     pub size: [u32; 2],
     #[serde(deserialize_with = "strict::object")]
     pub camera: CameraSpec,
@@ -67,6 +74,9 @@ pub struct Look {
     pub transparent: bool,
     pub exposure: f64,
     pub contrast: f64,
+    #[serde(deserialize_with = "strict::optional")]
+    pub film: Option<FilmSpec>,
+    pub direct_limit: f64,
     #[serde(deserialize_with = "strict::optional")]
     pub atmosphere: Option<AtmosphereSpec>,
     pub environment: f64,
@@ -85,6 +95,7 @@ pub struct Look {
 impl Default for Look {
     fn default() -> Self {
         Self {
+            device: Device::Cpu,
             size: [640, 640],
             camera: CameraSpec::default(),
             materials: vec![],
@@ -94,6 +105,8 @@ impl Default for Look {
             transparent: false,
             exposure: 0.,
             contrast: 1.,
+            film: None,
+            direct_limit: 0.,
             atmosphere: None,
             environment: 0.66,
             occlusion: 0.64,
@@ -140,51 +153,65 @@ pub fn render(scene: &Scene, look: &Look) -> Result<Image> {
     let surface = matches!(look.pass, Pass::Normal | Pass::Albedo | Pass::Beauty).then(|| {
         surface::Surface::new(&g, scene, camera.space, &palette, look.pass != Pass::Albedo)
     });
-    let index = bvh::Index::new(&g);
-    let trace = index.trace(&g);
-    if look.pass == Pass::Beauty {
-        let stage = lighting::Lighting {
-            trace: lighting::Single {
-                g: &g,
-                space: camera.space,
-                trace: &trace,
-                palette: &palette,
-                surface: surface.as_ref().expect("beauty has corners"),
-            },
-            world: &world,
-        };
-        if look.reconstruct() {
-            return filter::render(&stage, camera, look);
-        }
-        return image::raster(look, camera, &world, |ray, stream| {
-            stage.sample(ray, stream).map(|p| p.0)
-        });
-    }
-    image::raster(look, camera, &world, |ray, _| {
-        let h = trace.nearest(ray, f64::INFINITY)?;
-        let face = h.face as usize;
-        Some(match look.pass {
-            Pass::Beauty => unreachable!(),
-            Pass::Mask => Vec3::ONE,
-            Pass::Id => Vec3::splat(g.faces[face].part as f64 + 1.),
-            Pass::Depth => {
-                Vec3::splat((camera.far - camera.depth(g.point(h))) / (camera.far - camera.near))
+    backend::choose(
+        look,
+        #[cfg(feature = "gpu")]
+        || {
+            gpu::render(
+                gpu::Packed::single(&g, surface.as_ref(), &palette)?,
+                camera,
+                &world,
+                look,
+            )
+        },
+        || {
+            let index = bvh::Index::new(&g);
+            let trace = index.trace(&g);
+            if look.pass == Pass::Beauty {
+                let stage = lighting::Lighting {
+                    trace: lighting::Single {
+                        g: &g,
+                        space: camera.space,
+                        trace: &trace,
+                        palette: &palette,
+                        surface: surface.as_ref().expect("beauty has corners"),
+                    },
+                    world: &world,
+                };
+                if look.reconstruct() {
+                    return filter::render(&stage, camera, look);
+                }
+                return image::raster(look, camera, &world, |ray, stream| {
+                    stage.sample(ray, stream).map(|p| p.0)
+                });
             }
-            Pass::Normal | Pass::Albedo => {
-                let s = surface.as_ref()?;
-                let m = palette.get(g.faces[face].part);
-                let n = s.normal(h);
-                let base = s.color(h, m);
-                let (base, n, _) = m.effects.surface(
-                    camera.space.world(g.point(h)),
-                    n,
-                    base,
-                    m.roughness,
-                    g.normals[face],
-                    -ray.dir,
-                );
-                if look.pass == Pass::Normal { n } else { base }
-            }
-        })
-    })
+            image::raster(look, camera, &world, |ray, _| {
+                let h = trace.nearest(ray, f64::INFINITY)?;
+                let face = h.face as usize;
+                Some(match look.pass {
+                    Pass::Beauty => unreachable!(),
+                    Pass::Mask => Vec3::ONE,
+                    Pass::Id => Vec3::splat(g.faces[face].part as f64 + 1.),
+                    Pass::Depth => Vec3::splat(
+                        (camera.far - camera.depth(g.point(h))) / (camera.far - camera.near),
+                    ),
+                    Pass::Normal | Pass::Albedo => {
+                        let s = surface.as_ref()?;
+                        let m = palette.get(g.faces[face].part);
+                        let n = s.normal(h);
+                        let base = s.color(h, m);
+                        let (base, n, _) = m.effects.surface(
+                            camera.space.world(g.point(h)),
+                            n,
+                            base,
+                            m.roughness,
+                            g.normals[face],
+                            -ray.dir,
+                        );
+                        if look.pass == Pass::Normal { n } else { base }
+                    }
+                })
+            })
+        },
+    )
 }
