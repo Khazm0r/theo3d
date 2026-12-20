@@ -80,13 +80,17 @@ This complete look works on a 1 m cube. Save it as `studio.json`. Run `theo 'b' 
 
 For styled glTF files, [KHR_materials_clearcoat](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_clearcoat/README.md) carries the coat parameters. Area lights export as point lights at their centres in the styled scene. Preserve the look to reproduce their extent, lens blur, procedural deposits, film response, air and filters.
 
+## Water and indirect light in 1.3
+
+The [watermill guide](water.md) covers moving water, height fog, a spotlight mask and grazing highlights on organic surfaces. CPU and Vulkan share the camera, wave phases and stratified sample table. Use `sampling: "stratified"` for short beauty renders. The default is `halton`. Extra paths in `indirect.paths` share the first hit and its shadows. Increasing that setting helps noise in indirect light. It cannot resolve a blurred silhouette.
+
 ## Precision and work limits
 
 Both paths use the same sequence of camera samples, scene coordinates, material data, six output passes and CPU finishing steps. Vulkan uses single precision and the driver's intersection rules. Thin surfaces, coplanar faces, nearly grazing rays or tiny details far from the origin may diverge. Use the CPU for a reference measurement. Byte-identical files across vendors are not a guarantee.
 
 Each distinct mesh gets one acceleration structure. A top-level structure stores placements. The integrator runs strips of at most 131,072 pixels with bounded batches of samples. The GPU path currently accepts at most 2,097,152 stored triangles and limits each storage buffer to the requested device limits. This counts stored geometry before instancing. The host frame for denoising still scales with resolution.
 
-All paths keep the limits on [pixels and primary rays](../skills/theo/references/bilder.md). The conservative lighting budget is 3,221,225,472 queries for `cpu` and `auto` and 25,769,803,776 for explicit `gpu`. An image at 3840 × 2160 with 32 samples uses 265,420,800 primary rays. The job still has to fit the lighting budget. Invalid geometry and invalid settings are checked before backend selection.
+All paths keep the limits on [pixels and primary rays](../skills/theo/references/bilder.md). The conservative lighting budget is 3,221,225,472 queries for `cpu` and `auto` and 25,769,803,776 for explicit `gpu`. An image at 3840 × 2160 with 32 samples uses 265,420,800 primary rays. For each primary ray, allow `(1 + bounces × indirect.paths) × (number of lights + 1)` queries, plus `steps` for each volumetric light in active fog. Studio occlusion can use one more query at zero bounces. The job still has to fit the lighting budget. Invalid geometry and invalid settings are checked before backend selection.
 
 ## Repeat the checks
 

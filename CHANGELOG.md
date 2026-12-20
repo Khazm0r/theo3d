@@ -2,6 +2,14 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
+## 1.3.0
+
+* Added [currents and sunlight](docs/water.md) to CPU and Vulkan rendering. Flow in metres per second drives waves and foam. A lit entry point and the distance inside a medium determine the in-scattered colour.
+* Added stratified sampling, up to four paths from one primary hit, an optional aperture guide and a three-colour environment. Existing looks keep their previous sampling sequence.
+* Added height-dependent mist, drifting illumination, spot patterns, roots, moss, foliage, fine grain and glTF sheen. The [watermill](examples/world/brook.json) demonstrates the new controls.
+* Split large eligible scene libraries into bounded parallel batches while preserving mesh order, budgets and diagnostics. Added a flow test to `info --check` and extended the [look schema](docs/schema/look-v1.schema.json).
+* The CLI reads older 1.x jobs. Older binaries reject new fields. Native look parameters stay with the source files. A GLB carries static geometry and supported material extensions.
+
 ## 1.2.0
 
 * Added [native Vulkan rendering](docs/gpu.md) for all six PNG passes, shared mesh instances and `game`, `world` and `generate` previews. `--device gpu` requires hardware ray queries. `--device auto` reports a fallback. The default stays on the CPU.

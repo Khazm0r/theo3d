@@ -4,13 +4,13 @@
 
 Theo3D turns short programs and JSON into checked 3D models. You can cut holes, build assemblies, assign materials, render images and place thousands of copies of a shared model. It runs locally, supports CPU and Vulkan GPU rendering and prints results that scripts and agents can read.
 
-![A morning view of a hillside village with timber houses and a handcart, rendered in Theo3D](docs/atelier/hamlet.png)
+![A wooden waterwheel in an autumn forest, with a cascade and light filtering through the trees](docs/atelier/brook.png)
 
-The [village](examples/world/hamlet.json) has 779 placements. Its full scene represents 890,400 triangles with 45,472 stored in the shared meshes. Theo rendered this image with its own [CPU renderer](docs/render.md). The [scene guide](docs/world.md) includes the camera and sampling settings.
+Theo rendered the [watermill](examples/world/brook.json) in Vulkan at 1,600 × 900 with 96 samples per pixel. The stream, spray, roots, moss and sunbeams use [native materials and lights](docs/water.md). All 1,599 placements share 21 meshes.
 
 ## First model
 
-Build the **1.2.0 source release** with Cargo, Rust 1.85 or newer and a native linker. The first build needs the dependencies in `Cargo.lock`. Run from this directory in PowerShell or a POSIX shell.
+Build the **1.3.0 source release** with Cargo, Rust 1.85 or newer and a native linker. The first build needs the dependencies in `Cargo.lock`. Run from this directory in PowerShell or a POSIX shell.
 
 ```sh
 cargo install --locked --path .
@@ -22,9 +22,19 @@ theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb
 
 The self-test writes no files. The next command drills a hole through a block and prints `1` for its genus. Open `wheel.png` to see the wheel from above or import `gears.glb` into your 3D tool. To run without installing, use `cargo build --release --locked` and replace `theo` with `target/release/theo` or `.\target\release\theo.exe` on Windows.
 
+## Render the watermill
+
+Use a fresh output directory. The supplied [look](examples/world/brook-light.json) starts at 640 × 360 with eight samples per pixel.
+
+```sh
+theo world examples/world/brook.json --preview --device auto --look examples/world/brook-light.json -o mill --stats
+```
+
+Open `mill/world.png` and import `mill/world.glb` in a 3D viewer. Change `time` from `0.25` to `1.5` in a copy of the look and render to another folder to move the water and mist. [See how the example works](docs/water.md).
+
 ## Try the GPU renderer
 
-Use `theo info --devices --check` to test camera rays against an instanced scene. The new [dusk look](examples/looks/tide-lantern-dusk.json) combines rectangular light sources, a thin lens, weathered surfaces and clearcoat.
+Use `theo info --devices --check` to test camera rays against an instanced scene. The [dusk look](examples/looks/tide-lantern-dusk.json) combines rectangular light sources, a thin lens, weathered surfaces and clearcoat.
 
 ```sh
 theo -f examples/tide-lantern.json --look examples/looks/tide-lantern-dusk.json --device auto --size 396x480 --samples 8 --stats -o dusk.png
@@ -80,7 +90,7 @@ An existing [locomotive program](examples/agent/werkstatt.theo) has a set of [me
 
 ![An astronomical clock rendered with Theo3D](docs/bilder04/himmelsuhr.png)
 
-Theo3D 1.2 focuses on static geometry and images. It has no interactive editor, sculpting, rigging, animation or simulation. It does not read Blender project files. Each shell is checked individually. A successful export alone cannot establish that an assembly fits together or is safe to manufacture.
+Theo3D 1.3 builds static geometry and renders one image at a given time. External scripts can vary the camera, placements and material time for a sequence. Interactive editing, rigging, fluid solvers and reading Blender projects remain outside its scope. Each shell is checked individually. A successful export alone cannot establish that an assembly fits together or is safe to manufacture.
 
 ## Verification and licensing
 

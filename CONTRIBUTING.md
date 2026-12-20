@@ -25,6 +25,7 @@ Use Python 3.10 or later and Node.js with npm for the optional test scripts. Use
 ```sh
 npm ci --prefix tools/validate --ignore-scripts --no-audit --no-fund
 python -B tools/measure/check_examples.py target/release/theo
+python -B tools/measure/check_v13_render.py target/release/theo
 python -B tools/measure/check_generators.py target/release/theo -o out/generators --node node
 node tools/validate/schemas.cjs out/generators
 python -B tools/measure/check_tiles.py target/release/theo
@@ -42,9 +43,13 @@ The default test suite validates shader code without opening a GPU. A CPU-only b
 
 ```sh
 cargo test -p theo-render --features gpu --release --locked hardware_ -- --ignored --nocapture
+python -B tools/measure/check_v13_render.py target/release/theo --hardware --full
+python -B tools/measure/check_v13_noise.py target/release/theo --device gpu
 python -B tools/measure/check_v12_devices.py target/release/theo
 python -B tools/measure/check_v12_render.py target/release/theo render.json --jobs 28 --count 5
 ```
+
+The [watermill check](tools/measure/check_v13_render.py) compares thread counts and two points in time, checks unchanged GLBs and can compare CPU and GPU pixels. The [sampling experiment](tools/measure/check_v13_noise.py) uses the same scene without denoising. Its reference images are estimates. Allow extra time on the CPU.
 
 For the optional paired tests, put your release `theo`, `blender` and `theo-measure` executables on PATH. The measurement tool has a separate manifest. Use an idle system for timings. The Blender jobs run Python from the local fixtures, so review the checkout before running them. No model or network service is involved in the measurements.
 

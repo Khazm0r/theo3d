@@ -1,0 +1,65 @@
+{
+  "version": "1.3.0",
+  "scene_sha256": "7c91f25539b53141d09136ff5162e1d494f21346b10be58affa9829815a11e34",
+  "look_sha256": "0565964b8acaea3a20b2a24d1f3835671c3599a1c44964154042aeca1637918e",
+  "scene_glb": "081fe69a653b320504901ee176b798b3a469b7ba3a6740de2312660758412c6f",
+  "instances": 1599,
+  "prototypes": 21,
+  "triangles": 912580,
+  "stored_triangles": 63436,
+  "reference": {
+    "size": [
+      960,
+      540
+    ],
+    "samples": 16,
+    "units": "sRGB channel values from 0 to 255",
+    "absolute_difference_to_cpu": {
+      "NVIDIA GeForce RTX 4080 SUPER": {
+        "mae": 0.22114,
+        "rmse": 0.65959,
+        "peak": 42
+      },
+      "AMD Radeon(TM) Graphics": {
+        "mae": 0.2316,
+        "rmse": 0.67964,
+        "peak": 37
+      }
+    },
+    "max_channel_error_by_pixel": {
+      "adapter": "NVIDIA GeForce RTX 4080 SUPER",
+      "identical_pixels": 357273,
+      "p95": 1,
+      "p99": 3,
+      "above_40": 2
+    }
+  },
+  "time_shift": {
+    "size": [
+      192,
+      108
+    ],
+    "samples": 8,
+    "seconds": [
+      0.25,
+      1.5
+    ],
+    "rgb8": {
+      "mae": 2.44901,
+      "rmse": 6.769,
+      "peak": 113
+    },
+    "one_vs_default_workers_identical": true,
+    "static_glbs": true,
+    "cpu_only_build_checked": true
+  },
+  "poster": {
+    "adapter": "NVIDIA GeForce RTX 4080 SUPER",
+    "size": [
+      1600,
+      900
+    ],
+    "samples": 96,
+    "sha256": "93ecec8df1be8e317343ad12d0c2fcef45fbb42eb39b289192af17619321efb3"
+  }
+}

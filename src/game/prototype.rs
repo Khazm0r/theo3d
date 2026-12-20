@@ -67,17 +67,25 @@ pub(crate) struct Catalog {
     pub expanded: u64,
     pub bytes: usize,
 }
+type Batch = Vec<(usize, Program)>;
+
 impl Catalog {
     /// Inexpensive input sizes let us preflight independent single-level
     /// models together. Limit the *combined* temporary storage of a parallel
-    /// batch. Generated recipes, simplification, booleans and larger inputs
-    /// keep the incremental path and its exact first diagnostic.
-    fn planned(protos: &[Prototype], counts: &[usize]) -> Option<Vec<(usize, Program)>> {
+    /// batch. Large water and vegetation libraries can use several ordered
+    /// batches. Generated recipes, simplification and booleans keep the
+    /// incremental path and its exact first diagnostic.
+    fn planned(protos: &[Prototype], counts: &[usize]) -> Option<Vec<Batch>> {
+        const TRIANGLES: usize = 400_000;
+        const TEXELS: u64 = 4_194_304;
         if protos.len() < 2 {
             return None;
         }
-        let (mut tris, mut expanded, mut texels) = (0usize, 0u64, 0u64);
-        let mut jobs = Vec::with_capacity(protos.len());
+        let (mut tris, mut expanded) = (0usize, 0u64);
+        let mut batches = Vec::new();
+        let mut jobs = Batch::new();
+        let mut batch_tris = 0;
+        let mut batch_texels = 0;
         for (p, &copies) in protos.iter().zip(counts) {
             if p.recipe.is_some()
                 || !p.lod.is_empty()
@@ -101,52 +109,76 @@ impl Catalog {
             let n = model::preflight(&program.parts, STORED).ok()?;
             tris += n;
             expanded += (n as u64) * (copies as u64);
-            let before = texels;
+            let mut texels = 0u64;
             if let Some(look) = &p.look {
                 for t in look.materials.iter().filter_map(|m| m.texture.as_ref()) {
                     texels = texels.checked_add(u64::from(t.size).pow(2))?;
                 }
             }
-            if tris > 400_000 || texels > 4_194_304 || expanded > EXPANDED {
+            if tris > STORED || n > TRIANGLES || texels > TEXELS || expanded > EXPANDED {
                 return None;
             }
-            jobs.push((n + ((texels - before) / 16) as usize, program));
+            if batch_tris + n > TRIANGLES || batch_texels + texels > TEXELS {
+                batches.push(std::mem::take(&mut jobs));
+                batch_tris = 0;
+                batch_texels = 0;
+            }
+            batch_tris += n;
+            batch_texels += texels;
+            jobs.push((n + (texels / 16) as usize, program));
         }
-        Some(jobs)
+        batches.push(jobs);
+        Some(batches)
     }
 
     pub fn build(protos: &[Prototype], counts: &[usize]) -> Result<(Self, Vec<Model>)> {
+        Self::assemble(protos, counts, Self::planned(protos, counts))
+    }
+
+    fn assemble(
+        protos: &[Prototype],
+        counts: &[usize],
+        plan: Option<Vec<Batch>>,
+    ) -> Result<(Self, Vec<Model>)> {
         let mut catalog = Self::default();
         let mut models = Vec::with_capacity(protos.len());
-        if let Some(jobs) = Self::planned(protos, counts) {
-            let cost = jobs.iter().map(|p| p.0).sum();
-            let chunks = theo_geom::try_parts(
-                jobs.into_iter(),
-                cost,
-                |x| x.0,
-                |i, (_, program)| {
-                    let p = &protos[i];
-                    let mut local = Self::default();
-                    let model = local
-                        .add(p, i, counts[i], Some(program))
-                        .map_err(|e| e.detail("prototype", p.id.clone()))?;
-                    Ok::<_, Diagnostic>((model, local))
-                },
-            )?;
-            for (i, (mut m, chunk)) in chunks.into_iter().enumerate() {
-                catalog.bytes += chunk.bytes;
-                if catalog.bytes > PAYLOAD {
-                    return Err(Diagnostic::limit("world_mesh_bytes", PAYLOAD)
-                        .detail("prototype", protos[i].id.clone()));
+        if let Some(batches) = plan {
+            for jobs in batches {
+                let offset = models.len();
+                let cost = jobs.iter().map(|p| p.0).sum();
+                let chunks = theo_geom::try_parts(
+                    jobs.into_iter(),
+                    cost,
+                    |x| x.0,
+                    |index, (_, program)| {
+                        let i = offset + index;
+                        let p = &protos[i];
+                        let mut local = Self::default();
+                        // Resolve per-model errors in order with the accumulated
+                        // payload limit, including across batch boundaries.
+                        let model = local
+                            .add(p, i, counts[i], Some(program))
+                            .map_err(|e| e.detail("prototype", p.id.clone()));
+                        Ok::<_, Diagnostic>((model, local))
+                    },
+                )?;
+                for (result, chunk) in chunks {
+                    let mut m = result?;
+                    let i = models.len();
+                    catalog.bytes += chunk.bytes;
+                    if catalog.bytes > PAYLOAD {
+                        return Err(Diagnostic::limit("world_mesh_bytes", PAYLOAD)
+                            .detail("prototype", protos[i].id.clone()));
+                    }
+                    catalog.triangles += chunk.triangles;
+                    catalog.expanded += chunk.expanded;
+                    debug_assert!(catalog.triangles <= STORED && catalog.expanded <= EXPANDED);
+                    let base = catalog.library.append(chunk.library);
+                    for l in &mut m.levels {
+                        l.mesh += base;
+                    }
+                    models.push(m);
                 }
-                catalog.triangles += chunk.triangles;
-                catalog.expanded += chunk.expanded;
-                debug_assert!(catalog.triangles <= STORED && catalog.expanded <= EXPANDED);
-                let base = catalog.library.append(chunk.library);
-                for l in &mut m.levels {
-                    l.mesh += base;
-                }
-                models.push(m);
             }
         } else {
             for (i, p) in protos.iter().enumerate() {
@@ -314,5 +346,58 @@ impl Catalog {
             boxes,
             terrain,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn large_library_keeps_each_window_inside_the_parallel_budget() {
+        let template = r#"{"id":"stone","model":{"v":1,"parts":[{"id":"rock","shape":{"icosphere":{"radius":1,"level":6}}}]}}"#;
+        let models: Vec<Prototype> = (0..13)
+            .map(|_| serde_json::from_str(template).unwrap())
+            .collect();
+        let plan = Catalog::planned(&models[..9], &[1; 9]).unwrap();
+        assert_eq!(plan.iter().map(Vec::len).collect::<Vec<_>>(), [4, 4, 1]);
+        assert!(
+            plan.iter()
+                .all(|b| b.iter().map(|p| p.0).sum::<usize>() <= 400_000)
+        );
+        assert!(Catalog::planned(&models, &[1; 13]).is_none());
+        assert!(Catalog::planned(&models[..8], &[201; 8]).is_none());
+    }
+
+    #[test]
+    fn ordered_batches_preserve_global_mesh_ids_payload_and_placement_counts() {
+        let models: Vec<_> = (0..7)
+            .map(|i| Prototype {
+                id: format!("post{i}"),
+                program: Some(format!("post:b{}", i + 1)),
+                ..Default::default()
+            })
+            .collect();
+        let counts = [2, 4, 1, 1, 3, 7, 5];
+        let mut one = Catalog::planned(&models, &counts).unwrap().pop().unwrap();
+        let last = one.split_off(5);
+        let middle = one.split_off(3);
+        let (a, compiled) =
+            Catalog::assemble(&models, &counts, Some(vec![one, middle, last])).unwrap();
+        let (b, serial) = Catalog::assemble(&models, &counts, None).unwrap();
+        assert_eq!(
+            (a.triangles, a.bytes, a.expanded),
+            (b.triangles, b.bytes, b.expanded)
+        );
+        assert_eq!(a.expanded, counts.iter().sum::<usize>() as u64 * 12);
+        for (i, (x, y)) in compiled.iter().zip(serial).enumerate() {
+            assert_eq!(x.levels[0].mesh, i);
+            assert_eq!(x.levels[0].report, y.levels[0].report);
+        }
+        let bytes = |catalog: Catalog| {
+            let mut glb = vec![];
+            catalog.library.write_prototypes(&mut glb).unwrap();
+            glb
+        };
+        assert_eq!(bytes(a), bytes(b));
     }
 }

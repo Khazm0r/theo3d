@@ -33,7 +33,7 @@ fn ridge(v:vec4f,k:f32)->vec4f{
     return vec4f(r,v.yzw*(-2.*k*v.x*r*r));
 }
 struct Pattern { grad:vec3f, value:f32, tint:f32 }
-fn pattern(p:vec3f,seed:u32,kind:u32)->Pattern{
+fn pattern(p:vec3f,seed:u32,kind:u32,phase:vec3f)->Pattern{
     let x=vec4f(p.x,1.,0.,0.);
     let y=vec4f(p.y,0.,1.,0.);
     let z=vec4f(p.z,0.,0.,1.);
@@ -73,6 +73,48 @@ fn pattern(p:vec3f,seed:u32,kind:u32)->Pattern{
             let h=a*.153+b*.086+c*.04+field(p,vec3f(6.2),seed,3u)*.071;
             return Pattern(h.yzw,.42*a.x+.25*b.x+.33*eddy.x,saturate(.5+.53*drift.x));
         }
+        case 6u:{
+            let drift=field(p,vec3f(.61),seed,0u);
+            let eddy=field(p,vec3f(2.56,1.07,1.84),seed,1u);
+            let fine=field(p,vec3f(7.7,3.6,4.78),seed,2u);
+            let a=wave(x*1.72+y*5.37+drift*2.83+eddy*.46-vec4f(phase.x,ZERO));
+            let b=wave(x*(-6.02)+y*11.26+drift*5.37+eddy*1.86-vec4f(phase.y,ZERO));
+            let c=wave(x*18.76+y*15.74+eddy*4.3+fine*.72+vec4f(phase.z,ZERO));
+            let h=a*.147+b*.059+c*.021+fine*.033;
+            return Pattern(h.yzw,.42*a.x+.31*b.x+.16*c.x+.31*fine.x,saturate(.5+drift.x*.74+eddy.x*.2));
+        }
+        case 7u:{
+            let along=vec3f(1.,1.,.153);
+            let twist=field(p,vec3f(.71,.91,.48)*.62,seed,0u);
+            let trunk=field(p,along*1.12,seed,1u)+twist*.63;
+            let grain=field(p,along*3.43,seed,2u)+field(p,along*8.13,seed,3u)*.4;
+            let veins=ridge(trunk+grain*.23+field(p,along*17.2,seed,4u)*.043,94.);
+            let fibres=wave(x*13.4+y*7.9+twist*8.6+grain*1.47+z*.53);
+            let dust=field(p,vec3f(23.8),seed,5u);
+            let h=trunk*.56+grain*.108+fibres*.023-veins*.216+dust*.014;
+            return Pattern(h.yzw,.23+grain.x*.35+fibres.x*.21+.39*dust.x-veins.x*1.31,
+                saturate(.32+veins.x*.83-trunk.x*.49));
+        }
+        case 8u:{
+            let bed=field(p,vec3f(.87),seed,0u);
+            let lobes=field(p,vec3f(3.38),seed,1u);
+            let fluff=field(p,vec3f(1.,1.,.48)*9.63,seed,2u);
+            let tips=field(p,vec3f(24.61),seed,3u);
+            let pad=ridge(lobes+bed*.46+fluff*.18,12.);
+            let h=bed*.43+lobes*.19+fluff*.087+tips*.032+pad*.109;
+            return Pattern(h.yzw,.51*bed.x+.47*lobes.x+fluff.x*.78+tips.x*.61-.35*pad.x,
+                saturate(.5+fluff.x*.64+lobes.x*.43));
+        }
+        case 9u:{
+            let dye=field(p,vec3f(.72),seed,0u);
+            let speck=field(p,vec3f(12.32),seed,1u);
+            let vein=wave(x*3.13+dye*1.4+z*.9);
+            let ribs=ridge(wave(y*15.57+vein*5.64+dye*1.25),18.);
+            let mid=ridge(vein,94.);
+            let h=mid*.047+ribs*.012+speck*.012+dye*.18;
+            return Pattern(h.yzw,.46*dye.x+.59*mid.x+.39*ribs.x+.28*speck.x,
+                saturate(.18+.5*dye.x+ribs.x*.39+mid.x*.68));
+        }
         default:{
             let dye=field(p,vec3f(.34),seed,0u);
             let a=wave(x*16.+y*4.+z*7.+dye);
@@ -83,16 +125,36 @@ fn pattern(p:vec3f,seed:u32,kind:u32)->Pattern{
     }
 }
 
-struct Layer { base:vec3f, n:vec3f, rough:f32 }
+fn whitewater(m:Finish,p:vec3f)->f32{
+    if m.flow.w==0. || peak(abs(p))>1.e7 {return 0.;}
+    let seed=bitcast<u32>(m.detail.w);
+    let a=lattice(p*vec3f(1.37,.87,1.08),seed^0xb3d1u).x;
+    let b=lattice(p*vec3f(4.97,3.37,3.43),seed^0x946du).x;
+    let c=lattice(p*14.75,seed^0x36cbu).x;
+    let line=b+.32*a+.17*c;
+    let filaments=1./(1.+70.*line*line);
+    let t=saturate(a*.94+b*.32+c*.42+filaments*.96+(m.flow.w-.64)*3.2);
+    return t*t*(3.-2.*t)*min(1.,m.flow.w*5.);
+}
+fn stretch_flow(m:Finish,v:vec3f)->vec3f{
+    return v*(1.+1.66*m.current.w)-m.current.xyz*(dot(m.current.xyz,v)*2.44*m.current.w);
+}
+fn coords(m:Finish,point:vec3f)->vec3f{
+    let z=m.axis.xyz;
+    let x=axis_x(z);
+    let q=stretch_flow(m,point-m.flow.xyz);
+    return vec3f(dot(q,x),dot(q,cross(z,x)),dot(q,z))*m.axis.w;
+}
+struct Layer { base:vec3f, n:vec3f, rough:f32, foam:f32 }
 fn detail(m:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f)->Layer{
-    if m.tint.w==0. {return Layer(base,n,m.base.w);}
+    if m.tint.w==0. {return Layer(base,n,m.base.w,0.);}
     let z=m.axis.xyz;
     let x=axis_x(z);
     let y=cross(z,x);
-    let p=vec3f(dot(point,x),dot(point,y),dot(point,z))*m.axis.w;
-    if peak(abs(p))>1.e7{return Layer(base,n,m.base.w);}
-    let f=pattern(p,bitcast<u32>(m.detail.w),u32(m.tint.w));
-    let g=x*f.grad.x+y*f.grad.y+z*f.grad.z;
+    let p=coords(m,point);
+    if peak(abs(p))>1.e7{return Layer(base,n,m.base.w,0.);}
+    let f=pattern(p,bitcast<u32>(m.detail.w),u32(m.tint.w),m.phase.xyz);
+    let g=stretch_flow(m,x*f.grad.x+y*f.grad.y+z*f.grad.z);
     var slope=(g-n*dot(n,g))*m.detail.x;
     let k=clamp(f.value,-1.,1.);
     let base_tint=select(base,mix(base,m.tint.xyz,f.tint*m.detail.y),m.tint.x>=0.);
@@ -117,9 +179,29 @@ fn detail(m:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f)->Layer{
         rough=mix(rough,params.y,weight);
         slope+=(ridge-n*dot(n,ridge))*weight;
     }
+    if m.sheen.w>0. {
+        let seed=bitcast<u32>(m.detail.w);
+        let grain_axis=select(ONE,vec3f(1.33,1.33,.42),m.tint.w==7. || m.tint.w==2.);
+        let a=field(p,grain_axis*5.83,seed^0x732fu,0u);
+        let b=field(p,grain_axis*16.79,seed^0xa345u,0u);
+        let c=field(p,grain_axis*46.43,seed^0x3e03u,0u);
+        let cuts=ridge(a+b*.52+c*.24,97.);
+        let h=a*.083+b*.044+c*.017-cuts*.013;
+        let shade=clamp(.12+.49*a.x+.59*b.x+.57*c.x-.64*cuts.x,-.95,1.);
+        let dir=stretch_flow(m,x*h.y+y*h.z+z*h.w);
+        slope+=(dir-n*dot(n,dir))*(m.sheen.w*m.detail.x);
+        color*=1.+shade*m.sheen.w;
+        rough=saturate(rough-.15*shade*m.sheen.w);
+    }
+    let foam=whitewater(m,p);
+    if foam>0. {
+        color=mix(color,m.foam_color.xyz,foam);
+        rough+=(.79-rough)*foam;
+        slope*=1.-.42*foam;
+    }
     let b=unit(n-slope*inverseSqrt(1.+dot(slope,slope)*.32));
     let bn=select(b,n,dot(b,ng)<.02 || dot(b,v)<=1e-8);
-    return Layer(saturate(color),bn,rough);
+    return Layer(saturate(color),bn,rough,foam);
 }
 fn texel(start:u32,n:u32,x:u32,y:u32)->vec3f{
     let t=texels[start+(x&(n-1u))+(y&(n-1u))*n];

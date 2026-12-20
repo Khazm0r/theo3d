@@ -61,7 +61,7 @@ Die folgende Datei als `stil.json` speichern. `theo 'plate:b2;pin:c.2 1@z1.5' --
 
 Für ein vollständiges Beispiel verwende das [Laternenmodell](../../../examples/tide-lantern.json) mit seinem [Licht](../../../examples/looks/tide-lantern.json). Die [Anleitung](../../../docs/profiles.md) beschreibt die Grenzen und alle Werte.
 
-* `detail.pattern` steuert feine Strukturen direkt im Raum. Verfügbar sind `stone`, `oxide`, `bark`, `fabric` und `ripples`. `bump` verändert die Schattierung. Die Silhouette bleibt erhalten.
+* `detail.pattern` steuert feine Strukturen direkt im Raum. Verfügbar sind `stone`, `oxide`, `bark`, `fabric`, `ripples`, `current`, `root`, `moss` und `foliage`. `bump` verändert die Schattierung. Die Silhouette bleibt erhalten.
 * `emission` lässt Teile leuchten. Für Glas und Wasser setze `transmission` mit `ior` und nutze geschlossene Körper. Prüfe die optische Dicke an einer Seitenansicht. Brechung braucht genügend Lichtwege für Eintritt und Austritt.
 * Lichtquellen mit `at` können `radius` und `range` verwenden. `spot.target` richtet den Kegel aus. Seine Winkel sind Halbwinkel in Grad. Mit `volume` und `atmosphere` wird der Strahl im Raum sichtbar. `bloom` fügt einen Schein an hellen Stellen hinzu.
 * `contrast` regelt den Helligkeitskontrast. `indirect_limit` dämpft einzelne helle Ausreißer auf indirekten Pfaden. Ein zu niedriger Wert verdunkelt Reflexionen.
@@ -71,6 +71,13 @@ Für ein vollständiges Beispiel verwende das [Laternenmodell](../../../examples
 * `theo info --devices --check` rendert eine kleine Vergleichsmaske. Lies `check.renderer.device`. `--device auto` meldet einen Wechsel zur CPU unter `renderer.fallback`. `--device gpu` verlangt eine geeignete Vulkan-Grafikkarte. Ohne Geräteangabe bleibt die CPU aktiv. Die Option gilt für PNG und `--preview` bei `world`, `game` und `generate`. In einem Look heißt das Feld `device`.
 * `camera.lens` verwendet `radius` und `focus` in Metern und benötigt eine perspektivische Kamera. Nur `beauty` nutzt die Blende. `area` enthält `target` und `size` mit Breite und Höhe. Das Licht benötigt `at`. Lass `radius` und `spot` für diese Lichtquelle weg.
 * `coat` legt Gewicht und Rauheit einer Klarlackschicht fest. `detail.deposit` mischt eine zweite Farbe und Rauheit nach Neigung und räumlichem Muster ein. `film` steuert die Tonkurve. `direct_limit` begrenzt besonders helle Beiträge je Lampe. [Beispiel](../../../examples/looks/tide-lantern-dusk.json) · [Details](../../../docs/gpu.md)
+
+## Wasser und Wald ab 1.3
+
+* Für einen ersten Versuch nimm die [Wassermühle](../../../examples/world/brook.json) mit ihrem [Licht](../../../examples/world/brook-light.json). `time` gibt die Zeit in Sekunden an. Bei 24 Bildern pro Sekunde setze `time` auf Bildnummer geteilt durch 24. Halte den Seed fest.
+* `detail.pattern` mit `current` und `flow.velocity` bewegt Wellen in Metern pro Sekunde. `flow.foam` und `flow.streaks` regeln Schaum und Streifen. Bei geschlossenem Wasser und mindestens zwei Reflexionsschritten kann `transmission.scatter` Licht ins Wasser streuen. Wassertropfen und die Kontur modellierst du separat.
+* Für Wurzeln, Moos und Laub gibt es `root`, `moss` und `foliage`. `detail.grain` ergänzt feine Strukturen. `sheen` ist die Farbe des Faserglanzes. Der GLB-Export übernimmt sie über `KHR_materials_sheen`.
+* Probiere `"sampling":"stratified"` und für indirektes Licht `"indirect":{"paths":2}` mit `bounces` ab 1. `sky` färbt das Umgebungslicht. `spot.gobo` formt bei aktivem `breakup` die Lichtstrahlen. `atmosphere.mist` regelt Höhenverlauf, Schleier und Drift. [Parameter und Grenzen](../../../docs/water.md)
 
 ## Weitergabe
 

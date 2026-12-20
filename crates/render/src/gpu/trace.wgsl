@@ -30,6 +30,7 @@ fn floor_distance(ray:Ray)->f32{
 struct Point {
     p:vec3f, ng:vec3f, n:vec3f, guide:vec3f, base:vec3f, v:vec3f,
     rough:f32, metal:f32, part:u32, emission:vec3f, glass:vec4f, ior:f32, coat:vec2f,
+    sheen:vec3f, scatter_color:vec3f, water:bool,
 }
 fn surface(hit:Hit,ray:Ray)->Point{
     let f=faces[hit.idx];
@@ -44,10 +45,12 @@ fn surface(hit:Hit,ray:Ray)->Point{
     let p=ray.o+ray.d*hit.distance;
     let layer=detail(m,p*view.scale.x+view.center.xyz,n,ng,-ray.d,base);
     let key=(hit.inst<<10u)|u32(m.info.w);
-    return Point(p,ng,layer.n,n,layer.base,-ray.d,layer.rough,m.emission.w,key,m.emission.xyz,m.glass,m.info.x,m.coat.xy);
+    var glass=m.glass;
+    glass.w*=1.-layer.foam;
+    return Point(p,ng,layer.n,n,layer.base,-ray.d,layer.rough,m.emission.w,key,m.emission.xyz,glass,m.info.x,m.coat.xy,m.sheen.xyz,m.scatter_color.xyz,m.tint.w==6.);
 }
 fn ground(ray:Ray,t:f32)->Point{
-    return Point(ray.o+t*ray.d,NORTH,NORTH,NORTH,view.floor_color.xyz,-ray.d,.9,0.,0xfffffffeu,ZERO,vec4f(0.),0.,vec2f(0.));
+    return Point(ray.o+t*ray.d,NORTH,NORTH,NORTH,view.floor_color.xyz,-ray.d,.9,0.,0xfffffffeu,ZERO,vec4f(0.),0.,vec2f(0.),ZERO,ZERO,false);
 }
 fn spawn(p:Point,d:vec3f)->Ray{
     // Geometry is normalised. Use an outward offset scaled to f32 resolution.
@@ -83,12 +86,18 @@ fn visibility(ray:Ray,far:f32)->vec3f{
         }
         let f=faces[hit.idx];
         let m=materials[u32(f.ng.w)];
-        if m.glass.w==0. || i==16u {return ZERO;}
+        var amount=m.glass.w;
+        if amount==0. || i==16u {return ZERO;}
+        if m.flow.w>0. {
+            let world=(ray.o+hit.distance*ray.d)*view.scale.x+view.center.xyz;
+            amount*=1.-whitewater(m,coords(m,world));
+            if amount==0. {return ZERO;}
+        }
         let cosine=dot(ray.d,rotate_z(f.ng.xyz,instances[hit.inst].xy));
         transmittance*=1.-fresnel(min(1.,abs(cosine)),1./m.info.x);
         absorb+=max(ZERO,sigma)*(hit.distance-last);
         if cosine<0. {
-            transmittance*=base_color(m,f,hit.idx,hit.bary)*m.glass.w;
+            transmittance*=base_color(m,f,hit.idx,hit.bary)*amount;
             sigma+=m.glass.xyz;
             balance++;
         }else if balance>0i{

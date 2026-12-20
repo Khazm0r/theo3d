@@ -74,7 +74,7 @@ Use `--preview --device gpu` to accelerate primary, shadow, atmosphere and bounc
 
 ## Work sharing
 
-In 1.1, independent single-level models can be checked and packed in parallel after preflight. The combined batch is limited to 400,000 input triangles and 4,194,304 source texture pixels. Recipes, v3 graphs, booleans, custom atlas and resize jobs, simplification and larger plans use the incremental path. Model order, material bindings and diagnostic order remain stable. `THEO_JOBS` limits the shared modelling pool to the requested worker count, capped at 32 and the machine's available parallelism. The default cap is 16. The look's `threads` controls rendering separately.
+In 1.1, independent single-level models can be checked and packed in parallel after preflight. A batch holds up to 400,000 input triangles and 4,194,304 source texture pixels. Since 1.3, larger eligible libraries use a series of batches in input order. A single oversized model, recipes, v3 graphs, booleans, custom atlas and resize jobs and simplification use the incremental path. Model order, material bindings and diagnostic order remain stable. `THEO_JOBS` limits the shared modelling pool to the requested worker count, capped at 32 and the machine's available parallelism. The default cap is 16. The look's `threads` controls rendering separately.
 
 If every batch is visible at level zero, the two layouts are identical. Theo writes separate copies of the GLB and, when requested, the PNG. The preview report includes `view.preview.reused_from` and `time_us.preview_view` is zero. Any lower level or culled group triggers a fresh view. An empty view has no view image.
 

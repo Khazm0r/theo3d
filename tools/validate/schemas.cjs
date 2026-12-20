@@ -57,8 +57,23 @@ for (const name of fs.readdirSync(path.join(examples, 'generate')).filter(x => x
 for (const name of ['looks/getriebe', 'looks/handwagen', 'looks/himmelsuhr',
                     'game/stone', 'world/morning', 'agent/lok.look']) example('look', name);
 for (const name of ['abstand', 'grenze', 'lok']) example('agent', 'agent/' + name);
-for (const name of ['forest', 'hamlet', 'scale']) example('world', 'world/' + name);
+for (const name of ['forest', 'hamlet', 'scale', 'brook']) example('world', 'world/' + name);
+example('look', 'world/brook-light');
+const guide = {target: [0, 0, 3], radius: 2, weight: 0.25};
+check('look', {bounces: 1, indirect: {guide}}, 'valid guide');
+check('look', {indirect: {guide}}, 'guide with zero bounces', false);
+check('look', {indirect: {paths: 2}, bounces: 0}, 'extra paths in preview', false);
+check('look', {indirect: {paths: 1, guide: null}}, 'default path');
+check('look', {materials: [{detail: {flow: null}}]}, 'no flow');
+check('look', {materials: [{detail: {flow: {}}}]}, 'flow needs current', false);
+check('look', {materials: [{detail: {pattern: 'current', flow: {foam: 1.01}}}]}, 'invalid foam', false);
 const bad = [
+  ['look', 'world/brook-light', l => { l.indirect.paths = 5; }],
+  ['look', 'world/brook-light', l => { l.time = 86401; }],
+  ['look', 'world/brook-light', l => { l.sampling = 'other'; }],
+  ['look', 'world/brook-light', l => { l.atmosphere.mist.drift = [0, 1]; }],
+  ['look', 'world/brook-light', l => { l.lights.at(-1).spot.gobo.scale[0] = 0; }],
+  ['look', 'world/brook-light', l => { delete l.sky.zenith; }],
   ['plan', 'lochplatte', p => { p.nodes[0].push(1); }],
   ['plan', 'lochplatte', p => { p.nodes[2][0] = 'not-a-node'; }],
   ['world', 'world/forest', w => { w.prototypes[0].recipe.make.pine.extra = true; }],

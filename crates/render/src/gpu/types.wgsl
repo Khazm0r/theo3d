@@ -9,6 +9,8 @@ struct Light {
     gobo: vec4f, // reciprocal feather, stretch, breakup, seed
     area_x: vec4f,
     area_y: vec4f,
+    projection: vec4f, // rotation and scaling of the angular mask
+    clipping: vec4f,   // offset and slope
 }
 struct Studio {
     size: vec4u,
@@ -25,6 +27,14 @@ struct Studio {
     fog: vec4f,
     air: vec4f,
     lens: vec4f,
+    guide: vec4f,      // aperture target, radius
+    transport: vec4f,  // proposal weight, secondary paths, sky flag, mist flag
+    zenith: vec4f,
+    horizon: vec4f,
+    nadir: vec4f,
+    mist: vec4f,       // base height, falloff, phase mixing, spatial frequency
+    wisps: vec4f,      // modulation, bitcast seed
+    drift: vec4f,
     lights: array<Light,8>,
 }
 struct Face {
@@ -44,6 +54,12 @@ struct Finish {
     coat: vec4f,
     pigment: vec4f,
     deposit: vec4f,
+    sheen: vec4f,      // RGB sheen, micro-grain amount
+    scatter_color: vec4f,
+    flow: vec4f,       // offset in metres, foam strength
+    phase: vec4f,
+    foam_color: vec4f,
+    current: vec4f,    // direction, elongation
 }
 struct Pixel {
     sum: vec4f,

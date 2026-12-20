@@ -50,6 +50,7 @@ jobs:
       - run: mkdir -p out/v05 out/v10
       - run: target/release/theo info --check
       - run: python3 -B tools/measure/check_examples.py target/release/theo
+      - run: python3 -B tools/measure/check_v13_render.py target/release/theo
       - run: python3 -B tools/measure/check_generators.py target/release/theo -o out/v10/generators --node node
       - run: node tools/validate/schemas.cjs out/v10/generators
       - run: python3 -B tools/measure/check_tiles.py target/release/theo

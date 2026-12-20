@@ -17,6 +17,7 @@ COMMANDS = {
         "theo 'b2;c.5 4;-' -m g",
         "theo 'wheel2 .5 .1' -v top:beauty:384:8 -p brass -o wheel.png",
         "theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb",
+        "theo world examples/world/brook.json --preview --device auto --look examples/world/brook-light.json -o mill --stats",
         "theo -f examples/tide-lantern.json --look examples/looks/tide-lantern-dusk.json --device auto --size 396x480 --samples 8 --stats -o dusk.png",
         "theo -f examples/tide-lantern.json --look examples/looks/tide-lantern.json --size 360x400 --samples 6 -o lantern.png",
         "theo game -f examples/handwagen.theo --look examples/looks/handwagen.json --texture-size 128 --lod 5000,2000 --distances 8,25 --godot -o cart",
@@ -82,7 +83,8 @@ def verify_result(root, args, reply):
     if args[0] == "info":
         assert reply["check"]["ok"] and reply["v"] == 1
     if "--device" in args:
-        info=reply["image"]["renderer"]
+        view = reply["full"]["preview"] if args[0] == "world" else reply["image"]
+        info = view["renderer"]
         assert info["requested"]=="auto"
         assert info["device"]=="gpu" or (info["device"]=="cpu" and info["fallback"])
     if "-m" in args:
@@ -116,12 +118,12 @@ def verify_result(root, args, reply):
         assert read(target / "world.json")["full"] == reply["full"]
         full = reply["full"]
         assert full["instances"] == {"forest.json": 271, "hamlet.json": 779,
-                                     "scale.json": 50000}[Path(args[1]).name]
+                                     "scale.json": 50000, "brook.json": 1599}[Path(args[1]).name]
         for name in ("world.glb", "view.glb"):
             assert (target / name).read_bytes()[:4] == b"glTF"
         if "--preview" in args:
-            assert full["triangles"] == 890400
-            assert full["resources"]["stored_triangles"] == 45472
+            expected = {"hamlet.json": (890400, 45472), "brook.json": (912580, 63436)}
+            assert (full["triangles"], full["resources"]["stored_triangles"]) == expected[Path(args[1]).name]
             for name in ("world.png", "view.png"):
                 assert (target / name).read_bytes().startswith(b"\x89PNG")
         if "--godot" in args:

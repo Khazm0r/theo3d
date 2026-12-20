@@ -327,6 +327,9 @@
                 "type": "null"
               }
             ]
+          },
+          "sheen": {
+            "$ref": "#/$defs/colour"
           }
         },
         "additionalProperties": false
@@ -597,6 +600,30 @@
           "type": "null"
         }
       ]
+    },
+    "time": {
+      "type": "number",
+      "minimum": -86400,
+      "maximum": 86400
+    },
+    "sky": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/sky"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "indirect": {
+      "$ref": "#/$defs/indirect"
+    },
+    "sampling": {
+      "enum": [
+        "halton",
+        "stratified"
+      ]
     }
   },
   "additionalProperties": false,
@@ -636,7 +663,11 @@
             "bark",
             "oxide",
             "ripples",
-            "fabric"
+            "fabric",
+            "current",
+            "root",
+            "moss",
+            "foliage"
           ]
         },
         "scale": {
@@ -686,9 +717,44 @@
               "type": "null"
             }
           ]
+        },
+        "grain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "flow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/flow"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "required": [
+          "flow"
+        ],
+        "properties": {
+          "flow": {
+            "type": "object"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "pattern"
+        ],
+        "properties": {
+          "pattern": {
+            "const": "current"
+          }
+        }
+      }
     },
     "transmission": {
       "type": "object",
@@ -715,6 +781,9 @@
           "type": "number",
           "minimum": 0.000001,
           "maximum": 1000000
+        },
+        "scatter": {
+          "$ref": "#/$defs/colour"
         }
       },
       "additionalProperties": false
@@ -744,6 +813,16 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 4294967295
+        },
+        "gobo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/gobo"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -783,6 +862,16 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 24
+        },
+        "mist": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/mist"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -946,6 +1035,228 @@
         }
       },
       "additionalProperties": false
+    },
+    "flow": {
+      "type": "object",
+      "properties": {
+        "velocity": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -100,
+            "maximum": 100
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "streaks": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "foam": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "color": {
+          "$ref": "#/$defs/colour"
+        }
+      },
+      "additionalProperties": false
+    },
+    "gobo": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0.05,
+            "maximum": 16
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "rotate": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "cutoff": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "softness": {
+          "type": "number",
+          "minimum": 0.02,
+          "maximum": 2
+        }
+      },
+      "additionalProperties": false
+    },
+    "mist": {
+      "type": "object",
+      "properties": {
+        "height": {
+          "type": "number",
+          "minimum": -2000000,
+          "maximum": 2000000
+        },
+        "falloff": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "halo": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.0001,
+          "maximum": 1000
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "drift": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -100,
+            "maximum": 100
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      "additionalProperties": false
+    },
+    "sky": {
+      "type": "object",
+      "properties": {
+        "zenith": {
+          "$ref": "#/$defs/colour"
+        },
+        "horizon": {
+          "$ref": "#/$defs/colour"
+        },
+        "ground": {
+          "$ref": "#/$defs/colour"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "zenith",
+        "horizon",
+        "ground"
+      ]
+    },
+    "indirect": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "guide": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/guide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "guide": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -100000000,
+            "maximum": 100000000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0.00001,
+          "maximum": 1000000
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.85
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "radius",
+        "weight"
+      ]
+    }
+  },
+  "if": {
+    "required": [
+      "indirect"
+    ],
+    "properties": {
+      "indirect": {
+        "type": "object",
+        "anyOf": [
+          {
+            "required": [
+              "guide"
+            ],
+            "properties": {
+              "guide": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "required": [
+              "paths"
+            ],
+            "properties": {
+              "paths": {
+                "type": "integer",
+                "minimum": 2
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "bounces"
+    ],
+    "properties": {
+      "bounces": {
+        "type": "integer",
+        "minimum": 1
+      }
     }
   }
 }

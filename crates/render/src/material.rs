@@ -40,6 +40,7 @@ pub struct MaterialSpec {
     pub transmission: Option<crate::Transmission>,
     #[serde(deserialize_with = "crate::strict::optional")]
     pub coat: Option<crate::CoatSpec>,
+    pub sheen: Color,
     pub emission: [f64; 3],
 }
 
@@ -57,6 +58,7 @@ impl Default for MaterialSpec {
             detail: None,
             transmission: None,
             coat: None,
+            sheen: Color::Linear([0.; 3]),
             emission: [0.; 3],
         }
     }

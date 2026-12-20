@@ -119,7 +119,7 @@ fn layer_has_deterministic_orientation_bias_and_endpoints() {
     detail.deposit.as_mut().unwrap().coverage = 0.;
     assert_eq!(apply(detail, Vec3::Z, 6), apply(&bare, Vec3::Z, 6));
     detail.deposit.as_mut().unwrap().coverage = 1.;
-    let (c, n, r) = apply(detail, -Vec3::Z, 6);
+    let (c, n, r, _) = apply(detail, -Vec3::Z, 6);
     assert!(c.is_finite() && n.is_normalized() && n.z < 0.);
     assert_eq!(r, 0.75);
 }
@@ -263,7 +263,7 @@ fn native_controls_never_change_the_exported_mesh_and_coat_survives_gltf() {
 }
 
 #[cfg(feature = "gpu")]
-fn compare_images(a: &Image, b: &Image, tolerance: f64) {
+pub(super) fn compare_images(a: &Image, b: &Image, tolerance: f64) {
     assert_eq!(a.pixels().len(), b.pixels().len());
     assert_eq!(a.renderer()["device"], "cpu");
     assert_eq!(b.renderer()["device"], "gpu");

@@ -7,14 +7,18 @@ image --device cpu|auto|gpu for PNG or --preview (default cpu). GPU uses Vulkan 
 image -v VIEW[:PASS[:SIZE[:SAMPLES]]] e.g. -v top:mask:256:1 --height 4
 image --pass beauty|normal|mask|depth|albedo|id --samples 1..512 --threads 1..64 --seed U32. -m image or ?image
 image --bounces 0 (fast) or 1..6 (paths), --transparent, --denoise, --exposure stops. Default 640 square, 4 samples.
+image Look JSON accepts sampling "halton" (default) or "stratified" for short beauty renders. time in seconds moves water and mist.
 sweep JSON v1 shape {"sweep":{"path":[[0,0,0,0.3],[0,0,2,0.1]],"segments":32,"steps":1}}. XYZ + radius. Optional twist (degrees), fluting 0..0.5, phase (radians), limit_bends.
 loft JSON v1 shape {"loft":{"rings":[[[0,0,0],[1,0,0],[0,1,0]],[[0,0,1],[1,0,1],[0,1,1]]],"caps":"fan"}}. Matched rings, fan or strip caps, closed joins last to first.
 lathe JSON v1 shape {"lathe":{"section":[[1,0],[2,0],[2,1],[1,1]],"segments":48}}. Positive radius and Z, omit the repeated end.
 light Spot {"at":[0,0,5],"range":9,"radius":0.1,"volume":1,"spot":{"target":[0,0,0],"inner":10,"outer":25,"breakup":0.5}}. Angles in degrees.
 light Area {"at":[1,-2,4],"area":{"target":[0,0,0],"size":[3,2]},"power":24}. Optional look film {} and direct_limit (0 disables).
 light Optional look atmosphere {"density":0.02,"steps":4}, bloom {"strength":0.14}, contrast 0.25..4 and indirect_limit (0 disables).
+light In atmosphere, mist {"height":1,"falloff":0.2,"strength":0.4,"drift":[0.1,0,0],"halo":0.25}. In spot with breakup use gobo {"scale":[2,0.5],"rotate":40,"softness":0.7}.
+light Look sky {"zenith":"8bbdef","horizon":"ffeddb","ground":"574331"}. Indirect paths require bounces>=1. Example indirect {"paths":2,"guide":{"target":[1,0,5],"radius":1,"weight":0.3}}. Guide optional. Paths 1..4.
 light {"lights":[{"from":[-1,-1,2],"power":3,"angle":6},{"at":[1,2,3],"power":1,"color":"ffddaa"}],"environment":0.66,"ground":"414858"}
-paint Material detail {"pattern":"stone","scale":2,"bump":0.18}. Patterns stone, bark, oxide, ripples, fabric.
+paint Material detail {"pattern":"stone","scale":2,"bump":0.18}. Patterns stone, bark, oxide, ripples, fabric, root, moss, foliage, current. Optional grain 0..1 and material sheen "664128".
+paint Water detail {"pattern":"current","flow":{"velocity":[0,-0.5,0],"streaks":0.7,"foam":0.42}}. Velocity in m/s. Optional scatter "3b798a" inside transmission.
 paint Optional coat {"weight":0.65,"roughness":0.18} and detail.deposit {"color":"645532","scale":3,"coverage":0.25,"roughness":0.8,"slope":0.5}.
 paint Linear emission [2,1,0] and transmission {"ior":1.33,"amount":0.9,"attenuation":"98bfdd","distance":2,"thickness":0.2}. Use metal=0, bounces>=2.
 paint -p or --paint [part,...=]RRGGBB[,metal[,roughness]] or brass|copper|steel|slate|porcelain|walnut. Repeatable.

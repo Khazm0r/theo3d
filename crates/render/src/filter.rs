@@ -164,8 +164,7 @@ pub(crate) fn render<T: Shading>(
 ) -> Result<Image> {
     let [w, h] = look.size.map(|x| x as usize);
     let workers = image::workers(look);
-    let samples = look.samples;
-    let seq = Samples::new(samples, look.seed);
+    let seq = Samples::for_look(look);
     let mut frame = vec![Pixel::default(); w * h];
     image::rows(&mut frame, w, workers, |y, row| {
         for (x, p) in row.iter_mut().enumerate() {

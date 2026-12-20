@@ -17,6 +17,7 @@ Die Reihenfolge folgt den Abhängigkeiten im Kernel. Ein Meilenstein ist erst ab
 | 1.0 | [Stabile CLI und Quellstand](ergebnisse-1.0.md) | Kompatibilität, Tests und Dokumentation |
 | 1.1 | [Profilkörper, Materialien und Licht](ergebnisse-1.1.md) | Kurven, Glas, Volumenlicht und paralleler Aufbau |
 | 1.2 | [Nativer GPU-Renderer](ergebnisse-1.2.md) | Vulkan Ray Queries, Instanzen, Flächenlicht, Kamerablende und Schichtmaterialien |
+| 1.3 | [Wasser, Wald und Licht](ergebnisse-1.3.md) | Bewegte Strömung, indirektes Licht, Höhennebel und organische Oberflächen |
 
 ## Durchgängige Zielgrößen
 
@@ -83,3 +84,7 @@ Der [Abnahmeplan](plan-0.6-1.0.md) beschreibt die fünf Schritte bis 1.0. Der [S
 ## v1.2 · Eigener Renderer auf CPU und GPU
 
 Der [Vulkan-Pfad](gpu.md) beschleunigt Bildaufträge mit gemeinsam genutzten Netzen und hardwaregestützten Strahlen. Die neue Studiobeleuchtung, die Blende, die Materialschichten und die Tonkurve sind auch auf der CPU verfügbar. [Prüfung und Grenzen](ergebnisse-1.2.md).
+
+## v1.3 · Wasser, indirektes Licht und Naturmaterialien
+
+Die [Wassermühle](water.md) zeigt wandernde Wellen und Schaum, Lichtstrahlen im Dunst sowie Rinde und Blätter. Der Renderer verteilt Lichtproben bei Bedarf gleichmäßiger und kann einen Teil der Strahlen auf eine Öffnung ausrichten. [Messwerte und Grenzen](ergebnisse-1.3.md).

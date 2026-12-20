@@ -9,6 +9,8 @@ pub struct Transmission {
     pub amount: f64,
     pub ior: f64,
     pub attenuation: Color,
+    /// Tint of the entry irradiance scattered within the absorbing medium.
+    pub scatter: Color,
     pub distance: f64,
     /// Approximate wall thickness in exported materials. Native rays measure
     /// the actual distance to the next intersection instead.
@@ -20,6 +22,7 @@ impl Default for Transmission {
             amount: 1.,
             ior: 1.5,
             attenuation: Color::Linear([1.; 3]),
+            scatter: Color::Linear([0.; 3]),
             distance: 1.,
             thickness: 0.1,
         }
@@ -55,6 +58,8 @@ pub(crate) struct Effects {
 }
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Optics {
+    pub water: bool,
+    pub sheen: Vec3,
     pub emission: Vec3,
     pub glass: Option<Glass>,
     pub coat: Option<CoatSpec>,
@@ -64,6 +69,7 @@ pub(crate) struct Glass {
     pub amount: f64,
     pub ior: f64,
     pub attenuation: Vec3,
+    pub scatter: Vec3,
     pub distance: f64,
     pub thickness: f64,
     pub(crate) absorption: Vec3,
@@ -98,6 +104,7 @@ impl Glass {
             amount: s.amount,
             ior: s.ior,
             attenuation,
+            scatter: s.scatter.read(&format!("{path}.scatter"))?,
             distance: s.distance,
             thickness: s.thickness,
             absorption,
@@ -167,6 +174,11 @@ impl Effects {
                 .map(|d| Detail::new(d, &format!("{path}.detail")))
                 .transpose()?,
             optics: Optics {
+                water: s
+                    .detail
+                    .as_ref()
+                    .is_some_and(|d| d.pattern == crate::FinishPattern::Current),
+                sheen: s.sheen.read(&format!("{path}.sheen"))?,
                 emission: Vec3::from_array(s.emission),
                 coat: s
                     .coat
@@ -181,6 +193,22 @@ impl Effects {
             },
         })
     }
+    /// Set once for each rendered view, including reused library meshes.
+    pub fn set_time(&mut self, time: f64) {
+        if let Some(detail) = &mut self.detail {
+            detail.set_time(time);
+        }
+    }
+
+    /// The same foam fraction occludes straight shadow connections.
+    pub fn shadow_glass(&self, point: Vec3) -> Option<Glass> {
+        let mut g = self.optics.glass?;
+        if let Some(d) = self.detail.filter(|d| d.flow.is_some_and(|f| f.foam > 0.)) {
+            g.amount *= 1. - d.foam_at(point);
+        }
+        (g.amount > 0.).then_some(g)
+    }
+
     /// Keep a bumped normal on the visible side of the geometric surface.
     /// The branch without a detail layer preserves the original arithmetic.
     pub fn surface(
@@ -191,18 +219,31 @@ impl Effects {
         rough: f64,
         ng: Vec3,
         v: Vec3,
-    ) -> (Vec3, Vec3, f64) {
-        if let Some(detail) = self.detail {
-            let (c, b, r) = detail.apply(p, n, base, rough);
+    ) -> (Vec3, Vec3, f64, Optics) {
+        let mut optics = self.optics;
+        if let Some(detail) = &self.detail {
+            let (c, b, r, foam) = detail.apply(p, n, base, rough);
             let opposite = b.dot(ng) < 0.02 || b.dot(v) <= 1e-8;
-            (c, if opposite { n } else { b }, r)
+            if foam > 0. {
+                if let Some(mut g) = optics.glass {
+                    g.amount *= 1. - foam;
+                    optics.glass = (g.amount > 0.).then_some(g);
+                }
+            }
+            (c, if opposite { n } else { b }, r, optics)
         } else {
-            (base, n, rough)
+            (base, n, rough, optics)
         }
     }
     pub fn record(&self, mut material: serde_json::Value) -> serde_json::Value {
         use serde_json::json;
         let e = self.optics.emission;
+        if self.optics.sheen != Vec3::ZERO {
+            material["extensions"]["KHR_materials_sheen"] = json!({
+                "sheenColorFactor":self.optics.sheen.to_array(),
+                "sheenRoughnessFactor":std::f64::consts::FRAC_1_SQRT_2
+            });
+        }
         if let Some(c) = self.optics.coat {
             material["extensions"]["KHR_materials_clearcoat"] =
                 json!({"clearcoatFactor":c.weight,"clearcoatRoughnessFactor":c.roughness});

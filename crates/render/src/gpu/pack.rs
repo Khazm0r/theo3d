@@ -33,7 +33,7 @@ pub(super) struct Instance {
 pub(crate) struct Packed {
     pub(super) vertices: Vec<Row>,
     pub(super) faces: Vec<[Row; 4]>,
-    pub(super) materials: Vec<[Row; 10]>,
+    pub(super) materials: Vec<[Row; 16]>,
     pub(super) texels: Vec<u32>,
     pub(super) meshes: Vec<(u32, u32)>,
     pub(super) transforms: Vec<Instance>,
@@ -100,7 +100,8 @@ impl Packed {
     ) {
         let glass = e.optics.glass;
         self.transmission |= glass.is_some();
-        let mut m = [[0.; 4]; 10];
+        let mut m = [[0.; 4]; 16];
+        m[10] = row(e.optics.sheen, 0.);
         if let Some(c) = e.optics.coat {
             m[7] = [c.weight as f32, c.roughness as f32, 0., 0.];
         }
@@ -109,6 +110,7 @@ impl Packed {
         if let Some(g) = glass {
             m[2] = row(g.absorption, g.amount);
             m[3][0] = g.ior as f32;
+            m[11] = row(g.scatter, 0.);
         }
         if let Some(t) = tile {
             m[3][1] = f32::from_bits(t.offset);
@@ -125,13 +127,24 @@ impl Packed {
                     layer.bump as f32,
                 ];
             }
+            if let Some(f) = d.flow {
+                m[12] = row(f.offset, f.foam);
+                m[13] = row(f.phase, 0.);
+                m[14] = row(f.color, 0.);
+                m[15] = row(f.direction, f.streaks);
+            }
             m[4] = row(d.basis.n, d.scale);
+            m[10][3] = d.grain as f32;
             let mode = match d.kind {
                 FinishPattern::Stone => 1.,
                 FinishPattern::Bark => 2.,
                 FinishPattern::Oxide => 3.,
                 FinishPattern::Ripples => 4.,
                 FinishPattern::Fabric => 5.,
+                FinishPattern::Current => 6.,
+                FinishPattern::Root => 7.,
+                FinishPattern::Moss => 8.,
+                FinishPattern::Foliage => 9.,
             };
             m[5] = row(d.tint.unwrap_or(Vec3::splat(-1.)), mode);
             m[6] = [
@@ -221,7 +234,7 @@ impl Packed {
 /// Keep the same 32 low-discrepancy dimensions as the CPU integrator.
 /// Follow the dimensions with the linear transfer table for 8-bit textures.
 pub(super) fn sequence(look: &Look) -> Vec<f32> {
-    let set = Samples::new(look.sample_count(), look.seed);
+    let set = Samples::for_look(look);
     let mut buffer: Vec<f32> = (0..=255)
         .map(|v| crate::color::linear(v as f64 / 255.) as f32)
         .collect();
@@ -244,6 +257,7 @@ pub(super) fn uniforms(camera: Camera, world: &World, look: &Look, glass: bool) 
     let flags = u32::from(glass)
         | (u32::from(world.background.is_some()) << 1)
         | (u32::from(world.ground.is_some()) << 2);
+    let mist = world.atmosphere.and_then(|a| a.mist);
     let mut u = vec![
         u4(look.size[0], look.size[1], look.sample_count(), look.seed),
         u4(pass, world.bounces, world.lights.len() as u32, flags),
@@ -279,6 +293,28 @@ pub(super) fn uniforms(camera: Camera, world: &World, look: &Look, glass: bool) 
             let [r, f] = camera.lens.unwrap_or([0., 0.]);
             [r as f32, f as f32, world.direct_limit as f32, 0.]
         },
+        world.guide.map_or([0.; 4], |g| row(g.target, g.radius)),
+        [
+            world.guide.map_or(0., |g| g.weight) as f32,
+            world.paths as f32,
+            u8::from(world.sky_gradient.is_some()) as f32,
+            u8::from(mist.is_some()) as f32,
+        ],
+        world.sky_gradient.map_or([0.; 4], |s| row(s.zenith, 0.)),
+        world.sky_gradient.map_or([0.; 4], |s| row(s.horizon, 0.)),
+        world.sky_gradient.map_or([0.; 4], |s| row(s.ground, 0.)),
+        mist.map_or([0.; 4], |m| {
+            [
+                m.height as f32,
+                m.falloff as f32,
+                m.halo as f32,
+                m.scale as f32,
+            ]
+        }),
+        mist.map_or([0.; 4], |m| {
+            [m.strength as f32, f32::from_bits(m.seed), 0., 0.]
+        }),
+        mist.map_or([0.; 4], |m| row(m.offset, 0.)),
     ];
     for light in &world.lights {
         let (p, spread, kind) = match light.kind {
@@ -304,7 +340,15 @@ pub(super) fn uniforms(camera: Camera, world: &World, look: &Look, glass: bool) 
         }));
         u.push(light.area.map_or([0.; 4], |a| row(a.x, 1.)));
         u.push(light.area.map_or([0.; 4], |a| row(a.y, 0.)));
+        u.push(
+            light
+                .cone
+                .map_or([0.; 4], |c| c.mask.axes.map(|v| v as f32)),
+        );
+        u.push(light.cone.map_or([0.; 4], |c| {
+            [c.mask.offset as f32, c.mask.slope as f32, 0., 0.]
+        }));
     }
-    u.resize(14 + 7 * crate::world::MAX_LIGHTS, [0.; 4]);
+    u.resize(22 + 9 * crate::world::MAX_LIGHTS, [0.; 4]);
     u
 }

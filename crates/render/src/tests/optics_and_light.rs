@@ -1,7 +1,7 @@
 //! Integrated opt-in material, light, atmosphere and control-pass checks.
 use super::*;
 
-fn packed(s: &Scene, look: &Look) -> (Library, Vec<LayoutGroup>, Look) {
+pub(super) fn packed(s: &Scene, look: &Look) -> (Library, Vec<LayoutGroup>, Look) {
     let source = GameMaterials::new(s, look, None, None).unwrap();
     let mut lib = Library::default();
     let mesh = lib.insert("source".into(), source.join(s).unwrap());
@@ -21,7 +21,7 @@ fn packed(s: &Scene, look: &Look) -> (Library, Vec<LayoutGroup>, Look) {
     (lib, groups, view)
 }
 
-fn centre(s: &Scene, look: &Look) -> [u8; 3] {
+pub(super) fn centre(s: &Scene, look: &Look) -> [u8; 3] {
     let (lib, groups, view) = packed(s, look);
     let primary = render(s, look).unwrap();
     let instance = lib.render(&groups, s.bounds(), &view).unwrap();
@@ -148,7 +148,9 @@ fn all_face_details_keep_geometry_and_parallel_output_stable() {
         Pass::Normal,
     ];
     let baseline = controls.map(refpass);
-    for kind in ["bark", "stone", "fabric", "ripples", "oxide"] {
+    for kind in [
+        "bark", "stone", "fabric", "ripples", "oxide", "current", "root", "moss", "foliage",
+    ] {
         let d = serde_json::json!({"pattern":kind,"scale":3,"bump":0.35,"contrast":0.8,"seed":53});
         look.materials[0].detail = Some(serde_json::from_value(d).unwrap());
         for (i, p) in controls.iter().enumerate() {

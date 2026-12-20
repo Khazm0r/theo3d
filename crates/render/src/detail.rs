@@ -13,6 +13,10 @@ pub enum FinishPattern {
     Oxide,
     Ripples,
     Fabric,
+    Current,
+    Root,
+    Moss,
+    Foliage,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -24,11 +28,15 @@ pub struct DetailSpec {
     pub axis: [f64; 3],
     pub seed: u32,
     pub bump: f64,
+    /// Fine pores and narrow fissures, layered over both substrate and deposits.
+    pub grain: f64,
     pub contrast: f64,
     /// Signed variation around the underlying material's roughness.
     pub variation: f64,
     pub tint: Option<Color>,
     pub deposit: Option<DepositSpec>,
+    #[serde(deserialize_with = "crate::strict::optional")]
+    pub flow: Option<FlowSpec>,
 }
 
 impl Default for DetailSpec {
@@ -39,10 +47,12 @@ impl Default for DetailSpec {
             axis: [0., 0., 1.],
             seed: 0,
             bump: 0.18,
+            grain: 0.,
             contrast: 0.4,
             variation: 0.16,
             tint: None,
             deposit: None,
+            flow: None,
         }
     }
 }
@@ -53,10 +63,82 @@ pub(crate) struct Detail {
     pub(crate) basis: Basis,
     pub(crate) seed: u32,
     pub(crate) bump: f64,
+    pub(crate) grain: f64,
     pub(crate) contrast: f64,
     pub(crate) variation: f64,
     pub(crate) tint: Option<Vec3>,
     pub(crate) deposit: Option<Deposit>,
+    pub(crate) flow: Option<Flow>,
+}
+
+/// World-space current velocity in metres per second. Capillary detail and
+/// wave propagation do not depend on camera position or object bounds.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FlowSpec {
+    pub velocity: [f64; 3],
+    /// Stretch fine foam and wave crests along the velocity vector.
+    pub streaks: f64,
+    pub foam: f64,
+    pub color: Color,
+}
+impl Default for FlowSpec {
+    fn default() -> Self {
+        Self {
+            velocity: [0.; 3],
+            streaks: 0.,
+            foam: 0.,
+            color: Color::Hex("def3f4".into()),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Flow {
+    velocity: Vec3,
+    pub direction: Vec3,
+    pub streaks: f64,
+    pub offset: Vec3,
+    pub phase: Vec3,
+    pub foam: f64,
+    pub color: Vec3,
+}
+
+impl Flow {
+    // Symmetric transform. Its transpose also maps the analytic gradient.
+    fn stretch(self, v: Vec3) -> Vec3 {
+        v * (1. + 1.66 * self.streaks)
+            - self.direction * (self.direction.dot(v) * 2.44 * self.streaks)
+    }
+}
+impl FlowSpec {
+    fn checked(&self, path: &str) -> Result<Flow> {
+        if self.velocity.iter().any(|v| !(-100.0..=100.).contains(v)) {
+            return Err(Error::invalid(
+                format!("{path}.flow.velocity"),
+                "expected components in -100..100 m/s",
+            ));
+        }
+        if !(0.0..=1.).contains(&self.foam) {
+            return Err(Error::invalid(format!("{path}.flow.foam"), "expected 0..1"));
+        }
+        if !(0.0..=1.).contains(&self.streaks) {
+            return Err(Error::invalid(
+                format!("{path}.flow.streaks"),
+                "expected 0..1",
+            ));
+        }
+        let velocity = Vec3::from_array(self.velocity);
+        Ok(Flow {
+            velocity,
+            direction: velocity.try_normalize().unwrap_or(Vec3::Y),
+            streaks: self.streaks,
+            foam: self.foam,
+            color: self.color.read(&format!("{path}.flow.color"))?,
+            offset: Vec3::ZERO,
+            phase: Vec3::ZERO,
+        })
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -65,6 +147,13 @@ struct Field {
     grad: Vec3,
 }
 impl Field {
+    #[inline]
+    fn shift(self, d: f64) -> Self {
+        Self {
+            f: self.f + d,
+            ..self
+        }
+    }
     #[inline]
     fn wave(self) -> Self {
         let (s, c) = libm::sincos(self.f);
@@ -216,6 +305,7 @@ impl Detail {
             ("scale", s.scale, 0.0001, 10000.),
             ("bump", s.bump, 0., 2.),
             ("contrast", s.contrast, 0., 1.),
+            ("grain", s.grain, 0., 1.),
             ("variation", s.variation, -1., 1.),
         ] {
             if !(min..=max).contains(&val) {
@@ -226,12 +316,24 @@ impl Detail {
             }
         }
         let axis = crate::camera::direction(Vec3::from_array(s.axis), &format!("{path}.axis"))?;
+        let flow = if s.pattern == FinishPattern::Current {
+            Some(s.flow.clone().unwrap_or_default().checked(path)?)
+        } else if s.flow.is_some() {
+            return Err(Error::invalid(
+                format!("{path}.flow"),
+                "flow requires pattern current",
+            ));
+        } else {
+            None
+        };
         Ok(Self {
             kind: s.pattern,
+            flow,
             scale: s.scale,
             basis: Basis::new(axis),
             seed: s.seed,
             bump: s.bump,
+            grain: s.grain,
             contrast: s.contrast,
             variation: s.variation,
             tint: s
@@ -241,6 +343,49 @@ impl Detail {
                 .transpose()?,
             deposit: s.deposit.as_ref().map(|d| d.checked(path)).transpose()?,
         })
+    }
+    pub fn set_time(&mut self, time: f64) {
+        if let Some(flow) = &mut self.flow {
+            flow.offset = flow.velocity * time;
+            // Dispersion of the three wave bands, omega² = g |k|. Reduce
+            // phases before f32 packing to keep long shots stable.
+            flow.phase = Vec3::from_array([(1.72, 5.37), (-6.02, 11.26), (18.76, 15.74)].map(
+                |(x, y)| {
+                    let k = flow.stretch(self.basis.x * x + self.basis.y * y).length();
+                    (time * (9.81 * self.scale * k).sqrt()).rem_euclid(std::f64::consts::TAU)
+                },
+            ));
+        }
+    }
+    fn coordinates(&self, point: Vec3) -> Vec3 {
+        let b = self.basis;
+        let q = if let Some(flow) = self.flow {
+            flow.stretch(point - flow.offset)
+        } else {
+            point
+        };
+        Vec3::new(q.dot(b.x), q.dot(b.y), q.dot(b.n)) * self.scale
+    }
+    fn foam(&self, p: Vec3) -> f64 {
+        let Some(flow) = self.flow.filter(|f| f.foam > 0.) else {
+            return 0.;
+        };
+        // Broad whitewater breaks into cellular threads and small bubbles.
+        let a = lattice(p * Vec3::new(1.37, 0.87, 1.08), self.seed ^ 0xb3d1).f;
+        let b = lattice(p * Vec3::new(4.97, 3.37, 3.43), self.seed ^ 0x946d).f;
+        let c = lattice(p * 14.75, self.seed ^ 0x36cb).f;
+        let filaments = 1. / (1. + 70. * (b + 0.32 * a + 0.17 * c).powi(2));
+        let v = (a * 0.94 + b * 0.32 + c * 0.42 + filaments * 0.96 + (flow.foam - 0.64) * 3.2)
+            .clamp(0., 1.);
+        v * v * (3. - 2. * v) * (flow.foam * 5.).min(1.)
+    }
+    pub fn foam_at(&self, point: Vec3) -> f64 {
+        let p = self.coordinates(point);
+        if p.is_finite() && p.abs().max_element() <= 1e14 {
+            self.foam(p)
+        } else {
+            0.
+        }
     }
     fn fields(&self, p: Vec3) -> (Field, f64, f64) {
         let n = |s: f64, stretch: Vec3, oct: u32| {
@@ -314,6 +459,69 @@ impl Detail {
                     (0.5 + 0.53 * drift.f).clamp(0., 1.),
                 )
             }
+            FinishPattern::Current => {
+                let phase = self.flow.expect("current parameters").phase;
+                let drift = noise(0.61, 0);
+                let eddy = n(1., Vec3::new(2.56, 1.07, 1.84), 1);
+                let fine = n(1., Vec3::new(7.7, 3.6, 4.78), 2);
+                let a = (x * 1.72 + y * 5.37 + drift * 2.83 + eddy * 0.46)
+                    .shift(-phase.x)
+                    .wave();
+                let b = (x * (-6.02) + y * 11.26 + drift * 5.37 + eddy * 1.86)
+                    .shift(-phase.y)
+                    .wave();
+                let c = (x * 18.76 + y * 15.74 + eddy * 4.3 + fine * 0.72)
+                    .shift(phase.z)
+                    .wave();
+                let h = a * 0.147 + b * 0.059 + c * 0.021 + fine * 0.033;
+                (
+                    h,
+                    0.42 * a.f + 0.31 * b.f + 0.16 * c.f + 0.31 * fine.f,
+                    (0.5 + drift.f * 0.74 + eddy.f * 0.2).clamp(0., 1.),
+                )
+            }
+            FinishPattern::Root => {
+                let long = Vec3::new(1., 1., 0.153);
+                let twist = n(0.62, Vec3::new(0.71, 0.91, 0.48), 0);
+                let trunk = n(1.12, long, 1) + twist * 0.63;
+                let grain = n(3.43, long, 2) + n(8.13, long, 3) * 0.4;
+                let veins = (trunk + grain * 0.23 + n(17.2, long, 4) * 0.043).ridge(94.);
+                let fibres = (x * 13.4 + y * 7.9 + twist * 8.6 + grain * 1.47 + z * 0.53).wave();
+                let dust = noise(23.8, 5);
+                let h =
+                    trunk * 0.56 + grain * 0.108 + fibres * 0.023 + veins * (-0.216) + dust * 0.014;
+                (
+                    h,
+                    0.23 + grain.f * 0.35 + fibres.f * 0.21 + 0.39 * dust.f - veins.f * 1.31,
+                    (0.32 + veins.f * 0.83 - trunk.f * 0.49).clamp(0., 1.),
+                )
+            }
+            FinishPattern::Moss => {
+                let bed = noise(0.87, 0);
+                let lobes = noise(3.38, 1);
+                let fluff = n(9.63, Vec3::new(1., 1., 0.48), 2);
+                let tips = noise(24.61, 3);
+                let pad = (lobes + bed * 0.46 + fluff * 0.18).ridge(12.);
+                let h = bed * 0.43 + lobes * 0.19 + fluff * 0.087 + tips * 0.032 + pad * 0.109;
+                (
+                    h,
+                    0.51 * bed.f + 0.47 * lobes.f + fluff.f * 0.78 + tips.f * 0.61 - 0.35 * pad.f,
+                    (0.5 + fluff.f * 0.64 + lobes.f * 0.43).clamp(0., 1.),
+                )
+            }
+            FinishPattern::Foliage => {
+                let dye = noise(0.72, 0);
+                let speck = noise(12.32, 1);
+                let vein = (x * 3.13 + dye * 1.4 + z * 0.9).wave();
+                let ribs = (y * 15.57 + vein * 5.64 + dye * 1.25).wave().ridge(18.);
+                let mid = vein.ridge(94.);
+                let h = mid * 0.047 + ribs * 0.012 + speck * 0.012 + dye * 0.18;
+                (
+                    h,
+                    0.46 * dye.f + 0.59 * mid.f + 0.39 * ribs.f + 0.28 * speck.f,
+                    (0.18 + 0.5 * dye.f + ribs.f * 0.39 + mid.f * 0.68).clamp(0., 1.),
+                )
+            }
             FinishPattern::Fabric => {
                 let dye = noise(0.34, 0);
                 let a = (x * 16. + y * 4. + z * 7. + dye).wave();
@@ -328,16 +536,40 @@ impl Detail {
         }
     }
 
+    // A band of fine pits and weathered cavities. Keep the high-frequency
+    // colour signal separate from the base field's clipped contrast range.
+    fn grain(&self, p: Vec3) -> (Vec3, f64) {
+        let axis = match self.kind {
+            FinishPattern::Root | FinishPattern::Bark => Vec3::new(1.33, 1.33, 0.42),
+            _ => Vec3::ONE,
+        };
+        let noise = |k: f64, s: u32| {
+            let f = axis * k;
+            let v = lattice(p * f, self.seed ^ s);
+            Field {
+                f: v.f,
+                grad: v.grad * f,
+            }
+        };
+        let a = noise(5.83, 0x732f);
+        let b = noise(16.79, 0xa345);
+        let c = noise(46.43, 0x3e03);
+        let cuts = (a + b * 0.52 + c * 0.24).ridge(97.);
+        let h = a * 0.083 + b * 0.044 + c * 0.017 + cuts * (-0.013);
+        let shade = (0.12 + 0.49 * a.f + 0.59 * b.f + 0.57 * c.f - 0.64 * cuts.f).clamp(-0.95, 1.);
+        (h.grad, shade)
+    }
     /// The field is sampled in world metres. Changing the cell frequency
     /// leaves the typical slope intact. Only the tangent component tilts N.
-    pub fn apply(&self, point: Vec3, n: Vec3, base: Vec3, rough: f64) -> (Vec3, Vec3, f64) {
+    pub fn apply(&self, point: Vec3, n: Vec3, base: Vec3, rough: f64) -> (Vec3, Vec3, f64, f64) {
         let b = self.basis;
-        let p = Vec3::new(point.dot(b.x), point.dot(b.y), point.dot(b.n)) * self.scale;
+        let p = self.coordinates(point);
         if !p.is_finite() || p.abs().max_element() > 1e14 {
-            return (base, n, rough);
+            return (base, n, rough, 0.);
         }
         let (h, v, t) = self.fields(p);
         let g = b.x * h.grad.x + b.y * h.grad.y + b.n * h.grad.z;
+        let g = self.flow.map_or(g, |flow| flow.stretch(g));
         let tangent = g - n * g.dot(n);
         let mut slope = tangent * self.bump;
         let k = v.clamp(-1., 1.);
@@ -352,8 +584,22 @@ impl Detail {
             roughness += (d.roughness - roughness) * w;
             slope += extra;
         }
+        if self.grain > 0. {
+            let (grad, value) = self.grain(p);
+            let dir = b.x * grad.x + b.y * grad.y + b.n * grad.z;
+            let dir = self.flow.map_or(dir, |flow| flow.stretch(dir));
+            slope += (dir - n * dir.dot(n)) * (self.grain * self.bump);
+            color *= 1. + value * self.grain;
+            roughness = (roughness - 0.15 * value * self.grain).clamp(0., 1.);
+        }
+        let foam = self.foam(p);
+        if let Some(flow) = self.flow.filter(|_| foam > 0.) {
+            color = color.lerp(flow.color, foam);
+            roughness += (0.79 - roughness) * foam;
+            slope *= 1. - 0.42 * foam;
+        }
         let normal = (n - slope / (1. + slope.length_squared() * 0.32).sqrt()).normalize_or_zero();
-        (color.clamp(Vec3::ZERO, Vec3::ONE), normal, roughness)
+        (color.clamp(Vec3::ZERO, Vec3::ONE), normal, roughness, foam)
     }
 }
 
@@ -382,6 +628,37 @@ mod tests {
         }
     }
     #[test]
+    fn streaks_follow_velocity_with_a_symmetric_derivative() {
+        let s = FlowSpec {
+            velocity: [-1., 2., 3.],
+            streaks: 1.,
+            ..Default::default()
+        };
+        let flow = s.checked("water").unwrap();
+        let d = flow.direction;
+        assert!((flow.stretch(d).length() - 0.22).abs() < 1e-12);
+        let x = d.cross(Vec3::Z).normalize();
+        assert!((flow.stretch(x).length() - 2.66).abs() < 1e-12);
+        let a = Vec3::new(0.35, -0.21, 0.17);
+        let b = Vec3::new(0.15, 0.09, 0.58);
+        assert!((flow.stretch(a).dot(b) - a.dot(flow.stretch(b))).abs() < 1e-12);
+        let mut layer = Detail::new(
+            &DetailSpec {
+                pattern: FinishPattern::Current,
+                flow: Some(s),
+                grain: 0.7,
+                ..Default::default()
+            },
+            "test",
+        )
+        .unwrap();
+        layer.set_time(-0.2);
+        let before = layer.coordinates(a);
+        layer.set_time(0.8);
+        let after = layer.coordinates(a + flow.velocity);
+        assert!((before - after).length() < 1e-12);
+    }
+    #[test]
     fn every_pattern_is_repeatable_and_keeps_a_finite_outward_unit_normal() {
         for pattern in [
             FinishPattern::Stone,
@@ -389,9 +666,14 @@ mod tests {
             FinishPattern::Oxide,
             FinishPattern::Ripples,
             FinishPattern::Fabric,
+            FinishPattern::Current,
+            FinishPattern::Root,
+            FinishPattern::Moss,
+            FinishPattern::Foliage,
         ] {
             let spec = DetailSpec {
                 pattern,
+                grain: 1.,
                 bump: 2.,
                 contrast: 1.,
                 variation: -1.,
@@ -402,8 +684,8 @@ mod tests {
             for offset in 0..40 {
                 let p = Vec3::new(0.453, 0.827, -0.54) * offset as f64;
                 let sample = || d.apply(p, n, Vec3::splat(0.87), 0.4);
-                let (base, v, r) = sample();
-                assert_eq!((base, v, r), sample());
+                let (base, v, r, foam) = sample();
+                assert_eq!((base, v, r, foam), sample());
                 assert!(base.min_element() >= 0. && base.max_element() <= 1.);
                 assert!(v.dot(n) > 0.42 && (v.length() - 1.).abs() < 1e-11);
                 assert!((0.0..=1.).contains(&r));

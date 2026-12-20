@@ -1008,3 +1008,4 @@ fn encoding_write_errors_propagate_instead_of_succeeding() {
 
 mod optics_and_light;
 mod studio12;
+mod studio13;

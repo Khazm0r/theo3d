@@ -1,5 +1,15 @@
 # Theo3D measurements
 
+## 1.3.0 on Windows x64
+
+The [watermill](atelier/brook.png) used 21 shared meshes and 1,599 placements. At 12 samples per pixel the stratified sampler reduced variation across six seeds by **26.6%**. At 32 samples the reduction was **17.9%**. Both methods used the same camera samples, three bounces, two indirect paths and no denoising. The metric is the square root of the mean sample variance over all sRGB channels. RMS error against an average of two 256-sample renders also fell, from 10.822 to 8.145 at 12 samples and from 6.202 to 5.187 at 32. The reference itself has sampling noise. [Seeds and raw values](../benchmarks/v13-pc/noise.json) · [Experiment](../tools/measure/check_v13_noise.py)
+
+At 960 × 540 and 16 samples, the [mean absolute channel difference](../benchmarks/v13-pc/watermill.json) from a Ryzen 9 7950X CPU render was 0.221 on a GeForce RTX 4080 SUPER and 0.232 on the integrated Radeon, on an 8-bit scale. Peak differences were 42 and 37. Blender 5.3.0 and a local Godot 4.8 build imported all 912,580 placed triangles. Blender imported the sheen on all 14 material entries that requested it.
+
+The [25 fixed modelling tasks](../benchmarks/v13-pc/tokens.json) still used 498 program tokens in Theo versus 1,663 for Blender Python with `o200k_base`. The shared task, JSON source field and common reply brought the totals to 1,522 and 2,765. All 25 output pairs passed the geometry checks. These are counts of text for scripted jobs. They exclude tool discovery, model calls, failed attempts, images and billing.
+
+[Local checks](../benchmarks/v13-pc/release.json) passed with Rust 1.100.1 and 1.85.0, with 320 tests per profile and three hardware tests run separately on each GPU. The CPU-only profiles passed 319 tests each. The [compatibility run](../benchmarks/v13-pc/migration.json) compared 684 requests and 32 styled exports against 1.2. There were no validator errors or warnings across 305 checks, including repeated exports. Linux and macOS were not tested locally. [Full report in German](ergebnisse-1.3.md) · [Test instructions](../CONTRIBUTING.md)
+
 ## 1.2.0 on Windows x64
 
 The [native Vulkan renderer](gpu.md) took **0.491 s** for the [dusk lantern](atelier/tide-lantern-dusk.png) at 528 × 640 and **1.223 s** for the village at 1152 × 648, both at 16 samples per pixel. The CPU took 4.081 s and 10.749 s. A tiny 96 × 96 cube at four samples finished faster on the CPU, 17 ms versus 368 ms. Each result is the median of five fresh processes after one warm-up, including file output. Hardware was a Ryzen 9 7950X with up to 28 workers and a GeForce RTX 4080 SUPER. The mean RGB channel difference for the lantern was 0.062 on an 8-bit scale, with individual differences up to 106. [Times and pixel comparisons](../benchmarks/v12-pc/render.json)

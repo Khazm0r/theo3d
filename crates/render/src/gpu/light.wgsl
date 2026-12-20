@@ -9,10 +9,11 @@ fn cone_gain(l:Light,d:vec3f)->f32{
     if l.gobo.z>0. {
         let x=axis_x(l.cone.xyz);
         let y=cross(l.cone.xyz,x);
-        let uv=vec3f(dot(d,x),dot(d,y),.17)*(l.gobo.y/z);
+        let st=vec3f(dot(d,x),dot(d,y),.17)*(l.gobo.y/z);
+        let uv=vec3f(dot(l.projection.xy,st.xy),dot(l.projection.zw,st.xy),st.z);
         let seed=bitcast<u32>(l.gobo.w);
         let f=lattice(uv*5.,seed).x+.48*lattice(uv*13.,seed^0x7261u).x+.27*lattice(uv*28.,seed^0xfabcu).x;
-        let k=saturate(.44+f*1.53);
+        let k=saturate(l.clipping.x+f*l.clipping.y);
         gain*=1.-l.gobo.z*(1.-k*k*(3.-2.*k));
     }
     return gain;
@@ -110,12 +111,39 @@ fn clipped(l:Light,ray:Ray,near:f32,far:f32)->vec2f{
     if cut_b<hi && value.z>0. {return vec2f(cut_b,hi);}
     return vec2f(0.);
 }
+fn mist_average(a:f32,b:f32)->f32{
+    let lo=min(a,b)-view.mist.x;
+    let hi=max(a,b)-view.mist.x;
+    if hi<=0. || view.mist.y==0. {return 1.;}
+    var flat=0.;
+    if lo<0. {flat=-lo/(hi-lo);}
+    let bottom=max(0.,lo);
+    let x=(hi-bottom)*view.mist.y;
+    var ratio=1.-x*(.5-x/6.);
+    if x>=.001 {ratio=(1.-exp(-x))/x;}
+    return flat+(1.-flat)*exp(-bottom*view.mist.y)*ratio;
+}
+fn mist_local(point:vec3f)->f32{
+    let profile=exp(-view.mist.y*max(0.,point.z-view.mist.x));
+    let p=(point-view.drift.xyz)*view.mist.w;
+    if view.wisps.x==0. || peak(abs(p))>1.e7 {return profile;}
+    let seed=bitcast<u32>(view.wisps.y);
+    let a=lattice(p,seed).x;
+    let b=lattice(p*2.7+vec3f(a*.57),seed^0xbce7u).x;
+    let c=lattice(p*7.9,seed^0x7351u).x;
+    let u=saturate(.53+.69*a+.33*b+.18*c);
+    return profile*(1.-view.wisps.x*(1.-u*u*(3.-2.*u)));
+}
 fn atmosphere(ray:Ray,depth:f32,rgb:vec3f,r:ptr<function,Rng>)->vec3f{
     let density=view.fog.w;
     let scale=view.scale.x;
     let metres=min(depth*scale,view.air.y);
     if density==0. || metres<=view.air.x {return rgb;}
-    let through=exp(-density*(metres-view.air.x));
+    let origin_z=ray.o.z*scale+view.center.z;
+    let start_z=origin_z+ray.d.z*view.air.x;
+    var fog=1.;
+    if view.transport.w>0. {fog=mist_average(start_z,origin_z+ray.d.z*metres);}
+    let through=exp(-density*(metres-view.air.x)*fog);
     var total=mix(view.fog.xyz,rgb,through);
     let g=view.air.z;
     for(var i=0u;i<view.options.z;i++){
@@ -133,11 +161,20 @@ fn atmosphere(ray:Ray,depth:f32,rgb:vec3f,r:ptr<function,Rng>)->vec3f{
             let shadow=visibility(Ray(p,light.d),light.far);
             if all(shadow==ZERO){continue;}
             let dist=light.far*scale;
-            let path=t*scale-view.air.x+select(dist,0.,light.far==FAR);
+            let lamp_dist=select(dist,0.,light.far==FAR);
+            let cam_dist=t*scale-view.air.x;
+            var path=cam_dist+lamp_dist;
+            var local=1.;
+            if view.transport.w>0. {
+                let world=p*scale+view.center.xyz;
+                path=cam_dist*mist_average(start_z,world.z)+lamp_dist*mist_average(world.z,world.z+lamp_dist*light.d.z);
+                local=mist_local(world);
+            }
             let cap=min(1.,dist*20.);
             let d=1.+g*g-2.*g*clamp(dot(ray.d,light.d),-1.,1.);
-            let phase=(1.-g*g)/(4.*PI*d*sqrt(d));
-            let w=lamp.falloff.w*phase*density*delta*scale*exp(-density*path)*cap*cap;
+            let hg=(1.-g*g)/(4.*PI*d*sqrt(d));
+            let phase=hg+view.mist.z*(.25/PI-hg);
+            let w=lamp.falloff.w*phase*density*delta*scale*exp(-density*path)*cap*cap*local;
             total+=light.rgb*shadow*w;
         }
     }

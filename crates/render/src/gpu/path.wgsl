@@ -5,7 +5,7 @@ fn schlick(c:f32)->f32{
     return t*t*t*t*t;
 }
 fn transmit(c:f32)->f32{return .96*(1.-schlick(c));}
-struct Brdf { f0:vec3f, diffuse:vec3f, nv:f32, alpha:f32, smith:f32 }
+struct Brdf { f0:vec3f, diffuse:vec3f, nv:f32, alpha:f32, smith:f32, sheen:vec3f }
 fn prepare(p:Point)->Brdf{
     var f0=mix(vec3f(.04),p.base,p.metal);
     if p.glass.w>0. {
@@ -15,7 +15,7 @@ fn prepare(p:Point)->Brdf{
     let nv=clamp(dot(p.n,p.v),1e-8,1.);
     let kd=p.base*((1.-p.metal)*transmit(nv)*(1.-p.glass.w));
     let a=max(.0016,p.rough*p.rough);
-    return Brdf(f0,kd,nv,a,sqrt(a*a+(1.-a*a)*nv*nv));
+    return Brdf(f0,kd,nv,a,sqrt(a*a+(1.-a*a)*nv*nv),p.sheen);
 }
 fn lobes(p:Point,b:Brdf,l:vec3f,nl:f32)->vec4f{
     let h=unit(p.v+l);
@@ -27,26 +27,37 @@ fn lobes(p:Point,b:Brdf,l:vec3f,nl:f32)->vec4f{
     let vis=.5/(b.nv*smith+nl*b.smith);
     let spec=mix(b.f0,ONE,schlick(dot(p.v,h)))*(dist*vis);
     let diffuse=b.diffuse*(transmit(nl)/PI);
-    return vec4f((diffuse+spec)*nl,dist/(2.*(b.nv+b.smith)));
+    var value=diffuse+spec;
+    if any(b.sheen!=ZERO) {
+        let charlie=(2./PI)*(1.-nh*nh);
+        let v=.25/(nl+b.nv-nl*b.nv);
+        value=value*(1.-peak(b.sheen))+b.sheen*(charlie*v);
+    }
+    return vec4f(value*nl,dist/(2.*(b.nv+b.smith)));
 }
 fn coat_share(p:Point,b:Brdf)->f32{
     return select(0.,p.coat.x*(.04+.96*schlick(b.nv)),dot(p.ng,p.v)>0.);
 }
 fn coat_brdf(p:Point,b:Brdf)->Brdf{
     let a=max(.0016,p.coat.y*p.coat.y);
-    return Brdf(ONE,ZERO,b.nv,a,sqrt(a*a+(1.-a*a)*b.nv*b.nv));
+    return Brdf(ONE,ZERO,b.nv,a,sqrt(a*a+(1.-a*a)*b.nv*b.nv),ZERO);
 }
-fn direct(p:Point,b:Brdf,r:ptr<function,Rng>)->vec3f{
+struct DirectLight { surface:vec3f, source:vec3f }
+fn direct(p:Point,b:Brdf,r:ptr<function,Rng>)->DirectLight{
+    var source=ZERO;
     let coating=coat_share(p,b);
     let coat=coat_brdf(p,b);
     var radiance=p.emission*(1.-coating);
-    if p.glass.w>0. && dot(p.ng,p.v)<=0. {return radiance;}
+    if p.glass.w>0. && dot(p.ng,p.v)<=0. {return DirectLight(radiance,ZERO);}
     for(var i=0u;i<view.options.z;i++){
         let lamp=illuminate(view.lights[i],p.p,r);
         let nl=min(1.,dot(p.n,lamp.d));
         if lamp.far==0. || nl<=0. || dot(p.ng,lamp.d)<=0. {continue;}
         let shadow=visibility(spawn(p,lamp.d),lamp.far);
         if any(shadow!=ZERO){
+            if p.glass.w>0. && any(p.scatter_color!=ZERO) {
+                source+=lamp.rgb*shadow*(dot(p.ng,lamp.d)/PI);
+            }
             var lobe=lobes(p,b,lamp.d,nl).xyz;
             if coating>0. {lobe=mix(lobe,lobes(p,coat,lamp.d,nl).xyz,coating);}
             var value=lobe*lamp.rgb*shadow;
@@ -55,7 +66,7 @@ fn direct(p:Point,b:Brdf,r:ptr<function,Rng>)->vec3f{
             radiance+=value;
         }
     }
-    return radiance;
+    return DirectLight(radiance,source*p.scatter_color);
 }
 fn panel(d:vec3f,n:vec3f,k:f32,blur:f32)->f32{
     let width=1.+k*blur*blur*.18;
@@ -63,6 +74,10 @@ fn panel(d:vec3f,n:vec3f,k:f32,blur:f32)->f32{
     return width/(w*w);
 }
 fn sky(d:vec3f,blur:f32)->vec3f{
+    if view.transport.z>0. {
+        let pole=select(view.nadir.xyz,view.zenith.xyz,d.z>=0.);
+        return mix(view.horizon.xyz,pole,sqrt(saturate(abs(d.z))))*view.scale.y;
+    }
     let up=saturate(d.z*.5+.5);
     let env=mix(vec3f(.13,.16,.22),vec3f(.76,.84,.96),up*up);
     let warm=panel(d,vec3f(-.88,.21,.43),14.,blur);
@@ -92,14 +107,31 @@ fn stretch(d:vec3f,n:vec3f,alpha:f32)->vec3f{
     return unit(d*alpha+n*((1.-alpha)*dot(n,d)));
 }
 fn scatter(p:Point,b:Brdf,r:ptr<function,Rng>,coated:bool)->Scatter{
-    let kd=peak(b.diffuse);
+    let kd=max(peak(b.diffuse),.5*peak(b.sheen));
     let ks=peak(mix(b.f0,ONE,schlick(b.nv)));
     let prob=select(clamp(ks/(ks+kd),.09,.92),1.,kd<=0.);
     var choice=0.;
     if !coated {choice=random(r);}
     let uv=pair(r);
+    var w=0.;
+    var axis=ZERO;
+    var limit=0.;
+    if view.transport.x>0. && kd>0. && !coated {
+        let delta=view.guide.xyz-p.p;
+        let dist=length(delta);
+        if dist>view.guide.w {
+            let ratio=view.guide.w/dist;
+            axis=delta/dist;
+            if ratio>=.02 && dot(axis,p.n)>-ratio {
+                limit=sqrt(max(0.,1.-ratio*ratio));
+                w=view.transport.x;
+            }
+        }
+    }
     var l:vec3f;
-    if choice<prob{
+    if choice<w{
+        l=around(axis,1.-uv.x*(1.-limit),uv.y);
+    }else if choice<w+(1.-w)*prob{
         let wo=stretch(p.v,p.n,b.alpha);
         let z=1.-uv.x*(1.+dot(wo,p.n));
         let micro=stretch(wo+around(p.n,z,uv.y),p.n,b.alpha);
@@ -110,7 +142,12 @@ fn scatter(p:Point,b:Brdf,r:ptr<function,Rng>,coated:bool)->Scatter{
     let nl=min(1.,dot(p.n,l));
     if nl<=0. || dot(p.ng,l)<=0. {return Scatter();}
     let lob=lobes(p,b,l,nl);
-    return Scatter(l,lob.xyz/(prob*lob.w+(1.-prob)*nl/PI),false);
+    var pdf=prob*lob.w+(1.-prob)*nl/PI;
+    if w>0. {
+        let aperture=select(0.,1./(2.*PI*(1.-limit)),dot(l,axis)>=limit);
+        pdf=pdf*(1.-w)+w*aperture;
+    }
+    return Scatter(l,lob.xyz/pdf,false);
 }
 fn dielectric(p:Point,r:ptr<function,Rng>)->Scatter{
     let entering=dot(p.v,p.ng)>=0.;
@@ -132,17 +169,27 @@ fn dielectric(p:Point,r:ptr<function,Rng>)->Scatter{
     let choice=random(r);
     let f=fresnel(saturate(dot(p.v,n)),eta);
     if choice>=f && any(transmitted!=ZERO){
+        if entering && p.water {
+            if choice>=f+(1.-f)*p.glass.w {
+                let t=pair(r);
+                let d=around(front,sqrt(1.-t.x),t.y);
+                if dot(d,p.ng)<=0. {return Scatter();}
+                return Scatter(d,p.base*(1.-fresnel(saturate(dot(d,front)),eta)),false);
+            }
+            return Scatter(unit(transmitted),p.base,true);
+        }
         return Scatter(unit(transmitted),select(ONE,p.base*p.glass.w,entering),true);
     }
     return Scatter(unit(reflected),ONE,false);
 }
-fn shade(first:Point,r:ptr<function,Rng>)->vec3f{
+fn trace_path(first:Point,initial:Brdf,r:ptr<function,Rng>,start:vec3f,entry:vec3f)->vec3f{
+    var source=entry;
     var p=first;
-    var b=prepare(p);
-    var radiance=direct(p,b,r);
-    if view.options.y==0u {return radiance+preview(p,b,r);}
+    var b=initial;
+    var radiance=start;
     var throughput=ONE;
     var medium=ZERO;
+    var scatter_color=ZERO;
     for(var bounce=0u;bounce<view.options.y;bounce++){
         var event:Scatter;
         let c=coat_share(p,b);
@@ -154,6 +201,7 @@ fn shade(first:Point,r:ptr<function,Rng>)->vec3f{
             event=dielectric(p,r);
             if event.crossing {
                 medium=select(ZERO,p.glass.xyz,dot(event.dir,p.ng)<0.);
+                scatter_color=source;
             }
         }else{
             event=scatter(p,b,r,false);
@@ -173,15 +221,36 @@ fn shade(first:Point,r:ptr<function,Rng>)->vec3f{
         }else{
             p=surface(hit,ray);
         }
+        var contribution=ZERO;
         if any(medium!=ZERO){
-            throughput*=exp(-medium*(length(p.p-previous)*view.scale.x));
+            let through=exp(-medium*(length(p.p-previous)*view.scale.x));
+            contribution+=throughput*scatter_color*(ONE-through);
+            throughput*=through;
         }
         b=prepare(p);
-        var contribution=throughput*direct(p,b,r);
+        let incoming=direct(p,b,r);
+        source=incoming.source;
+        contribution+=throughput*incoming.surface;
         let limit=view.scale.w;
         let intensity=peak(contribution);
         if limit>0. && intensity>limit {contribution*=limit/intensity;}
         radiance+=contribution;
     }
     return radiance;
+}
+fn shade(first:Point,r:ptr<function,Rng>)->vec3f{
+    let b=prepare(first);
+    let illumination=direct(first,b,r);
+    let primary=illumination.surface;
+    if view.options.y==0u {return primary+preview(first,b,r);}
+    let paths=u32(view.transport.y);
+    var total=ZERO;
+    var lane=*r;
+    for(var i=0u;i<paths;i++){
+        if i>0u {lane=Rng(hash32((*r).shift^(i*0x5bd1e995u)),(*r).base,0u);}
+        total+=trace_path(first,b,&lane,select(ZERO,primary,paths==1u),illumination.source);
+        if i==0u {*r=lane;}
+    }
+    if paths==1u {return total;}
+    return primary+total/view.transport.y;
 }

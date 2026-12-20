@@ -1,0 +1,167 @@
+{
+  "size": [
+    640,
+    360
+  ],
+  "samples": 8,
+  "seed": 121,
+  "sampling": "stratified",
+  "bounces": 3,
+  "indirect": {
+    "paths": 2
+  },
+  "denoise": true,
+  "time": 0.25,
+  "background": "85a7b3",
+  "environment": 1.038,
+  "contrast": 1.242,
+  "exposure": -0.122,
+  "camera": {
+    "target": [
+      -0.126,
+      0.87,
+      1.201
+    ],
+    "fov": 28.236,
+    "lens": {
+      "radius": 0.0153,
+      "focus": 9.325
+    }
+  },
+  "sky": {
+    "zenith": "a2cdff",
+    "horizon": "ffedd7",
+    "ground": "6c4938"
+  },
+  "film": {
+    "toe": 0.017,
+    "shoulder": 0.37,
+    "saturation": 1.192,
+    "bleach": 0.482
+  },
+  "direct_limit": 8.39,
+  "indirect_limit": 2.86,
+  "bloom": {
+    "threshold": 1.06,
+    "strength": 0.165,
+    "radius": 0.043
+  },
+  "atmosphere": {
+    "density": 0.0316,
+    "start": 6.123,
+    "distance": 47,
+    "color": "938871",
+    "anisotropy": 0.53,
+    "steps": 12,
+    "mist": {
+      "height": 0.81,
+      "falloff": 0.206,
+      "halo": 0.31,
+      "strength": 0.58,
+      "scale": 0.831,
+      "drift": [
+        0.15,
+        -0.06,
+        0.023
+      ],
+      "seed": 234
+    }
+  },
+  "lights": [
+    {
+      "power": 5.31,
+      "color": "ffd594",
+      "angle": 6.125,
+      "from": [
+        -0.71,
+        0.33,
+        1.134
+      ]
+    },
+    {
+      "power": 0.913,
+      "color": "ffead2",
+      "angle": 25,
+      "from": [
+        0.24,
+        -0.542,
+        0.618
+      ]
+    },
+    {
+      "at": [
+        1.87,
+        -1.51,
+        4.511
+      ],
+      "power": 168,
+      "color": "ffd897",
+      "area": {
+        "target": [
+          1.6,
+          1.1,
+          0.66
+        ],
+        "size": [
+          3.321,
+          1.851
+        ]
+      }
+    },
+    {
+      "at": [
+        3.111,
+        1.237,
+        2.297
+      ],
+      "power": 8.77,
+      "color": "ffb131",
+      "radius": 0.091,
+      "range": 3.967
+    },
+    {
+      "at": [
+        -5.71,
+        8.146,
+        3.774
+      ],
+      "power": 137,
+      "color": "85baff",
+      "volume": 0.891,
+      "radius": 1.4,
+      "range": 9.321
+    },
+    {
+      "at": [
+        -2.382,
+        0.494,
+        5.136
+      ],
+      "power": 1392,
+      "color": "ffe8bc",
+      "volume": 2.698,
+      "radius": 0.124,
+      "range": 9.45,
+      "spot": {
+        "target": [
+          -0.573,
+          -0.259,
+          0.09
+        ],
+        "inner": 5.28,
+        "outer": 21.794,
+        "seed": 335,
+        "breakup": 0.93,
+        "gobo": {
+          "scale": [
+            2.409,
+            0.34
+          ],
+          "rotate": 74,
+          "cutoff": 0.086,
+          "softness": 0.544
+        }
+      }
+    }
+  ]
+}

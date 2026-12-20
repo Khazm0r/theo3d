@@ -248,6 +248,9 @@ impl Light {
 }
 
 pub(crate) struct World {
+    pub sky_gradient: Option<crate::indirect::Sky>,
+    pub guide: Option<crate::indirect::Guide>,
+    pub paths: u32,
     pub film: Option<crate::FilmSpec>,
     pub direct_limit: f64,
     pub indirect_limit: f64,
@@ -285,6 +288,7 @@ impl World {
             lights.push(Light::new(spec, space, i)?);
         }
         for (key, value, lo, hi) in [
+            ("time", look.time, -86400., 86400.),
             ("direct_limit", look.direct_limit, 0., 1e6),
             ("exposure", look.exposure, -24., 24.),
             ("contrast", look.contrast, 0.25, 4.),
@@ -303,10 +307,13 @@ impl World {
             .transpose()?
             .map(|c| (space.local(bounds.min).z - 2e-6, c));
         Ok(Self {
+            sky_gradient: look.sky.as_ref().map(crate::SkySpec::checked).transpose()?,
+            guide: look.indirect.checked(space, look.bounces)?,
+            paths: look.indirect.paths,
             atmosphere: look
                 .atmosphere
                 .as_ref()
-                .map(crate::air::Atmosphere::new)
+                .map(|s| crate::air::Atmosphere::new(s, space.center, look.time))
                 .transpose()?
                 .filter(|a| a.density > 0.),
             film: look.film.map(crate::FilmSpec::checked).transpose()?,
@@ -350,6 +357,9 @@ impl World {
     pub fn sky(&self, d: Vec3, blur: f64) -> Vec3 {
         if self.environment == 0. {
             return Vec3::ZERO;
+        }
+        if let Some(sky) = self.sky_gradient {
+            return sky.radiance(d) * self.environment;
         }
         let up = (d.z * 0.5 + 0.5).clamp(0., 1.);
         let sky = Vec3::new(0.13, 0.16, 0.22).lerp(Vec3::new(0.76, 0.84, 0.96), up * up);

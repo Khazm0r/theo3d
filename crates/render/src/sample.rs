@@ -70,6 +70,64 @@ const DIMENSIONS: [u32; 32] = [
     101, 103, 107, 109, 113, 127, 131,
 ];
 
+/// Keep the default sequence stable for existing looks. Both backends
+/// receive the same precomputed film offsets and path table.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sampling {
+    #[default]
+    Halton,
+    Stratified,
+}
+
+/// One visit per stratum, in every dimension. Small sample counts may cover
+/// only a fraction of a high-base radical inverse. Select permutations whose
+/// neighbouring dimensions also cover pairs of coordinates evenly (disks,
+/// light sources and scattering lobes all consume adjacent dimensions).
+fn stratify(paths: &mut [[f64; DIMENSIONS.len()]], film: &[[f64; 2]]) {
+    let n = paths.len();
+    let mut previous: Vec<usize> = (0..n).collect();
+    let mut older = previous.clone();
+    previous.sort_unstable_by_key(|&i| (film[i][1] * n as f64) as usize);
+    let mut trial = older.clone();
+    let mut winner = older.clone();
+    let mut serial = 0u32;
+    // Use toroidal distances so the per-pixel shifts preserve the score.
+    // Only the nearest eight neighbours in the earlier coordinate matter.
+    let penalty = |order: &[usize], ranks: &[usize]| {
+        let mut cost = 0u64;
+        for (i, &p) in order.iter().enumerate() {
+            for dx in 1..=(n / 2).min(8) {
+                let delta = ranks[p].abs_diff(ranks[order[(i + dx) % n]]);
+                let dy = delta.min(n - delta);
+                let d2 = (dx * dx + dy * dy) as u64;
+                cost += (1u64 << 32) / (d2 * d2);
+            }
+        }
+        cost
+    };
+    for d in 0..DIMENSIONS.len() {
+        let mut best = u64::MAX;
+        for _ in 0..16 {
+            for i in (1..n).rev() {
+                serial += 1;
+                let k = (u64::from(mix(serial)) * (i + 1) as u64) >> 32;
+                trial.swap(i, k as usize);
+            }
+            let cost = 4 * penalty(&previous, &trial) + penalty(&older, &trial);
+            if cost < best {
+                best = cost;
+                winner.copy_from_slice(&trial);
+            }
+        }
+        std::mem::swap(&mut older, &mut previous);
+        for (i, (path, &rank)) in paths.iter_mut().zip(&winner).enumerate() {
+            path[d] = (rank as f64 + 0.5) / n as f64;
+            previous[rank] = i;
+        }
+    }
+}
+
 pub(crate) struct Samples {
     film: Vec<[f64; 2]>,
     pub(crate) paths: Vec<[f64; DIMENSIONS.len()]>,
@@ -77,6 +135,14 @@ pub(crate) struct Samples {
 }
 
 impl Samples {
+    pub fn for_look(look: &crate::Look) -> Self {
+        let n = look.sample_count();
+        let mut seq = Self::new(n, look.seed);
+        if look.sampling == Sampling::Stratified && n > 1 && look.pass == crate::Pass::Beauty {
+            stratify(&mut seq.paths, &seq.film);
+        }
+        seq
+    }
     pub fn new(count: u32, seed: u32) -> Self {
         Self {
             film: (0..count).map(|i| film(i, count)).collect(),
@@ -106,6 +172,14 @@ pub(crate) struct Stream<'a> {
     dimension: u32,
 }
 impl Stream<'_> {
+    /// A separately shifted copy of the same low-discrepancy point.
+    pub fn fork(&self, branch: u32) -> Self {
+        Self {
+            shift: mix(self.shift ^ branch.wrapping_mul(0x5bd1e995)),
+            point: self.point,
+            dimension: 0,
+        }
+    }
     #[inline]
     pub fn next(&mut self) -> f64 {
         let d = self.dimension;
@@ -139,6 +213,25 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn short_paths_cover_every_dimension_and_leave_the_film_alone() {
+        for n in [2, 3, 4, 7, 8, 12, 16, 24, 31, 32, 64, 100, 255, 512] {
+            let look = crate::Look {
+                samples: n,
+                sampling: Sampling::Stratified,
+                ..Default::default()
+            };
+            let seq = Samples::for_look(&look);
+            assert_eq!(seq.film, Samples::new(n, 0).film);
+            for d in 0..DIMENSIONS.len() {
+                let mut ranks: Vec<_> =
+                    seq.paths.iter().map(|p| (p[d] * n as f64) as u32).collect();
+                ranks.sort_unstable();
+                assert!(ranks.iter().copied().eq(0..n));
+            }
+        }
+    }
+
     #[test]
     fn sampler_is_repeatable_and_has_local_state() {
         let samples = Samples::new(32, 23);

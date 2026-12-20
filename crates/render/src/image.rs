@@ -191,7 +191,11 @@ pub(crate) fn limits(look: &Look) -> Result<()> {
                 max: crate::filter::MAX_FILTERED,
             });
         }
-        let steps = (look.bounces as usize).saturating_add(1);
+        // Share the primary hit and its shadows. Each additional path spends
+        // a full secondary traversal and direct lighting budget per bounce.
+        let steps = (look.bounces as usize)
+            .saturating_mul(look.indirect.paths.max(1) as usize)
+            .saturating_add(1);
         let scattering = look
             .atmosphere
             .as_ref()
@@ -339,7 +343,7 @@ pub(crate) fn raster(
     let [w, h] = look.size.map(|n| n as usize);
     let workers = workers(look);
     let samples = look.sample_count();
-    let seq = Samples::new(samples, look.seed);
+    let seq = Samples::for_look(look);
     let stride = look.pass.format().2;
     let pitch = w * stride;
     let mut pixels = vec![0u8; pitch * h];

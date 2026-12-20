@@ -1,0 +1,367 @@
+{
+  "version": "1.3.0",
+  "platform": "x86_64-pc-windows-msvc",
+  "cpu": "Ryzen 9 7950X",
+  "rust": [
+    "1.100.1",
+    "1.85.0"
+  ],
+  "counts": "Passed, failed, ignored. Development tests use opt-level 1 with debug symbols disabled. Three hardware tests run separately in release on each adapter.",
+  "tests": {
+    "stable": [
+      320,
+      0,
+      3
+    ],
+    "stable-release": [
+      320,
+      0,
+      3
+    ],
+    "msrv": [
+      320,
+      0,
+      3
+    ],
+    "msrv-release": [
+      320,
+      0,
+      3
+    ],
+    "cpu": [
+      319,
+      0,
+      0
+    ],
+    "cpu-release": [
+      319,
+      0,
+      0
+    ],
+    "rtx": [
+      3,
+      0,
+      0
+    ],
+    "amd": [
+      3,
+      0,
+      0
+    ],
+    "measure": [
+      13,
+      0,
+      0
+    ],
+    "measure-release": [
+      13,
+      0,
+      0
+    ]
+  },
+  "formatting": true,
+  "clippy_both": true,
+  "rustdoc": true,
+  "self_check": {
+    "agent_solved": true,
+    "flow": true,
+    "generated_triangles": 1312,
+    "genus": 1,
+    "glb": true,
+    "instanced_mask_pixels": 512,
+    "mask_pixels": 256,
+    "ok": true,
+    "optics": true,
+    "png": true,
+    "profile_triangles": 152
+  },
+  "hardware": [
+    {
+      "adapter": "NVIDIA GeForce RTX 4080 SUPER",
+      "matched_cpu_mask": true,
+      "mae_vs_cpu": {
+        "Albedo": [
+          4e-05,
+          0.0,
+          0.0,
+          0.0,
+          6e-05,
+          0.00012
+        ],
+        "Normal": [
+          6e-05,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "Beauty": [
+          0.00052,
+          0.00056,
+          0.0002,
+          0.00015,
+          0.00015,
+          0.00019,
+          0.00019,
+          0.00012,
+          6e-05,
+          0.00037
+        ],
+        "Mask": [
+          0.0
+        ],
+        "Id": [
+          0.0
+        ],
+        "Depth": [
+          0.0
+        ]
+      }
+    },
+    {
+      "adapter": "AMD Radeon(TM) Graphics",
+      "matched_cpu_mask": true,
+      "mae_vs_cpu": {
+        "Albedo": [
+          0.0,
+          5e-05,
+          0.0,
+          0.00012,
+          0.0,
+          0.0
+        ],
+        "Normal": [
+          0.00014,
+          0.0,
+          0.0,
+          0.0,
+          0.00012,
+          0.00012
+        ],
+        "Beauty": [
+          0.01765,
+          0.0048,
+          0.00158,
+          0.00102,
+          0.00725,
+          0.01115,
+          0.01115,
+          0.02428,
+          0.02727,
+          0.02758
+        ],
+        "Mask": [
+          0.0
+        ],
+        "Id": [
+          0.0
+        ],
+        "Depth": [
+          0.0
+        ]
+      }
+    }
+  ],
+  "commands": {
+    "commands_and_jobs": 41,
+    "guides": {
+      "README.de.md": 13,
+      "README.md": 13,
+      "docs/cli.md": 9,
+      "docs/game.md": 3,
+      "docs/generate.md": 4,
+      "docs/profiles.md": 3,
+      "docs/surfaces.md": 3,
+      "docs/world.md": 3
+    }
+  },
+  "schemas": {
+    "valid": 68,
+    "rejected": 45
+  },
+  "sessions_against_v03": [
+    "base",
+    "variants",
+    "wagon"
+  ],
+  "validator": "2.0.0-dev.3.10",
+  "groups": {
+    "normal": {
+      "files": 98,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "million": {
+      "files": 1,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "styled": {
+      "files": 112,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "million_styled": {
+      "files": 1,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "agent": {
+      "files": 3,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "generators": {
+      "files": 40,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "surfaces": {
+      "files": 32,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 630
+    },
+    "world": {
+      "files": 9,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "watermill": {
+      "files": 9,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    }
+  },
+  "including_repeated_outputs": {
+    "files": 305,
+    "errors": 0,
+    "warnings": 0,
+    "infos": 630
+  },
+  "shared_edges": {
+    "tiles": 64,
+    "levels": [
+      1440,
+      1000,
+      600
+    ],
+    "shared_edges": 112,
+    "positions_per_edge": 50,
+    "mismatches": 0
+  },
+  "seeded_jobs": 448,
+  "analytics": 336512,
+  "agent": {
+    "accepted": true,
+    "groups": {
+      "correct": {
+        "n": 60,
+        "stops": {
+          "solved": 60
+        },
+        "met": 60,
+        "initial": 0,
+        "first": 42,
+        "trials": 90,
+        "changes": 108,
+        "rejected": 22,
+        "kept": 68,
+        "token_bound": 9654
+      },
+      "control": {
+        "n": 12,
+        "stops": {
+          "solved": 12
+        },
+        "met": 12,
+        "initial": 12,
+        "first": 0,
+        "trials": 0,
+        "changes": 0,
+        "rejected": 0,
+        "kept": 0,
+        "token_bound": 0
+      },
+      "stop": {
+        "n": 24,
+        "stops": {
+          "stalled": 6,
+          "changes": 6,
+          "exhausted": 6,
+          "tokens": 3,
+          "time": 3
+        },
+        "met": 24,
+        "initial": 0,
+        "first": 0,
+        "trials": 60,
+        "changes": 60,
+        "rejected": 54,
+        "kept": 6,
+        "token_bound": 6880
+      }
+    },
+    "inputs": 96,
+    "mcp": true
+  },
+  "watermill": {
+    "blender": {
+      "version": "5.3.0",
+      "sheen": 14,
+      "coated": 8,
+      "file": "Brook.glb",
+      "sha": "081fe69a653b320504901ee176b798b3a469b7ba3a6740de2312660758412c6f",
+      "meshes": 1599,
+      "triangles": 912580,
+      "cameras": 0,
+      "materials": 58,
+      "lamps": {},
+      "extensions": [
+        "KHR_materials_clearcoat",
+        "KHR_materials_emissive_strength",
+        "KHR_materials_ior",
+        "KHR_materials_sheen",
+        "KHR_materials_transmission",
+        "KHR_materials_volume"
+      ]
+    },
+    "godot": {
+      "version": "4.8-stable (custom_build)",
+      "cameras": 0,
+      "colliders": 0,
+      "lights": 0,
+      "materials": [
+        "Amber",
+        "Bark",
+        "Brace",
+        "Brass",
+        "Cedar",
+        "Falls",
+        "Fern",
+        "Glow",
+        "Iron",
+        "Light",
+        "Maple",
+        "Moss",
+        "Plank",
+        "Rock",
+        "Slate",
+        "Spore",
+        "Spray",
+        "Spring"
+      ],
+      "meshes": 1599,
+      "triangles": 912580
+    }
+  }
+}

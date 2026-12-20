@@ -5,7 +5,7 @@ mod air;
 mod atlas;
 #[cfg(feature = "gpu")]
 mod gpu;
-pub use air::{AtmosphereSpec, SpotSpec};
+pub use air::{AtmosphereSpec, GoboSpec, SpotSpec};
 mod bloom;
 pub use bloom::BloomSpec;
 mod brdf;
@@ -16,15 +16,20 @@ mod color;
 mod detail;
 mod error;
 mod optics;
-pub use detail::{DepositSpec, DetailSpec, FinishPattern};
+pub use detail::{DepositSpec, DetailSpec, FinishPattern, FlowSpec};
 pub use optics::{CoatSpec, Transmission};
 mod filter;
 mod gltf;
 mod image;
+mod indirect;
+pub use indirect::{GuideSpec, IndirectSpec, SkySpec};
 mod lighting;
 mod material;
 mod mesh;
+mod mist;
+pub use mist::MistSpec;
 mod sample;
+pub use sample::Sampling;
 mod shadow;
 mod strict;
 mod studio;
@@ -80,6 +85,12 @@ pub struct Look {
     #[serde(deserialize_with = "strict::optional")]
     pub atmosphere: Option<AtmosphereSpec>,
     pub environment: f64,
+    #[serde(deserialize_with = "strict::optional")]
+    pub sky: Option<SkySpec>,
+    #[serde(deserialize_with = "strict::object")]
+    pub indirect: IndirectSpec,
+    /// Elapsed seconds for world-space flow and atmospheric drift.
+    pub time: f64,
     pub occlusion: f64,
     pub bounces: u32,
     pub denoise: bool,
@@ -87,6 +98,7 @@ pub struct Look {
     pub bloom: Option<BloomSpec>,
     pub indirect_limit: f64,
     pub samples: u32,
+    pub sampling: Sampling,
     pub threads: Option<usize>,
     pub seed: u32,
     pub pass: Pass,
@@ -109,12 +121,16 @@ impl Default for Look {
             direct_limit: 0.,
             atmosphere: None,
             environment: 0.66,
+            sky: None,
+            indirect: IndirectSpec::default(),
+            time: 0.,
             occlusion: 0.64,
             bounces: 0,
             denoise: false,
             bloom: None,
             indirect_limit: 0.,
             samples: 4,
+            sampling: Sampling::default(),
             threads: None,
             seed: 0,
             pass: Pass::Beauty,
@@ -144,11 +160,14 @@ pub fn render(scene: &Scene, look: &Look) -> Result<Image> {
     image::limits(look)?;
     let camera = Camera::new(scene, &look.camera, look.size)?;
     let world = world::World::new(scene, camera.space, look)?;
-    let palette = material::Palette::new(
+    let mut palette = material::Palette::new(
         scene,
         look,
         matches!(look.pass, Pass::Albedo | Pass::Beauty),
     )?;
+    for finish in &mut palette.materials {
+        finish.effects.set_time(look.time);
+    }
     let g = Geometry::new(scene, camera.space)?;
     let surface = matches!(look.pass, Pass::Normal | Pass::Albedo | Pass::Beauty).then(|| {
         surface::Surface::new(&g, scene, camera.space, &palette, look.pass != Pass::Albedo)
@@ -200,7 +219,7 @@ pub fn render(scene: &Scene, look: &Look) -> Result<Image> {
                         let m = palette.get(g.faces[face].part);
                         let n = s.normal(h);
                         let base = s.color(h, m);
-                        let (base, n, _) = m.effects.surface(
+                        let (base, n, _, _) = m.effects.surface(
                             camera.space.world(g.point(h)),
                             n,
                             base,

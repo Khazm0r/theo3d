@@ -301,13 +301,13 @@ impl Layout {
         let p = inst.center + inst.rotate(obj.geom.point(hit)) * inst.zoom;
         let base = obj.color(m, hit);
         let guide = n;
-        let (base, n, rough) =
+        let (base, n, rough, optics) =
             m.effects
                 .surface(self.space.world(p), n, base, m.rough, ng, -ray.dir);
         let material = Brdf::new(base, m.metal, rough, n, -ray.dir);
         ShadingPoint {
             guide,
-            optics: m.effects.optics,
+            optics,
             p,
             part: (hit.instance << 10) | face.part,
             base,
@@ -339,7 +339,8 @@ impl Shading for Layout {
                     let k = face as usize;
                     let part = obj.geom.faces[k].part;
                     let m = &obj.materials[part as usize];
-                    let Some(glass) = m.effects.optics.glass else {
+                    let pos = self.space.world(ray.origin + ray.dir * (h.t * p.zoom));
+                    let Some(glass) = m.effects.shadow_glass(pos) else {
                         return Some(h);
                     };
                     shadow
@@ -391,7 +392,12 @@ impl Library {
         });
         let camera = Camera::frame(space, &look.camera, look.size, corners, true)?;
         let world = World::in_bounds(bounds, space, look)?;
-        let trace = Layout::build(self, groups, space)?;
+        let mut trace = Layout::build(self, groups, space)?;
+        for object in &mut trace.objects {
+            for finish in &mut object.materials {
+                finish.effects.set_time(look.time);
+            }
+        }
         crate::backend::choose(
             look,
             #[cfg(feature = "gpu")]

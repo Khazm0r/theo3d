@@ -48,6 +48,7 @@ fn transmit(cos: f64) -> f64 {
 pub(crate) struct Brdf {
     pub f0: Vec3,
     pub diffuse: Vec3,
+    pub sheen: Vec3,
     pub roughness: f64,
     pub n: Vec3,
     pub v: Vec3,
@@ -70,6 +71,7 @@ impl Brdf {
         Self {
             f0,
             diffuse,
+            sheen: Vec3::ZERO,
             roughness,
             n,
             v,
@@ -96,11 +98,15 @@ impl Brdf {
         let smith_l = (self.alpha2 + (1. - self.alpha2) * nl * nl).sqrt();
         let visibility = 0.5 / (self.nv * smith_l + nl * self.smith_v);
         let spec = self.fresnel(self.v.dot(h)) * (distribution * visibility);
-        let diffuse = self.diffuse * (transmit(nl) * FRAC_1_PI);
-        (
-            (diffuse + spec) * nl,
-            distribution / (2. * (self.nv + self.smith_v)),
-        )
+        let mut value = self.diffuse * (transmit(nl) * FRAC_1_PI) + spec;
+        if self.sheen != Vec3::ZERO {
+            // Charlie with alpha 1/2 and Neubelt visibility. D * V * nl
+            // cannot exceed 1/(2 pi), so a convex mixture stays bounded.
+            let d = (2. * FRAC_1_PI) * (1. - nh * nh);
+            let v = 0.25 / (nl + self.nv - nl * self.nv);
+            value = value * (1. - self.sheen.max_element()) + self.sheen * (d * v);
+        }
+        (value * nl, distribution / (2. * (self.nv + self.smith_v)))
     }
     #[inline]
     pub fn eval(&self, l: Vec3) -> Vec3 {
@@ -115,7 +121,18 @@ impl Brdf {
     /// reflection. Sample the visible normals of the stretched hemisphere
     /// via a spherical cap (Dupuy and Benyoub, 2023).
     pub fn scatter(&self, choice: f64, uv: [f64; 2]) -> Option<(Vec3, Vec3)> {
-        let kd = self.diffuse.max_element();
+        self.sample(choice, uv, None)
+    }
+    pub fn sample(
+        &self,
+        choice: f64,
+        uv: [f64; 2],
+        guide: Option<crate::indirect::Cone>,
+    ) -> Option<(Vec3, Vec3)> {
+        let kd = self
+            .diffuse
+            .max_element()
+            .max(self.sheen.max_element() * 0.5);
         let ks = self.fresnel(self.nv).max_element();
         let p = if kd <= 0. {
             1.
@@ -123,7 +140,11 @@ impl Brdf {
             (ks / (ks + kd)).clamp(0.09, 0.92)
         };
         let frame = Basis::new(self.n);
-        let l = if choice < p {
+        let guide = guide.filter(|_| kd > 0.);
+        let w = guide.map_or(0., |g| g.weight);
+        let l = if let Some(cone) = guide.filter(|_| choice < w) {
+            cone.sample(uv)
+        } else if choice < w + (1. - w) * p {
             let stretch = |d: Vec3| {
                 (d * self.alpha + self.n * ((1. - self.alpha) * self.n.dot(d))).normalize_or_zero()
             };
@@ -139,7 +160,8 @@ impl Brdf {
             return None;
         }
         let (value, pdf_spec) = self.lobes(l, nl);
-        let pdf = p * pdf_spec + (1. - p) * nl * FRAC_1_PI;
+        let local = p * pdf_spec + (1. - p) * nl * FRAC_1_PI;
+        let pdf = guide.map_or(local, |g| local * (1. - w) + w * g.pdf(l));
         Some((l, value / pdf))
     }
 }

@@ -1,4 +1,4 @@
-# Theo3D 1.2 command line
+# Theo3D 1.3 command line
 
 Theo builds **static solids, triangle meshes, images and instanced scenes**. It accepts a program or a job, writes local files when requested and reports measurements. You can run it on a machine without a display. No account, Blender installation or running model server is required.
 
@@ -61,6 +61,8 @@ The [studio guide](gpu.md) covers thin-lens perspective, rectangular sources, la
 
 Version 1.1 adds three solids to model JSON v1. Use `theo spec sweep loft lathe` for minimal examples or follow the [lantern guide](profiles.md). The optional material, atmosphere and light settings use the existing `--look` file. The CLI keeps the 1.x job versions. Earlier executables reject the new fields. `theo info --check` now also builds all three profiles and lights a small image.
 
+Version 1.3 adds [water, sky lighting and organic surfaces](water.md). Run `theo spec image light paint` for JSON snippets. The `time` field uses seconds. The command renders one frame per request. `theo info --check` renders two times in memory and checks that the pixels differ.
+
 ## Editor support
 
 Associate the appropriate file with an editor schema using the editor's settings. Keep all six schemas together for relative references. Do not insert `$schema` into a job. Theo reads the job directly and rejects unknown fields.
@@ -83,4 +85,4 @@ These [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/json-schema-va
 * Limit parallel part construction with `THEO_JOBS` from 1 to 32. Rendering uses `--threads` from 1 to 64. One image has at most 8,192 pixels per side, 16,777,216 pixels overall and 268,435,456 primary rays.
 * A world allows at most 64 prototypes, 50,000 placements, 4,096 chunks, 8,192 batches and 8,192 colliders. Stored triangles, expanded triangles, memory and work have separate caps. A particular job can hit a different limit first.
 
-The command line currently covers static modelling, procedural materials, geometry checks, CPU and Vulkan rendering and export. Interactive sculpting, animation, rigging, simulation and editing existing Blender project files fall outside the 1.2 contract.
+The command line currently covers static modelling, procedural materials, geometry checks, CPU and Vulkan rendering and export. Interactive sculpting, animation, rigging, simulation and editing existing Blender project files fall outside the 1.3 contract.

@@ -57,6 +57,8 @@ pub(crate) struct ShadingPoint {
 
 impl ShadingPoint {
     pub fn interface(mut self) -> Self {
+        self.material.sheen = self.optics.sheen;
+
         if let Some(glass) = self.optics.glass {
             self.material.f0 = Vec3::splat(glass.reflectance());
             self.material.diffuse *= 1. - glass.amount;
@@ -101,7 +103,7 @@ impl<T: Trace> Shading for Single<'_, T> {
         }
         let base = self.surface.color(h, m);
         let guide = n;
-        let (base, n, rough) = m.effects.surface(
+        let (base, n, rough, optics) = m.effects.surface(
             self.space.world(self.g.point(h)),
             n,
             base,
@@ -113,7 +115,7 @@ impl<T: Trace> Shading for Single<'_, T> {
         Some(
             ShadingPoint {
                 guide,
-                optics: m.effects.optics,
+                optics,
                 p: self.g.point(h),
                 part: self.g.faces[face].part,
                 base,
@@ -129,7 +131,7 @@ impl<T: Trace> Shading for Single<'_, T> {
             let i = h.face as usize;
             let part = self.g.faces[i].part;
             let m = self.palette.get(part);
-            let Some(glass) = m.effects.optics.glass else {
+            let Some(glass) = m.effects.shadow_glass(self.space.world(self.g.point(h))) else {
                 return true;
             };
             shadow.record(
@@ -182,13 +184,17 @@ impl<T: Shading> Lighting<'_, T> {
     }
 
     #[inline]
-    fn direct(&self, point: &ShadingPoint, stream: &mut Stream<'_>) -> Vec3 {
+    // Diffuse irradiance at the illuminated entry boundary also supplies
+    // the homogeneous water source. Share all visibility and light samples.
+    fn direct(&self, point: &ShadingPoint, stream: &mut Stream<'_>) -> (Vec3, Vec3) {
+        let albedo = point.optics.glass.map_or(Vec3::ZERO, |g| g.scatter);
+        let mut source = Vec3::ZERO;
         let coating = point.coating();
         let mut radiance = point.optics.emission * (1. - coating.map_or(0., |(_, w)| w));
         if point.optics.glass.is_some() && point.ng.dot(point.material.v) <= 0. {
             // Light transmitted out of the solid is accounted for on the
             // next path segment. A back-facing BRDF can diverge here.
-            return radiance;
+            return (radiance, source);
         }
         for light in &self.world.lights {
             let Some((l, intensity, distance)) = light.sample(point.p, self.world.unit, stream)
@@ -204,6 +210,10 @@ impl<T: Shading> Lighting<'_, T> {
             }
             let visibility = self.trace.visibility(ray, distance);
             if visibility != Vec3::ZERO {
+                if albedo != Vec3::ZERO {
+                    source +=
+                        intensity * visibility * (point.ng.dot(l) * std::f64::consts::FRAC_1_PI);
+                }
                 let base = point.material.eval(l);
                 let layer = coating.map_or(base, |(coat, w)| base.lerp(coat.eval(l), w));
                 let mut value = layer * intensity * visibility;
@@ -214,7 +224,7 @@ impl<T: Shading> Lighting<'_, T> {
                 radiance += value;
             }
         }
-        radiance
+        (radiance, albedo * source)
     }
 
     fn preview(&self, point: &ShadingPoint, stream: &mut Stream<'_>) -> Vec3 {
@@ -305,6 +315,21 @@ impl<T: Shading> Lighting<'_, T> {
         let pick = stream.next();
         if let Some(t) = iface.transmitted {
             if pick >= iface.fresnel {
+                if entering && point.optics.water {
+                    // A partially aerated surface reflects diffusely on
+                    // its opaque fraction. Split the remaining probability,
+                    // not the ray. Both outcomes spend the same bounce.
+                    if pick >= iface.fresnel + (1. - iface.fresnel) * glass.amount {
+                        let d = frame.cosine(stream.pair());
+                        let weight = if d.dot(point.ng) > 0. {
+                            point.base * (1. - glass.boundary(-d, front, true).fresnel)
+                        } else {
+                            Vec3::ZERO
+                        };
+                        return (d, weight, false);
+                    }
+                    return (t.normalize_or_zero(), point.base, true);
+                }
                 let weight = if entering {
                     point.base * glass.amount
                 } else {
@@ -316,13 +341,30 @@ impl<T: Shading> Lighting<'_, T> {
         (iface.reflection.normalize_or_zero(), Vec3::ONE, false)
     }
 
-    fn shade(&self, mut point: ShadingPoint, stream: &mut Stream<'_>) -> Vec3 {
-        let mut radiance = self.direct(&point, stream);
+    fn shade(&self, point: ShadingPoint, stream: &mut Stream<'_>) -> Vec3 {
+        let (direct, source) = self.direct(&point, stream);
         if self.world.bounces == 0 {
-            return radiance + self.preview(&point, stream);
+            return direct + self.preview(&point, stream);
         }
+        if self.world.paths == 1 {
+            return self.path(point, stream, direct, source);
+        }
+        let mut indirect = self.path(point, stream, Vec3::ZERO, source);
+        for i in 1..self.world.paths {
+            indirect += self.path(point, &mut stream.fork(i), Vec3::ZERO, source);
+        }
+        direct + indirect / self.world.paths as f64
+    }
+
+    fn path(
+        &self,
+        mut point: ShadingPoint,
+        stream: &mut Stream<'_>,
+        mut radiance: Vec3,
+        mut source: Vec3,
+    ) -> Vec3 {
         let mut throughput = Vec3::ONE;
-        let mut medium: Option<crate::optics::Glass> = None;
+        let mut medium: Option<(crate::optics::Glass, Vec3)> = None;
         for _ in 0..self.world.bounces {
             // The same Fresnel share weights direct light and selects a
             // single secondary lobe. No splitting or extra bounce budget.
@@ -339,14 +381,18 @@ impl<T: Shading> Lighting<'_, T> {
                 let (d, w, crossing) = self.dielectric(point, glass, stream);
                 if crossing {
                     medium = if point.ng.dot(d) < 0. {
-                        Some(glass)
+                        Some((glass, source))
                     } else {
                         None
                     };
                 }
                 (d, w)
             } else {
-                let Some((dir, weight)) = point.material.scatter(stream.next(), stream.pair())
+                let cone = self
+                    .world
+                    .guide
+                    .and_then(|g| g.cone(point.p, point.material.n));
+                let Some((dir, weight)) = point.material.sample(stream.next(), stream.pair(), cone)
                 else {
                     break;
                 };
@@ -356,13 +402,21 @@ impl<T: Shading> Lighting<'_, T> {
                 (dir, weight)
             };
             throughput *= weight;
+            if throughput == Vec3::ZERO {
+                break;
+            }
             let next = point.spawn(dir);
             match self.intersect(next, false) {
                 Some(p) => {
-                    if let Some(glass) = medium {
-                        throughput *= glass.absorb(point.p.distance(p.p) * self.world.unit);
+                    let mut bounce = Vec3::ZERO;
+                    if let Some((glass, light)) = medium {
+                        let through = glass.absorb(point.p.distance(p.p) * self.world.unit);
+                        bounce += throughput * light * (Vec3::ONE - through);
+                        throughput *= through;
                     }
-                    let mut bounce = throughput * self.direct(&p, stream);
+                    let (direct, entry) = self.direct(&p, stream);
+                    source = entry;
+                    bounce += throughput * direct;
                     let limit = self.world.indirect_limit;
                     if limit > 0. && bounce.max_element() > limit {
                         bounce *= limit / bounce.max_element();
