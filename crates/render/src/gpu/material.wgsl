@@ -193,6 +193,18 @@ fn detail(m:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f)->Layer{
         color*=1.+shade*m.sheen.w;
         rough=saturate(rough-.15*shade*m.sheen.w);
     }
+    if m.weather.y>0. && peak(abs(point))<=1.e6 {
+        let seed=bitcast<u32>(m.detail.w);
+        let patch_noise=lattice(point*1.72,seed^0x5ca7u).x;
+        let grain=lattice(point*8.7,seed^0xa56fu).x;
+        let nz=min(1.,abs(n.z));
+        let wear=m.weather.w*(4.*nz*(1.-nz))*saturate(.62+.65*patch_noise+.28*grain);
+        let t=saturate(1.+(m.weather.x-point.z)/m.weather.y+.29*patch_noise+.16*grain);
+        let wet=m.weather.z*t*t*(3.-2.*t);
+        color=mix(color,base*1.18+vec3f(.026),wear)*(1.-.49*wet);
+        rough=rough*(1.-.26*wear)*(1.-wet)+.16*wet;
+        slope*=(1.-.55*wear)*(1.-.28*wet);
+    }
     let foam=whitewater(m,p);
     if foam>0. {
         color=mix(color,m.foam_color.xyz,foam);
@@ -203,14 +215,14 @@ fn detail(m:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f)->Layer{
     let bn=select(b,n,dot(b,ng)<.02 || dot(b,v)<=1e-8);
     return Layer(saturate(color),bn,rough,foam);
 }
-fn texel(start:u32,n:u32,x:u32,y:u32)->vec3f{
+fn texel(start:u32,n:u32,x:u32,y:u32,raw:bool)->vec3f{
     let t=texels[start+(x&(n-1u))+(y&(n-1u))*n];
+    if raw {return vec3f(vec3u(t,t>>8u,t>>16u)&vec3u(255u))*(2./255.)-1.;}
     return vec3f(sequence[t&255u],sequence[(t>>8u)&255u],sequence[(t>>16u)&255u]);
 }
-fn base_color(m:Finish,f:Face,idx:u32,b:vec3f)->vec3f{
-    if m.info.z==0. {return m.base.xyz;}
+fn sample_tile(m:Finish,f:Face,idx:u32,b:vec3f,raw:bool)->vec3f{
     let n=abs(m.info.z);
-    let start=bitcast<u32>(m.info.y);
+    let start=select(bitcast<u32>(m.info.y),bitcast<u32>(m.coat.z),raw);
     let j=idx*3u;
     var uv=vec2f(dot(b,vec3f(positions[j].w,positions[j+1u].w,positions[j+2u].w)),dot(b,vec3f(f.a.w,f.b.w,f.c.w)));
     if m.info.z<0. { uv=clamp(uv,vec2f(.5/n),vec2f(1.-.5/n)); }
@@ -218,7 +230,14 @@ fn base_color(m:Finish,f:Face,idx:u32,b:vec3f)->vec3f{
     let ij=vec2u(vec2i(floor(at)));
     let t=fract(at);
     let s=u32(n);
-    let a=mix(texel(start,s,ij.x,ij.y),texel(start,s,ij.x+1u,ij.y),t.x);
-    let c=mix(texel(start,s,ij.x,ij.y+1u),texel(start,s,ij.x+1u,ij.y+1u),t.x);
+    let a=mix(texel(start,s,ij.x,ij.y,raw),texel(start,s,ij.x+1u,ij.y,raw),t.x);
+    let c=mix(texel(start,s,ij.x,ij.y+1u,raw),texel(start,s,ij.x+1u,ij.y+1u,raw),t.x);
     return mix(a,c,t.y);
+}
+fn base_color(m:Finish,f:Face,idx:u32,b:vec3f)->vec3f{
+    if m.info.z==0. {return m.base.xyz;}
+    return sample_tile(m,f,idx,b,false);
+}
+fn tangent_at(i:u32)->vec3f{
+    return bitcast<vec3f>(vec3u(texels[i],texels[i+1u],texels[i+2u]));
 }

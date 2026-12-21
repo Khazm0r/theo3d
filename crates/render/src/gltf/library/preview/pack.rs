@@ -21,6 +21,9 @@ impl Layout {
                     m.tile.map(|id| &tiles[id]),
                 );
             }
+            if !obj.tangents.is_empty() {
+                data.normal_map(first, tiles.last().unwrap(), &obj.geom, &obj.tangents);
+            }
             data.mesh(&obj.geom, first, |i| {
                 obj.geom.faces[i].indices.map(|id| {
                     let a = &obj.attributes[id as usize];

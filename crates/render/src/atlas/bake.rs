@@ -13,7 +13,7 @@ fn lerp(t: Tri, w: Weights) -> P {
     std::array::from_fn(|i| w[0] * t[0][i] + w[1] * t[1][i] + w[2] * t[2][i])
 }
 
-fn closest(t: Tri, p: P) -> (Weights, f64) {
+pub(super) fn closest(t: Tri, p: P) -> (Weights, f64) {
     let det = cross(t[0], t[1], t[2]);
     let bary = std::array::from_fn(|i| cross(t[(i + 1) % 3], t[(i + 2) % 3], p) / det);
     if bary.iter().all(|&b| b >= 0.) {
@@ -47,12 +47,12 @@ pub(super) struct Baker<'a> {
 }
 
 impl Baker<'_> {
-    fn sample(&self, f: usize, w: Weights) -> Vec3 {
+    pub(super) fn sample(&self, f: usize, w: Weights) -> Vec3 {
         let m = self.palette.get(self.g.faces[f].part);
         let t = self.source.corners[f].map(|c| c.uv.map(f64::from));
         m.color(lerp(t, w))
     }
-    pub fn bake(&self, charts: &[Chart]) -> Result<Texture> {
+    pub fn bake(&self, charts: &[Chart], mut sites: Option<&mut [u32]>) -> Result<Texture> {
         let mut pixels = vec![0u8; self.side * self.side * 3];
         let mut visits = 0usize;
         for chart in charts {
@@ -96,6 +96,9 @@ impl Baker<'_> {
                         }
                         dist[k] = d as f32;
                         let pos = ((y + y0) * self.side + x + x0) * 3;
+                        if let Some(s) = sites.as_deref_mut() {
+                            s[pos / 3] = f as u32;
+                        }
                         pixels[pos..pos + 3]
                             .copy_from_slice(&color::encode(self.sample(f, weights)));
                     }
@@ -111,6 +114,16 @@ impl Baker<'_> {
                         dist[n] = 0.;
                         let p = offset(k);
                         pixels.copy_within(p..p + 3, offset(n));
+                        if let Some(s) = sites.as_deref_mut() {
+                            // Each dilated texel points to its original owner,
+                            // never to another pad or to a different UV island.
+                            let origin = p / 3;
+                            s[offset(n) / 3] = if s[origin] & super::normal::PAD != 0 {
+                                s[origin]
+                            } else {
+                                super::normal::PAD | origin as u32
+                            };
+                        }
                         fill.push_back(n);
                     }
                 };

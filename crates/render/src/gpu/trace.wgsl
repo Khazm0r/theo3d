@@ -44,10 +44,20 @@ fn surface(hit:Hit,ray:Ray)->Point{
     let base=base_color(m,f,hit.idx,b);
     let p=ray.o+ray.d*hit.distance;
     let layer=detail(m,p*view.scale.x+view.center.xyz,n,ng,-ray.d,base);
+    var shading=layer.n;
+    let frames=bitcast<u32>(m.coat.w);
+    if frames!=0u {
+        let i=frames+12u*(hit.idx-u32(instances[hit.inst].z));
+        let axis=rotate_z(tangent_at(i)*b.x+tangent_at(i+4u)*b.y+tangent_at(i+8u)*b.z,rot);
+        let t=unit(axis-n*dot(axis,n));
+        let v=sample_tile(m,f,hit.idx,b,true);
+        let mapped=unit(t*v.x+cross(n,t)*(v.y*bitcast<f32>(texels[i+3u]))+n*v.z);
+        shading=select(n,mapped,dot(mapped,ng)>=.02 && dot(mapped,-ray.d)>1e-8);
+    }
     let key=(hit.inst<<10u)|u32(m.info.w);
     var glass=m.glass;
     glass.w*=1.-layer.foam;
-    return Point(p,ng,layer.n,n,layer.base,-ray.d,layer.rough,m.emission.w,key,m.emission.xyz,glass,m.info.x,m.coat.xy,m.sheen.xyz,m.scatter_color.xyz,m.tint.w==6.);
+    return Point(p,ng,shading,n,layer.base,-ray.d,layer.rough,m.emission.w,key,m.emission.xyz,glass,m.info.x,m.coat.xy,m.sheen.xyz,m.scatter_color.xyz,m.tint.w==6.);
 }
 fn ground(ray:Ray,t:f32)->Point{
     return Point(ray.o+t*ray.d,NORTH,NORTH,NORTH,view.floor_color.xyz,-ray.d,.9,0.,0xfffffffeu,ZERO,vec4f(0.),0.,vec2f(0.),ZERO,ZERO,false);
@@ -66,7 +76,7 @@ fn fresnel(c:f32,eta:f32)->f32{
     let p=(c-eta*r)/(c+eta*r);
     return .5*(s*s+p*p);
 }
-fn visibility(ray:Ray,far:f32)->vec3f{
+fn visibility(ray:Ray,far:f32,replace:f32)->vec3f{
     if floor_distance(ray)<far {return ZERO;}
     if (view.options.w&1u)==0u {return select(ONE,ZERO,blocked(ray,far));}
     var near=0.;
@@ -75,6 +85,7 @@ fn visibility(ray:Ray,far:f32)->vec3f{
     var sigma=ZERO;
     var last=0.;
     var balance=0i;
+    var remaining=replace;
     for(var i=0u;i<=16u;i++){
         let hit=closest(ray,near,far);
         if hit.distance==FAR{
@@ -88,6 +99,11 @@ fn visibility(ray:Ray,far:f32)->vec3f{
         let m=materials[u32(f.ng.w)];
         var amount=m.glass.w;
         if amount==0. || i==16u {return ZERO;}
+        if remaining>0. && m.info.x!=1. {
+            if remaining>=1. {return ZERO;}
+            transmittance*=1.-remaining;
+            remaining=0.;
+        }
         if m.flow.w>0. {
             let world=(ray.o+hit.distance*ray.d)*view.scale.x+view.center.xyz;
             amount*=1.-whitewater(m,coords(m,world));

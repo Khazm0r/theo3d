@@ -343,7 +343,7 @@ impl Atmosphere {
                     continue;
                 };
                 let shadow = Ray { origin: p, dir: l };
-                let visibility = stage.trace.visibility(shadow, distance);
+                let visibility = stage.trace.visibility(shadow, distance, 0.);
                 if visibility == Vec3::ZERO
                     || stage.floor(shadow).is_some_and(|(z, _)| z < distance)
                 {

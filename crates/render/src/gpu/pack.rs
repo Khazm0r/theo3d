@@ -33,7 +33,7 @@ pub(super) struct Instance {
 pub(crate) struct Packed {
     pub(super) vertices: Vec<Row>,
     pub(super) faces: Vec<[Row; 4]>,
-    pub(super) materials: Vec<[Row; 16]>,
+    pub(super) materials: Vec<[Row; 17]>,
     pub(super) texels: Vec<u32>,
     pub(super) meshes: Vec<(u32, u32)>,
     pub(super) transforms: Vec<Instance>,
@@ -86,6 +86,27 @@ impl Packed {
             },
         }
     }
+    /// Append local-space tangent frames to the existing texture buffer.
+    /// Each baked prototype shares its payload across every placement.
+    pub(crate) fn normal_map(
+        &mut self,
+        first: usize,
+        tile: &Tile,
+        g: &Geometry,
+        tangents: &[[f32; 4]],
+    ) {
+        let start = self.texels.len() as u32;
+        for mat in &mut self.materials[first..] {
+            mat[7][2] = f32::from_bits(tile.offset);
+            mat[7][3] = f32::from_bits(start);
+        }
+        for f in &g.faces {
+            for id in f.indices {
+                self.texels.extend(tangents[id as usize].map(f32::to_bits));
+            }
+        }
+    }
+
     pub(crate) fn first_material(&self) -> usize {
         self.materials.len()
     }
@@ -100,7 +121,7 @@ impl Packed {
     ) {
         let glass = e.optics.glass;
         self.transmission |= glass.is_some();
-        let mut m = [[0.; 4]; 16];
+        let mut m = [[0.; 4]; 17];
         m[10] = row(e.optics.sheen, 0.);
         if let Some(c) = e.optics.coat {
             m[7] = [c.weight as f32, c.roughness as f32, 0., 0.];
@@ -118,6 +139,14 @@ impl Packed {
         }
         m[3][3] = part as f32;
         if let Some(d) = e.detail {
+            if let Some(w) = d.weather {
+                m[16] = [
+                    w.waterline.unwrap_or(0.) as f32,
+                    w.fade as f32,
+                    w.waterline.map_or(0., |_| w.wetness) as f32,
+                    w.wear as f32,
+                ];
+            }
             if let Some(layer) = d.deposit {
                 m[8] = row(layer.color, layer.scale);
                 m[9] = [
@@ -293,9 +322,12 @@ pub(super) fn uniforms(camera: Camera, world: &World, look: &Look, glass: bool) 
             let [r, f] = camera.lens.unwrap_or([0., 0.]);
             [r as f32, f as f32, world.direct_limit as f32, 0.]
         },
-        world.guide.map_or([0.; 4], |g| row(g.target, g.radius)),
+        world
+            .guides
+            .first()
+            .map_or([0.; 4], |g| row(g.target, g.radius)),
         [
-            world.guide.map_or(0., |g| g.weight) as f32,
+            world.guides.first().map_or(0., |g| g.weight) as f32,
             world.paths as f32,
             u8::from(world.sky_gradient.is_some()) as f32,
             u8::from(mist.is_some()) as f32,
@@ -350,5 +382,26 @@ pub(super) fn uniforms(camera: Camera, world: &World, look: &Look, glass: bool) 
         }));
     }
     u.resize(22 + 9 * crate::world::MAX_LIGHTS, [0.; 4]);
+    if let Some(map) = &world.caustics {
+        u.push(row(map.center, map.scale));
+        u.push(row(map.frame.x, map.spec.resolution as f64));
+        u.push(row(map.frame.y, map.spec.light as f64));
+    } else {
+        u.extend([[0.; 4]; 3]);
+    }
+    for i in 1..4 {
+        u.push(
+            world
+                .guides
+                .get(i)
+                .map_or([0.; 4], |g| row(g.target, g.radius)),
+        );
+    }
+    u.push([
+        world.guides.get(1).map_or(0., |g| g.weight) as f32,
+        world.guides.get(2).map_or(0., |g| g.weight) as f32,
+        world.guides.get(3).map_or(0., |g| g.weight) as f32,
+        u8::from(world.sky_exit) as f32,
+    ]);
     u
 }

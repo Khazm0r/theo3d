@@ -1,0 +1,7 @@
+world Glockenhof seed=1907
+biome ancient_forest autumn
+landmark fallen_bell scale=12
+settlement gothic_ruins density=.7
+river mountain width=4 waterfalls=3
+decorate moss roots leaves debris
+lighting golden_morning

@@ -2,7 +2,9 @@
 use crate::{Diagnostic, Result};
 use serde_json::{Value, json};
 use theo_io::Format;
-use theo_render::{CameraSpec, GameMaterials, LayoutGroup, LayoutNode, Library, Look, Pass};
+use theo_render::{
+    AtlasOptions, CameraSpec, GameMaterials, LayoutGroup, LayoutNode, Library, Look, Pass,
+};
 
 fn confirm(ok: bool, step: &'static str) -> Result<()> {
     if ok {
@@ -15,6 +17,48 @@ fn confirm(ok: bool, step: &'static str) -> Result<()> {
         ))
     }
 }
+fn check_sculpt() -> Result<()> {
+    let low = crate::build_with_limit("Tile:b", None, None)?
+        .0
+        .scene
+        .ok_or(theo_io::ExportError::EmptyResult)?;
+    let high = crate::build_with_limit(
+        r#"{"v":1,"parts":[{"id":"Tile","shape":{"box":[1,1,1]},
+            "sculpt":{"subdivide":2,"strokes":[{"brush":"draw","path":[[0,0,0.5]],
+            "normal":[0,0,1],"radius":0.45,"strength":0.1}]}}]}"#,
+        Some(192),
+        None,
+    )?
+    .0
+    .scene
+    .ok_or(theo_io::ExportError::EmptyResult)?;
+    confirm(
+        high.size().triangles == 192 && high.bounds().max.z > 0.54,
+        "sculpt",
+    )?;
+    let stats = GameMaterials::new(
+        &low,
+        &Look::default(),
+        Some(AtlasOptions {
+            size: 64,
+            padding: 2,
+        }),
+        None,
+    )?
+    .with_normal_bake(&high, None)?
+    .write(&low, std::io::sink())?;
+    confirm(
+        stats.images == 2
+            && stats
+                .normal_map
+                .is_some_and(|r| r["missed"] == 0 && r["hits"].as_u64().unwrap_or(0) > 0)
+            && stats
+                .normal_png
+                .is_some_and(|p| p.starts_with(b"\x89PNG\r\n\x1a\n")),
+        "normal_bake",
+    )
+}
+
 fn check(probe: bool) -> Result<Value> {
     let scene = crate::build_with_limit("b2;c.5 4;-", Some(5000), None)?
         .0
@@ -27,6 +71,8 @@ fn check(probe: bool) -> Result<Value> {
     let mut buffer = vec![];
     scene.write(Format::Glb, &mut buffer)?;
     confirm(buffer.starts_with(b"glTF"), "glb")?;
+    let encoded = theo_io::meshopt::pack(&buffer)?;
+    confirm(theo_io::meshopt::unpack(&encoded)? == buffer, "meshopt")?;
     let fir = crate::generate::parse_job::<crate::generate::Recipe>(include_str!(
         "../examples/generate/pine.json"
     ))?
@@ -119,9 +165,24 @@ fn check(probe: bool) -> Result<Value> {
     brook.time = 0.5;
     let next = theo_render::render(&shaped, &brook)?;
     confirm(first.pixels() != next.pixels(), "flow")?;
+    let caustics = Look::parse(
+        r#"{"size":[12,12],"samples":1,"threads":1,"bounces":2,
+            "ground":"dddddd","lights":[{"from":[0,0,1]}],
+            "materials":[{"color":"ffffff","transmission":{"ior":1.5}}],
+            "caustics":{"center":[0,0,-0.5],"size":2,"resolution":16,"samples":1}}"#,
+    )?;
+    let plate = theo_render::render(&cube, &caustics)?;
+    confirm(
+        plate.renderer()["caustics"]["deposited"]
+            .as_u64()
+            .unwrap_or(0)
+            > 0,
+        "caustics",
+    )?;
+    check_sculpt()?;
     confirm(crate::agent::check_install()?, "agent")?;
     let mut report = json!({"ok":true,"genus":1,"glb":true,"generated_triangles":plant.size().triangles,
-        "mask_pixels":covered,"instanced_mask_pixels":512,"png":true,"agent_solved":true,"profile_triangles":152,"optics":true,"flow":true});
+        "mask_pixels":covered,"instanced_mask_pixels":512,"png":true,"agent_solved":true,"profile_triangles":152,"optics":true,"flow":true,"caustics":true,"sculpt":true,"normal_bake":true,"meshopt":true});
     if probe {
         let run = library.render(
             &groups,
@@ -140,20 +201,25 @@ fn check(probe: bool) -> Result<Value> {
 
 pub(crate) fn run(self_check: bool, devices: bool) -> Result<(Value, u8)> {
     let mut out = json!({
-        "v":1,"kind":"info","name":"Theo3D","theo":env!("CARGO_PKG_VERSION"),"ok":true,
+        "v":1,"kind":"info","name":"Theo3D","source_id":env!("THEO_SOURCE_ID"),"gpu_build":cfg!(feature="gpu"),"theo":env!("CARGO_PKG_VERSION"),"ok":true,
         "platform":{"os":std::env::consts::OS,"arch":std::env::consts::ARCH},
-        "commands":["info","spec","agent","game","generate","world"],
+        "commands":["info","spec","agent","game","generate","world","sculpt","script","meshopt"],
+        "meshopt":{"extension":"EXT_meshopt_compression","lossless":true,"optional":true,"max_bytes":theo_io::meshopt::MAX_BYTES},
+        "brushes":["draw","inflate","grab","smooth","flatten","pinch","crease","mask"],
+        "normal_bake":{"space":"tangent","green":"+Y","targets":["game","world","script"],"surface_maps":["baseColor","metallicRoughness","normal"]},
         "models":["compact","v3","json1","json3"],
         "profiles":["sweep","loft","lathe"],
         "detail":["stone","bark","oxide","ripples","fabric","current","root","moss","foliage"],
-        "sampling":["halton","stratified"],"transport":["sky","indirect","guide","mist","gobo","sheen","scatter"],
-        "contracts":{"info":1,"agent":1,"asset":1,"recipe":1,"world":1},
+        "sampling":["halton","stratified"],"transport":["sky","indirect","guide","mist","gobo","sheen","scatter","caustics"],
+        "script_features":{"variants":16,"nature":["forks","around","layers","bank","rocks","impact","streams","splash","wet","wear","moss"],"bake_auto":true,"draft":true,"review":1,"focus":true,"unpack":true,"godot_stage":1,"quality":["hero","standard","blockout"],"shaft":true,"bounce_guides":4,"sky_exit":true},
+          "contracts":{"info":1,"agent":1,"asset":1,"recipe":1,"world":1,"script":1,"areas":1},
         "formats":["glb","gltf","obj","stl","png"],
         "passes":["beauty","normal","mask","depth","albedo","id"],
         "limits":{"input_bytes":crate::MAX_BYTES,"parts":theo_io::MAX_PARTS,"triangles":theo_geom::MAX_TRIANGLES,
             "vertices":theo_geom::MAX_VERTICES,"world":crate::world::limits(),"agent":crate::agent::limits(),
+            "sculpt":{"editor_triangles":crate::sculpt::EDITOR_TRIANGLES,"work":theo_geom::MAX_SCULPT_WORK,"subdivide":8,"strokes":256,"points":256},
             "image":{"side":theo_render::MAX_SIDE,"pixels":theo_render::MAX_PIXELS,"samples":theo_render::MAX_SAMPLES,
-                "primary_rays":theo_render::MAX_RAYS,"workers":theo_render::MAX_WORKERS}},
+                "primary_rays":theo_render::MAX_RAYS,"caustic_photons":theo_render::MAX_CAUSTIC_PHOTONS,"workers":theo_render::MAX_WORKERS}},
         "exit":{"success":0,"invalid":2,"io":3,"unmet":4}
     });
     if devices {
@@ -161,6 +227,10 @@ pub(crate) fn run(self_check: bool, devices: bool) -> Result<(Value, u8)> {
     }
     if self_check {
         out["check"] = check(devices)?;
+        crate::script::self_check()?;
+        out["check"]["areas"] = json!(true);
+        out["check"]["script"] = json!(true);
+        out["check"]["nature"] = json!(true);
     }
     Ok((out, 0))
 }

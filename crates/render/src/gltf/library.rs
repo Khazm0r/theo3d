@@ -4,6 +4,7 @@ mod cache;
 mod preview;
 use super::{Buffer, Error, Format, Group, Result, Value, Write, json, write_gltf_container};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// An already validated level of one prototype. Each surface is a separate
 /// indexed triangle list containing one or more original parts.
@@ -15,6 +16,9 @@ pub struct JoinedMesh {
     pub(super) clamp: bool,
     pub(super) misses: [usize; 2],
     pub(super) rmse: f64,
+    pub(super) normal_map: Option<Value>,
+    // Export-only PBR tiles. Keep the unshaded substrate for native previews.
+    pub(super) surface_tiles: Option<[Vec<u8>; 2]>,
 }
 impl JoinedMesh {
     pub(super) fn optimize(&mut self) {
@@ -40,9 +44,19 @@ impl JoinedMesh {
             bindings
                 .push(json!({"material":self.materials[*m]["name"],"triangles":g.indices.len()/3}));
         }
-        let images: usize = self.pngs.iter().map(|(_, png)| png.len()).sum();
-        json!({"vertices":vertices,"triangles":triangles,"vertex_bytes":attrs,"index_bytes":indices,
-            "image_bytes":images,"surfaces":bindings,"lru16_before":self.misses[0],"lru16_after":self.misses[1],"color_rmse":self.rmse})
+        let mut images: usize = self.pngs.iter().map(|(_, png)| png.len()).sum();
+        if let Some([color, mr]) = &self.surface_tiles {
+            images = images - self.pngs[0].1.len() + color.len() + mr.len();
+        }
+        let mut info = json!({"vertices":vertices,"triangles":triangles,"vertex_bytes":attrs,"index_bytes":indices,
+            "image_bytes":images,"surfaces":bindings,"lru16_before":self.misses[0],"lru16_after":self.misses[1],"color_rmse":self.rmse});
+        if self.surface_tiles.is_some() {
+            info["baked_surface"] = json!(["baseColor", "metallicRoughness", "normal"]);
+        }
+        if let Some(map) = &self.normal_map {
+            info["normal_map"] = map.clone();
+        }
+        info
     }
     /// Raw vertex records, u32 working indices, and encoded texture payloads.
     pub fn payload(&self) -> usize {
@@ -51,6 +65,10 @@ impl JoinedMesh {
             .map(|(_, g)| g.data.len() + 4 * g.indices.len())
             .sum::<usize>()
             + self.pngs.iter().map(|(_, p)| p.len()).sum::<usize>()
+            + self
+                .surface_tiles
+                .as_ref()
+                .map_or(0, |[a, b]| a.len() + b.len())
     }
 }
 
@@ -73,7 +91,7 @@ pub struct LayoutGroup {
 /// A set of resource meshes reusable by many instances and camera snapshots.
 #[derive(Default)]
 pub struct Library {
-    meshes: Vec<(String, JoinedMesh)>,
+    meshes: Vec<(String, Arc<JoinedMesh>)>,
 }
 
 #[derive(Default)]
@@ -88,8 +106,26 @@ struct Slots<'a> {
 impl<'a> Slots<'a> {
     fn material(&mut self, buffer: &mut Buffer, m: &'a JoinedMesh, id: usize) -> usize {
         let mut mat = m.materials[id].clone();
-        if let Some(texture) = mat["pbrMetallicRoughness"].get_mut("baseColorTexture") {
-            let (name, png) = &m.pngs[texture["index"].as_u64().unwrap() as usize];
+        if m.surface_tiles.is_some() {
+            let pbr = &mut mat["pbrMetallicRoughness"];
+            pbr["metallicFactor"] = json!(1.);
+            pbr["roughnessFactor"] = json!(1.);
+            pbr["metallicRoughnessTexture"] = json!({"index":2});
+        }
+        for path in [
+            "/pbrMetallicRoughness/baseColorTexture",
+            "/normalTexture",
+            "/pbrMetallicRoughness/metallicRoughnessTexture",
+        ] {
+            let Some(texture) = mat.pointer_mut(path) else {
+                continue;
+            };
+            let index = texture["index"].as_u64().unwrap() as usize;
+            let (name, png) = match (&m.surface_tiles, index) {
+                (Some([base, _]), 0) => ("BaseColor", base),
+                (Some([_, mr]), 2) => ("MetallicRoughness", mr),
+                _ => (m.pngs[index].0.as_str(), &m.pngs[index].1),
+            };
             let slot=self.slots.entry((png.as_slice(),m.clamp)).or_insert_with(||{
                 let start=buffer.data.len();
                 buffer.data.extend_from_slice(png);
@@ -114,8 +150,14 @@ impl<'a> Slots<'a> {
 impl Library {
     /// Append one mesh and return its index for use in placements.
     pub fn insert(&mut self, name: String, mesh: JoinedMesh) -> usize {
-        self.meshes.push((name, mesh));
+        self.meshes.push((name, Arc::new(mesh)));
         self.meshes.len() - 1
+    }
+    /// Retain the immutable geometry of an unchanged level between scene edits.
+    pub fn share_level(&mut self, other: &Self, index: usize) -> Option<(usize, usize)> {
+        let pair = other.meshes.get(index)?;
+        self.meshes.push(pair.clone());
+        Some((self.meshes.len() - 1, pair.1.payload()))
     }
     /// Append a completed group in input order. Add the returned offset to
     /// that group's local mesh indices before creating any layout nodes.
@@ -214,5 +256,48 @@ impl Library {
         super::declare_material_extensions(&mut doc);
         write_gltf_container(doc, buffer.data, Format::Glb, out)?;
         Ok(report)
+    }
+}
+
+impl Library {
+    /// Diagnostic IDs for triangle positions and material/vertex payloads.
+    /// These compare builds, not file authenticity. Sum the triangle codes
+    /// inside each mesh so UV splits and cache reordering do not change the
+    /// position ID. A material bake *should* change the second ID.
+    pub fn review_ids(&self) -> [String; 2] {
+        const START: u64 = 0xcbf29ce484222325;
+        fn feed(id: u64, bytes: &[u8]) -> u64 {
+            bytes
+                .iter()
+                .fold(id, |h, &v| (h ^ u64::from(v)).wrapping_mul(0x100000001b3))
+        }
+        let mut geometry = START;
+        let mut shading = START;
+        for (_, mesh) in &self.meshes {
+            let mut triangles = 0u64;
+            for (mat, g) in &mesh.groups {
+                shading = feed(shading, mesh.materials[*mat].to_string().as_bytes());
+                shading = feed(shading, &g.data);
+                for face in g.indices.chunks_exact(3) {
+                    let mut tri = START;
+                    for &index in face {
+                        let offset = index as usize * g.stride;
+                        tri = feed(tri, &g.data[offset..offset + 12]);
+                        shading = feed(shading, &index.to_le_bytes());
+                    }
+                    triangles = triangles.wrapping_add(tri);
+                }
+            }
+            geometry = feed(geometry, &triangles.to_le_bytes());
+            for (_, pixels) in &mesh.pngs {
+                shading = feed(shading, pixels);
+            }
+            if let Some(tiles) = &mesh.surface_tiles {
+                for png in tiles {
+                    shading = feed(shading, png);
+                }
+            }
+        }
+        [format!("{geometry:016x}"), format!("{shading:016x}")]
     }
 }

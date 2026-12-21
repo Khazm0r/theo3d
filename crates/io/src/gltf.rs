@@ -117,7 +117,7 @@ pub(crate) fn write(scene: &Scene, format: Format, out: &mut impl Write) -> io::
 /// This transport step owns buffer length, chunk padding and URI encoding.
 pub fn write_gltf_container(
     mut document: Value,
-    mut data: Vec<u8>,
+    data: Vec<u8>,
     format: Format,
     mut out: impl Write,
 ) -> io::Result<()> {
@@ -136,6 +136,18 @@ pub fn write_gltf_container(
         document["buffers"][0]["uri"] = Value::String(uri);
         serde_json::to_writer(&mut out, &document)?;
     } else {
+        return write_binary(document, data, out);
+    }
+    Ok(())
+}
+
+pub(super) fn write_binary(
+    document: Value,
+    mut data: Vec<u8>,
+    mut out: impl Write,
+) -> io::Result<()> {
+    let invalid = || io::Error::new(io::ErrorKind::InvalidInput, "oversize binary glTF");
+    {
         let mut json = serde_json::to_vec(&document)?;
         pad(&mut json, b' ');
         pad(&mut data, 0);

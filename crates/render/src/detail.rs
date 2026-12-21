@@ -36,6 +36,8 @@ pub struct DetailSpec {
     pub tint: Option<Color>,
     pub deposit: Option<DepositSpec>,
     #[serde(deserialize_with = "crate::strict::optional")]
+    pub weather: Option<WeatherSpec>,
+    #[serde(deserialize_with = "crate::strict::optional")]
     pub flow: Option<FlowSpec>,
 }
 
@@ -52,6 +54,7 @@ impl Default for DetailSpec {
             variation: 0.16,
             tint: None,
             deposit: None,
+            weather: None,
             flow: None,
         }
     }
@@ -68,7 +71,62 @@ pub(crate) struct Detail {
     pub(crate) variation: f64,
     pub(crate) tint: Option<Vec3>,
     pub(crate) deposit: Option<Deposit>,
+    pub(crate) weather: Option<WeatherSpec>,
     pub(crate) flow: Option<Flow>,
+}
+
+/// Eroded bevels and a capillary transition measured in world metres.
+/// Wetness is strongest below the water line, with a noisy, finite dry edge.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WeatherSpec {
+    pub waterline: Option<f64>,
+    pub fade: f64,
+    pub wetness: f64,
+    pub wear: f64,
+}
+impl Default for WeatherSpec {
+    fn default() -> Self {
+        Self {
+            waterline: None,
+            fade: 0.36,
+            wetness: 0.85,
+            wear: 0.,
+        }
+    }
+}
+impl WeatherSpec {
+    fn checked(self, path: &str) -> Result<Self> {
+        for (k, v, min, max) in [
+            ("waterline", self.waterline.unwrap_or(0.), -1e6, 1e6),
+            ("fade", self.fade, 0.001, 10000.),
+            ("wetness", self.wetness, 0., 1.),
+            ("wear", self.wear, 0., 1.),
+        ] {
+            if !(min..=max).contains(&v) {
+                return Err(Error::invalid(
+                    format!("{path}.weather.{k}"),
+                    format!("expected {min}..{max}"),
+                ));
+            }
+        }
+        Ok(self)
+    }
+    fn factors(self, p: Vec3, n: Vec3, seed: u32) -> (f64, f64) {
+        if p.abs().max_element() > 1e6 {
+            return (0., 0.);
+        }
+        let patch = lattice(p * 1.72, seed ^ 0x5ca7).f;
+        let grain = lattice(p * 8.7, seed ^ 0xa56f).f;
+        let z = n.z.abs().min(1.);
+        let worn =
+            self.wear * (4. * z * (1. - z)) * (0.62 + 0.65 * patch + 0.28 * grain).clamp(0., 1.);
+        let wet = self.waterline.map_or(0., |h| {
+            let t = (1. + (h - p.z) / self.fade + 0.29 * patch + 0.16 * grain).clamp(0., 1.);
+            self.wetness * t * t * (3. - 2. * t)
+        });
+        (worn, wet)
+    }
 }
 
 /// World-space current velocity in metres per second. Capillary detail and
@@ -342,6 +400,7 @@ impl Detail {
                 .map(|c| c.read(&format!("{path}.tint")))
                 .transpose()?,
             deposit: s.deposit.as_ref().map(|d| d.checked(path)).transpose()?,
+            weather: s.weather.map(|w| w.checked(path)).transpose()?,
         })
     }
     pub fn set_time(&mut self, time: f64) {
@@ -591,6 +650,14 @@ impl Detail {
             slope += (dir - n * dir.dot(n)) * (self.grain * self.bump);
             color *= 1. + value * self.grain;
             roughness = (roughness - 0.15 * value * self.grain).clamp(0., 1.);
+        }
+        if let Some(weather) = self.weather {
+            let (wear, wet) = weather.factors(point, n, self.seed);
+            // Rubbed inclines expose the substrate. Damp pores absorb more
+            // diffuse light and narrow the specular response.
+            color = color.lerp(base * 1.18 + Vec3::splat(0.026), wear) * (1. - 0.49 * wet);
+            roughness = roughness * (1. - 0.26 * wear) * (1. - wet) + 0.16 * wet;
+            slope *= (1. - 0.55 * wear) * (1. - 0.28 * wet);
         }
         let foam = self.foam(p);
         if let Some(flow) = self.flow.filter(|_| foam > 0.) {

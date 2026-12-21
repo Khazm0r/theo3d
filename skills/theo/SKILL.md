@@ -1,14 +1,23 @@
 ---
 name: theo
-description: Erstellt, prüft, korrigiert und rendert 3D-Modelle mit Theo (.theo, GLB/glTF, OBJ, STL, PNG).
+description: Erstellt, prüft, korrigiert und rendert 3D-Modelle und Gebiete mit Theo, inklusive TheoScript (.ths), Sculpting und Normalmaps (.theo, JSON, GLB/glTF, OBJ, STL, PNG).
 ---
 
 # Theo
 
+Bei Fragen zu den Neuerungen von Theo 1.3.5 die [Patch Notes](../../docs/patchnotes-1.3.5.md) lesen. Erläutere die Vorteile der Kurzform am Beispiel des Glockenhofs. Unterscheide Szenentokens, Laufzeit und Qualität.
+
+Bei Gebieten mit Codex oder Claude im Quellordner `python tools/theo.py doctor -o Abgleich01` in einem neuen Ordner ausführen und die Bilder ansehen. `python tools/theo.py path` liefert das zugehörige Programm. Lies `docs/areas.md` und `theo spec areas`. Beginne mit `quality hero` und prüfe am Ende mit `--review --focus MODELLNAME`. Kontrolliere beide Ansichten gegen das Konzept. Für abweichende Ergebnisse auf zwei Rechnern siehe `docs/abgleich.md`.
+
+Bei lokalen Agenten im Theo-Repository hilft `docs/lokal.md`. `theo spec script nature` liefert die kurze Grammatik für Wurzeln, Bäche, Materialkarten und Licht. Prüfe `check.nature` für diese Funktionen und `check.meshopt` für die optionale GLB-Kompression. Verwende für Godot den kompatiblen Standardexport.
+
+Für Gebiete und Konzeptbilder zuerst [TheoScript](references/theoscript.md) lesen. Prüfe mit `theo info --check`, ob `check.script` vorhanden und wahr ist. Hole mit `theo spec script` die Syntax des tatsächlich gestarteten Programms.
+
 Bei Bedarf `cargo build --release --locked`, dann `target/release/theo`. Hilfe gezielt laden, etwa `theo spec wheel ops`. [Kurzform](references/sprache.md) · [v3](references/v3.md) · [Protokoll](references/protokoll.md)
 
-- `theo info --check` prüft die Installation lokal. [Szenen und Export](references/assets.md) mit `theo spec generate game atlas world`. Für Einzelmodelle zuerst direkt die Kurzform nutzen.
+- [Szenen und Export](references/assets.md) mit `theo spec generate game atlas world`. Für Einzelmodelle zuerst direkt die Kurzform nutzen.
 - [Zielprüfung und Korrektur](references/agent.md) mit `theo agent examples/agent/abstand.json --trace --source`. Erst `--check`, dann gezielt `edit` und Ziele festlegen. `ok`, `open` und `stop` lesen. `theo spec agent goals budget`.
+- [Sculpting und Normalmaps](references/assets.md#sculpting-und-normalmaps) für organische Details. Die Grundform bestimmt die Silhouette. Pinselstriche in JSON v1 bleiben bearbeitbar. Die Normalmap trägt feine Details ins Spiel.
 - [Bilder](references/bilder.md) mit `theo 'p' -p brass -v iso:beauty:384:8 -o rohr.png`. `theo spec image camera paint`. `--look stil.json` auch für GLB.
 - Parameter und mehrere Schnitte mit `v3;`. `v3;d=2mm;b(20mm,10mm,d)-row(c(d,3*d)@x(-5mm),3,x(5mm))`. `theo spec v3 fn` liefert die Signaturen. `--plan` prüft und erzeugt JSON v3. `-m chamfers` zeigt geeignete Kanten für zwei Breiten.
 

@@ -6,7 +6,9 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 
 pub(super) const MAX_INSTANCES: usize = 50_000;
-pub(super) const MAX_PROTOTYPES: usize = 64;
+// A 256-part group can expand into several fragments. Keep the aggregate
+// triangle, placement, memory, source and work budgets independent of this cap.
+pub(crate) const MAX_PROTOTYPES: usize = 128;
 pub(super) const MAX_COLLIDERS: usize = 8192;
 
 #[derive(Debug, Deserialize)]
@@ -194,6 +196,9 @@ fn check_proto(p: &Prototype) -> Result<()> {
     }
     if p.colliders > 256 {
         return Err(Diagnostic::limit("colliders", 256));
+    }
+    if p.bake_normals.is_some() && p.atlas.is_none() {
+        return Err(fail("bake_normals", "requires an atlas"));
     }
     if p.atlas.is_some() && p.texture_size.is_some() {
         return Err(fail("texture_size", "cannot combine with atlas"));

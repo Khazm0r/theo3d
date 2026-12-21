@@ -1,0 +1,77 @@
+{
+  "size": [
+    1100,
+    900
+  ],
+  "samples": 24,
+  "bounces": 2,
+  "seed": 851,
+  "denoise": true,
+  "environment": 0.56,
+  "background": "13212c",
+  "ground": "202833",
+  "exposure": 0.13,
+  "contrast": 1.16,
+  "camera": {
+    "eye": [
+      -0.42,
+      -1.69,
+      5.6
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "height": 2.28
+  },
+  "lights": [
+    {
+      "power": 3.85,
+      "color": "ffe5bd",
+      "angle": 4.8,
+      "from": [
+        -0.88,
+        -0.43,
+        0.34
+      ]
+    },
+    {
+      "power": 1.25,
+      "color": "a0d7ff",
+      "angle": 12,
+      "from": [
+        0.46,
+        0.78,
+        0.34
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "Verdigris",
+      "color": "709e8f",
+      "metal": 0.53,
+      "roughness": 0.441,
+      "smooth": 85,
+      "texture": {
+        "pattern": "stone",
+        "other": "486967",
+        "size": 256,
+        "scale": [
+          2.5,
+          2.5
+        ],
+        "seed": 55
+      },
+      "detail": {
+        "pattern": "stone",
+        "scale": 15,
+        "bump": 0.024,
+        "grain": 0.093,
+        "contrast": 0,
+        "variation": 0
+      }
+    }
+  ]
+}

@@ -3,7 +3,7 @@ members = ["crates/geom", "crates/io", "crates/render"]
 resolver = "3"
 
 [workspace.package]
-version = "1.3.0"
+version = "1.3.5"
 edition = "2024"
 rust-version = "1.85"
 publish = false

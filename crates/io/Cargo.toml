@@ -13,4 +13,6 @@ workspace = true
 [dependencies]
 theo-geom.workspace = true
 serde_json.workspace = true
+crc32fast = "1.5"
+meshopt-rs = { version = "0.1.2", features = ["experimental"] }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }

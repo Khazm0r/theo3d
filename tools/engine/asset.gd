@@ -10,7 +10,9 @@ func check(condition: bool, why: String) -> void:
 func _initialize() -> void:
     run.call_deferred()
 
-func _triangles(n: MeshInstance3D) -> int:
+var normal_surfaces := 0
+
+func _triangles(n: MeshInstance3D, normal_size: int) -> int:
     var triangles := 0
     var m := n.mesh
     check(m != null, "mesh missing")
@@ -22,6 +24,14 @@ func _triangles(n: MeshInstance3D) -> int:
         var count: int = indices.size() if indices != null else arrays[Mesh.ARRAY_VERTEX].size()
         check(count % 3 == 0, "indices")
         check(m.surface_get_material(s) != null, "material")
+        if normal_size > 0:
+            var mat := n.get_active_material(s) as BaseMaterial3D
+            check(arrays[Mesh.ARRAY_TEX_UV] != null and arrays[Mesh.ARRAY_TANGENT] != null, "normal map basis")
+            check(mat != null and mat.normal_enabled and mat.normal_texture != null, "normal map material")
+            if mat != null and mat.normal_texture != null:
+                var tex := mat.normal_texture
+                check(tex.get_width() == normal_size and tex.get_height() == normal_size, "normal map size")
+                normal_surfaces += 1
         triangles += int(count / 3.0)
     return triangles
 
@@ -96,7 +106,7 @@ func run() -> void:
             nodes.append(parent)
         var t := 0
         for n in nodes:
-            t += _triangles(n)
+            t += _triangles(n, int(r.get("normal_map", {}).get("size", 0)))
         observed.append(t)
         check(t == int(r.triangles), "triangle count %d vs %d" % [t, r.triangles])
         check(nodes.size() == int(data.parts), "node count")
@@ -133,5 +143,5 @@ func run() -> void:
         await process_frame
         await process_frame
         check(model.active == i, "automatic camera distance")
-    print("THEO_IMPORT ", JSON.stringify({"triangles":observed, "parts":data.parts, "boxes":boxes.size(), "heightmap":terrain, "failed":failed}))
+    print("THEO_IMPORT ", JSON.stringify({"triangles":observed, "normal_surfaces":normal_surfaces, "parts":data.parts, "boxes":boxes.size(), "heightmap":terrain, "failed":failed}))
     quit(0 if failed == 0 else 1)

@@ -1,0 +1,12 @@
+world Study seed=91
+prefab Bell fallen_bell at=1.5,2,0 scale=.46
+prefab Root root at=-2.3,-1.7,.01 yaw=-9
+prefab Lamp lamp at=-1.9,1,0 scale=.79
+prefab Floor paving colliders=1
+row Floor 6 -2.7,-6,0 0,3,0
+row Floor 6 2.7,-6,0 0,3,0
+row Floor 6 -8.1,-6,0 0,3,0
+prefab Frond moss variants=2
+trail Frond 5 -2.38,-1.24,0 .67,-1.72,0 scale=.43,.87 jitter=.18
+camera -.37,-7.42,1.79 .69,.71,1.82 fov=51
+lighting golden_morning size=640,360 samples=12 shaft=false

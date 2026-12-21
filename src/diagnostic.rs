@@ -14,6 +14,10 @@ pub(crate) struct Diagnostic {
 pub(crate) type Result<T> = std::result::Result<T, Diagnostic>;
 
 impl Diagnostic {
+    pub(crate) fn field(&self, key: &str) -> &Value {
+        &self.fields[key]
+    }
+
     pub fn new(code: &str, mut fields: Value, message: impl Into<String>) -> Self {
         fields["err"] = json!(code);
         Self {
@@ -73,6 +77,7 @@ impl Diagnostic {
                 };
                 (code, detail)
             }
+            SculptMiss { stroke } => ("sculpt_miss", json!({"stroke":stroke})),
             NonOrientable { vertices } => ("non_orientable", json!({"edge":vertices})),
             Duplicate { faces } => ("duplicate_face", json!({"faces":faces})),
             Intersection { faces } => ("intersection", json!({"faces":faces})),

@@ -1,0 +1,17 @@
+world Summit seed=2481
+quality standard
+mat ThGlass ecb16f rough=.32 glow=1.05,.46,.115 detail=oxide contrast=.29 bump=.044
+biome alpine winter density=.73
+landmark spire scale=4.2 at=5.6,9,0
+settlement village density=.83
+river stream width=2.2
+decorate moss debris
+model Drift variants=3
+ boulder ThSnow 1.76,1.3,.28 at=0,0,-.045 sides=16 wear=.07
+ boulder ThSnow .89,.65,.38 at=.32,.76,-.07 sides=14 wear=.08
+end
+trail Drift 20 -4.5,-18,0 -3.76,-9,0 -4.4,8,0 -4.66,17,0 scale=.7,1.24 jitter=.44
+trail Drift 17 4.12,-17,0 3.84,-9,0 4.21,6,0 4.39,17,0 scale=.71,1.13 jitter=.32
+trail Drift 22 9.5,-18,0 10.77,-4,0 11.5,9,0 9.6,20,0 scale=.84,1.82 jitter=1.2
+camera -1,-20,3.8 1.3,4,6.9 fov=50
+lighting blue_hour exposure=.86 mist=.0048 size=1120,630 samples=24

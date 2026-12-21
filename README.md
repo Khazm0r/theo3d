@@ -1,4 +1,12 @@
-# Theo3D
+# Theo3D 1.3.5
+
+**[Patch notes in German](docs/patchnotes-1.3.5.md) · [What's new in English](CHANGELOG.md#135) · [For Codex and Claude](AGENTS.md)**
+
+**Using Codex or Claude?** Run `python tools/theo.py doctor -o calibration` from this checkout. See the [area guide](docs/areas.md), [seven-line courtyard](examples/script/court.ths) and [two-machine checklist in German](docs/abgleich.md). Compare source identifiers as well as version numbers.
+
+**Building an area with an agent?** Start with [TheoScript for 1.3.5](docs/theoscript.md) and [runnable examples](examples/script). Run `theo info --check`, `theo spec script` and `theo script examples/script/allee.ths --check`. The [agent entry point](AGENTS.md) works with a fresh checkout.
+
+**New in 1.3.5** · [Roots and water](examples/script/brook.ths) · [PBR and lighting](docs/nature.md) · [Lossless GLB compression](docs/meshopt.md) · [Local agents](tools/mcp/README.md). Check `check.nature` and `check.meshopt` and run `theo spec nature`.
 
 [Deutsch](README.de.md) · [CLI reference](docs/cli.md) · [GPU rendering](docs/gpu.md) · [Examples](examples) · [Results](docs/results.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
@@ -10,7 +18,7 @@ Theo rendered the [watermill](examples/world/brook.json) in Vulkan at 1,600 × 9
 
 ## First model
 
-Build the **1.3.0 source release** with Cargo, Rust 1.85 or newer and a native linker. The first build needs the dependencies in `Cargo.lock`. Run from this directory in PowerShell or a POSIX shell.
+Build the **1.3.5 source release** with Cargo, Rust 1.85 or newer and a native linker. The first build needs the dependencies in `Cargo.lock`. Run from this directory in PowerShell or a POSIX shell.
 
 ```sh
 cargo install --locked --path .
@@ -22,6 +30,10 @@ theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb
 
 The self-test writes no files. The next command drills a hole through a block and prints `1` for its genus. Open `wheel.png` to see the wheel from above or import `gears.glb` into your 3D tool. To run without installing, use `cargo build --release --locked` and replace `theo` with `target/release/theo` or `.\target\release\theo.exe` on Windows.
 
+## Sculpt and bake a game model
+
+Run `theo sculpt -f examples/sculpt/fern-high.json -o fern.html` and open the file in a browser. Edit the relief with eight brushes or change its strokes directly in JSON. The [sculpting guide](docs/sculpt.md) walks through projecting the 81,920-triangle sculpture onto a 1,280-triangle mesh. Both native renderers can preview the result. The exported GLB contains the tangent-space normal map.
+
 ## Render the watermill
 
 Use a fresh output directory. The supplied [look](examples/world/brook-light.json) starts at 640 × 360 with eight samples per pixel.
@@ -31,6 +43,16 @@ theo world examples/world/brook.json --preview --device auto --look examples/wor
 ```
 
 Open `mill/world.png` and import `mill/world.glb` in a 3D viewer. Change `time` from `0.25` to `1.5` in a copy of the look and render to another folder to move the water and mist. [See how the example works](docs/water.md).
+
+## Trace sunlight through water
+
+A [compass](examples/sun-compass.json) sits beneath a rippling surface. The [look](examples/looks/sun-compass.json) enables `caustics` to trace sunlight through the waves. Watch the bright lines cross the dial and the stone beneath it.
+
+```sh
+theo -f examples/sun-compass.json --look examples/looks/sun-compass.json --device auto --stats -o compass.png
+```
+
+For a comparison, remove only `caustics` in a copy of the look and choose another output filename. The camera rays still bend. [See how the light paths work](docs/water.md#trace-light-through-water-and-glass).
 
 ## Try the GPU renderer
 
@@ -90,7 +112,7 @@ An existing [locomotive program](examples/agent/werkstatt.theo) has a set of [me
 
 ![An astronomical clock rendered with Theo3D](docs/bilder04/himmelsuhr.png)
 
-Theo3D 1.3 builds static geometry and renders one image at a given time. External scripts can vary the camera, placements and material time for a sequence. Interactive editing, rigging, fluid solvers and reading Blender projects remain outside its scope. Each shell is checked individually. A successful export alone cannot establish that an assembly fits together or is safe to manufacture.
+Theo3D 1.3.5 builds static geometry and renders one image at a given time. External scripts can vary the camera, placements and material time for a sequence. A graphical scene editor, rigging, fluid solvers and reading Blender projects remain outside its scope. Each shell is checked individually. A successful export alone cannot establish that an assembly fits together or is safe to manufacture.
 
 ## Verification and licensing
 

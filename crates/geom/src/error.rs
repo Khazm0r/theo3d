@@ -60,6 +60,9 @@ pub enum GeometryError {
         /// A strict upper bound from the neighboring edges, in metres.
         max_exclusive: Option<f64>,
     },
+    SculptMiss {
+        stroke: usize,
+    },
     NonOrientable {
         vertices: [u32; 2],
     },
@@ -93,6 +96,10 @@ impl fmt::Display for GeometryError {
             Self::MissingEdge { vertices: [a, b] } => {
                 write!(f, "no edge between vertices {a} and {b}")
             }
+            Self::SculptMiss { stroke } => write!(
+                f,
+                "stroke {stroke} missed every eligible vertex; increase the radius or subdivide"
+            ),
             Self::NonOrientable { vertices: [a, b] } => {
                 write!(f, "inconsistent orientation cycle at edge {a}–{b}")
             }

@@ -111,7 +111,7 @@ impl Resources {
         }
         Ok(r)
     }
-    pub(super) fn records(&self, palette: &Palette, baked: bool) -> Vec<Value> {
+    pub(super) fn records(&self, palette: &Palette, baked: bool, normal: bool) -> Vec<Value> {
         let mut materials = vec![];
         for (i, m) in palette.materials.iter().enumerate() {
             let mut pbr = json!({"metallicFactor":m.metal,"roughnessFactor":m.roughness});
@@ -121,10 +121,13 @@ impl Resources {
             } else {
                 pbr["baseColorFactor"] = json!([m.base.x, m.base.y, m.base.z, 1.]);
             }
-            materials.push(
-                m.effects
-                    .record(json!({"name":m.name,"pbrMetallicRoughness":pbr})),
-            );
+            let mut record = m
+                .effects
+                .record(json!({"name":m.name,"pbrMetallicRoughness":pbr}));
+            if normal {
+                record["normalTexture"] = json!({"index":1});
+            }
+            materials.push(record);
         }
 
         materials
@@ -137,7 +140,7 @@ impl Resources {
         buffer: &mut Buffer,
         doc: &mut Value,
         palette: &Palette,
-        atlas: Option<&[u8]>,
+        atlas: Option<&crate::atlas::Atlas>,
     ) {
         let mut images = vec![];
         let mut textures = vec![];
@@ -149,13 +152,20 @@ impl Resources {
             images.push(json!({"name":name,"mimeType":"image/png","bufferView":view}));
         };
         if let Some(image) = atlas {
-            add("BaseColor", image);
+            add("BaseColor", &image.png);
+            if let Some(map) = &image.normal {
+                add("Normal", &map.png);
+            }
         } else {
             for (name, png) in &self.pngs {
                 add(name, png);
             }
         }
-        doc["materials"] = Value::Array(self.records(palette, atlas.is_some()));
+        doc["materials"] = Value::Array(self.records(
+            palette,
+            atlas.is_some(),
+            atlas.is_some_and(|a| a.normal.is_some()),
+        ));
         if !textures.is_empty() {
             doc["images"] = Value::Array(images);
             doc["textures"] = Value::Array(textures);

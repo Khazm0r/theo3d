@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "parts": [
+    {
+      "id": "Farn",
+      "shape": {
+        "icosphere": {
+          "radius": 1,
+          "level": 3
+        }
+      },
+      "ops": [
+        {
+          "scale": [
+            1.12,
+            0.96,
+            0.46
+          ]
+        }
+      ]
+    }
+  ]
+}

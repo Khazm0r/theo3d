@@ -32,8 +32,37 @@ for (const kind of ['recipe', 'model', 'look', 'world', 'agent', 'plan']) {
 }
 example('plan', 'lochplatte');
 const lantern = example('model', 'tide-lantern');
+const fern = example('model', 'sculpt/fern');
+const sculpted = example('model', 'sculpt/fern-high');
+example('look', 'sculpt/fern-look');
+const mark = {brush:'inflate', path:[[0,0,0.46]], radius:0.5, strength:0.3};
+const edit = sculpt => ({v:1, parts:[{...fern.parts[0], sculpt}]});
+check('model', edit({subdivide:1}), 'subdivision alone');
+check('model', edit({strokes:[{...mark, brush:'grab', delta:[0,0,0.1]}]}), 'grab');
+for (const opts of [{}, null, {strokes:[]}, {subdivide:9}, {strokes:[mark], relax:0.3}]) {
+  check('model', edit(opts), 'invalid sculpt', false);
+}
+for (const bad of [{brush:'draw'}, {brush:'grab'}, {brush:'smooth', strength:-1}, {delta:[0,0,1]},
+                   {path:[]}, {radius:0}, {strength:0}, {mirror:'xy'}, {normal:[0,0,0]}, {unknown:false}]) {
+  check('model', edit({strokes:[{...mark, ...bad}]}), 'invalid brush', false);
+}
+const baked = opts => ({v:1,seed:1,chunk:8,view:[0,-3,1],far:8,
+  prototypes:[{id:'coin',model:fern,...opts}],place:[{id:'coin',at:[0,0,0]}]});
+check('world', baked({atlas:256, bake_normals:{high:sculpted, max_miss:0}}), 'projected relief');
+check('world', baked({bake_normals:{}}), 'missing atlas', false);
+for (const bake_normals of [null, [], {high:'file'}, {cage:0}, {max_miss:1.1}, {other:1}]) {
+  check('world', baked({atlas:128,bake_normals}), 'invalid projection', false);
+}
 const light = example('look', 'looks/tide-lantern');
 example('look', 'looks/tide-lantern-dusk');
+example('model', 'sun-compass');
+example('look', 'looks/sun-compass');
+check('look', {caustics:{center:[0,0,0],size:1}}, 'default light tracing');
+check('look', {caustics:null}, 'no light tracing');
+check('look', {caustics:{center:[0,0,0]}}, 'missing region size', false);
+for (const bad of [{center:[0,0]}, {size:0}, {resolution:1025}, {samples:65}, {light:8}, {gain:1}]) {
+  check('look', {caustics:{center:[0,0,0], size:1, ...bad}}, 'invalid caustic settings', false);
+}
 check('look', {device:'unknown'}, 'device', false);
 check('look', {film:{toe:0.22}}, 'film toe', false);
 check('look', {camera:{lens:{focus:3}}}, 'missing aperture', false);

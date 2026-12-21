@@ -592,6 +592,7 @@ pub fn parse(input: &str) -> Result<Program> {
                     plans.push(Plan {
                         id,
                         source: Source::Builtin(p.shape),
+                        sculpt: None,
                         splits: value.splits.clone(),
                         bevel: value.bevel,
                         ops,

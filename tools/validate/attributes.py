@@ -85,7 +85,26 @@ def check(folder,level):
     regions=[]
     points=0
     if atlas:
-        assert level["images"]==1
+        normal=level.get("normal_map")
+        assert level["images"]==(2 if normal else 1)
+        if normal:
+            assert normal["tested"]==normal["hits"]+normal["missed"] and normal["tested"]>0
+            assert normal["size"]==atlas["size"] and normal["encoding"]=="linear_rgb8"
+            assert normal["space"]=="tangent" and normal["green"]=="+Y"
+            t=doc["textures"][1]
+            v=doc["bufferViews"][doc["images"][t["source"]]["bufferView"]]
+            data=blob[v["byteOffset"]:v["byteOffset"]+v["byteLength"]]
+            assert data==(folder/normal["file"]).read_bytes() and len(data)==normal["bytes"]
+            assert struct.unpack_from(">2I2B",data,16)==(atlas["size"],atlas["size"],8,2)
+            offset=8
+            while offset+12<=len(data):
+                length,tag=struct.unpack_from(">I4s",data,offset)
+                assert tag not in (b"sRGB",b"iCCP",b"gAMA")
+                offset+=length+12
+            assert offset==len(data)
+            for mat in doc["materials"]:
+                assert mat["normalTexture"]=={"index":1}
+                assert mat["pbrMetallicRoughness"]["baseColorTexture"]=={"index":0}
         view=doc["bufferViews"][doc["images"][0]["bufferView"]]
         image=blob[view["byteOffset"]:view["byteOffset"]+view["byteLength"]]
         assert image==(folder/atlas["file"]).read_bytes()

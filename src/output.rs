@@ -4,13 +4,16 @@ use crate::diagnostic::{Diagnostic, Result};
 use crate::{Cli, read_limited};
 use serde_json::{Value, json};
 use std::fs::File;
-use std::io::{BufWriter, Write};
+
 use std::path::{Path, PathBuf};
 use theo_io::{Format, Scene};
 use theo_render::{CameraSpec, Error, Image, Look, MaterialSpec, Pass};
 
 #[derive(Debug, Default, PartialEq, clap::Args)]
 pub struct Visual {
+    /// Lossless GLB geometry compression. Requires EXT_meshopt_compression support.
+    #[arg(long)]
+    pub(crate) meshopt: bool,
     /// Camera, materials and lighting JSON. Explicit flags override settings, paint adds groups.
     #[arg(long)]
     pub(crate) look: Option<PathBuf>,
@@ -169,6 +172,7 @@ enum Mode {
 pub struct Target<'a> {
     path: &'a Path,
     mode: Mode,
+    meshopt: bool,
 }
 
 fn image_stats(image: &Image, look: &Look, report_device: bool) -> Value {
@@ -211,7 +215,22 @@ pub fn prepare_for<'a>(
     source: Option<&Path>,
     v: &Visual,
 ) -> Result<Option<Target<'a>>> {
-    let visual = v != &Visual::default();
+    let visual = v
+        != &Visual {
+            meshopt: v.meshopt,
+            ..Default::default()
+        };
+    if v.meshopt
+        && !path
+            .and_then(|p| p.extension())
+            .is_some_and(|e| e.eq_ignore_ascii_case("glb"))
+    {
+        return Err(Diagnostic::new(
+            "format",
+            json!({"need":"glb"}),
+            "--meshopt requires .glb output",
+        ));
+    }
     let Some(path) = path else {
         return if visual {
             Err(Diagnostic::new(
@@ -285,7 +304,11 @@ pub fn prepare_for<'a>(
         }
         Some(f) => Mode::Model(f),
     };
-    Ok(Some(Target { path, mode }))
+    Ok(Some(Target {
+        path,
+        mode,
+        meshopt: v.meshopt,
+    }))
 }
 
 pub fn wants_image(target: Option<&Target<'_>>) -> bool {
@@ -300,7 +323,12 @@ pub fn with_image(mut stats: Value, image: Option<&Value>) -> Value {
 }
 
 pub fn export(scene: Option<&Scene>, target: Option<&Target<'_>>) -> Result<Option<Value>> {
-    let Some(Target { path, mode }) = target else {
+    let Some(Target {
+        path,
+        mode,
+        meshopt,
+    }) = target
+    else {
         return Ok(None);
     };
     let scene = scene.ok_or(theo_io::ExportError::EmptyResult)?;
@@ -311,16 +339,14 @@ pub fn export(scene: Option<&Scene>, target: Option<&Target<'_>>) -> Result<Opti
     let mut tmp = tempfile::Builder::new()
         .prefix(".theo-")
         .tempfile_in(parent)?;
-    let stats;
-    {
-        let mut writer = BufWriter::new(tmp.as_file_mut());
-        stats = match mode {
+    let stats = crate::meshopt::write(tmp.as_file_mut(), *meshopt, |writer| {
+        Ok(match mode {
             Mode::Model(f) => {
-                scene.write(*f, &mut writer)?;
+                scene.write(*f, writer)?;
                 None
             }
             Mode::Styled(f, look) => {
-                theo_render::write_gltf(scene, look, *f, &mut writer)?;
+                theo_render::write_gltf(scene, look, *f, writer)?;
                 None
             }
             Mode::Png {
@@ -328,12 +354,11 @@ pub fn export(scene: Option<&Scene>, target: Option<&Target<'_>>) -> Result<Opti
                 report_device,
             } => {
                 let image = theo_render::render(scene, look)?;
-                image.write_png(&mut writer)?;
+                image.write_png(writer)?;
                 Some(image_stats(&image, look, *report_device))
             }
-        };
-        writer.flush()?;
-    }
+        })
+    })?;
     tmp.persist(path).map_err(|e| e.error)?;
     Ok(stats)
 }

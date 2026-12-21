@@ -8,6 +8,8 @@ theo game 'rim:p1 .9 .2 64' --lod 160 --resolution 256 --colliders 0 -o rim
 theo game 'a:s1 16 8;b:s1 16 8@x4' --keep a --lod 320 -o pair
 ```
 
+Use [normal baking](sculpt.md) to carry high-resolution relief into every level. Combine `--atlas 1024 --bake-normals` with optional `--high detail.json`. Check `levels[i].normal_map` and `limits.max_miss` before using the GLB. The beauty preview samples the embedded maps. Baked parts within an asset get separate UVs so translated copies can have different high-resolution details. The collision mesh continues to follow the target geometry.
+
 Choose a **new directory** in an existing parent. An existing file or folder is an error. Theo completes the export in a temporary directory beside the destination and renames it once. It accepts compact programs, versioned models, files and stdin like the main command. A regular `theo ... --max-tris N` still refuses an over-budget construction before export.
 
 ## Output contract

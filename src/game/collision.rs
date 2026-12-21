@@ -8,7 +8,7 @@ use std::path::Path;
 use theo_geom::{Bounds, Primitive, Transform, Vec3};
 use theo_io::{Format, Part, Scene};
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct BoxGroup {
     pub bounds: Bounds,
     members: Vec<usize>,
@@ -80,7 +80,12 @@ pub(crate) fn groups(
     Ok(groups)
 }
 
-pub(super) fn write(scene: &Scene, groups: &[BoxGroup], dir: &Path) -> Result<Value> {
+pub(super) fn write(
+    scene: &Scene,
+    groups: &[BoxGroup],
+    dir: &Path,
+    meshopt: bool,
+) -> Result<Value> {
     let mut boxes = vec![];
     let mut parts = vec![];
     for (i, g) in groups.iter().enumerate() {
@@ -108,10 +113,16 @@ pub(super) fn write(scene: &Scene, groups: &[BoxGroup], dir: &Path) -> Result<Va
     let mesh = Scene::new(parts)?;
     let mut bytes = Vec::new();
     mesh.write(Format::Glb, &mut bytes)?;
+    let plain = bytes.len();
+    if meshopt {
+        bytes = theo_io::meshopt::pack(&bytes)?;
+    }
     fs::write(dir.join(file), &bytes)?;
-    Ok(
-        json!({"type":"boxes","file":file,"file_bytes":bytes.len(),"triangles":mesh.size().triangles,"boxes":boxes}),
-    )
+    let mut report = json!({"type":"boxes","file":file,"file_bytes":bytes.len(),"triangles":mesh.size().triangles,"boxes":boxes});
+    if meshopt {
+        report["meshopt"] = json!({"uncompressed_bytes":plain});
+    }
+    Ok(report)
 }
 
 pub(crate) fn godot_vec(v: Vec3) -> String {
@@ -123,6 +134,7 @@ pub(crate) fn godot_size(v: Vec3) -> String {
 
 /// Fixed-step collision grid, independent of which render level is active.
 /// Rows increase along Godot Z, which is the reverse of Theo Y.
+#[derive(Clone)]
 pub(crate) struct HeightField {
     pub side: usize,
     pub step: f64,

@@ -49,16 +49,24 @@ impl Shadow {
         false
     }
 
-    pub fn visibility(mut self, blocked: bool, maximum: f64, unit: f64) -> Vec3 {
+    pub fn visibility(mut self, blocked: bool, maximum: f64, unit: f64, replace: f64) -> Vec3 {
         if blocked {
             return Vec3::ZERO;
         }
         if self.hits.is_empty() {
             return Vec3::ONE;
         }
+        // Replace the straight estimate once per light path, even if it
+        // crosses several boundaries. Unbent connections retain full weight.
+        let mut pass = Vec3::ONE;
+        if replace > 0. && self.hits.iter().any(|h| h.glass.ior != 1.) {
+            if replace >= 1. {
+                return Vec3::ZERO;
+            }
+            pass *= 1. - replace;
+        }
         self.hits
             .sort_unstable_by(|a, b| a.t.total_cmp(&b.t).then(a.key.cmp(&b.key)));
-        let mut pass = Vec3::ONE;
         for (i, h) in self.hits.iter().enumerate() {
             // Use the external angle at either interface of the straight
             // segment. The actual refracted path is sampled in lighting.rs.
@@ -108,10 +116,10 @@ mod tests {
             }
             s
         };
-        assert_eq!(sheet().visibility(true, 12., 0.25), Vec3::ZERO);
+        assert_eq!(sheet().visibility(true, 12., 0.25, 0.), Vec3::ZERO);
         assert!(
             sheet()
-                .visibility(false, f64::INFINITY, 0.25)
+                .visibility(false, f64::INFINITY, 0.25, 0.)
                 .distance(water.attenuation)
                 < 1e-12
         );

@@ -25,6 +25,9 @@ pub(crate) struct Args {
     /// New directory. Its parent must already exist.
     #[arg(short, long)]
     out: PathBuf,
+    /// Lossless GLB geometry compression. Requires EXT_meshopt_compression support.
+    #[arg(long, conflicts_with = "godot")]
+    pub(crate) meshopt: bool,
     /// Up to seven decreasing triangle caps after the complete level.
     #[arg(long, value_delimiter = ',')]
     lod: Vec<usize>,
@@ -55,6 +58,18 @@ pub(crate) struct Args {
     /// Unwrap surfaces and bake a shared square RGB atlas (power of two, 32..2048).
     #[arg(long, conflicts_with = "texture_size")]
     atlas: Option<u32>,
+    /// Project source normals and procedural bump onto each level's tangent space.
+    #[arg(long, requires = "atlas")]
+    bake_normals: bool,
+    /// Optional high-resolution program or JSON model. Part ids must match the target.
+    #[arg(long, requires = "bake_normals")]
+    high: Option<PathBuf>,
+    /// Maximum distance in each direction, metres. Default 10% of each high part's diagonal.
+    #[arg(long, requires = "bake_normals")]
+    cage: Option<f64>,
+    /// Limit the fraction of unprojected texels (0..1, default 0.02).
+    #[arg(long, requires = "bake_normals")]
+    max_miss: Option<f64>,
     /// Protected pixels around each UV island (1..8, default 2).
     #[arg(long, requires = "atlas")]
     padding: Option<u32>,
@@ -82,6 +97,29 @@ pub(crate) struct Args {
     /// Add wall times to stdout. Never stored in the deterministic manifest.
     #[arg(short, long)]
     stats: bool,
+}
+
+const MAX_MISS: f64 = 0.02;
+
+fn with_bake(
+    materials: theo_render::GameMaterials,
+    source: &Scene,
+    high: Option<&str>,
+    cage: Option<f64>,
+    max_miss: Option<f64>,
+) -> Result<theo_render::GameMaterials> {
+    if max_miss.is_some_and(|x| !(0.0..=1.0).contains(&x)) {
+        return Err(invalid("max_miss", "expected a fraction from 0 to 1"));
+    }
+    let separate = high
+        .map(|text| {
+            crate::build_with_limit(text, None, None)?
+                .0
+                .scene
+                .ok_or_else(|| Diagnostic::from(theo_io::ExportError::EmptyResult))
+        })
+        .transpose()?;
+    Ok(materials.with_normal_bake(separate.as_ref().unwrap_or(source), cage)?)
 }
 
 fn invalid(field: &str, why: &str) -> Diagnostic {
@@ -179,17 +217,29 @@ impl Export<'_> {
         let name = format!("lod{index}.glb");
         let (loss, views) = self.reference.compare((index != 0).then_some(scene))?;
         let mut bytes = Vec::new();
-        let mut stats = self.materials.write(scene, &mut bytes)?;
+        let (mut stats, rendered) = self.materials.write_with_preview(
+            scene,
+            &mut bytes,
+            self.args.preview.then_some(self.look),
+        )?;
         if let Some(png) = stats.atlas_png.take() {
             let file = format!("lod{index}-atlas.png");
             fs::write(self.dir.join(&file), png)?;
             stats.atlas["file"] = json!(file);
         }
+        if let (Some(png), Some(map)) = (stats.normal_png.take(), stats.normal_map.as_mut()) {
+            let file = format!("lod{index}-normal.png");
+            fs::write(self.dir.join(&file), png)?;
+            map["file"] = json!(file);
+        }
+        let plain = bytes.len();
+        if self.args.meshopt {
+            bytes = theo_io::meshopt::pack(&bytes)?;
+        }
         fs::write(self.dir.join(&name), &bytes)?;
         let mut renderer = None;
-        let preview = if self.args.preview {
+        let preview = if let Some(image) = rendered {
             let file = format!("lod{index}.png");
-            let image = theo_render::render(scene, self.look)?;
             image.write_png(File::create(self.dir.join(&file))?)?;
             if self.look.device != theo_render::Device::Cpu {
                 renderer = Some(image.renderer().clone());
@@ -225,6 +275,11 @@ impl Export<'_> {
         {
             failed.push("uv_area");
         }
+        if stats.normal_map.as_ref().is_some_and(|b| {
+            b["miss_rate"].as_f64().unwrap() > self.args.max_miss.unwrap_or(MAX_MISS)
+        }) {
+            failed.push("normal_miss");
+        }
         if stats.color_rmse > self.args.max_color_error {
             failed.push("color");
         }
@@ -239,6 +294,12 @@ impl Export<'_> {
             "materials":stats.materials,"unused_vertices_removed":self.source.size().vertices-scene.size().vertices,
             "max_volume_change":max_change,"worst_loss":loss,"views":views
         });
+        if self.args.meshopt {
+            report["meshopt"] = json!({"uncompressed_bytes":plain});
+        }
+        if let Some(map) = stats.normal_map {
+            report["normal_map"] = map;
+        }
         if let Some(renderer) = renderer {
             report["renderer"] = renderer;
         }
@@ -291,6 +352,22 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         padding: args.padding.unwrap_or(2),
     });
     let materials = theo_render::GameMaterials::new(&source, &look, atlas, args.texture_size)?;
+    let materials = if args.bake_normals {
+        let high = args
+            .high
+            .as_deref()
+            .map(|p| crate::read_source(None, Some(p)))
+            .transpose()?;
+        with_bake(
+            materials,
+            &source,
+            high.as_deref(),
+            args.cage,
+            args.max_miss,
+        )?
+    } else {
+        materials
+    };
     let prepared = start.elapsed();
     let reference = quality::Reference::new(&source, args.resolution)?;
     let mut schedule = levels::Schedule::new(&source, args, &reference)?;
@@ -327,7 +404,7 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
     let collision = if let Some(h) = &terrain {
         h.save(dir)?
     } else {
-        collision::write(&source, &groups, dir)?
+        collision::write(&source, &groups, dir, args.meshopt)?
     };
     let b = source.bounds();
     let godot = if args.godot {
@@ -350,6 +427,9 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         "limits":{"min_uv_area":args.min_uv_area,"max_color_error":args.max_color_error,"max_volume":args.max_volume,"max_loss":args.max_loss,"resolution":args.resolution},
         "protected":args.keep,"xy_border":args.border,"levels":levels,"collision":collision,"godot":godot
     });
+    if args.bake_normals {
+        manifest["limits"]["max_miss"] = json!(args.max_miss.unwrap_or(MAX_MISS));
+    }
     if let Some(g) = generated {
         manifest["generated"] = g.meta.clone();
         if keep {

@@ -105,6 +105,21 @@
           "texture_size": {
             "enum": [16,32,64,128,256,512,1024]
           },
+          "bake_normals": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "cage": {"type": "number", "minimum": 1e-12, "maximum": 1e12},
+              "surface": {"type":"boolean"},
+              "max_miss": {"type": "number", "minimum": 0, "maximum": 1},
+              "high": {
+                "oneOf": [
+                  {"$ref": "model-v1.schema.json"},
+                  {"$ref": "model-v3.schema.json"}
+                ]
+              }
+            }
+          },
           "atlas": {
             "enum": [32,64,128,256,512,1024,2048]
           }
@@ -130,6 +145,7 @@
             ]
           }
         ],
+        "dependentRequired": {"bake_normals": ["atlas"]},
         "not": {
           "required": [
             "texture_size",
@@ -138,7 +154,7 @@
         }
       },
       "minItems": 0,
-      "maxItems": 64
+      "maxItems": 128
     },
     "place": {
       "type": "array",

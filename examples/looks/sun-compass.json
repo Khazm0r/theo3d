@@ -1,0 +1,56 @@
+{
+  "size": [768, 480],
+  "seed": 412,
+  "time": 1.551,
+  "camera": {"eye": [0.68, -2.47, 2.85], "target": [0, 0.02, 0], "fov": 18.5},
+  "samples": 24,
+  "sampling": "stratified",
+  "bounces": 3,
+  "denoise": true,
+  "environment": 0.65,
+  "indirect_limit": 6,
+  "direct_limit": 9,
+  "lights": [{"from": [0.3, 0.83, 1], "angle": 0.6, "power": 4.25, "color": "fff0dc"}],
+  "caustics": {"center": [0, 0, 0.14], "size": 3.6, "resolution": 320, "samples": 20},
+  "materials": [
+    {
+      "parts": ["Pool"],
+      "color": "efffff",
+      "roughness": 0.035,
+      "detail": {
+        "pattern": "current",
+        "scale": 2.76,
+        "bump": 0.103,
+        "seed": 74,
+        "contrast": 0.02,
+        "variation": 0.01,
+        "flow": {"velocity": [0.18, 0.066, 0], "streaks": 0.04}
+      },
+      "transmission": {"ior": 1.333, "attenuation": "8dc7e7", "distance": 1.48}
+    },
+    {
+      "parts": ["Paving"],
+      "color": "c1bba8",
+      "roughness": 0.74,
+      "detail": {"pattern": "stone", "scale": 6.9, "bump": 0.135, "variation": 0.05, "tint": "717570"}
+    },
+    {
+      "parts": ["Dial"],
+      "color": "19475a",
+      "roughness": 0.45,
+      "detail": {"pattern": "oxide", "scale": 8.4, "bump": 0.066, "tint": "123246"}
+    },
+    {
+      "parts": ["Tick*", "Band*", "Ray*", "Pin"],
+      "color": "fda446",
+      "metal": 0.81,
+      "roughness": 0.319,
+      "smooth": 60
+    },
+    {"parts": ["North"], "color": "f12c14", "roughness": 0.31}
+  ],
+  "contrast": 1.135,
+  "exposure": -0.31,
+  "sky": {"zenith": "59a4e7", "horizon": "ffefdf", "ground": "80503a"},
+  "film": {"saturation": 0.96, "shoulder": 0.27, "bleach": 0.21}
+}

@@ -429,3 +429,61 @@ fn hardware_water_wisps_sky_guidance_and_fibres() {
         }
     }
 }
+
+fn weathered() -> Look {
+    Look::parse(r#"{
+        "size":[68,46],"camera":{"eye":[2,-4,2],"target":[0,0,0],"fov":43},
+        "samples":16,"bounces":2,"threads":3,"ground":"635440","environment":0.83,
+        "sky":{"zenith":"8cb1cc","horizon":"fcdea1","ground":"521812"},
+        "indirect":{"sky_exit":true,"guides":[{"target":[-2,0,4],"radius":1,"weight":0.3},{"target":[1,-2,0],"radius":1.2,"weight":0.34}]},
+        "materials":[{"color":"b79c72","detail":{"pattern":"stone","bump":0.23,"weather":{"wetness":0.82,"waterline":0,"fade":0.24,"wear":0.54}}}]
+    }"#).unwrap()
+}
+#[test]
+fn humidity_and_terminal_sky_have_bounded_local_effects() {
+    let mut look = weathered();
+    let solid = cube();
+    let sky = render(&solid, &look).unwrap();
+    look.indirect.sky_exit = false;
+    let base = render(&solid, &look).unwrap();
+    assert_ne!(sky.pixels(), base.pixels());
+    let layer = look.materials[0].detail.as_mut().unwrap();
+    let wet = crate::detail::Detail::new(layer, "weather").unwrap();
+    layer.weather = None;
+    let dry = crate::detail::Detail::new(layer, "weather").unwrap();
+    let sample =
+        |m: crate::detail::Detail, z| m.apply(Vec3::Z * z, Vec3::Y, Vec3::splat(0.5), 0.84);
+    assert_eq!(sample(wet, 1.), sample(dry, 1.));
+    assert!(sample(wet, -1.).0.x < sample(dry, -1.).0.x);
+    assert!(sample(wet, -1.).2 < sample(dry, -1.).2);
+    for s in [
+        json!({"indirect":{"guides":vec![json!({"target":[0,1,2],"radius":1,"weight":0.5});5]}}),
+        json!({"indirect":{"sky_exit":true},"bounces":0}),
+        json!({"materials":[{"detail":{"weather":{"fade":0}}}]}),
+        json!({"materials":[{"detail":{"weather":{"wetness":1.1}}}]}),
+    ] {
+        let mut look = Look::parse(&s.to_string()).unwrap();
+        look.size = [4, 4];
+        assert!(render(&solid, &look).is_err());
+    }
+}
+#[cfg(feature = "gpu")]
+#[test]
+#[ignore = "uses a physical Vulkan ray-query device"]
+fn hardware_weather_and_multiple_apertures() {
+    let scene = cube();
+    let mut look = weathered();
+    for pass in [Pass::Normal, Pass::Albedo, Pass::Beauty] {
+        look.pass = pass;
+        let cpu = render(&scene, &look).unwrap();
+        let gpu = render(
+            &scene,
+            &Look {
+                device: Device::Gpu,
+                ..look.clone()
+            },
+        )
+        .unwrap();
+        super::studio12::compare_images(&cpu, &gpu, 1.4);
+    }
+}

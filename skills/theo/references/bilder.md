@@ -79,6 +79,8 @@ Für ein vollständiges Beispiel verwende das [Laternenmodell](../../../examples
 * Für Wurzeln, Moos und Laub gibt es `root`, `moss` und `foliage`. `detail.grain` ergänzt feine Strukturen. `sheen` ist die Farbe des Faserglanzes. Der GLB-Export übernimmt sie über `KHR_materials_sheen`.
 * Probiere `"sampling":"stratified"` und für indirektes Licht `"indirect":{"paths":2}` mit `bounces` ab 1. `sky` färbt das Umgebungslicht. `spot.gobo` formt bei aktivem `breakup` die Lichtstrahlen. `atmosphere.mist` regelt Höhenverlauf, Schleier und Drift. [Parameter und Grenzen](../../../docs/water.md)
 
+* Für Lichtlinien auf dem Grund verwende im Lichtprofil zum Beispiel `"caustics":{"center":[0,0,0.14],"size":3.6,"light":0}`. Setze die Mitte auf den beleuchteten Bereich, gib die Seitenlänge in Metern an und wähle den Index einer gerichteten Lichtquelle mit `from`. Beginne mit einem kleinen Sonnenwinkel, klarem Wasser und `bounces` ab 2. Prüfe bei gleichem Seed eine zweite Aufnahme ohne `caustics`. Beispiel mit [Modell](../../../examples/sun-compass.json) und [Licht](../../../examples/looks/sun-compass.json).
+
 ## Weitergabe
 
 Für `.glb` oder `.gltf` aktivieren `--styled`, `--look`, `-p`, eine einfache Ansicht ohne Doppelpunkte, `--height`, `--fov`, `--seed` oder `--size` die Gestaltung. Ohne diese Optionen bleibt die reine Geometrieausgabe erhalten. Eine Gestaltung kann dieselbe Datei wie bei PNG verwenden. Reine Bildoptionen auf der Befehlszeile sind dabei unzulässig. OBJ und STL sind Geometrieformate in Theo.

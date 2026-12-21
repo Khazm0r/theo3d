@@ -63,7 +63,7 @@ fn sample_pixel<T: Shading>(
         );
         if let Some((radiance, point)) = stage.sample(ray, &mut stream) {
             if let Some(prev) = first {
-                if prev.part != point.part || prev.guide.dot(point.guide) < 0.975 {
+                if prev.part != point.part || prev.guide().dot(point.guide()) < 0.975 {
                     mixed = true;
                 }
             } else {
@@ -96,7 +96,7 @@ fn sample_pixel<T: Shading>(
     Pixel {
         signal: Signal::new(mean / gain, variance),
         position: point.p.to_array().map(|x| x as f32),
-        normal: point.guide.to_array().map(|x| x as f32),
+        normal: point.guide().to_array().map(|x| x as f32),
         gain: gain.to_array().map(|x| x as f32),
         footprint: (2. * camera.half * distance / h as f64) as f32,
         hits,

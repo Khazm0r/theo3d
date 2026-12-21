@@ -271,3 +271,37 @@ fn reject_bad_jobs_and_leave_nothing_behind() {
         assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
     }
 }
+
+#[test]
+fn meshopt_covers_every_lod_and_collision_and_keeps_godot_compatible() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = dir.path().join("plain");
+    let b = dir.path().join("packed");
+    let args = [
+        "-f",
+        "examples/handwagen.theo",
+        "--lod",
+        "5000",
+        "--resolution",
+        "64",
+    ];
+    run(&a, &args, 0);
+    let doc = run(&b, &[&args[..], &["--meshopt"]].concat(), 0);
+    for (name, info) in [
+        ("lod0.glb", &doc["levels"][0]),
+        ("lod1.glb", &doc["levels"][1]),
+        ("collision.glb", &doc["collision"]),
+    ] {
+        let plain = fs::read(a.join(name)).unwrap();
+        let packed = fs::read(b.join(name)).unwrap();
+        assert_eq!(info["meshopt"]["uncompressed_bytes"], plain.len());
+        assert_eq!(info["file_bytes"], packed.len());
+        assert!(
+            theo_io::meshopt::unpack(&packed).unwrap() == plain,
+            "{name}"
+        );
+    }
+    let c = dir.path().join("game");
+    run(&c, &["b", "--meshopt", "--godot"], 2);
+    assert!(!c.exists());
+}

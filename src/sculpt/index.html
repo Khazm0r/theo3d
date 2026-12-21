@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Theo3D · Skulptur</title>
+<style>
+:root{color-scheme:dark;--ink:#f2f4f3;--muted:#a2afb7;--edge:#303b42;--teal:#7ce6ce;--panel:#172027;--deep:#10171d;--rule:1px solid var(--edge)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--deep);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;overflow:hidden;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+button,select{font:inherit;color:inherit;background:#25323a;border:1px solid transparent;border-radius:8px;cursor:pointer;min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:7px 12px}
+button:hover:enabled,select:hover{background:#32434c}
+button:disabled{opacity:.36;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+button[aria-pressed=true]{color:var(--teal);background:#193a38;border-color:#427b71}
+.icon{padding:7px 9px;background:transparent}
+svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header,.group,.between,.name,.foot,.top,.choice,.brand,.status{display:flex;align-items:center;gap:8px}
+.between,.foot,.top{justify-content:space-between}
+header{padding:0 20px;height:66px;background:#111a20;border-bottom:var(--rule);gap:10px}
+.brand{font-size:20px;letter-spacing:-.7px;font-weight:690}
+.brand svg{height:31px;width:31px;color:var(--teal)}
+.tag{color:var(--teal);background:#203d39;font-size:12px;padding:2px 6px;border-radius:5px;font-weight:600}
+.sep{height:23px;border-left:var(--rule);margin:0 9px}
+.name{white-space:nowrap;min-width:0;flex:1}
+#name{overflow:hidden;text-overflow:ellipsis;max-width:30vw}
+.muted,.name{color:var(--muted)}
+#save{background:var(--teal);color:#082925;font-weight:650;padding-inline:16px}
+#save:hover{background:#9df2dd}
+main{min-height:0;display:grid;grid-template-columns:258px minmax(0,1fr)}
+aside{background:var(--panel);border-right:var(--rule);overflow:auto;padding:21px 19px 16px;scrollbar-width:thin;display:flex;flex-direction:column;gap:19px}
+h1,h2,p{margin:0}
+h1{font-size:17px;font-weight:620;letter-spacing:-.15px}
+h2,.eyebrow{font-size:11px;letter-spacing:1.7px;font-weight:690;text-transform:uppercase;color:var(--muted)}
+#brushes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
+#brushes button{flex-direction:column;font-size:13px;font-weight:540;gap:2px;background:#202c34;border:1px solid #2d3b44;height:62px;padding:5px 2px}
+#brushes button:hover{background:#2b3c44}
+#brushes button[aria-pressed=true]{color:var(--teal);background:#1b3c3a;border-color:#427e73}
+#brushes svg{width:26px;height:26px;stroke-width:1.55}
+section.settings{border-top:var(--rule);padding-top:16px;display:grid;gap:13px}
+label,output{font-size:13px}
+output,#count,#measure{font-variant-numeric:tabular-nums}
+output{color:var(--teal)}
+.control{display:grid;gap:5px}
+input[type=range]{accent-color:var(--teal);width:100%;margin:1px 0;cursor:pointer}
+select{max-width:132px;padding:5px 8px;min-height:31px;font-size:13px}
+.choice{gap:4px}
+.choice button{padding:3px 8px;min-height:31px;font-size:13px;flex:1}
+#invert{font-size:13px}
+#hint{font-size:13px;line-height:1.55;color:var(--muted);max-width:33em}
+.stage{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 40%,#37434a 0,#25313a 43%,#121a21 89%)}
+.stage:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(#91adc01d 1px,transparent 1px);background-size:22px 22px}
+canvas{width:100%;height:100%;display:block;position:absolute;inset:0;touch-action:none;cursor:crosshair;outline:none}
+.top,.foot{position:absolute;left:22px;right:22px;pointer-events:none;z-index:2;flex-wrap:wrap}
+.top{top:18px}
+.foot{bottom:17px;font-size:12px;color:#c0cbd1}
+.top>div,.foot>div{pointer-events:auto}
+.tools{display:flex;align-items:center;gap:3px;background:#141e25ea;border:1px solid #36434a;border-radius:10px;padding:3px}
+.tools button{font-size:13px;min-height:32px;padding:5px 9px;background:transparent}
+.tools button[aria-pressed=true]{background:#2b4847;border-color:transparent}
+#measure{color:#c6d1d6;font-size:12px}
+#ring{position:absolute;pointer-events:none;border:1.5px solid var(--teal);border-radius:100%;box-shadow:0 0 0 1px #041e24a4,inset 0 0 0 1px #06282aa8;transform:translate(-50%,-50%);z-index:1}
+#ring:after{position:absolute;width:3px;height:3px;background:white;left:50%;top:50%;content:"";border-radius:100%;transform:translate(-50%,-50%)}
+#status{position:absolute;bottom:64px;left:50%;transform:translateX(-50%);pointer-events:none;max-width:90%;width:max-content;padding:9px 14px;background:#16232aee;border:var(--rule);border-radius:7px;text-align:center;color:#e3eeee;z-index:4;font-size:13px}
+#count{background:#223038;padding:2px 7px;border-radius:5px;color:#c4cfd5;font-size:12px}
+#shadow{position:absolute;left:50%;top:81%;height:12%;width:60%;transform:translateX(-50%);background:radial-gradient(ellipse,#060a0da1,transparent 65%);pointer-events:none}
+kbd{font:11px "Segoe UI",sans-serif;border:1px solid #41505a;border-radius:4px;padding:2px 5px;color:#d4dfe3}
+.help{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:12px}
+dialog{max-width:min(465px,90vw);border:var(--rule);border-radius:14px;padding:24px;color:var(--ink);background:var(--panel)}
+dialog p{margin:14px 0;color:#d0dadd}
+dialog::backdrop{background:#050a0fb8}
+dialog code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--teal);background:#10181e;padding:12px;margin:12px 0;border-radius:7px;font-size:12px}
+[hidden]{display:none!important}
+@media(min-height:910px){#brushes button{height:71px}aside{gap:24px}.settings{gap:18px!important}}
+@media(max-height:740px) and (min-width:761px){#brushes button{height:47px;flex-direction:row;font-size:12px;gap:4px}#brushes svg{width:20px;height:20px}aside{padding:12px 14px;gap:12px}section.settings{gap:9px;padding-top:10px}header{height:52px}}
+@media(max-width:970px){.optional{display:none}header{padding:0 12px;gap:6px}.top,.foot{left:10px;right:10px}}
+@media(max-width:760px){header{height:54px;padding:0 9px;gap:4px}.brand{font-size:17px}.brand svg{width:25px;height:25px}.tag,.name>span,.sep,#hint,.switch-label,#measure,.help{display:none}
+main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+.stage{grid-row:1}aside{grid-row:2;border-top:var(--rule);border-right:none;max-height:46dvh;padding:10px 12px 14px;gap:8px;display:grid}
+#brushes{grid-template-columns:repeat(4,1fr);gap:4px;margin:0}#brushes button{height:47px;font-size:11px;gap:1px}#brushes svg{width:20px;height:20px}
+section.settings{grid-template-columns:1fr 1fr;gap:7px 12px;padding-top:7px}
+section.settings .choice{gap:1px}
+section.settings .choice button{padding:2px 6px}
+.top{top:9px;gap:4px}.tools button{padding:5px}.foot{bottom:8px;justify-content:center}
+#save{padding:6px 9px}#base{padding:5px 7px;font-size:12px}.icon{padding:6px}
+label,output{font-size:12px}select{font-size:12px;max-width:90px;padding:3px}#status{bottom:42px}
+}
+@media(max-width:465px){.name{display:none}.brand{margin-right:auto}.brand span{display:none}#save{font-size:12px}#basisLabel{display:none}.tools svg{width:17px;height:17px}.tools button{font-size:12px}.top>div{padding:2px}.top{left:7px;right:7px}.choice button{font-size:12px}select{max-width:77px}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 32 32"><path d="M16 2 29 9.5V23L16 30 3 23V9.5ZM3 9.5 16 17l13-7.5M16 17v13M9.5 6l13 7.3v6.8"/></svg><span>Theo3D</span></div>
+<span class="tag">1.3</span><div class="sep"></div><div class="name"><span>Skulptur /</span><strong id="name"></strong></div>
+<button id="undo" class="icon" title="Rückgängig (Strg + Z)" aria-label="Rückgängig"><svg viewBox="0 0 24 24"><path d="m9 4-6 6 6 6m-6-6h11a6 6 0 0 1 6 6v3"/></svg></button>
+<button id="redo" class="icon" title="Wiederholen (Strg + Y)" aria-label="Wiederholen"><svg viewBox="0 0 24 24"><path d="m15 4 6 6-6 6m6-6H10a6 6 0 0 0-6 6v3"/></svg></button>
+<div class="sep"></div>
+<button id="base" title="Modell ohne die Striche dieses Teils herunterladen">Basis<span id="basisLabel">speichern</span></button>
+<button id="save"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Skulptur speichern</button>
+<button id="help" class="icon" title="Hilfe und Normalmap" aria-label="Hilfe und Normalmap"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6C12 12.5 12 13 12 14m0 2.7v.3"/></svg></button>
+</header>
+<main>
+<aside>
+<section><div class="between switch-label"><h1>Pinsel</h1><span id="count"></span></div><div id="brushes"></div></section>
+<section class="settings">
+<div class="control"><label class="between" for="radius">Radius<output id="size"></output></label><input id="radius" type="range" min="1" max="35" step="0.5" value="10"></div>
+<div class="control"><label class="between" for="strength">Stärke<output id="power"></output></label><input id="strength" type="range" min="1" max="100" value="22"></div>
+<label class="between">Verlauf<select id="falloff"><option value="smooth">Weich</option><option value="sharp">Spitz</option><option value="linear">Linear</option></select></label>
+<button id="invert" aria-pressed="false">Umkehren</button>
+</section>
+<section class="settings">
+<div class="between"><span class="switch-label">Spiegelung</span><span class="choice" id="mirror" role="group" aria-label="Spiegelung"><button data-axis="" aria-pressed="true">Aus</button><button data-axis="x">X</button><button data-axis="y">Y</button><button data-axis="z">Z</button></span></div>
+<p id="hint"></p>
+</section>
+</aside>
+<div class="stage" id="stage">
+<div id="shadow"></div>
+<canvas id="view" aria-label="3D-Modell. Mit links formen, mit rechts drehen. Zum Vergrößern scrollen." tabindex="0"></canvas>
+<div id="ring" hidden></div>
+<div class="top">
+<div class="tools"><button id="edit" aria-pressed="true">Formen</button><button id="orbit" aria-pressed="false">Drehen</button></div>
+<div class="tools">
+<button id="compare" aria-pressed="false" title="Alle Striche ausblenden">Vorher</button>
+<button id="wire" aria-pressed="false" title="Drahtgitter" aria-label="Drahtgitter"><svg viewBox="0 0 24 24"><path d="m12 2 10 6-2 12H4L2 8ZM2 8h20L12 20ZM12 2 4 20m8-18 8 18"/></svg></button>
+<button id="home" title="Ansicht zentrieren" aria-label="Ansicht zentrieren"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M8 12h8m-4-4v8"/></svg></button>
+</div></div>
+<div class="foot">
+<div class="help"><span><kbd>Links</kbd> Formen</span><span><kbd>Rechts</kbd> Drehen</span><span class="optional"><kbd>Rad</kbd> Zoom</span></div>
+<div class="tools"><button id="minus" aria-label="Verkleinern">−</button><button id="zoom" title="Zoom zurücksetzen">100 %</button><button id="plus" aria-label="Vergrößern">+</button></div>
+<div id="measure"></div></div>
+<div id="status" role="status" hidden></div>
+</div></main>
+<dialog id="guide"><div class="between"><h1>Arbeiten mit Theo 1.3.5</h1><button id="close" class="icon" aria-label="Schließen">✕</button></div>
+<p>Links ziehen formt die Oberfläche. Rechts ziehen oder Alt dreht die Ansicht. Ziehe mit der mittleren Taste zum Verschieben. Umschalt glättet, Strg kehrt die Richtung um. Mit Strg + Z und Strg + Y gehst du zurück oder vor.</p>
+<p>Grüne Flächen der Maske bleiben geschützt. Umkehren entfernt die Maske. Die Spiegelung bezieht sich auf den Weltursprung. Bei großen Korrekturen die Ansicht drehen und beide Seiten prüfen.</p>
+<p>Speichere die Basis und die Skulptur im selben Ordner. Nur gespeicherte Dateien bleiben nach dem Schließen erhalten. Theo prüft die Geometrie beim Laden. So öffnest du die Skulptur erneut und erzeugst eine Normalmap für die Basis.</p>
+<code id="command"></code><p id="note">Wähle für den Export einen neuen Ordner. Bei einem Fehler in der Form die letzte Änderung rückgängig machen und die Stärke reduzieren.</p>
+</dialog>
+<script type="application/json" id="source"><!--THEO--></script>

@@ -180,6 +180,23 @@ impl Frame {
 }
 
 impl Surface {
+    /// A bake source uses the target's smoothing thresholds by part id.
+    /// No source UV layout is required for projecting surface normals.
+    pub(crate) fn for_bake(g: &Geometry, palette: &Palette) -> Self {
+        let mut corners = g
+            .normals
+            .iter()
+            .map(|n| {
+                [Corner {
+                    normal: n.to_array().map(|v| v as f32),
+                    uv: [0.; 2],
+                }; 3]
+            })
+            .collect::<Vec<_>>();
+        smooth(g, palette, &mut corners);
+        Self { corners }
+    }
+
     pub fn new(
         g: &Geometry,
         scene: &Scene,

@@ -52,19 +52,33 @@ fn direct(p:Point,b:Brdf,r:ptr<function,Rng>)->DirectLight{
     for(var i=0u;i<view.options.z;i++){
         let lamp=illuminate(view.lights[i],p.p,r);
         let nl=min(1.,dot(p.n,lamp.d));
-        if lamp.far==0. || nl<=0. || dot(p.ng,lamp.d)<=0. {continue;}
-        let shadow=visibility(spawn(p,lamp.d),lamp.far);
-        if any(shadow!=ZERO){
-            if p.glass.w>0. && any(p.scatter_color!=ZERO) {
-                source+=lamp.rgb*shadow*(dot(p.ng,lamp.d)/PI);
+        if lamp.far==0. {continue;}
+        var value=ZERO;
+        var replace=0.;
+        if view.focus_area_x.w>0. && i==u32(view.focus_area_y.w) && p.glass.w==0. {
+            let beam=gather(p,view.lights[i].axis.xyz);
+            replace=beam.replace;
+            let cosine=min(1.,dot(p.n,beam.light));
+            if cosine>0. && dot(p.ng,beam.light)>0. {
+                var curve=lobes(p,b,beam.light,cosine).xyz;
+                if coating>0. {curve=mix(curve,lobes(p,coat,beam.light,cosine).xyz,coating);}
+                value=curve*lamp.rgb*beam.flux;
             }
-            var lobe=lobes(p,b,lamp.d,nl).xyz;
-            if coating>0. {lobe=mix(lobe,lobes(p,coat,lamp.d,nl).xyz,coating);}
-            var value=lobe*lamp.rgb*shadow;
-            let limit=view.lens.z;
-            if limit>0. && peak(value)>limit {value*=limit/peak(value);}
-            radiance+=value;
         }
+        if nl>0. && dot(p.ng,lamp.d)>0. {
+            let shadow=visibility(spawn(p,lamp.d),lamp.far,replace);
+            if any(shadow!=ZERO){
+                if p.glass.w>0. && any(p.scatter_color!=ZERO) {
+                    source+=lamp.rgb*shadow*(dot(p.ng,lamp.d)/PI);
+                }
+                var lobe=lobes(p,b,lamp.d,nl).xyz;
+                if coating>0. {lobe=mix(lobe,lobes(p,coat,lamp.d,nl).xyz,coating);}
+                value+=lobe*lamp.rgb*shadow;
+            }
+        }
+        let limit=view.lens.z;
+        if limit>0. && peak(value)>limit {value*=limit/peak(value);}
+        radiance+=value;
     }
     return DirectLight(radiance,source*p.scatter_color);
 }
@@ -117,15 +131,22 @@ fn scatter(p:Point,b:Brdf,r:ptr<function,Rng>,coated:bool)->Scatter{
     var axis=ZERO;
     var limit=0.;
     if view.transport.x>0. && kd>0. && !coated {
-        let delta=view.guide.xyz-p.p;
-        let dist=length(delta);
-        if dist>view.guide.w {
-            let ratio=view.guide.w/dist;
-            axis=delta/dist;
-            if ratio>=.02 && dot(axis,p.n)>-ratio {
-                limit=sqrt(max(0.,1.-ratio*ratio));
-                w=view.transport.x;
-            }
+        var best=0.;
+        for(var i=0u;i<4u;i++){
+            var gate=view.guide;
+            var weight=view.transport.x;
+            if i>0u {gate=view.apertures[i-1u];weight=view.indirect_extra[i-1u];}
+            if weight<=0. {break;}
+            let delta=gate.xyz-p.p;
+            let dist=length(delta);
+            if dist<=gate.w {continue;}
+            let ratio=gate.w/dist;
+            let candidate=delta/dist;
+            let cosine=dot(candidate,p.n);
+            if ratio<.02 || cosine<=-ratio {continue;}
+            let edge=sqrt(max(0.,1.-ratio*ratio));
+            let score=weight*(1.-edge)*(.06+max(0.,cosine));
+            if score>best {axis=candidate;limit=edge;w=weight;best=score;}
         }
     }
     var l:vec3f;
@@ -231,6 +252,16 @@ fn trace_path(first:Point,initial:Brdf,r:ptr<function,Rng>,start:vec3f,entry:vec
         let incoming=direct(p,b,r);
         source=incoming.source;
         contribution+=throughput*incoming.surface;
+        if view.indirect_extra.w>0. && bounce+1u==view.options.y &&
+           all(medium==ZERO) && p.glass.w==0. && coat_share(p,b)==0. {
+            let last=scatter(p,b,r,false);
+            if any(last.weight!=ZERO) {
+                let exit_ray=spawn(p,last.dir);
+                if floor_distance(exit_ray)==FAR && closest(exit_ray,0.,FAR).distance==FAR {
+                    contribution+=throughput*last.weight*sky(last.dir,0.);
+                }
+            }
+        }
         let limit=view.scale.w;
         let intensity=peak(contribution);
         if limit>0. && intensity>limit {contribution*=limit/intensity;}

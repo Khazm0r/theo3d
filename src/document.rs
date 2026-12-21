@@ -5,6 +5,7 @@ use serde::Deserialize;
 use serde_json::json;
 use theo_geom::BooleanOp;
 use theo_geom::{Mesh, Primitive, RepairOptions, Transform};
+mod sculpt;
 pub(crate) mod value;
 use value::{Object, Real, Triple};
 
@@ -48,6 +49,8 @@ impl From<Chamfer> for Bevel {
 struct InputPart {
     id: String,
     shape: Shape,
+    #[serde(default, deserialize_with = "value::optional_object")]
+    sculpt: Option<sculpt::Stack>,
     #[serde(default)]
     split: Vec<[u32; 2]>,
     #[serde(default, deserialize_with = "provided")]
@@ -191,6 +194,8 @@ struct Sweep {
     phase: Real,
     #[serde(default)]
     limit_bends: bool,
+    #[serde(default)]
+    flatten: Real,
 }
 
 #[derive(Deserialize)]
@@ -295,6 +300,7 @@ impl From<Shape> for Source {
                     fluting: s.fluting.0,
                     phase: s.phase.0,
                     limit_bends: s.limit_bends,
+                    flatten: s.flatten.0,
                 });
             }
             Shape::Loft(Object(s)) => {
@@ -398,6 +404,7 @@ pub fn parse(input: &str) -> Result<Program> {
         .map(|Object(p)| Plan {
             id: p.id,
             source: p.shape.into(),
+            sculpt: p.sculpt.map(Into::into),
             splits: p.split,
             bevel: p.bevel.map(Bevel::from),
             ops: p.ops.into_iter().map(Transform::from).collect(),

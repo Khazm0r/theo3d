@@ -18,6 +18,7 @@ COMMANDS = {
         "theo 'wheel2 .5 .1' -v top:beauty:384:8 -p brass -o wheel.png",
         "theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb",
         "theo world examples/world/brook.json --preview --device auto --look examples/world/brook-light.json -o mill --stats",
+        "theo -f examples/sun-compass.json --look examples/looks/sun-compass.json --device auto --stats -o compass.png",
         "theo -f examples/tide-lantern.json --look examples/looks/tide-lantern-dusk.json --device auto --size 396x480 --samples 8 --stats -o dusk.png",
         "theo -f examples/tide-lantern.json --look examples/looks/tide-lantern.json --size 360x400 --samples 6 -o lantern.png",
         "theo game -f examples/handwagen.theo --look examples/looks/handwagen.json --texture-size 128 --lod 5000,2000 --distances 8,25 --godot -o cart",
@@ -87,6 +88,10 @@ def verify_result(root, args, reply):
         info = view["renderer"]
         assert info["requested"]=="auto"
         assert info["device"]=="gpu" or (info["device"]=="cpu" and info["fallback"])
+    if "examples/sun-compass.json" in args:
+        caustics = reply["image"]["renderer"]["caustics"]
+        assert caustics["emitted"] == 320 * 320 * 20
+        assert caustics["deposited"] > 0
     if "-m" in args:
         assert reply == {"g": 1, "t": 256}[args[args.index("-m") + 1]]
     if args[0] == "agent":

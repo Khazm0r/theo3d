@@ -13,13 +13,15 @@ mod profile;
 pub use profile::{Caps, Profile};
 mod reduce;
 mod repair;
+mod sculpt;
+pub use sculpt::{Brush, Falloff, MAX_SCULPT_WORK, Mirror, Sculpt, Stroke};
 mod spatial;
 mod topology;
 mod transform;
 mod validate;
 
 pub use assembly::{Assembly, Instance};
-pub use batch::try_parts;
+pub use batch::{try_parts, worker_budget};
 pub use bevel::ChamferEdge;
 pub use boolean::{
     BooleanOp, BooleanResult, Component, Contact, FaceSource, Operand, ResultKind, Shell,

@@ -248,8 +248,10 @@ impl Light {
 }
 
 pub(crate) struct World {
+    pub caustics: Option<crate::caustics::Field>,
     pub sky_gradient: Option<crate::indirect::Sky>,
-    pub guide: Option<crate::indirect::Guide>,
+    pub guides: Vec<crate::indirect::Guide>,
+    pub sky_exit: bool,
     pub paths: u32,
     pub film: Option<crate::FilmSpec>,
     pub direct_limit: f64,
@@ -307,8 +309,10 @@ impl World {
             .transpose()?
             .map(|c| (space.local(bounds.min).z - 2e-6, c));
         Ok(Self {
+            caustics: crate::caustics::Field::new(look, space, &lights)?,
             sky_gradient: look.sky.as_ref().map(crate::SkySpec::checked).transpose()?,
-            guide: look.indirect.checked(space, look.bounces)?,
+            guides: look.indirect.checked(space, look.bounces)?,
+            sky_exit: look.indirect.sky_exit,
             paths: look.indirect.paths,
             atmosphere: look
                 .atmosphere

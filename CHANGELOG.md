@@ -2,6 +2,24 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
+## 1.3.5
+
+[Patch Notes auf Deutsch](docs/patchnotes-1.3.5.md) · [Agent workflow](AGENTS.md) · [Example source](examples/script/court.ths)
+
+The previous public 1.3.0 binary cannot run `.ths` files. Build this checkout with `python tools/theo.py doctor -o calibration` or `cargo build --release --locked`. Check the selected binary with `info --check`. Expect `theo` to be `1.3.5` and both `check.script` and `check.areas` to be true. The world, recipe and asset formats keep their own version numbers.
+
+The courtyard example takes 54 input tokens in shorthand and 6,791 in expanded TheoScript. It produces the same GLBs in both forms. [Measurement method and limits](docs/results.md#135). Change a single placement with `-i --godot-only --delta` to reuse unchanged models.
+
+* Added [area recipes](docs/areas.md) for biomes, landmarks, settlements, rivers, vegetation and detail groups, with three quality levels, editable `--unpack` output and parallel model builds in mixed terrain scenes.
+* Added the project-local `tools/theo.py` launcher, calibration scene, source identifiers, report comparison and bounded batches. `--review` checks two rendered views, optionally targeting a named model. `--godot-stage` adds inspection lighting, a camera and water shading to a separate Godot scene. The regular game export remains independent.
+* Added [branching roots, shaped rock layers, river wakes, cascades and spray](docs/nature.md), reusable variant families, procedural wetness and wear, automatic static PBR maps, preview drafts and matching CPU/Vulkan lighting controls. Independent atlas builds can share the model worker pool. The scene limit is 128 prototypes.
+* Added optional [lossless EXT_meshopt_compression](docs/meshopt.md) for GLBs and a checked converter. Plain GLBs remain the default for Godot and other readers.
+* Added opt-in [local TheoScript tools](tools/mcp/README.md) with in-memory revisions, focused help and exports to an operator-selected directory.
+* Added [TheoScript](docs/theoscript.md) for compact, deterministic areas, procedural geometry, checked world v1 expansion, live edits and a three-file Godot export. Try `theo spec script`.
+* Added [local brush editing](docs/sculpt.md) with `theo sculpt`, eight repeatable brushes, masks, symmetry and optional smooth subdivision in JSON v1.
+* Added bidirectional normal projection with named parts, embedded tangent-space textures and miss limits for game assets and world prototypes. CPU and Vulkan previews sample the exported frames and textures.
+* Added optional [refracted sunlight](docs/water.md#trace-light-through-water-and-glass) on CPU and Vulkan. Try the [submerged compass](examples/looks/sun-compass.json) or add `caustics` to a beauty look. Existing looks keep their original light connections.
+
 ## 1.3.0
 
 * Added [currents and sunlight](docs/water.md) to CPU and Vulkan rendering. Flow in metres per second drives waves and foam. A lit entry point and the distance inside a medium determine the in-scattered colour.

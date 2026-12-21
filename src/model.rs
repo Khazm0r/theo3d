@@ -37,6 +37,7 @@ pub struct Plan {
     pub splits: Vec<[u32; 2]>,
     pub bevel: Option<Bevel>,
     pub ops: Vec<Transform>,
+    pub sculpt: Option<theo_geom::Sculpt>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -79,6 +80,7 @@ pub(crate) fn preflight(plans: &[Plan], budget: usize) -> Result<usize> {
     }
     let mut ids = BTreeSet::new();
     let mut sum = Size::default();
+    let mut sculpt_work = 0usize;
     for (part, p) in plans.iter().enumerate() {
         if !valid_id(&p.id) {
             return Err(ExportError::InvalidName { part }.into());
@@ -97,8 +99,20 @@ pub(crate) fn preflight(plans: &[Plan], budget: usize) -> Result<usize> {
         }
         .map_err(|e| Diagnostic::geometry(part, e))?;
         // Budget the worst case before repair. Never rely on a dropped face.
-        sum.vertices += size.vertices + p.splits.len() + 2 * bevel;
-        sum.triangles += size.triangles + 2 * p.splits.len() + 4 * bevel;
+        let mut size = Size {
+            vertices: size.vertices + p.splits.len() + 2 * bevel,
+            triangles: size.triangles + 2 * p.splits.len() + 4 * bevel,
+        };
+        if let Some(s) = &p.sculpt {
+            let (refined, work) = s.budget(size).map_err(|e| Diagnostic::geometry(part, e))?;
+            size = refined;
+            sculpt_work += work;
+            if sculpt_work > theo_geom::MAX_SCULPT_WORK {
+                return Err(Diagnostic::limit("sculpt_work", theo_geom::MAX_SCULPT_WORK));
+            }
+        }
+        sum.vertices += size.vertices;
+        sum.triangles += size.triangles;
         sum.check().map_err(|e| Diagnostic::geometry(part, e))?;
         if sum.triangles > budget {
             return Err(Diagnostic::new(
@@ -185,6 +199,11 @@ pub fn evaluate(program: Program, budget: Option<usize>) -> Result<Build> {
             let mut logs = vec![];
             let solid = make_solid(part, p.source, &p.splits, p.bevel, &p.ops, &mut logs)
                 .map_err(|d| d.input_units(unit))?;
+            let solid = if let Some(s) = &p.sculpt {
+                s.apply(solid).map_err(|e| Diagnostic::geometry(part, e))?
+            } else {
+                solid
+            };
             Ok::<_, Diagnostic>((Part { id: p.id, solid }, logs))
         },
     )?;

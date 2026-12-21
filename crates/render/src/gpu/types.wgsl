@@ -36,6 +36,11 @@ struct Studio {
     wisps: vec4f,      // modulation, bitcast seed
     drift: vec4f,
     lights: array<Light,8>,
+    focus_area: vec4f,     // caustic centre and cells per scene unit
+    focus_area_x: vec4f,   // tangent and resolution (zero disables)
+    focus_area_y: vec4f,   // bitangent and light index
+    apertures: array<vec4f,3>,
+    indirect_extra: vec4f, // three extra guide probabilities, sky exit flag
 }
 struct Face {
     ng: vec4f,
@@ -51,7 +56,7 @@ struct Finish {
     axis: vec4f,
     tint: vec4f,
     detail: vec4f,
-    coat: vec4f,
+    coat: vec4f,       // coat.xy, bitcast offsets for normal texels and tangent frames
     pigment: vec4f,
     deposit: vec4f,
     sheen: vec4f,      // RGB sheen, micro-grain amount
@@ -60,6 +65,7 @@ struct Finish {
     phase: vec4f,
     foam_color: vec4f,
     current: vec4f,    // direction, elongation
+    weather: vec4f,    // water line, fade (m), wetness, exposed bevels
 }
 struct Pixel {
     sum: vec4f,

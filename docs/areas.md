@@ -1,0 +1,81 @@
+# From a concept to an inspectable area
+
+Theo 1.3.5 expands short instructions to ordinary [TheoScript](theoscript.md). The same native compiler handles both forms. The catalog is compiled into the binary. A script cannot import files or run programs. Use Codex or Claude to interpret the artwork, select dimensions, edit the model and inspect the resulting pictures. No local language model or service is required.
+
+## Try it in a fresh checkout
+
+Use Python 3.10+ and a native Rust toolchain with Cargo 1.85+ and a linker. The first build needs the locked Cargo dependencies. From the project root run the following commands. Give each output a fresh name.
+
+```sh
+python tools/theo.py doctor -o calibration
+python tools/theo.py spec areas
+python tools/theo.py script examples/script/court.ths --check --draft
+python tools/theo.py script examples/script/court.ths -o review01 --review --focus ThLandmark --device auto
+```
+
+Open `review01/world.png` and `review01/angle.png`. Compare both against the concept. Run `python tools/theo.py path` for the native executable to use directly during frequent edits. `python tools/theo.py --cpu-only doctor` builds a separate CPU-only copy. Each build uses this checkout's own target directory. `theo info --check` on the selected binary must report `check.areas` and `contracts.areas = 1`. The Rust-only path in [AGENTS.md](../AGENTS.md) works without Python. On 1.3.5, `python tools/theo.py doctor -o comparison --against docs/1.3.5/doctor.json` compares against a [CPU reference](1.3.5/doctor.json). See [both](1.3.5/world.png) [views](1.3.5/angle.png).
+
+## Seven lines for the first pass
+
+[The courtyard](../examples/script/court.ths) uses the complete shorthand. These are starting dimensions and compositions. They do not reconstruct an arbitrary reference automatically.
+
+```text
+world Glockenhof seed=1907
+biome ancient_forest autumn
+landmark fallen_bell scale=12
+settlement gothic_ruins density=.7
+river mountain width=4 waterfalls=3
+decorate moss roots leaves debris
+lighting golden_morning
+```
+
+[The mountain pass](../examples/script/pass.ths) uses a winter palette, fir trees, a village, a spire and a different camera. It combines `quality standard` with a custom window material and hand-made snowdrifts to illustrate how to refine one part of a preset. For a smaller study try [one bell, a root and a lamp](../examples/script/study.ths).
+
+| Line after `world` | Settings and effect |
+| --- | --- |
+| `quality hero` | Default for the catalog. `standard` uses smaller atlases and fewer details. `blockout` is for early layout. Put this once, before the first catalog command. Ordinary hand-written shapes keep their own settings. |
+| `biome ancient_forest autumn` | Also `alpine` and `heath`. Seasons `summer`, `autumn` (default), `winter`. Changes the foliage palette and the fir snow layer. `density=.1..2`, `radius=24..100` metres. Generates tiled ground with collision, a central plaza and a ring of vegetation. Use `ground` instead for custom terrain. |
+| `landmark fallen_bell scale=12` | Also `gate`, `spire`, `oak`. Here `scale` is a nominal width in metres (0.1–100). The bell uses its mouth diameter. Use `at=x,y,z` and `yaw=degrees` to move it. Default model `ThLandmark`. Give additional landmarks unique names with `id=East`. |
+| `settlement gothic_ruins density=.7` | Also `village`. Density .1–1 selects the number of bays or houses and supporting structures. Includes repeated paving, lamps and a central walk. |
+| `river mountain width=4 waterfalls=3` | Also `stream`. Width 0.7–8 metres, 0–5 drops. Use `at=V` and `yaw=degrees` to change course. The intake lies along local +Y. Its short form builds the stepped stone weir, broken cascades, surface wakes, deposits and bank rocks. |
+| `decorate moss roots leaves debris` | Choose any nonempty subset, with optional `density=.1..2`. Reserves space from heavy central scatter. The layout assumes the default walk. Use `clear`, `trail` and `move` or edit the expanded form for other routes. |
+| `lighting golden_morning` | Also `overcast` or `blue_hour`. Optional `size=1280,720 samples=32 exposure=0 sun=2.5 mist=.006 shaft=true`. Add your own `camera EYE TARGET fov=42` for framing. These settings are native to Theo. |
+| `prefab Post lamp at=0,0,0` | Named model, same options as `model`, including `variants`, `seed`, `lod`, `colliders`, `atlas` and `bake`. Here the placement `scale` is a multiplier. Omit `at` to reuse with `put`, `row`, `trail` or `scatter`. |
+
+Use each environmental command at most once. `prefab` and named `landmark` are repeatable. Keep unrelated names outside the `Th` prefix. The default palette uses `ThStone`, `ThCut`, `ThSlate`, `ThPaver`, `ThTile`, `ThPatina`, `ThGilt`, `ThTimber`, `ThBark`, `ThRidge`, `ThFir`, `ThPine`, `ThSnow`, `ThMoss`, `ThGlass`, `ThEmber`, `ThDye`, `ThWater`, `ThLeaf`, `ThSun` and `ThRust`. Define a custom `mat` or `material` before the first geometry shorthand to replace a default. In the stage export `ThWater` with transmission opts into the current shader.
+
+## Keep the parts that fit the reference
+
+Choose from `fallen_bell`, `gate`, `spire`, `cloister`, `lodge`, `bridge`, `stairs`, `paving`, `oak`, `fir`, `root`, `buttress`, `river_rock`, `moss`, `debris`, `lamp` and `leaves`. Some large pieces span several internal models. The source name still moves the whole object. Each variant needs at least one placement. Paving, upright buildings and the gate use different pivots. Check their position against adjoining surfaces.
+
+```text
+world Portico seed=23
+quality hero
+mat ThCut d9cbb7 rough=.58 detail=stone wear=.44
+prefab Gallery cloister at=-2.64,1,0
+prefab Light lamp
+row Light 2 -2.72,-.9,0 5.44,0,0
+camera 1,-14,3 0,1,4.2 fov=46
+lighting overcast
+```
+
+Use `theo script FILE --unpack` to obtain editable TheoScript. Redirect stdout to a **new UTF-8 file** with a UTF-8 capable shell. `--expand` emits world JSON for compatibility. Avoid returning either large output to the agent. To keep token use small, extract a single model at a time and edit its profile, joins and material definitions. A full unpack locks in the generated dimensions and may report `quality=custom`. Check geometry, shading, placements and studio separately.
+
+Inside `model … end` the shape `crown Leaf/Moss 0,0,4 1.6 twigs=9 leaves=8 stem=Bark length=.31` grows folded leaves from branch tips. `fir Moss 8 tiers=11 arms=7 pairs=2 stem=Bark snow=Snow` needs an existing snow material, or omit `snow`. `brook` accepts `minfoam` (0 to `foamwidth`, default 0) as a minimum scale for small wake droplets. The catalog uses it to protect the single-precision mesh on long runs. The [nature guide](nature.md) covers water, root contact and PBR controls.
+
+## Read the evidence
+
+* `--draft` skips automatic surface baking and keeps the selected geometry. It is restricted to checks, previews and reviews. For final delivery rebuild without it. Use `--stats` for compiler time, model time, stored versus instanced triangles, script size and expanded sizes.
+* `--review` writes only `world.png`, `angle.png` and `review.json`. It uses full geometry, the beauty pass, up to 768 pixels on the longer side and up to 8 samples. It preserves the authored main camera. Without `--focus` the second view orbits the target. For a named focal object up to 18 small visibility probes share one CPU acceleration structure. Theo selects a second view that rewards visibility and penalizes clipping. The chosen render device traces both final review views. Check their actual `renderer` values.
+* Pixel-centre object IDs distinguish model pixels from sky. The report lists visible models, dominant screen coverage, optional focus coverage, brightness percentiles, clipped and near-black fractions, horizontal contrast edges and a small RGB grid. Flags include sparse geometry, hidden subjects, missing baked detail, flat materials, blown highlights and very dark scenes. A deliberate low-poly style can trigger these warnings. `attention` calls for inspection. `inspect` still requires human or agent review. Neither is a numerical art score.
+* Use `--preview` for native full-resolution output. Its `view.png` is a distance-selected layout from the same camera. The two-angle check is `--review`. Keep exported source, fixed seeds, review and final preview together.
+* `--godot-only` makes three files for the game. `--godot-stage` makes a separate three-file inspection copy with camera, lights, environment, highest Theo mesh level and an optional animated `ThWater` preview. Copy `world.tscn`, `world.gd` and `library.glb` together. Open the scene and run it. Stage light energy is approximate and adjusted for Compatibility. Path-traced bounce lighting, shadows, refraction and volumetric effects can look different. Test routes and add collision for any custom architecture before using it as a level. The ordinary game export keeps its existing distance rules. `--meshopt` remains a separate export.
+* To verify an imported stage use `python tools/engine/area.py GODOT_EXE STAGE_FOLDER REVIEW_FOLDER/review.json`. Supply a trusted generated stage and the matching complete review without a studio override. Godot executes the stage script in a temporary project and checks actual triangle counts, meshes, camera, light count, collision count and material maps. `doctor --godot GODOT_EXE` runs this on the calibration scene. The default calibration inspects the GLB and works without Godot.
+
+## Reproduce and iterate
+
+Run `python tools/theo.py compare FIRST/doctor.json SECOND/doctor.json` for calibration or compare two `review.json` files from your own job. The reports contain diagnostic fingerprints, never a proof of authenticity. `source_id` covers engine sources, embedded shaders, manifests and lockfile, independent of line-ending conversion. `script_id` includes comments. `geometry_id` covers triangle positions, `placement_id` covers instance transforms, `shading_id` covers packed vertex and material data, and `studio_id` covers the authored studio, camera position and focus. Numeric or toolchain differences can change IDs. Equal model payloads and different pictures point to the renderer or studio. Compare CPU against CPU first. A failed calibration or engine import surfaces as `calibration` even if the embedded previews match. A change to the number of surfaces, textures or instances is listed separately. Identical warnings in two equivalent reports still need inspection. The image check uses mean absolute difference of 8 × 6 RGB cells per view with a tolerance of 5 levels out of 255. Inspect the actual PNGs for fine detail.
+
+For fast local revisions use `theo script FILE -i --godot-only --delta -o REVISIONS`. A placement-only edit writes just a new `world.tscn` when the library remains unchanged. Keep the matching base files. For separate jobs use `python tools/theo.py batch -o RUN --workers 3 --mode check A.ths B.ths`. Modes are `check`, `review`, `preview`, `godot`, `stage`, `glb` and `meshopt`. The queue accepts 1–256 files, up to eight processes, and divides `THEO_JOBS` between workers. Each receives up to 32 jobs for the native model and CPU preview phases. GPU and auto previews stay in a single lane. Review flags count as `attention`. A failed job leaves successful siblings available and returns status 4. Each run exits when its list is complete.
+
+See [the integration guide](../tools/mcp/README.md) for controlled MCP exports. No agent needs to send a world JSON document or a GLB through the text context.

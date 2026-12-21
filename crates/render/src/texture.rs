@@ -171,6 +171,17 @@ impl Texture {
     pub fn at(&self, [u, v]: [f64; 2]) -> Vec3 {
         static LINEAR: std::sync::LazyLock<[f64; 256]> =
             std::sync::LazyLock::new(|| std::array::from_fn(|i| color::linear(i as f64 / 255.)));
+        self.bilinear([u, v], &LINEAR)
+    }
+
+    /// Normal textures are linear data. Never apply the colour transfer curve.
+    pub(crate) fn tangent(&self, uv: [f64; 2]) -> Vec3 {
+        static SIGNED: std::sync::LazyLock<[f64; 256]> =
+            std::sync::LazyLock::new(|| std::array::from_fn(|i| i as f64 * (2. / 255.) - 1.));
+        self.bilinear(uv, &SIGNED)
+    }
+
+    fn bilinear(&self, [u, v]: [f64; 2], table: &[f64; 256]) -> Vec3 {
         let coord = |f: f64| {
             let x = f * self.size as f64 - 0.5;
             let i = x.floor() as i32;
@@ -179,7 +190,6 @@ impl Texture {
         };
         let (x, x1, a) = coord(u);
         let (y, y1, b) = coord(v);
-        let table = &*LINEAR;
         let texel = |i: usize, j: usize| {
             let k = (i + j * self.size as usize) * 3;
             Vec3::new(

@@ -16,6 +16,7 @@ const SHADER: &str = concat!(
     "\n",
     include_str!("light.wgsl"),
     "\n",
+    include_str!("caustics.wgsl"),
     include_str!("path.wgsl"),
     "\n",
     include_str!("film.wgsl"),
@@ -89,8 +90,16 @@ impl Runtime {
             }
         }
         for adapter in &candidates {
-            let limits =
-                wgpu::Limits::default().using_acceleration_structure_values(adapter.limits());
+            let supported = adapter.limits();
+            let mut limits =
+                wgpu::Limits::default().using_acceleration_structure_values(supported.clone());
+            // The texture binding can also contain tangent frames. A full
+            // 32 Mi-texel world uses 128 MiB plus at most 48 bytes per stored
+            // triangle (one million). Request headroom only where supported.
+            limits.max_storage_buffer_binding_size = supported
+                .max_storage_buffer_binding_size
+                .min(192 * 1024 * 1024)
+                .min(limits.max_buffer_size as u32);
             let request = adapter.request_device(&wgpu::DeviceDescriptor {
                 label: Some("Theo ray tracing"),
                 required_features: features(),
@@ -163,7 +172,9 @@ impl Runtime {
             || bytes.len() > self.device.limits().max_storage_buffer_binding_size as usize
         {
             return Err(failure(format!(
-                "{label} exceeds the GPU storage buffer limit"
+                "{label}: {} bytes, GPU storage binding limit {} bytes",
+                bytes.len(),
+                self.device.limits().max_storage_buffer_binding_size
             )));
         }
         let buffer = self
@@ -300,6 +311,14 @@ impl Runtime {
         };
         let texels = self.input("textures", bytes, Usage::STORAGE)?;
         let paths = self.input("paths", cast_slice(&pack::sequence(look)), Usage::STORAGE)?;
+        let caustics = self.input(
+            "caustics",
+            world
+                .caustics
+                .as_ref()
+                .map_or(&[0u8; 48][..], |map| cast_slice(&map.cells)),
+            Usage::STORAGE,
+        )?;
         // Strips bound memory independently of the output resolution. Separate
         // launches bound time spent in a single submission on a display GPU.
         let rows = (131072 / w).min(h);
@@ -325,6 +344,7 @@ impl Runtime {
             texels.as_entire_binding(),
             paths.as_entire_binding(),
             result.as_entire_binding(),
+            caustics.as_entire_binding(),
         ]
         .into_iter()
         .enumerate()

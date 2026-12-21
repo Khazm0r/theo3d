@@ -2,9 +2,11 @@
 //! Geometry, normals and part identities are unaffected by island seams.
 mod bake;
 mod charts;
+mod normal;
 use super::{Error, Result, Vec3, image, material::Palette, mesh::Geometry, surface::Surface};
 use bake::Baker;
 use charts::{Tri, cross};
+pub(crate) use normal::Projector;
 use serde_json::{Value, json};
 
 /// Packing options in pixels. Atlas width and height are equal.
@@ -18,6 +20,8 @@ pub(crate) type Frame = [[f32; 4]; 3];
 pub(crate) struct Atlas {
     pub tangents: Vec<Frame>,
     pub png: Vec<u8>,
+    pub normal: Option<normal::Map>,
+    pub surface: Option<[Vec<u8>; 2]>,
     pub report: Value,
     pub rmse: f64,
 }
@@ -52,6 +56,7 @@ pub(crate) fn build(
     palette: &Palette,
     store: &[bool],
     options: AtlasOptions,
+    projection: Option<(&Projector, crate::camera::Space, bool)>,
 ) -> Result<Atlas> {
     let side = options.size as usize;
     let padding = options.padding as usize;
@@ -117,7 +122,24 @@ pub(crate) fn build(
         uv: &uv,
         side,
     };
-    let texture = baker.bake(&charts)?;
+    let mut sites = projection.map(|_| vec![u32::MAX; side * side]);
+    let texture = baker.bake(&charts, sites.as_deref_mut())?;
+    let mut surface_tiles = None;
+    let normal = if let (Some((projector, space, paint)), Some(sites)) = (projection, sites) {
+        let direct = if paint {
+            let painted = projector.paint(&baker, &frame, &sites, space)?;
+            surface_tiles = Some(painted.tiles);
+            painted.normals
+        } else {
+            None
+        };
+        Some(match direct {
+            Some(map) => map,
+            None => projector.bake(&baker, &frame, &sites, space)?,
+        })
+    } else {
+        None
+    };
     let (rmse, peak, samples) = baker.errors(&charts, &texture);
     let mut png = Vec::new();
     image::encode(
@@ -137,6 +159,8 @@ pub(crate) fn build(
     }
     Ok(Atlas {
         tangents: frame,
+        normal,
+        surface: surface_tiles,
         png,
         rmse,
         report: json!({"size":side,"padding":padding,"islands":charts.len(),

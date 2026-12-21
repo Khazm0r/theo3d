@@ -66,6 +66,13 @@ pub(super) fn lower(p: Program, limit: Option<usize>) -> Result<Graph> {
     let mut steps = Vec::new();
     let mut names = Vec::new();
     for (i, part) in p.parts.into_iter().enumerate() {
+        if part.sculpt.is_some() {
+            return Err(Diagnostic::new(
+                "raw_plan",
+                json!({"part":i,"need":"json_v1","field":"sculpt"}),
+                "keep sculpt strokes in JSON v1",
+            ));
+        }
         let Source::Builtin(shape) = part.source else {
             return Err(Diagnostic::new(
                 "raw_plan",

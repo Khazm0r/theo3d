@@ -27,6 +27,8 @@ pub enum Profile {
         fluting: f64,
         phase: f64,
         limit_bends: bool,
+        /// Compress the vertical direction in each tangent plane.
+        flatten: f64,
     },
     /// Matched vertices in adjacent sections, without duplicated seam vertices.
     Loft { rings: Vec<Vec<Vec3>>, caps: Caps },
@@ -107,6 +109,7 @@ impl Profile {
                 twist,
                 fluting,
                 phase,
+                flatten,
                 ..
             } => {
                 range("path", path.len(), 2, 4096)?;
@@ -122,6 +125,9 @@ impl Profile {
                 }
                 if path.windows(2).any(|p| p[0][..3] == p[1][..3]) {
                     return Err(param("path", "coincident control points"));
+                }
+                if !(0.0..=0.82).contains(flatten) {
+                    return Err(param("flatten", "expected 0..0.82"));
                 }
                 if !(0.0..=0.5).contains(fluting)
                     || twist.abs() > 36000.
@@ -172,6 +178,7 @@ impl Profile {
                 fluting,
                 phase,
                 limit_bends,
+                flatten,
             } => {
                 let guides = sample_path(path, *steps as usize)?;
                 let width = *segments as usize;
@@ -202,9 +209,14 @@ impl Profile {
                                 + 0.4 * libm::cos(a * 3. + phase * 3. - 0.07 * h)
                                 + 0.21 * libm::sin(a * 8. - 0.11 * h)
                         };
-                        mesh.vertices.push(
-                            Vec3::new(x, y, z) + (e * c + f * s) * (r * (1. + fluting * wave)),
-                        );
+                        let mut dir = e * c + f * s;
+                        if *flatten > 0. {
+                            // Projection into the section plane keeps the cap
+                            // planar and avoids a frame flip on a vertical run.
+                            dir -= (Vec3::Z - t * t.z) * (dir.z * flatten);
+                        }
+                        mesh.vertices
+                            .push(Vec3::new(x, y, z) + dir * (r * (1. + fluting * wave)));
                     }
                 }
                 (width, Caps::Fan)
@@ -342,6 +354,7 @@ mod tests {
             fluting: 0.,
             phase: 0.,
             limit_bends: false,
+            flatten: 0.,
         }
     }
     #[test]
@@ -369,6 +382,7 @@ mod tests {
             fluting: 0.23,
             phase: 17.3,
             limit_bends: true,
+            flatten: 0.,
         };
         let m = s.mesh().unwrap();
         assert_eq!(

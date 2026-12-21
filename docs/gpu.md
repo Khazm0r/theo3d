@@ -84,6 +84,8 @@ For styled glTF files, [KHR_materials_clearcoat](https://github.com/KhronosGroup
 
 The [watermill guide](water.md) covers moving water, height fog, a spotlight mask and grazing highlights on organic surfaces. CPU and Vulkan share the camera, wave phases and stratified sample table. Use `sampling: "stratified"` for short beauty renders. The default is `halton`. Extra paths in `indirect.paths` share the first hit and its shadows. Increasing that setting helps noise in indirect light. It cannot resolve a blurred silhouette.
 
+The optional [caustics pass](water.md#trace-light-through-water-and-glass) traces light paths on the CPU, using the same materials, wave phase and scene as the camera. Vulkan gathers the results at the surfaces hit by its own rays. Check `renderer.caustics` for the CPU prepass, path counts, memory used by the map and any crowded cells. Without this option, a single-mesh GPU render still skips the CPU acceleration structure.
+
 ## Precision and work limits
 
 Both paths use the same sequence of camera samples, scene coordinates, material data, six output passes and CPU finishing steps. Vulkan uses single precision and the driver's intersection rules. Thin surfaces, coplanar faces, nearly grazing rays or tiny details far from the origin may diverge. Use the CPU for a reference measurement. Byte-identical files across vendors are not a guarantee.

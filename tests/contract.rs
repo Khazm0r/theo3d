@@ -47,6 +47,15 @@ fn api_version_and_install_check_do_not_need_a_checkout() {
     assert_eq!(info["v"], 1);
     assert_eq!(info["kind"], "info");
     assert_eq!(info["limits"]["world"]["instances"], 50_000);
+    assert_eq!(info["limits"]["world"]["prototypes"], 128);
+    assert_eq!(info["limits"]["image"]["caustic_photons"], 16_777_216);
+    assert!(
+        info["transport"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "caustics")
+    );
     assert_eq!(info["limits"]["triangles"], theo_geom::MAX_TRIANGLES);
     assert!(info.get("check").is_none());
     let mut tested = call(&["info", "--check"], "", 0);
@@ -54,6 +63,15 @@ fn api_version_and_install_check_do_not_need_a_checkout() {
     assert_eq!(check["ok"], true);
     assert_eq!(check["genus"], 1);
     assert_eq!(check["agent_solved"], true);
+    assert_eq!(check["sculpt"], true);
+    assert_eq!(check["normal_bake"], true);
+    assert_eq!(check["nature"], true);
+    assert_eq!(check["meshopt"], true);
+    assert_eq!(info["meshopt"]["lossless"], true);
+    assert_eq!(info["script_features"]["bounce_guides"], 4);
+    assert_eq!(info["normal_bake"]["green"], "+Y");
+    assert_eq!(info["brushes"].as_array().unwrap().len(), 8);
+    assert_eq!(info["limits"]["sculpt"]["work"], theo_geom::MAX_SCULPT_WORK);
     assert_eq!(check["profile_triangles"], 152);
     assert_eq!(check["optics"], true);
     assert_eq!(check["instanced_mask_pixels"], 512);
@@ -101,7 +119,7 @@ fn world_jobs_reject_positional_nested_records_nulls_and_excess_before_generatio
         ),
         (
             "prototypes",
-            json!(vec![json!({"id":"a","program":"b"}); 65]),
+            json!(vec![json!({"id":"a","program":"b"}); 129]),
         ),
         (
             "scatter",

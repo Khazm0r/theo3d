@@ -1,0 +1,27 @@
+# A small workshop for trying the builders independently.
+world Workshop seed=47
+camera 6,-11,4 0,0,1.3 fov=35
+studio {"size":[720,405],"samples":12,"bounces":1,"seed":35,"denoise":true,"sky":{"zenith":"93bdf0","horizon":"ffeddb","ground":"574331"}}
+light {"from":[-3,-4,4],"power":5,"color":"ffdfaf","angle":2}
+mat Flame ffa03b glow=5,1.2,0.12
+mat Chalk d9c4a8 detail=stone
+model Workshop at=0,0,0
+  paving Stone/Chalk 7 6 1.1,1,0.24 at=-4,-3,0
+  stairs Stone 6 2 0.39 rise=0.16 rail=left bend=37 at=-3,-2,0
+  arcade Stone/Chalk 3 2 1.2 trim=Chalk tracery=true at=-3,1.8,0
+  roof Copper/Bronze 6.4 1.4 0.91 at=-3.2,1.4,3.1
+  banner Linen 0.8 1.5 trim=Gold at=-1,1.45,3.1
+  rope Bark/Gold 0,0,0,0.055 0,0,-0.87,0.055 turns=4 at=1,1.2,3
+  lantern Flame 0.85 at=1,1.2,1.28
+  bell Copper 1.3 2.45 crack=28 clapper=Iron at=1,-1.2,0
+  fern Moss/Leaf 0.92 at=-0.65,-0.91,0
+  boulder Stone 0.42,0.6,0.37 at=-0.5,-1.7,0.2
+  ivy Leaf/Moss -1,1.2,3,0.04 -1.5,1.1,2.4,0.05 -1.6,1,1.7,0.02
+  root Bark -4,1,0,0.5 -3,0.8,1,0.34 -2.2,0,1,0.06 moss=Moss
+end
+model Waterway at=3.5,0,0
+  brook Water 0,3,-0.08,1.1 0,0,-0.07,1.4 0.7,-3,-0.12,2 foamlines=7
+  fall Water 0,2.5,1,0.4 0,2.2,0.88,0.38 0,2,-0.1,0.5
+  spray Foam 25 0.28,0.1,0.09 0.02,0.02,0.03 at=0,1.9,0
+  bridge Chalk 1 1.9 0.61 rise=0.48 depth=1 rail=true at=-0.8,0,-0.8
+end

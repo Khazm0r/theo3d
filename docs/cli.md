@@ -1,4 +1,6 @@
-# Theo3D 1.3 command line
+# Theo3D 1.3.5 command line
+
+For a complete area use [TheoScript](theoscript.md). Run `theo script examples/script/grove.ths --check` and `theo spec script` for the short reference.
 
 Theo builds **static solids, triangle meshes, images and instanced scenes**. It accepts a program or a job, writes local files when requested and reports measurements. You can run it on a machine without a display. No account, Blender installation or running model server is required.
 
@@ -47,6 +49,8 @@ File output via `-o name.ext` selects the format by extension. A successful writ
 | `theo agent JOB --trace` | Measure a v3 source and change only named controls. `--check` measures the initial state. `--steps` can pause. `--resume` verifies a checkpoint. Observe `ok`, `valid`, `stop`, `open` and `used`. [Agent](../skills/theo/references/agent.md) |
 | `theo generate JOB` | Print a regular v1 model. With `-o DIR` also save its look, source recipe and measurements. [Recipes](generate.md) |
 | `theo game -f FILE -o DIR` | Export `asset.json` and `lod0.glb`. Add `--lod` to reduce detail, `--atlas` to bake, `--texture-size` to shrink tiles or `--godot` for a scene. [Assets](game.md) · [Surfaces](surfaces.md) |
+| `theo script AREA.ths --check` | Build and validate an area. Use `-o DIR` for files. [TheoScript](theoscript.md) · [Nature and lighting](nature.md) |
+| `theo meshopt input.glb -o output.glb` | Pack and verify a Theo GLB. Add `--decode` to restore it. [Layout and compatibility](meshopt.md) |
 | `theo world JOB -o DIR` | Export `world.json`, a full-detail GLB and, if anything remains in range, a distance-selected GLB. The optional Godot export includes a reusable mesh library and placement data. [Scenes](world.md) |
 
 Use `--best` with `agent` or `game` to keep a valid intermediate output when a target is missed. Exit 4 still applies. An agent checkpoint or evidence directory may record an unfinished search. A scene requires all its models to pass. Never treat the existence of an older asset as proof of a successful run.
@@ -56,6 +60,8 @@ Use `--best` with `agent` or `game` to keep a valid intermediate output when a t
 Use `--device cpu|auto|gpu` for PNG and for `--preview` with `world`, `game` or `generate`. A device flag overrides the look. An unspecified device uses the CPU. Read `image.renderer` in PNG stats or [inspect the manifest](gpu.md#control-a-job) for previews. A strict GPU failure returns exit code 2 with `err` equal to `device`. Invalid settings are reported separately.
 
 The [studio guide](gpu.md) covers thin-lens perspective, rectangular sources, layered materials and tone mapping. These settings extend the existing look format. Keep the look alongside exported files.
+
+Use `--meshopt` for a GLB, game, world or script export only when the reader understands EXT_meshopt_compression. Godot switches require a separate uncompressed export. Use `theo spec script nature meshopt` for the compact syntax and [local workflow](lokal.md).
 
 ## Profiles and light
 
@@ -78,11 +84,15 @@ Associate the appropriate file with an editor schema using the editor's settings
 
 These [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/json-schema-validation) files check structure. The look format has no version key. Validation of duplicate keys, numeric spellings, cross-references, ordering, geometric constraints, work limits and actual export precision belongs to the CLI. A schema match alone cannot certify a model.
 
+## Sculpting
+
+Use `theo sculpt -o studio.html` for a standalone brush editor. JSON v1 parts accept strokes and subdivision directly. Run `theo spec sculpt brush bake` for the short contract. The [sculpting guide](sculpt.md) covers the editor, reproducible jobs, projection and import checks. Confirm `check.sculpt` and `check.normal_bake` with `theo info --check` when upgrading from 1.3.0 to 1.3.5.
+
 ## Planning resources
 
 * A regular job is limited to 8 MiB of UTF-8, 256 parts and one million vertices and triangles. Extra constraints apply to Boolean operations, v3 graphs and the agent. Each part must pass its own checks. Separate shells in an assembly can overlap.
 * The agent accepts up to 16 controls, 32 goals and seven views. Its time budget is checked between evaluations. The event byte limit bounds the trace, excluding the prompt and final answer.
 * Limit parallel part construction with `THEO_JOBS` from 1 to 32. Rendering uses `--threads` from 1 to 64. One image has at most 8,192 pixels per side, 16,777,216 pixels overall and 268,435,456 primary rays.
-* A world allows at most 64 prototypes, 50,000 placements, 4,096 chunks, 8,192 batches and 8,192 colliders. Stored triangles, expanded triangles, memory and work have separate caps. A particular job can hit a different limit first.
+* A world allows at most 128 prototypes, 50,000 placements, 4,096 chunks, 8,192 batches and 8,192 colliders. Stored triangles, expanded triangles, memory and work have separate caps. A particular job can hit a different limit first.
 
-The command line currently covers static modelling, procedural materials, geometry checks, CPU and Vulkan rendering and export. Interactive sculpting, animation, rigging, simulation and editing existing Blender project files fall outside the 1.3 contract.
+The command line covers static modelling, sculpting, normal baking, procedural materials, geometry checks, CPU and Vulkan rendering and export. Animation, rigging, simulation and editing existing Blender project files fall outside the 1.3 contract.

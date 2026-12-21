@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess as sp
 import sys
+import uuid
 
 PROTOCOL = "2025-11-25"
 MAX_LINE = 5 * 1024 * 1024
@@ -137,13 +138,187 @@ def invoke(exe, args):
         return content('{"err":"process"}', True)
 
 
+# Optional area tools. Keep the original model-only contract unless the
+# operator opts in. A client never supplies command-line options or paths.
+HELP_TOOL = {
+    "name": "theo_script_help",
+    "description": "Get the short installed TheoScript syntax (script) or plants, water, surfaces and lighting (nature).",
+    "inputSchema": obj({"topic": {"type": "string", "enum": ["script", "areas", "nature", "meshopt"]}}),
+    "annotations": {"readOnlyHint": True, "openWorldHint": False},
+}
+READ_TOOL = {
+    "name": "theo_script_read",
+    "description": (
+        "Read a small slice of the current in-memory TheoScript. Line numbers start at 1. "
+        "find is a literal substring to locate, at or after start. Returns revision, range, total and text."
+    ),
+    "inputSchema": obj({"start": {"type": "integer", "minimum": 1},
+                        "count": {"type": "integer", "minimum": 1, "maximum": 32},
+                        "find": {"type": "string", "minLength": 1, "maxLength": 128}}),
+    "annotations": {"readOnlyHint": True, "openWorldHint": False},
+}
+CHECK_TOOL = {
+    "name": "theo_script",
+    "description": (
+        "Build an inline TheoScript area in memory. Start with source as UTF-8 lines. "
+        "Then pass the current revision with one append or unique replace [old,new], or alone to recheck. "
+        "draft skips automatic baking. Failure retains the last valid source. Use theo_script_help for syntax."
+    ),
+    "inputSchema": obj({
+        "source": STRING, "revision": {"type": "integer", "minimum": 1},
+        "append": STRING, "replace": array(STRING, 2, 2), "draft": {"type": "boolean"},
+    }),
+    "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+}
+MODES = {"glb": [], "meshopt": ["--meshopt"], "godot": ["--godot-only"], "preview": ["--preview"],
+         "review": ["--review"], "stage": ["--godot-stage"]}
+EXPORT_TOOL = {
+    "name": "theo_script_export",
+    "description": (
+        "Build the current checked area in a fresh local folder. glb and meshopt include the source. "
+        "godot writes three game files. stage includes inspection lighting and camera. "
+        "preview adds PNGs. review checks two views without GLBs. Always uses full geometry."
+    ),
+    "inputSchema": obj({"revision": {"type": "integer", "minimum": 1}, "mode": {"type": "string", "enum": list(MODES)},
+                        "focus": {"type": "string", "minLength": 1, "maxLength": 48}},
+                       "revision", "mode"),
+    "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+}
+
+
+class Areas:
+    def __init__(self, exe, folder=None, device="cpu"):
+        self.exe = exe
+        self.folder = folder
+        self.device = device
+        self.last = ""
+        self.revision = 0
+
+    def tools(self):
+        return [HELP_TOOL, READ_TOOL, CHECK_TOOL] + ([EXPORT_TOOL] if self.folder else [])
+
+    def read(self, args):
+        first, count = args.get("start", 1), args.get("count", 6)
+        if (args.keys() - {"start", "count", "find"} or type(first) is not int or first < 1
+                or type(count) is not int or not 1 <= count <= 32):
+            return self.issue("arguments")
+        if not self.revision:
+            return self.issue("no_source")
+        # Match the CLI's newline numbering even if comments contain Unicode
+        # line separators. Searches operate on this one source, never on disk.
+        lines = self.last.removesuffix("\n").split("\n")
+        if first > len(lines):
+            return self.issue("line_out_of_range")
+        if "find" in args:
+            query = args["find"]
+            if type(query) is not str or not 1 <= len(query) <= 128:
+                return self.issue("arguments")
+            first = next((i + 1 for i in range(first - 1, len(lines)) if query in lines[i]), None)
+            if first is None:
+                return self.issue("no_match")
+        end = min(first + count - 1, len(lines))
+        text = "\n".join(lines[first-1:end])
+        if len(text.encode("utf-8")) > 16384:
+            return self.issue("slice_too_large")
+        return content(compact(dict(revision=self.revision, start=first, end=end,
+                                    total=len(lines), text=text)))
+
+    def issue(self, reason):
+        return content(compact({"err": reason, "retained": self.revision}), True)
+
+    def call(self, name, args):
+        try:
+            if name == READ_TOOL["name"]:
+                return self.read(args)
+            if name == HELP_TOOL["name"]:
+                topic = args.get("topic", "script")
+                if args.keys() - {"topic"} or topic not in ("script", "areas", "nature", "meshopt"):
+                    return self.issue("topic")
+                proc = sp.run([self.exe, "spec", topic], input=b"", capture_output=True, timeout=TIMEOUT)
+                if proc.returncode or proc.stderr:
+                    return self.issue("spec")
+                return content(proc.stdout.decode("utf-8").strip())
+            export = name == EXPORT_TOOL["name"]
+            if export or "source" not in args:
+                if (type(args.get("revision")) is not int or not self.revision
+                        or args["revision"] != self.revision):
+                    return self.issue("use_current_revision")
+            src = self.last
+            cmd = [self.exe, "script", "-"]
+            if export:
+                mode = args.get("mode")
+                if (not self.folder or args.keys() - {"mode", "revision", "focus"}
+                        or type(mode) is not str or mode not in MODES):
+                    return self.issue("arguments")
+                # Theo stages the whole directory and will not replace an
+                # existing destination. No model text enters the pathname.
+                destination = self.folder / ("theo-" + uuid.uuid4().hex)
+                cmd += ["-o", destination, *MODES[mode]]
+                if "focus" in args:
+                    focus = args["focus"]
+                    if mode != "review" or type(focus) is not str or not 1 <= len(focus) <= 48:
+                        return self.issue("arguments")
+                    cmd += ["--focus=" + focus]
+                if mode in ("preview", "review"):
+                    cmd += ["--device", self.device]
+            else:
+                edits = {"source", "append", "replace"} & args.keys()
+                if (len(edits) > 1 or args.keys() - {"revision", "draft"} - edits
+                        or type(args.get("draft", False)) is not bool):
+                    return self.issue("arguments")
+                if "source" in edits:
+                    if "revision" in args or type(args["source"]) is not str:
+                        return self.issue("arguments")
+                    src = args["source"]
+                elif "append" in edits:
+                    if type(args["append"]) is not str:
+                        return self.issue("arguments")
+                    src += "\n" + args["append"]
+                elif "replace" in edits:
+                    pair = args["replace"]
+                    if type(pair) is not list or len(pair) != 2 or not all(type(v) is str for v in pair):
+                        return self.issue("arguments")
+                    old, new = pair
+                    if not old or src.find(old) == -1 or src.find(old) != src.rfind(old):
+                        return self.issue("replace_needs_unique_match")
+                    src = src.replace(old, new, 1)
+                cmd += ["--check"]
+                if args.get("draft"):
+                    cmd += ["--draft"]
+            payload = src.encode("utf-8")
+            if len(payload) > MAX_JOB:
+                return self.issue("job_size")
+            proc = sp.run(cmd, input=payload, capture_output=True, timeout=TIMEOUT, shell=False)
+            result = decode(proc.stdout)
+            if type(result) is not dict or proc.stderr or proc.returncode not in (0, 2, 3, 4):
+                return self.issue("process")
+            if proc.returncode:
+                result["retained"] = self.revision
+                return content(compact(result), True)
+            if result.get("ok") is not True:
+                return self.issue("process")
+            if export:
+                result["output"] = destination.name
+            elif src != self.last:
+                self.revision += 1
+                self.last = src
+            result["revision"] = self.revision
+            return content(compact(result))
+        except sp.TimeoutExpired:
+            return self.issue("timeout")
+        except (OSError, ValueError, RecursionError):
+            return self.issue("process")
+
+
 def error(rid, code, message):
     return {"jsonrpc": "2.0", "id": rid, "error": {"code": code, "message": message}}
 
 
 class Server:
-    def __init__(self, exe):
+    def __init__(self, exe, areas=None):
         self.exe = exe
+        self.areas = areas
+        self.tools = [TOOL] + (areas.tools() if areas else [])
         self.state = "start"
 
     def dispatch(self, msg):
@@ -179,12 +354,16 @@ class Server:
         elif method == "tools/list":
             if params.keys() - {"_meta"}:
                 return bad
-            result = {"tools": [TOOL]}
+            result = {"tools": self.tools}
         elif method == "tools/call":
-            if (params.get("name") != TOOL["name"] or type(params.get("arguments")) is not dict
+            if (not any(params.get("name") == t["name"] for t in self.tools)
+                    or type(params.get("arguments")) is not dict
                     or params.keys() - {"_meta", "name", "arguments"}):
                 return bad
-            result = invoke(self.exe, params["arguments"])
+            if params["name"] == TOOL["name"]:
+                result = invoke(self.exe, params["arguments"])
+            else:
+                result = self.areas.call(params["name"], params["arguments"])
         else:
             return error(rid, -32601, "Method not found")
         return {"jsonrpc": "2.0", "id": rid, "result": result}
@@ -193,10 +372,33 @@ class Server:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--theo", required=True, type=Path, help="Local trusted Theo executable with agent support")
-    exe = parser.parse_args().theo.resolve()
+    parser.add_argument("--script", action="store_true", help="Allow TheoScript checks and edits in memory")
+    parser.add_argument("--start-area", type=Path, help="Preload this operator-selected .ths for small-context edits")
+    parser.add_argument("--areas", type=Path, help="Also allow exports in this existing local directory")
+    parser.add_argument("--preview-device", choices=("cpu", "auto", "gpu"), default="cpu")
+    args = parser.parse_args()
+    exe = args.theo.resolve()
     if not exe.is_file() or (os.name == "nt" and exe.suffix.lower() != ".exe"):
         parser.error("Expected an executable file")
-    server = Server(exe)
+    folder = args.areas.resolve() if args.areas else None
+    if folder is not None and not folder.is_dir():
+        parser.error("--areas needs an existing output directory")
+    areas = Areas(exe, folder, args.preview_device) if args.script or folder or args.start_area else None
+    if args.start_area:
+        if not args.start_area.is_file() or args.start_area.suffix.lower() != ".ths":
+            parser.error("--start-area expects a .ths file")
+        try:
+            with args.start_area.open("rb") as f:
+                raw = f.read(MAX_JOB + 1)
+            if len(raw) > MAX_JOB:
+                parser.error("--start-area exceeds 768 KiB")
+            text = raw.decode("utf-8-sig").replace("\r\n", "\n")
+        except (OSError, UnicodeError) as err:
+            parser.error(str(err))
+        reply = areas.call(CHECK_TOOL["name"], {"source": text, "draft": True})
+        if reply["isError"]:
+            parser.error("initial draft failed: " + reply["content"][0]["text"][:256])
+    server = Server(exe, areas)
     inp = sys.stdin.buffer
     while True:
         raw = inp.readline(MAX_LINE + 1)

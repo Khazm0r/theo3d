@@ -10,6 +10,19 @@ use serde_json::{Value, json};
 use theo_geom::Bounds;
 use theo_render::{AtlasOptions, GameMaterials, Library};
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Bake {
+    #[serde(default)]
+    surface: bool,
+    #[serde(default, deserialize_with = "crate::document::provided")]
+    high: Option<Box<serde_json::value::RawValue>>,
+    #[serde(default, deserialize_with = "crate::document::provided")]
+    cage: Option<f64>,
+    #[serde(default, deserialize_with = "crate::document::provided")]
+    max_miss: Option<f64>,
+}
+
 pub(crate) const STORED: usize = 1_000_000;
 pub(crate) const PAYLOAD: usize = 160 * 1024 * 1024;
 pub(crate) const EXPANDED: u64 = 100_000_000;
@@ -36,6 +49,8 @@ pub(crate) struct Prototype {
     pub texture_size: Option<u32>,
     #[serde(default, deserialize_with = "crate::document::provided")]
     pub atlas: Option<u32>,
+    #[serde(default, deserialize_with = "crate::document::value::optional_object")]
+    pub bake_normals: Option<Bake>,
     #[serde(
         default,
         deserialize_with = "crate::document::value::bounded::<_,_,256>"
@@ -47,12 +62,14 @@ pub(crate) struct Prototype {
     )]
     pub border: Vec<String>,
 }
+#[derive(Clone)]
 pub(crate) struct Level {
     pub mesh: usize,
     pub triangles: usize,
     pub distance: f32,
     pub report: Value,
 }
+#[derive(Clone)]
 pub(crate) struct Model {
     pub levels: Vec<Level>,
     pub bounds: Bounds,
@@ -70,28 +87,31 @@ pub(crate) struct Catalog {
 type Batch = Vec<(usize, Program)>;
 
 impl Catalog {
+    fn independent(p: &Prototype) -> bool {
+        p.recipe.is_none()
+            && p.lod.is_empty()
+            && !p.bake_normals.as_ref().is_some_and(|b| b.high.is_some())
+            && p.texture_size.is_none()
+    }
     /// Inexpensive input sizes let us preflight independent single-level
     /// models together. Limit the *combined* temporary storage of a parallel
     /// batch. Large water and vegetation libraries can use several ordered
     /// batches. Generated recipes, simplification and booleans keep the
     /// incremental path and its exact first diagnostic.
-    fn planned(protos: &[Prototype], counts: &[usize]) -> Option<Vec<Batch>> {
+    fn planned(&self, protos: &[Prototype], counts: &[usize]) -> Option<Vec<Batch>> {
         const TRIANGLES: usize = 400_000;
         const TEXELS: u64 = 4_194_304;
         if protos.len() < 2 {
             return None;
         }
-        let (mut tris, mut expanded) = (0usize, 0u64);
+        let (mut tris, mut expanded) = (self.triangles, self.expanded);
         let mut batches = Vec::new();
         let mut jobs = Batch::new();
         let mut batch_tris = 0;
         let mut batch_texels = 0;
+        let mut batch_atlas = 0;
         for (p, &copies) in protos.iter().zip(counts) {
-            if p.recipe.is_some()
-                || !p.lod.is_empty()
-                || p.atlas.is_some()
-                || p.texture_size.is_some()
-            {
+            if !Self::independent(p) {
                 return None;
             }
             let text = p
@@ -118,46 +138,94 @@ impl Catalog {
             if tris > STORED || n > TRIANGLES || texels > TEXELS || expanded > EXPANDED {
                 return None;
             }
-            if batch_tris + n > TRIANGLES || batch_texels + texels > TEXELS {
+            // Atlas jobs hold sites, projected pixels and image data.
+            // Limit aggregate transient charts to a single 2048² atlas.
+            let pixels = u64::from(p.atlas.unwrap_or_default()).pow(2);
+            if pixels > TEXELS {
+                return None;
+            }
+            if batch_tris + n > TRIANGLES
+                || batch_texels + texels > TEXELS
+                || batch_atlas + pixels > TEXELS
+            {
                 batches.push(std::mem::take(&mut jobs));
                 batch_tris = 0;
                 batch_texels = 0;
+                batch_atlas = 0;
             }
+            batch_atlas += pixels;
             batch_tris += n;
             batch_texels += texels;
-            jobs.push((n + (texels / 16) as usize, program));
+            jobs.push((n + (texels / 16 + pixels / 4) as usize, program));
         }
         batches.push(jobs);
         Some(batches)
     }
 
     pub fn build(protos: &[Prototype], counts: &[usize]) -> Result<(Self, Vec<Model>)> {
-        Self::assemble(protos, counts, Self::planned(protos, counts))
+        let mut catalog = Self::default();
+        let mut models = Vec::with_capacity(protos.len());
+        catalog.extend(&mut models, protos, counts, protos.len())?;
+        Ok((catalog, models))
     }
 
-    fn assemble(
+    /// Keep independent runs parallel even in mixed scenes. A terrain tile
+    /// at the end used to serialize every preceding baked model. Re-evaluate
+    /// the remaining budgets at each boundary, including retained models.
+    pub(crate) fn extend(
+        &mut self,
+        models: &mut Vec<Model>,
+        protos: &[Prototype],
+        counts: &[usize],
+        until: usize,
+    ) -> Result<()> {
+        while models.len() < until {
+            let start = models.len();
+            let parallel = Self::independent(&protos[start]);
+            let len = protos[start..until]
+                .iter()
+                .take_while(|p| Self::independent(p) == parallel)
+                .count();
+            let end = start + len;
+            let plan = if parallel {
+                self.planned(&protos[start..end], &counts[start..end])
+            } else {
+                None
+            };
+            self.append_run(models, &protos[..end], &counts[..end], plan)?;
+        }
+        Ok(())
+    }
+
+    fn append_run(
+        &mut self,
+        models: &mut Vec<Model>,
         protos: &[Prototype],
         counts: &[usize],
         plan: Option<Vec<Batch>>,
-    ) -> Result<(Self, Vec<Model>)> {
-        let mut catalog = Self::default();
-        let mut models = Vec::with_capacity(protos.len());
+    ) -> Result<()> {
         if let Some(batches) = plan {
             for jobs in batches {
                 let offset = models.len();
-                let cost = jobs.iter().map(|p| p.0).sum();
+                let cost: usize = jobs.iter().map(|p| p.0).sum();
+                let workers = theo_geom::worker_budget();
                 let chunks = theo_geom::try_parts(
                     jobs.into_iter(),
                     cost,
                     |x| x.0,
-                    |index, (_, program)| {
+                    |index, (units, program)| {
                         let i = offset + index;
                         let p = &protos[i];
                         let mut local = Self::default();
                         // Resolve per-model errors in order with the accumulated
                         // payload limit, including across batch boundaries.
                         let model = local
-                            .add(p, i, counts[i], Some(program))
+                            .add(
+                                p,
+                                i,
+                                counts[i],
+                                Some((program, (units * workers / cost.max(1)).max(1))),
+                            )
                             .map_err(|e| e.detail("prototype", p.id.clone()));
                         Ok::<_, Diagnostic>((model, local))
                     },
@@ -165,15 +233,15 @@ impl Catalog {
                 for (result, chunk) in chunks {
                     let mut m = result?;
                     let i = models.len();
-                    catalog.bytes += chunk.bytes;
-                    if catalog.bytes > PAYLOAD {
+                    self.bytes += chunk.bytes;
+                    if self.bytes > PAYLOAD {
                         return Err(Diagnostic::limit("world_mesh_bytes", PAYLOAD)
                             .detail("prototype", protos[i].id.clone()));
                     }
-                    catalog.triangles += chunk.triangles;
-                    catalog.expanded += chunk.expanded;
-                    debug_assert!(catalog.triangles <= STORED && catalog.expanded <= EXPANDED);
-                    let base = catalog.library.append(chunk.library);
+                    self.triangles += chunk.triangles;
+                    self.expanded += chunk.expanded;
+                    debug_assert!(self.triangles <= STORED && self.expanded <= EXPANDED);
+                    let base = self.library.append(chunk.library);
                     for l in &mut m.levels {
                         l.mesh += base;
                     }
@@ -181,26 +249,26 @@ impl Catalog {
                 }
             }
         } else {
-            for (i, p) in protos.iter().enumerate() {
+            for (i, p) in protos.iter().enumerate().skip(models.len()) {
                 models.push(
-                    catalog
-                        .add(p, i, counts[i], None)
+                    self.add(p, i, counts[i], None)
                         .map_err(|e| e.detail("prototype", p.id.clone()))?,
                 );
             }
         }
-        Ok((catalog, models))
+        Ok(())
     }
 
-    fn add(
+    pub(crate) fn add(
         &mut self,
         proto: &Prototype,
         index: usize,
         copies: usize,
-        prepared: Option<Program>,
+        prepared: Option<(Program, usize)>,
     ) -> Result<Model> {
         let generated = proto.recipe.as_ref().map(Recipe::generate).transpose()?;
-        let source = if let Some(program) = prepared {
+        let row_budget = prepared.as_ref().map(|(_, n)| *n);
+        let source = if let Some((program, _)) = prepared {
             model::evaluate(program, Some(STORED))?
                 .scene
                 .ok_or(theo_io::ExportError::EmptyResult)?
@@ -257,15 +325,36 @@ impl Catalog {
             ));
         }
         source.check_output(Format::Glb)?;
-        let look = if let Some(look) = &proto.look {
+        let mut look = if let Some(look) = &proto.look {
             look.clone()
         } else if let Some(g) = &generated {
             Look::parse(&g.look)?
         } else {
             Look::default()
         };
+        // Keep per-model image workers proportional to this job. Valid
+        // explicit lower limits remain in force, invalid ones are diagnosed.
+        if let Some(limit) = row_budget.filter(|_| proto.atlas.is_some()) {
+            if look
+                .threads
+                .is_none_or(|n| (1..=theo_render::MAX_WORKERS).contains(&n))
+            {
+                look.threads = Some(look.threads.unwrap_or(limit).min(limit));
+            }
+        }
         let atlas = proto.atlas.map(|size| AtlasOptions { size, padding: 2 });
         let materials = GameMaterials::new(&source, &look, atlas, proto.texture_size)?;
+        let materials = if let Some(b) = &proto.bake_normals {
+            super::with_bake(
+                materials,
+                &source,
+                b.high.as_deref().map(|v| v.get()),
+                b.cage,
+                b.max_miss,
+            )?
+        } else {
+            materials
+        };
         let reference = (!args.lod.is_empty())
             .then(|| quality::Reference::new(&source, args.resolution))
             .transpose()?;
@@ -295,13 +384,30 @@ impl Catalog {
                 .zip(current.parts())
                 .map(|(a, b)| (b.solid.metrics().volume / a.solid.metrics().volume - 1.).abs())
                 .fold(0., f64::max);
-            let mesh = materials.join(&current)?;
+            let mesh = if proto.bake_normals.as_ref().is_some_and(|b| b.surface) {
+                materials.join_surface(&current)?
+            } else {
+                materials.join(&current)?
+            };
             self.bytes += mesh.payload();
             if self.bytes > PAYLOAD {
                 return Err(Diagnostic::limit("world_mesh_bytes", PAYLOAD));
             }
             let mut report = mesh.report();
             let rmse = report["color_rmse"].as_f64().unwrap();
+            if let Some(b) = &proto.bake_normals {
+                let miss = report["normal_map"]["miss_rate"].as_f64().unwrap();
+                let limit = b.max_miss.unwrap_or(super::MAX_MISS);
+                if miss > limit {
+                    let mut e = Diagnostic::new(
+                        "quality",
+                        json!({"level":i,"miss_rate":miss,"max_miss":limit,"written":false}),
+                        "normal projection missed too many texels",
+                    );
+                    e.status = 4;
+                    return Err(e);
+                }
+            }
             if n > cap
                 || loss > args.max_loss
                 || drift > args.max_volume
@@ -358,14 +464,18 @@ mod tests {
         let models: Vec<Prototype> = (0..13)
             .map(|_| serde_json::from_str(template).unwrap())
             .collect();
-        let plan = Catalog::planned(&models[..9], &[1; 9]).unwrap();
+        let plan = Catalog::default().planned(&models[..9], &[1; 9]).unwrap();
         assert_eq!(plan.iter().map(Vec::len).collect::<Vec<_>>(), [4, 4, 1]);
         assert!(
             plan.iter()
                 .all(|b| b.iter().map(|p| p.0).sum::<usize>() <= 400_000)
         );
-        assert!(Catalog::planned(&models, &[1; 13]).is_none());
-        assert!(Catalog::planned(&models[..8], &[201; 8]).is_none());
+        assert!(Catalog::default().planned(&models, &[1; 13]).is_none());
+        assert!(
+            Catalog::default()
+                .planned(&models[..8], &[201; 8])
+                .is_none()
+        );
     }
 
     #[test]
@@ -374,16 +484,34 @@ mod tests {
             .map(|i| Prototype {
                 id: format!("post{i}"),
                 program: Some(format!("post:b{}", i + 1)),
+                atlas: Some(64),
+                bake_normals: Some(Bake {
+                    surface: true,
+                    high: None,
+                    cage: None,
+                    max_miss: None,
+                }),
                 ..Default::default()
             })
             .collect();
         let counts = [2, 4, 1, 1, 3, 7, 5];
-        let mut one = Catalog::planned(&models, &counts).unwrap().pop().unwrap();
+        let mut one = Catalog::default()
+            .planned(&models, &counts)
+            .unwrap()
+            .pop()
+            .unwrap();
         let last = one.split_off(5);
         let middle = one.split_off(3);
-        let (a, compiled) =
-            Catalog::assemble(&models, &counts, Some(vec![one, middle, last])).unwrap();
-        let (b, serial) = Catalog::assemble(&models, &counts, None).unwrap();
+        let (mut a, mut b) = (Catalog::default(), Catalog::default());
+        let (mut compiled, mut serial) = (vec![], vec![]);
+        a.append_run(
+            &mut compiled,
+            &models,
+            &counts,
+            Some(vec![one, middle, last]),
+        )
+        .unwrap();
+        b.append_run(&mut serial, &models, &counts, None).unwrap();
         assert_eq!(
             (a.triangles, a.bytes, a.expanded),
             (b.triangles, b.bytes, b.expanded)

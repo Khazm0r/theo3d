@@ -1,0 +1,185 @@
+world Glockenhof seed=1907
+mat ThStone b79d81 786554 texture=stone scale=1.6,1.3 detail=stone frequency=4.2 contrast=.58 bump=.22 wear=.6 moss=.17
+mat ThCut dcc59d a58b6a texture=stone scale=1.8,1.6 detail=stone frequency=4.6 contrast=.48 bump=.16 wear=.33
+mat ThSlate 766556 484037 texture=stone detail=stone frequency=4.9 contrast=.63 bump=.28 wet=.03,.36 wear=.52 moss=.24
+mat ThPaver b7a794 807465 texture=stone detail=stone frequency=2.7 rough=.48 contrast=.54 variation=.38 bump=.19 smooth=28 wear=.63 moss=.095
+mat ThTile 4b9d98 295f66 texture=stone detail=oxide rough=.48 metal=.27 bump=.19 contrast=.78 wear=.45
+mat ThPatina 44968b 815a37 texture=stone scale=2.3,1.9 texels=128 detail=oxide frequency=1.65 rough=.42 metal=.65 contrast=.8 bump=.15 variation=.37 wear=.55
+mat ThGilt e8b368 986340 texture=stone rough=.34 metal=.83 detail=oxide contrast=.48 frequency=6.9 bump=.078
+mat ThTimber 674533 detail=bark contrast=.64 frequency=4.1 bump=.24
+mat ThBark 604331 detail=root frequency=3.1 contrast=.78 bump=.32 smooth=59 moss=.23
+mat ThRidge 865838 detail=bark frequency=5.1 contrast=.58 bump=.25 smooth=44
+mat ThFir 1c453c detail=foliage rough=.74 bump=.15
+mat ThPine 385940 detail=foliage rough=.76 bump=.19
+mat ThSnow e3edf1 detail=stone rough=.69 bump=.074 contrast=.18
+mat ThMoss 667238 detail=moss contrast=.61 bump=.27
+mat ThGlass 254355 rough=.21 metal=.16 glow=.015,.034,.054 detail=oxide contrast=.4 bump=.039
+mat ThEmber ffc466 glow=4.6,1.8,.31 rough=.32
+mat ThDye 853529 rough=.89 detail=fabric frequency=8 bump=.16 contrast=.47
+material ThWater {"color":"88b1b8","roughness":0.095,"smooth":56,"detail":{"pattern":"current","scale":2.5,"bump":0.074,"flow":{"velocity":[0,-1.15,0],"foam":0.23}},"transmission":{"ior":1.333,"amount":0.81,"attenuation":"367d80","distance":0.54,"thickness":0.29,"scatter":"367678"}}
+mat ThLeaf c46523 detail=foliage frequency=7.1 rough=.68 bump=.17 contrast=.46
+mat ThSun e9a43c detail=foliage frequency=7.1 rough=.68 bump=.17 contrast=.46
+mat ThRust 903321 detail=foliage frequency=7.1 rough=.68 bump=.17 contrast=.46
+ground size=30 cells=48 relief=4 plaza=21 collision=true
+model ThCanopy variants=2 bake=auto atlas=512
+  root ThBark/ThRidge 0,0,-.52,1.28 .39,.1,1.63,.88 -.18,.13,4.78,.74 .55,.45,7.56,.55 -.62,.69,10.21,.25 ribs=11 sides=29 twist=87 moss=ThMoss
+  branch ThBark .04,.07,4.04,.58 -1.53,.1,5.51,.41 -2.52,.19,7.96,.29 -3.58,.65,9.23,.09 sides=24 forks=5 reach=1.84 repeat=3 spin=114
+  branch ThRidge .36,.09,1.75,.49 1.07,.19,.56,.37 1.96,.43,.28,.21 3.04,.79,-.08,.06 sides=24 repeat=5 spin=73
+  crown ThLeaf/ThRust/ThMoss -.62,.69,10.21 2.48 twigs=9 leaves=9 stem=ThRidge
+  crown ThLeaf/ThRust/ThSun -3.58,.65,9.23 1.97 twigs=8 leaves=9 stem=ThRidge repeat=3 spin=114
+  root ThBark/ThRidge .31,-.42,3.98,.38 .66,-.63,1.61,.39 .97,-.89,.57,.26 2.01,-1.47,.04,.16 2.96,-1.35,-.11,.037 ribs=7 forks=3 reach=.86 moss=ThMoss
+  ivy ThMoss/ThLeaf -.19,-.66,6.32,.031 -.34,-.53,4.45,.029 -.58,-.38,3.21,.02 -.48,-.41,2.54,.014 leaves=28 size=.24
+end
+model ThVault bake=auto atlas=512
+  root ThBark/ThRidge 0,0,-.46,1.52 .36,.03,2.69,1.12 1.69,.2,5.72,.91 3.65,.71,8.37,.78 6.09,1.18,9.78,.56 9.91,.54,10.76,.18 ribs=11 sides=29 twist=86 moss=ThMoss
+  branch ThBark/ThRidge .22,.16,2.81,.68 1.61,.02,3.94,.52 3.86,.24,7.63,.41 6.01,1.11,9.78,.16 sides=24
+  branch ThBark/ThRidge .23,-.33,1.81,.67 .99,-.69,.63,.54 1.89,-1.36,.16,.29 3.64,-1.41,-.09,.07 sides=24
+  root ThRidge/ThBark .11,-1.24,.21,.53 -.17,-.91,2.31,.45 1.81,-.43,5.06,.39 3.67,-.03,8.61,.24 6.23,.81,9.96,.12 ribs=7 twist=-69 fibres=9
+  ivy ThLeaf/ThRust 4.07,.12,9.12,.069 3.52,-.03,8.53,.059 3.16,-.26,7.49,.044 3.18,-.34,6.41,.016 leaves=33 size=.27
+end
+put ThVault -6.64,-9.31,0 yaw=62 scale=1.27
+put ThVault 13.41,1.96,0 yaw=156 scale=1.42
+put ThVault 16,9,0 yaw=162 scale=1.67
+put ThVault -13,6,0 yaw=23 scale=1.61
+trail ThCanopy 12 -28,-11,0 -17,11,0 -12,28,0 snap=true jitter=1.43 yaw=0,360 scale=0.91,1.94
+trail ThCanopy 12 28,-11,0 17,13,0 14,28,0 snap=true jitter=1.3 yaw=0,360 scale=0.9,1.95 seed=781
+trail ThCanopy 12 -14,28,0 15,28,0 snap=true jitter=1.3 yaw=0,360 scale=0.81,1.88 seed=569
+model ThScarp variants=2 bake=auto atlas=512
+  boulder ThSlate/ThStone 1.32,1.04,.83 sides=24 layers=4 at=0,0,.26 wear=.34
+  boulder ThSlate .74,.81,.56 at=-.78,-.44,.2 sides=24
+  boulder ThStone .48,.39,.33 at=.26,-.97,.11 sides=24
+  fern ThLeaf/ThMoss .64 at=-.39,-1.01,.14 pairs=6 fronds=6
+  ivy ThMoss/ThLeaf -.31,-.41,.99,.032 -.16,-.84,.77,.027 .32,-.96,.52,.014 .38,-1.02,.16,.008 leaves=18 size=.136
+end
+trail ThScarp 12 -28,-8,0 -15,8,0 -14,28,0 snap=true jitter=2.2 yaw=0,360 scale=1.72,4.73
+trail ThScarp 12 28,-9,0 16,13,0 15,28,0 snap=true jitter=1.31 yaw=0,360 scale=1.63,4.42 seed=62
+trail ThScarp 5 -16,28,0 -5,28,0 snap=true jitter=1.42 yaw=0,360 scale=2.01,4.16 seed=191
+trail ThScarp 5 5,28,0 15,28,0 snap=true jitter=1.32 yaw=0,360 scale=1.76,3.91 seed=419
+model ThLandmark at=5.85,7.92,-0.07 scale=1 yaw=0 bake=auto atlas=1024
+  bell ThPatina 6 10.1 waist=.202 trim=ThGilt sides=156 motifs=10 crack=302 filigree=Bronze rot=-36,0,-42 at=0,0,3.54
+  lathe Bronze .9,1,1.02 .06,0 .53,.08 .94,.49 1.09,.98 .96,1.53 .46,2.44 .31,2.86 .05,2.86 sides=156
+  tube Bronze .9,1,3.68,.29 1.16,1.53,5.97,.27 3.32,3.73,10.94,.34 steps=2 sides=24
+  hoop ThGilt .9,1,2.05 1.09 .061
+  hoop ThGilt .9,1,1.86 1.07 .029
+  hoop ThGilt .9,1,3.5 .46 .068
+  tube ThGilt 0,-1.09,1,.031 0,-.96,1.51,.03 0,-.47,2.45,.017 at=.9,1,1.02 repeat=9 spin=40
+  leaf ThGilt 0,-1.06,1.09 .37,-.7,1.79 .2 normal=0,-1,0 at=.9,1,1.02 repeat=9 spin=40
+  leaf ThGilt 0,-1.09,1.04 -.37,-.73,1.7 .21 normal=0,-1,0 at=.9,1,1.02 repeat=9 spin=40
+  ivy ThLeaf/ThRust/ThMoss 5.19,1.02,6.12,.06 5.51,.72,4.35,.043 5.45,.48,3.22,.025 5.31,.29,2.04,.01 leaves=36 size=.16
+end
+model ThFront bake=auto atlas=1024
+  arcade ThCut/ThStone 2 2.64 2.47 rise=2.14 depth=.62 rim=.218 tracery=true stones=13 sides=24 trim=ThCut
+  box ThStone 2.64,1.62,4.94 5.53,4.19,.33
+  arcade ThStone/ThCut 3 1.76 1.91 rise=1.48 depth=.34 rim=.143 glass=ThGlass tracery=true stones=13 sides=24 trim=ThCut at=0,.31,5.08
+  roof ThTile/ThTile/ThPatina 5.85 2.45 1.55 at=-.29,-.48,8.69 gable=true rows=7 cols=16 trim=Bronze
+  wall ThStone/ThSlate 6 9 .9,.563,.47 at=-.07,3.14,-.037 wear=.48
+  box ThCut 2.64,-.39,4.81 5.57,.13,.14
+  box ThCut 2.64,-.39,5.09 5.57,.19,.09
+  box ThStone 2.64,1.56,8.67 5.61,4.11,.22
+  banner ThDye .68 2.12 at=2.64,-.49,4.97 wind=.35 folds=7 fray=.44 trim=ThGilt
+  beam Bronze 2.09,-.51,5.06 3.19,-.51,5.06 .06 .09
+  lantern ThEmber .92 at=1.32,.56,3.24 trim=Bronze ribs=7
+  tube Iron 1.32,.56,3.91,.039 1.32,.56,4.83,.039
+  ivy ThLeaf/ThRust/ThSun .44,-.28,8.84,.045 .47,-.39,7.73,.038 .09,-.41,6.79,.031 -.17,-.37,5.27,.018 leaves=31 size=.19
+  ivy ThMoss/ThLeaf 4.68,-.58,5.16,.037 5.09,-.55,4.76,.033 5.31,-.42,3.26,.012 leaves=23 size=.19
+  hoop ThGilt 0,0,0 .186 .029 at=.88,.076,6.79 rot=90,0,0 repeat=3 by=1.76,0,0
+  beam Bronze .88,.07,5.21 .88,.07,7.85 .037 .05 repeat=3 by=1.76,0,0
+end
+model ThWalk variants=3 colliders=1 bake=auto atlas=256
+  box ThSlate 2.7,1.5,-.203 5.4,3,.235
+  paving ThPaver/ThStone/ThPaver/ThSlate/ThPaver 6 4 .9,.75,.19 joint=.013 chip=.018 wear=.71
+end
+model ThBeacon
+  lathe ThSlate 0,0,0 .02,-.05 .31,-.05 .31,.18 .19,.27 .11,.32 .09,2.1 .18,2.14 .18,2.24 .02,2.24 sides=24
+  hoop ThGilt 0,0,.26 .2 .029
+  hoop ThGilt 0,0,2.11 .16 .021
+  lantern ThEmber .88 at=0,0,2.19 ribs=7 trim=Bronze
+end
+row ThFront 4 -6.25,-6.76,0 -0.875,5.37,0 yaw=79.8
+row ThWalk 10 -2.91,-16,0.082 0,3,0
+row ThBeacon 3 -3.2,-6.6,0.01 0,7.44,0
+model ThPassage at=-0.39,15.58,-0.03 yaw=-4.5 scale=0.89 bake=auto atlas=512
+  arcade ThStone/ThSlate 1 5.4 4.36 rise=3.77 depth=1.2 rim=.44 tracery=true stones=13 sides=24 trim=ThCut at=-2.7,0,0
+  wall ThStone/ThCut 3 12 .68,.73,1.32 at=2.86,-.61,-.12 wear=.52
+  wall ThStone/ThCut 3 12 .68,.73,1.32 at=-4.89,-.61,-.12 wear=.57
+  box ThCut 0,0,8.84 10.25,1.63,.32
+  arcade ThCut 4 2.3 1.18 rise=1.62 open=true at=-4.6,0,8.97 trim=ThStone
+  banner ThDye .85 3.5 at=-3.86,-.83,8.91 folds=6 wind=-.21 trim=ThGilt fray=.46 repeat=2 by=7.72,0,0
+  ivy ThLeaf/ThRust 1.87,-.92,9.12,.07 2.7,-.85,7.42,.064 3.43,-.75,6.68,.039 3.56,-.68,5.11,.01 leaves=41 size=.22
+end
+model ThSteps at=-3.21,-4.88,0.01 yaw=48.24 bake=auto atlas=512
+  stairs ThPaver/ThStone 9 2.43 .344 rise=.158 bend=18 rail=both every=2 height=.76 post=.092 trim=ThCut litter=ThLeaf/ThSun/ThRust leaves=7
+end
+model ThGallery at=-6.42,-3.12,0.01
+  box ThSlate 0,0,0.68 2.92,2.4,1.49
+  paving ThCut/ThStone 4 3 0.73,0.8,0.24 at=-1.46,-1.2,1.43
+  arcade ThStone 2 1.41 0.68 rise=0.51 rim=0.081 trim=ThCut at=-1.42,-1.14,1.44 open=true
+end
+model ThCourse at=7.69,-2.91,0 yaw=-13.6
+  boulder ThSlate/ThStone 1.76,0.91,1.46286 at=0.196,5.37,1.2927600000000001 layers=2 sides=32
+  wall ThSlate/ThStone 4 2 1,0.54,0.57 at=-2,4.51,2.3120000000000003 wear=0.6
+  fall ThWater 0.196,5.47,3.402,2.024 0.196,4.72,3.39,1.8620800000000002 0,4.41,3.132,1.74064 0,4,2.3120000000000003,2.28712 streams=8 splash=86 waves=0.018 foamlines=16 steps=5 flecks=86
+  boulder ThSlate/ThStone 1.76,0.91,0.9941600000000002 at=-0.196,4.13,0.8785600000000001 layers=2 sides=32
+  wall ThSlate/ThStone 4 2 1,0.54,0.57 at=-2,3.2699999999999996,1.222 wear=0.6
+  fall ThWater -0.196,4.2299999999999995,2.3120000000000003,2.1919999999999997 -0.196,3.4799999999999995,2.3000000000000003,2.0166399999999998 0,3.17,2.042,1.8851199999999997 0,2.76,1.222,2.4769599999999996 streams=8 splash=86 waves=0.018 foamlines=16 steps=5 flecks=86
+  boulder ThSlate/ThStone 1.76,0.91,0.5254599999999999 at=0.196,2.89,0.46436 layers=2 sides=32
+  wall ThSlate/ThStone 4 2 1,0.54,0.57 at=-2,2.0300000000000002,0.132 wear=0.6
+  fall ThWater 0.196,2.99,1.222,2.36 0.196,2.24,1.21,2.1712 0,1.93,0.952,2.0296 0,1.52,0.132,2.6667999999999994 streams=8 splash=86 waves=0.018 foamlines=16 steps=5 flecks=86
+  boulder ThSlate 0.5768000000000001,0.86,0.52 at=-2,1.42,.19 layers=2
+  boulder ThSlate 0.7336000000000001,0.77,.68 at=2,1.93,.32 layers=3
+  boulder ThSlate 0.47040000000000004,0.59,0.43 at=1.22,-3.1,0.135 sides=32
+  boulder ThStone 0.3416,0.43,0.36 at=-0.68,-8.6,0.03 sides=32
+  brook ThWater 0,2.15,0.139,4 0.24,0.43,0.128,4.32 -0.37,-3.43,0.107,3.52 0.4,-7.16,0.093,4.52 -0.42,-10.52,0.083,3.72 1.15,-15.21,0.074,4.68 2.71,-20,0.07,4.48 waves=0.034 steps=14 across=32 foamlines=16 flecks=86 foamwidth=0.014 minfoam=0.0038 bank=ThSlate/ThStone radius=0.56 stones=29 rocks=auto impact=auto
+end
+model ThSpill at=7.69,-2.91,0 yaw=-13.6
+  fern ThMoss/ThLeaf .65 fronds=6 pairs=7 at=1.82,2.18,1.18
+  ivy ThMoss/ThRust -1.66,2.18,1.18,.036 -1.66,1.87,0.95,.031 -1.96,1.79,0.2899999999999999,.009 leaves=17 size=.159
+  boulder ThSlate 0.56,.53,.39 at=2.28,2.18,1.18 layers=2
+  fern ThMoss/ThLeaf .65 fronds=6 pairs=7 at=1.82,3.42,2.27
+  ivy ThMoss/ThRust -1.66,3.42,2.27,.036 -1.66,3.11,2.04,.031 -1.96,3.03,1.38,.009 leaves=17 size=.159
+  boulder ThSlate 0.56,.53,.39 at=2.28,3.42,2.27 layers=2
+  fern ThMoss/ThLeaf .65 fronds=6 pairs=7 at=1.82,4.66,3.3600000000000003
+  ivy ThMoss/ThRust -1.66,4.66,3.3600000000000003,.036 -1.66,4.3500000000000005,3.1300000000000003,.031 -1.96,4.2700000000000005,2.47,.009 leaves=17 size=.159
+  boulder ThSlate 0.56,.53,.39 at=2.28,4.66,3.3600000000000003 layers=2
+end
+model ThFern variants=2
+  fern ThMoss/ThLeaf .65 fronds=7 pairs=8 stem=ThRidge
+  fern ThMoss/ThRust .48 fronds=5 pairs=8 at=.21,.09,0
+  spray ThMoss/ThMoss/ThSun 17 .37,.24,.082 .128,.088,.061 tilt=37 sides=5 at=0,0,.063
+end
+scatter ThFern 136 -15,-11,17,14 exclude=-3.28,-12,8.48,4.5 scale=0.65,1.79 yaw=0,360
+trail ThFern 68 -2.96,-13,0.017 -3.07,0,0.023 -3.31,13,0.01 jitter=0.47 scale=0.65,1.79 yaw=0,360
+trail ThFern 68 2.92,-14,0.06 3.36,-6,0.04 3.31,4,0.09 jitter=0.49 scale=0.65,1.79 yaw=0,360 seed=457
+model ThRoots variants=2 bake=auto atlas=512
+  boulder ThSlate .59,.46,.39 at=1.34,.13,.19 sides=24
+  boulder ThStone .32,.42,.3 at=2.14,-.38,.066 sides=24
+  root ThBark/ThRidge 0,0,-.29,.49 .58,-.22,.37,.45 1.13,-.31,.63,.33 1.96,.1,.36,.25 2.68,.37,.19,.18 3.71,.56,-.11,.046 ribs=11 fibres=18 twist=-86 sides=29 around=auto forks=4 reach=.92 moss=ThMoss flatten=.2
+  root ThRidge/ThBark .7,-.36,.51,.18 1.09,-.57,.35,.14 2.06,-.21,.25,.089 2.73,-.17,-.01,.026 ribs=5 around=auto forks=3 floor=-.025 reach=.52
+end
+scatter ThRoots 24 -15,-11,17,14 exclude=-3.28,-12,8.48,4.5 scale=0.58,1.79 yaw=0,360
+put ThRoots -5.21,-8.73,0 scale=1.36 yaw=27
+put ThRoots 6.37,3.8,0 scale=1.76 yaw=-21
+put ThRoots 3.17,-11,0.04 scale=.91 yaw=104
+model ThDrift
+  leaf ThLeaf -.17,-.04,0 .02,.07,.012 .068
+  leaf ThRust 0,-.05,0 .094,-.054,.01 .057
+  leaf ThLeaf -.124,-.18,.01 -.081,-.1,.003 .046
+  leaf ThSun .11,.054,0 .154,.19,.017 .065
+  leaf ThRust -.22,.04,.005 -.31,.11,.013 .072
+  leaf ThSun .28,-.089,.014 .21,.031,.01 .052
+end
+scatter ThDrift 231 -3,-15,2.51,13.87 z=0.094 scale=0.63,1.66 yaw=0,360
+model ThRubble variants=2
+  boulder ThSlate .216,.129,.117 at=-.21,.1,.074
+  boulder ThStone .117,.104,.09 at=.11,-.04,.041
+  spray ThStone/ThCut/ThSlate 12 .51,.32,.034 .094,.064,.043 tilt=29 sides=5 at=0,0,.032
+end
+scatter ThRubble 98 -15,-11,17,14 exclude=-3.28,-12,8.48,4.5 scale=0.67,1.61 yaw=0,360
+trail ThRubble 49 -2.96,-13,0.017 -3.07,0,0.023 -3.31,13,0.01 jitter=0.47 scale=0.67,1.61 yaw=0,360
+trail ThRubble 49 2.92,-14,0.06 3.36,-6,0.04 3.31,4,0.09 jitter=0.49 scale=0.67,1.61 yaw=0,360 seed=457
+camera -.62,-16.77,3.69 .23,6.65,3.53 fov=42
+studio {"atmosphere":{"anisotropy":0.29,"color":"a5afbc","density":0.0071,"distance":96,"mist":{"drift":[0.15,0.07,0.02],"falloff":0.093,"halo":0.31,"height":1.2,"scale":0.54,"seed":11,"strength":0.59},"start":3.7,"steps":14},"background":"87b4d7","bloom":{"radius":0.032,"strength":0.15,"threshold":1.16},"contrast":1.115,"denoise":true,"direct_limit":8.85,"environment":0.65,"exposure":0.02,"film":{"bleach":0.24,"saturation":1.02,"shoulder":0.67,"toe":0.007},"indirect_limit":3.55,"samples":32,"sampling":"stratified","seed":142,"size":[1280,720],"sky":{"ground":"685649","horizon":"fff2df","zenith":"87b4d7"},"time":1.28}
+bounce 3 1,4,14,5.6,0.37 1,-9,9,3.4,0.21 sky=true
+light {"angle":7.8,"color":"ffe0b5","from":[0.56,-0.36,1.0],"power":2.63}
+light {"at":[3.55,-0.5,4.76],"power":63,"radius":0.55,"range":13.6,"color":"ffdbb2"}
+shaft 3.13,9.34,18.55 -0.43,2.13,0.14 3460 color=ffdeac cone=6,18 volume=2.49 range=35 breakup=0.86 seed=73 scale=2.7,0.67 rotate=31 cutoff=0.09

@@ -1,5 +1,7 @@
 # Theo3D 1.3.0 im Praxistest
 
+Die Messungen unten dokumentieren die ursprüngliche Fassung. Für 1.3.5 siehe die [Patch Notes](patchnotes-1.3.5.md), die [Messungen mit TheoScript](results.md#135) und die [Rohdaten](../benchmarks/v135-pc/theoscript.json).
+
 Bei der [Wassermühle](../examples/world/brook.json) reduzierte `"sampling":"stratified"` bei zwölf Proben pro Pixel die Schwankung zwischen sechs Zufallsstarts um **26,6 %**. Bei 32 Proben sank sie um **17,9 %**. In beiden Fällen wurden gleich viele Primärstrahlen und gleich viele indirekte Lichtwege pro Treffer angefordert wie mit der bisherigen Halton-Folge.
 
 ![Die Wassermühle mit Strömung, Wurzeln und Lichtschacht](atelier/brook.png)

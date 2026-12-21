@@ -21,20 +21,21 @@ impl Drop for Active {
     }
 }
 
-fn count(parts: usize, total: usize) -> usize {
-    if parts < 2 || total < MIN_TRIS || IN_BATCH.get() {
-        return 1;
-    }
+/// Worker cap shared by model batches and their optional texture jobs.
+pub fn worker_budget() -> usize {
     let cpu = thread::available_parallelism().map_or(1, usize::from);
     let allowed = std::env::var("THEO_JOBS")
         .ok()
         .and_then(|n| n.parse::<usize>().ok())
         .filter(|&n| n > 0)
         .unwrap_or(DEFAULT_THREADS);
-    cpu.min(allowed)
-        .min(MAX_THREADS)
-        .min(parts)
-        .min(total.div_ceil(768))
+    cpu.min(allowed).min(MAX_THREADS)
+}
+fn count(parts: usize, total: usize) -> usize {
+    if parts < 2 || total < MIN_TRIS || IN_BATCH.get() {
+        return 1;
+    }
+    worker_budget().min(parts).min(total.div_ceil(768))
 }
 
 /// Process a preflighted batch of independent parts. Each closure receives

@@ -51,6 +51,8 @@ jobs:
       - run: target/release/theo info --check
       - run: python3 -B tools/measure/check_examples.py target/release/theo
       - run: python3 -B tools/measure/check_v13_render.py target/release/theo
+      - run: python3 -B tools/measure/check_sculpt.py target/release/theo
+      - run: node tools/validate/brushes.cjs target/release/theo
       - run: python3 -B tools/measure/check_generators.py target/release/theo -o out/v10/generators --node node
       - run: node tools/validate/schemas.cjs out/v10/generators
       - run: python3 -B tools/measure/check_tiles.py target/release/theo
@@ -58,6 +60,8 @@ jobs:
       - run: python3 -B tools/measure/check_world.py target/release/theo -o out/v10/world --node node
       - run: python3 -B tools/measure/check_v05_contract.py target/release/theo tools/measure/target/release/theo-measure --cases tools/measure/heldout_v05.json -o out/v05/agent
       - run: python3 -B tools/measure/check_v05_mcp.py target/release/theo -o out/v05/mcp.json
+      - run: python3 -I -B tools/measure/check_script_mcp.py target/release/theo
+      - run: python3 -I -B tools/measure/check_areas.py target/release/theo
       - run: node tools/validate/agent.cjs target/release/theo out/v05/lok
       - run: node tools/validate/check.cjs
       - run: node tools/validate/check.cjs --million

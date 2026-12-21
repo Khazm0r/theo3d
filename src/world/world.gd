@@ -9,6 +9,9 @@ extends Node3D
 @export var batches: Array
 @export var placements: PackedFloat32Array
 @export var automatic := true
+## Set only in a standalone inspection scene. Keep normal game LOD by default.
+@export var full_detail := false
+@export var river_preview: ShaderMaterial
 var draws: Array[MultiMeshInstance3D] = []
 var active := PackedInt32Array()
 var _models: Array = []
@@ -16,6 +19,10 @@ var _centers := PackedVector3Array()
 var _last := Vector3.INF
 
 func _ready() -> void:
+    if full_detail and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+        for child in get_children():
+            if child is Light3D and child.has_meta("theo_compat_energy"):
+                child.light_energy = float(child.get_meta("theo_compat_energy"))
     var resources := library.instantiate()
     for i in levels.size():
         var meshes: Array[Mesh] = []
@@ -26,7 +33,16 @@ func _ready() -> void:
                 resources.free()
                 push_error("Missing mesh " + key)
                 return
-            meshes.append(item.mesh)
+            var mesh := item.mesh
+            if river_preview:
+                for surface in mesh.get_surface_count():
+                    var mat := mesh.surface_get_material(surface)
+                    if mat and mat.resource_name == "ThWater":
+                        # Preserve the shared import for other scene instances.
+                        if mesh == item.mesh:
+                            mesh = mesh.duplicate() as Mesh
+                        mesh.surface_set_material(surface, river_preview)
+            meshes.append(mesh)
         _models.append(meshes)
     resources.free()
     for batch in batches:
@@ -42,6 +58,8 @@ func _ready() -> void:
             var basis := Basis(Vector3.UP, deg_to_rad(placements[k+3]))
             basis = basis.scaled(Vector3.ONE * placements[k+4])
             instances.set_instance_transform(i, Transform3D(basis, p))
+        if full_detail:
+            draw.lod_bias = 128.0
         draw.multimesh = instances
         add_child(draw)
         draws.append(draw)
@@ -58,7 +76,9 @@ func select_local(camera: Vector3) -> void:
         var model := int(batch[0])
         var distance := maxf(camera.distance_to(_centers[i]) - float(batch[6]), 0.0)
         var level := -1
-        if distance < cutoff:
+        if full_detail:
+            level = 0
+        elif distance < cutoff:
             level = 0
             var limits: Array = levels[model]
             while level + 1 < limits.size() and distance >= float(limits[level + 1]):

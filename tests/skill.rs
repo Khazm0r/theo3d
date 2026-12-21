@@ -64,7 +64,7 @@ fn skill_commands_and_modelling_fragments() {
         .iter()
         .filter(|s| s.starts_with("theo "))
         .collect::<Vec<_>>();
-    assert_eq!(lines.len(), 11);
+    assert_eq!(lines.len(), 14);
     for line in lines {
         if *line == "theo -i" {
             let reply = execute(d, line, "hub:b2\n^b2=>b3\n?hub.v\n", 0);
@@ -75,6 +75,19 @@ fn skill_commands_and_modelling_fragments() {
             if *line == "theo info --check" {
                 let info: Value = serde_json::from_str(&s).unwrap();
                 assert_eq!(info["check"]["ok"], true);
+                assert_eq!(info["contracts"]["script"], 1);
+                assert_eq!(info["check"]["script"], true);
+            } else if *line == "theo spec areas" {
+                assert!(s.contains("prefab"));
+                assert!(s.contains("--review"));
+                assert!(s.contains("--godot-stage"));
+            } else if *line == "theo spec script" {
+                assert!(s.contains("AREA.ths"));
+                assert!(s.contains("--godot-only"));
+            } else if *line == "theo spec script nature" {
+                assert!(s.contains("impact=auto"));
+                assert!(s.contains("bake=auto"));
+                assert!(s.contains("--draft"));
             } else if *line == "theo spec generate game atlas world" {
                 for topic in ["generate", "game", "atlas", "world"] {
                     assert!(s.lines().any(|row| row.split_once(' ').unwrap().0 == topic));
@@ -178,4 +191,39 @@ fn agent_guide_from_job_to_evidence_and_styled_glb() {
             }
         }
     }
+}
+
+#[test]
+fn theoscript_guide_builds_its_gate_and_real_examples() {
+    let dir = setup();
+    let d = dir.path();
+    let guide = include_str!("../skills/theo/references/theoscript.md");
+    let gate = guide
+        .split("```")
+        .nth(1)
+        .unwrap()
+        .split_once('\n')
+        .unwrap()
+        .1;
+    fs::write(d.join("Tor.ths"), gate).unwrap();
+    let checked = execute(d, "theo script Tor.ths --check", "", 0);
+    let value: Value = serde_json::from_str(&checked).unwrap();
+    assert_eq!(value["area"], "Tor");
+    assert_eq!(value["instances"], 1);
+    let readme = include_str!("../docs/theoscript.md");
+    let mut verified = 0;
+    for block in readme.split("```").skip(1).step_by(2) {
+        if let Some(("text", content)) = block.split_once('\n') {
+            if content.starts_with("world ") {
+                let v: Value =
+                    serde_json::from_str(&execute(d, "theo script - --check", content, 0)).unwrap();
+                assert_eq!(v["ok"], true);
+                if v["area"] == "Allee" {
+                    assert!(readme.contains(&v.to_string()));
+                }
+                verified += 1;
+            }
+        }
+    }
+    assert_eq!(verified, 2);
 }

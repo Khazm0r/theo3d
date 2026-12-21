@@ -1,5 +1,23 @@
 # Theo3D measurements
 
+## 1.3.5
+
+[Patch notes in German](patchnotes-1.3.5.md) · [Raw counts, file sizes and checksums](../benchmarks/v135-pc/theoscript.json)
+
+The same 1.3.5 executable built each area from its checked-in shorthand and again from the output of `script FILE --unpack`. Each pair produced byte-identical `world.glb`, `view.glb`, `library.glb`, `placements.bin` and `studio.json` on the test PC. The newly generated sources contain the same scene expressed in different forms. Their file sizes naturally differ.
+
+| Example | Expanded tokens | Input tokens | Reduction | Models | Placements |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Courtyard](../examples/script/court.ths) | 6,791 | 54 | 99.20% | 44 | 887 |
+| [Mountain pass](../examples/script/pass.ths) | 4,543 | 334 | 92.65% | 30 | 670 |
+| [Calibration](../examples/script/study.ths) | 2,138 | 207 | 90.32% | 9 | 29 |
+
+These are source-text counts with `tiktoken-rs` 0.12.1, `o200k_base`, ordinary encoding, UTF-8, LF and a final newline. For the seven lines of the courtyard the counts including each newline are 9, 7, 9, 9, 9, 6 and 5. Compare the [short source](../examples/script/court.ths) with the [185 expanded lines](1.3.5/glockenhof-ausgeschrieben.ths). The compiler provides the area templates. A new motif can require substantially more input. No conversation, images, tool responses, authoring time or other tokenizer are included.
+
+To reproduce the token comparison, build `tools/measure/Cargo.toml` in release mode with its lockfile. Pass the original file and its unpacked form as a JSON array of strings to `theo-measure count-batch` on stdin. Build both files into separate empty directories with the same executable and compare the five outputs above. The ordinary CLI and project launcher do not require the measurement tool.
+
+In a separate export of the courtyard using `--meshopt`, the world GLB went from 41,035,716 to 32,699,880 bytes, a 20.31% reduction. Decoding the world, view and library GLBs restored their exact original bytes. Use the normal uncompressed three-file exports for Godot. Tested on Windows x64, Rust 1.100.1, native source ID `3ebfa8afebbd3462`. The image in the patch notes is a [native Vulkan render](1.3.5/glockenhof.png), 1,280 × 720, 32 samples.
+
 ## 1.3.0 on Windows x64
 
 The [watermill](atelier/brook.png) used 21 shared meshes and 1,599 placements. At 12 samples per pixel the stratified sampler reduced variation across six seeds by **26.6%**. At 32 samples the reduction was **17.9%**. Both methods used the same camera samples, three bounces, two indirect paths and no denoising. The metric is the square root of the mean sample variance over all sRGB channels. RMS error against an average of two 256-sample renders also fell, from 10.822 to 8.145 at 12 samples and from 6.202 to 5.187 at 32. The reference itself has sampling noise. [Seeds and raw values](../benchmarks/v13-pc/noise.json) · [Experiment](../tools/measure/check_v13_noise.py)

@@ -619,6 +619,16 @@
     "indirect": {
       "$ref": "#/$defs/indirect"
     },
+    "caustics": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/caustics"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "sampling": {
       "enum": [
         "halton",
@@ -653,6 +663,43 @@
       },
       "minItems": 3,
       "maxItems": 3
+    },
+    "caustics": {
+      "type": "object",
+      "description": "Light tracing in a cube aligned with the sun. The renderer checks the selected light, scene scale and resolution squared times samples (at most 16777216).",
+      "properties": {
+        "center": {
+          "$ref": "#/$defs/vec3"
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0.000001,
+          "maximum": 1000000
+        },
+        "light": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7,
+          "default": 0
+        },
+        "resolution": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 1024,
+          "default": 192
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "default": 16
+        }
+      },
+      "required": [
+        "center",
+        "size"
+      ],
+      "additionalProperties": false
     },
     "detail": {
       "type": "object",
@@ -707,6 +754,16 @@
               "type": "null"
             }
           ]
+        },
+        "weather": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "waterline": {"type": ["number", "null"], "minimum": -1000000, "maximum": 1000000},
+            "fade": {"type": "number", "minimum": 0.001, "maximum": 10000},
+            "wetness": {"type": "number", "minimum": 0, "maximum": 1},
+            "wear": {"type": "number", "minimum": 0, "maximum": 1}
+          }
         },
         "deposit": {
           "anyOf": [
@@ -1164,12 +1221,21 @@
     },
     "indirect": {
       "type": "object",
+      "not": {
+        "required": ["guide","guides"],
+        "properties": {"guide":{"type":"object"},"guides":{"type":"array","minItems":1}}
+      },
       "properties": {
         "paths": {
           "type": "integer",
           "minimum": 1,
           "maximum": 4
         },
+        "guides": {
+          "type": "array", "maxItems": 4,
+          "items": {"$ref": "#/$defs/guide"}
+        },
+        "sky_exit": {"type": "boolean"},
         "guide": {
           "anyOf": [
             {
@@ -1223,6 +1289,8 @@
       "indirect": {
         "type": "object",
         "anyOf": [
+          {"required": ["guides"], "properties": {"guides":{"type":"array","minItems":1}}},
+          {"required": ["sky_exit"], "properties": {"sky_exit":{"const":true}}},
           {
             "required": [
               "guide"

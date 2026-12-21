@@ -1,0 +1,134 @@
+{
+  "court": {
+    "short": {
+      "bytes": 214,
+      "tokens": 54
+    },
+    "plain": {
+      "bytes": 14410,
+      "tokens": 6791
+    },
+    "saved_percent": 99.2,
+    "short_lines": 7,
+    "plain_lines": 185,
+    "shared": {
+      "library.glb": {
+        "bytes": 40814388,
+        "sha256": "0cc85bbb9f60309c16a1478bb902f5b0ee555e2a06ae7590e7db1a7b4c01950f",
+        "meshopt_bytes": 32478552,
+        "lossless": true,
+        "meshopt_saved_percent": 20.42
+      },
+      "world.glb": {
+        "bytes": 41035716,
+        "sha256": "2e0f00f2710fa6091bc1510857c3006eff22f7bdeb127a98a8eab3e570f7068a",
+        "meshopt_bytes": 32699880,
+        "lossless": true,
+        "meshopt_saved_percent": 20.31
+      },
+      "view.glb": {
+        "bytes": 41035716,
+        "sha256": "2e0f00f2710fa6091bc1510857c3006eff22f7bdeb127a98a8eab3e570f7068a",
+        "meshopt_bytes": 32699880,
+        "lossless": true,
+        "meshopt_saved_percent": 20.31
+      },
+      "placements.bin": {
+        "bytes": 17740,
+        "sha256": "08d80cc0215fe3ec70c45f9493b69d006db7c50d0667b6590b383daa6f605143"
+      },
+      "studio.json": {
+        "bytes": 1248,
+        "sha256": "1572a106be356355121fc38c457cb1e9f643479a65e0d829943f42366ce25ded"
+      }
+    },
+    "models": 44,
+    "instances": 887,
+    "triangles": 3932768,
+    "stored_triangles": 388844,
+    "colliders": 14,
+    "source_id": "3ebfa8afebbd3462"
+  },
+  "pass": {
+    "short": {
+      "bytes": 762,
+      "tokens": 334
+    },
+    "plain": {
+      "bytes": 9823,
+      "tokens": 4543
+    },
+    "saved_percent": 92.65,
+    "short_lines": 17,
+    "plain_lines": 136,
+    "shared": {
+      "library.glb": {
+        "bytes": 8891152,
+        "sha256": "eeae450264386110f97f3e2f6feaf638202d56afd1d24d5f375a6e322df10690"
+      },
+      "world.glb": {
+        "bytes": 9057864,
+        "sha256": "ddaf43f67b4b3525d8e92aa656b48f6e1d45da86b6a0473e129f0372289bf4c9"
+      },
+      "view.glb": {
+        "bytes": 9057864,
+        "sha256": "ddaf43f67b4b3525d8e92aa656b48f6e1d45da86b6a0473e129f0372289bf4c9"
+      },
+      "placements.bin": {
+        "bytes": 13400,
+        "sha256": "a7a3b58e94edeba8ea911d4aa233a8b79cb368a6dc5f3557c42d4fcb87f25b32"
+      },
+      "studio.json": {
+        "bytes": 909,
+        "sha256": "10582f924b93cf0206f1fd1979c88ce81abe3fc7eac3b5f635579c836aef4d74"
+      }
+    },
+    "models": 30,
+    "instances": 670,
+    "triangles": 1961114,
+    "stored_triangles": 124400,
+    "colliders": 14,
+    "source_id": "3ebfa8afebbd3462"
+  },
+  "study": {
+    "short": {
+      "bytes": 457,
+      "tokens": 207
+    },
+    "plain": {
+      "bytes": 5046,
+      "tokens": 2138
+    },
+    "saved_percent": 90.32,
+    "short_lines": 12,
+    "plain_lines": 63,
+    "shared": {
+      "library.glb": {
+        "bytes": 12030908,
+        "sha256": "ee69afe24492a38d84d3365944fa54e7926b1f4f834ece9fe904794421574812"
+      },
+      "world.glb": {
+        "bytes": 12034984,
+        "sha256": "b7cd3f33e556c98cdb8b79cfb65671eb7cd3e94a83c2ed1ec5fc2c716990f327"
+      },
+      "view.glb": {
+        "bytes": 12034984,
+        "sha256": "b7cd3f33e556c98cdb8b79cfb65671eb7cd3e94a83c2ed1ec5fc2c716990f327"
+      },
+      "placements.bin": {
+        "bytes": 580,
+        "sha256": "ed0013c87b24ea60be00704f3b599c4343584967fa22bcaf1aad300cd82e3ac6"
+      },
+      "studio.json": {
+        "bytes": 912,
+        "sha256": "7e532d024eb0c67cfe55e3d5f33c4aec953a40d701b95bcea8062297b0efe1ef"
+      }
+    },
+    "models": 9,
+    "instances": 29,
+    "triangles": 159638,
+    "stored_triangles": 120258,
+    "colliders": 18,
+    "source_id": "3ebfa8afebbd3462"
+  }
+}

@@ -136,13 +136,24 @@ pub(crate) fn encode(
     srgb: bool,
     bytes: &[u8],
 ) -> Result<()> {
+    encode_with(out, size, kind, bits, srgb, bytes, png::Compression::Fast)
+}
+pub(crate) fn encode_with(
+    out: impl Write,
+    size: [u32; 2],
+    kind: ColorType,
+    bits: BitDepth,
+    srgb: bool,
+    bytes: &[u8],
+    compression: png::Compression,
+) -> Result<()> {
     let mut enc = png::Encoder::new(out, size[0], size[1]);
     enc.set_color(kind);
     enc.set_depth(bits);
     if srgb {
         enc.set_source_srgb(png::SrgbRenderingIntent::RelativeColorimetric);
     }
-    enc.set_compression(png::Compression::Fast);
+    enc.set_compression(compression);
     let mut writer = enc.write_header()?;
     writer.write_image_data(bytes)?;
     writer.finish()?;
@@ -150,12 +161,24 @@ pub(crate) fn encode(
 }
 
 pub(crate) fn limits(look: &Look) -> Result<()> {
+    studio_limits(look, Some(look.device))
+}
+
+// Before a preview is requested the device is still undecided. Validate
+// against the largest supported budget. Every actual render calls limits()
+// with the selected device, including the stricter budget for CPU fallback.
+pub(crate) fn studio_limits(look: &Look, device: Option<crate::Device>) -> Result<()> {
     if let Some(b) = &look.bloom {
         b.check()?;
     }
     if !(0.0..=1e6).contains(&look.indirect_limit) {
         return Err(Error::invalid("indirect_limit", "expected 0..1000000"));
     }
+    let light_queries = look
+        .caustics
+        .map(crate::CausticsSpec::queries)
+        .transpose()?
+        .unwrap_or(0);
     let [width, height] = look.size.map(|v| v as usize);
     if width == 0 || height == 0 {
         return Err(Error::invalid("size", "expected nonzero width and height"));
@@ -207,15 +230,18 @@ pub(crate) fn limits(look: &Look) -> Result<()> {
         let per_primary = steps
             .saturating_mul(look.lights.len() + 1)
             .saturating_add(scattering)
+            .saturating_add(usize::from(look.indirect.sky_exit) * look.indirect.paths as usize)
             .saturating_add(usize::from(look.bounces == 0 && look.occlusion > 0.));
         // The explicit GPU route runs bounded strips. Auto retains the
         // original ceiling so that CPU fallback never exceeds its budget.
-        let max_queries = if look.device == crate::Device::Gpu {
+        let max_queries = if matches!(device, None | Some(crate::Device::Gpu)) {
             24u64 * 1024 * 1024 * 1024
         } else {
             MAX_QUERIES as u64
         };
-        if (width * height * look.samples as usize) as u64 > max_queries / per_primary as u64 {
+        if (width * height * look.samples as usize) as u64
+            > max_queries.saturating_sub(light_queries) / per_primary as u64
+        {
             return Err(Error::Limit {
                 resource: "ray queries",
                 max: usize::try_from(max_queries).unwrap_or(usize::MAX),

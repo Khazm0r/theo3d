@@ -1,6 +1,6 @@
 # Abhängigkeiten und Rechte
 
-Abhängigkeitsliste vom 20. Dezember 2026. Namenssuche vom 19. Dezember 2026. **Theo** bezeichnet das Projekt und `theo` den lokalen Befehl. Die öffentliche Cargo-Suche ergab für [theo 0.1.0](https://crates.io/crates/theo/0.1.0) ein unabhängiges Grafikpaket. Deshalb heißt das Hauptpaket hier `theo3d`. Zum Prüfzeitpunkt erschien zu `cargo search theo3d` kein exakter Treffer. Weder eine Namensreservierung noch eine Markenprüfung oder Veröffentlichung hat stattgefunden.
+Abhängigkeitsliste vom 21. Dezember 2026. Namenssuche vom 19. Dezember 2026. **Theo** bezeichnet das Projekt und `theo` den lokalen Befehl. Die öffentliche Cargo-Suche ergab für [theo 0.1.0](https://crates.io/crates/theo/0.1.0) ein unabhängiges Grafikpaket. Deshalb heißt das Hauptpaket hier `theo3d`. Zum Prüfzeitpunkt erschien zu `cargo search theo3d` kein exakter Treffer. Weder eine Namensreservierung noch eine Markenprüfung oder Veröffentlichung hat stattgefunden.
 
 Für den eigenen Code und die Dokumentation von Theo3D gilt die [MIT-Lizenz](../LICENSE). In allen lokalen Manifesten steht `publish = false`. Dieser Schalter verhindert ein gewöhnliches `cargo publish` und ersetzt keine Lizenz. Die Rechte der Bibliotheken verbleiben bei den jeweiligen Urhebern. Die [Analyse von Bob](bob.md) beschreibt den davon getrennten Lizenzbefund. Aus Bob wurden weder Quellen noch Modelle in Theo eingebunden.
 
@@ -8,7 +8,9 @@ Für den eigenen Code und die Dokumentation von Theo3D gilt die [MIT-Lizenz](../
 
 Das Paket `theo-render` verwendet `png` für die eigenständige Bildausgabe und eingebettete Texturen. Die Voreinstellung ab 1.2 aktiviert die optionalen Pakete `wgpu`, `bytemuck` und `pollster` für [Vulkan](gpu.md). `cargo build --locked --no-default-features` lässt diesen Pfad weg. Die Mindestversion des Hauptprojekts bleibt Rust 1.85.0.
 
-Die beiden Rust-Lockfiles enthalten in 1.2 128 externe Versionen im Hauptprojekt und 42 im isolierten Messprojekt. Insgesamt sind es 139 verschiedene Paare aus Name und Version. Die Tabelle erfasst auch Build-Abhängigkeiten und zielsystemspezifische Pakete. Die Spalte Rust gibt die in den Paketmetadaten genannte Mindestversion an, sofern vorhanden. Für `x86_64-pc-windows-msvc` stehen 99 externe Versionen in den gefilterten Metadaten des Hauptprojekts.
+Für den optionalen [GLB-Transport](meshopt.md) verwendet `theo-io` [meshopt-rs 0.1.2](https://github.com/yzsolt/meshopt-rs) unter MIT. Das Cargo-Merkmal `experimental` schaltet den reihenfolgetreuen Index-Codec frei. `crc32fast` steht bereits im Lockfile und ist jetzt eine direkte Abhängigkeit für die Wiederherstellungsprüfung.
+
+Die beiden Rust-Lockfiles enthalten in 1.3.5 129 externe Versionen im Hauptprojekt und 42 im isolierten Messprojekt. Insgesamt sind es 140 verschiedene Paare aus Name und Version. Die Tabelle erfasst auch Build-Abhängigkeiten und zielsystemspezifische Pakete. Die Spalte Rust gibt die in den Paketmetadaten genannte Mindestversion an, sofern vorhanden. Für `x86_64-pc-windows-msvc` stehen 100 externe Versionen in den gefilterten Metadaten des Hauptprojekts.
 
 | Paket | Version | Bereich | Rust | Lizenzangabe |
 | --- | --- | --- | --- | --- |
@@ -70,6 +72,7 @@ Die beiden Rust-Lockfiles enthalten in 1.2 128 externe Versionen im Hauptprojekt
 | [lock_api](https://crates.io/crates/lock_api/0.4.14) | 0.4.14 | Engine | 1.71.0 | `MIT OR Apache-2.0` |
 | [log](https://crates.io/crates/log/0.4.35) | 0.4.35 | Engine | 1.71.0 | `MIT OR Apache-2.0` |
 | [memchr](https://crates.io/crates/memchr/2.8.4) | 2.8.4 | beide | 1.61 | `Unlicense OR MIT` |
+| [meshopt-rs](https://crates.io/crates/meshopt-rs/0.1.2) | 0.1.2 | Engine | – | `MIT` |
 | [miniz_oxide](https://crates.io/crates/miniz_oxide/0.8.9) | 0.8.9 | Engine | – | `MIT OR Zlib OR Apache-2.0` |
 | [miniz_oxide](https://crates.io/crates/miniz_oxide/0.9.1) | 0.9.1 | Engine | – | `MIT OR Zlib OR Apache-2.0` |
 | [naga](https://crates.io/crates/naga/26.0.0) | 26.0.0 | Engine | 1.82.0 | `MIT OR Apache-2.0` |

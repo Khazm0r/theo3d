@@ -12,11 +12,13 @@ mod brdf;
 mod bvh;
 pub use atlas::AtlasOptions;
 mod camera;
+mod caustics;
+pub use caustics::{CausticsSpec, MAX_CAUSTIC_PHOTONS};
 mod color;
 mod detail;
 mod error;
 mod optics;
-pub use detail::{DepositSpec, DetailSpec, FinishPattern, FlowSpec};
+pub use detail::{DepositSpec, DetailSpec, FinishPattern, FlowSpec, WeatherSpec};
 pub use optics::{CoatSpec, Transmission};
 mod filter;
 mod gltf;
@@ -89,6 +91,9 @@ pub struct Look {
     pub sky: Option<SkySpec>,
     #[serde(deserialize_with = "strict::object")]
     pub indirect: IndirectSpec,
+    /// Optional forward light transport through glass and water.
+    #[serde(deserialize_with = "strict::optional")]
+    pub caustics: Option<CausticsSpec>,
     /// Elapsed seconds for world-space flow and atmospheric drift.
     pub time: f64,
     pub occlusion: f64,
@@ -123,6 +128,7 @@ impl Default for Look {
             environment: 0.66,
             sky: None,
             indirect: IndirectSpec::default(),
+            caustics: None,
             time: 0.,
             occlusion: 0.64,
             bounces: 0,
@@ -159,7 +165,7 @@ impl Look {
 pub fn render(scene: &Scene, look: &Look) -> Result<Image> {
     image::limits(look)?;
     let camera = Camera::new(scene, &look.camera, look.size)?;
-    let world = world::World::new(scene, camera.space, look)?;
+    let mut world = world::World::new(scene, camera.space, look)?;
     let mut palette = material::Palette::new(
         scene,
         look,
@@ -172,7 +178,23 @@ pub fn render(scene: &Scene, look: &Look) -> Result<Image> {
     let surface = matches!(look.pass, Pass::Normal | Pass::Albedo | Pass::Beauty).then(|| {
         surface::Surface::new(&g, scene, camera.space, &palette, look.pass != Pass::Albedo)
     });
-    backend::choose(
+    // A pure Vulkan render still skips the CPU index unless light tracing
+    // needs it. Keep the same index for a CPU render or automatic fallback.
+    let mut index = None;
+    if world.caustics.is_some() {
+        let trace = index.insert(bvh::Index::new(&g)).trace(&g);
+        world.trace_light(
+            &lighting::Single {
+                g: &g,
+                space: camera.space,
+                trace: &trace,
+                palette: &palette,
+                surface: surface.as_ref().expect("beauty has corners"),
+            },
+            look,
+        )?;
+    }
+    let image = backend::choose(
         look,
         #[cfg(feature = "gpu")]
         || {
@@ -184,7 +206,7 @@ pub fn render(scene: &Scene, look: &Look) -> Result<Image> {
             )
         },
         || {
-            let index = bvh::Index::new(&g);
+            let index = index.get_or_insert_with(|| bvh::Index::new(&g));
             let trace = index.trace(&g);
             if look.pass == Pass::Beauty {
                 let stage = lighting::Lighting {
@@ -232,5 +254,6 @@ pub fn render(scene: &Scene, look: &Look) -> Result<Image> {
                 })
             })
         },
-    )
+    )?;
+    Ok(world.report(image))
 }

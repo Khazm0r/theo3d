@@ -1,0 +1,347 @@
+//! Public boundary: the same procedure with a project binary on a fresh machine.
+use serde_json::{Value, json};
+use std::{
+    fs,
+    io::Write,
+    path::Path,
+    process::{Command, Stdio},
+};
+
+fn raw(args: &[&str], text: &str, ok: bool) -> String {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_theo"))
+        .args(args)
+        .env("THEO_JOBS", "3")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    if !text.is_empty() {
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(text.as_bytes())
+            .unwrap();
+    }
+    let out = child.wait_with_output().unwrap();
+    let result = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        out.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(out.status.success(), ok, "{args:?} {result}");
+    result
+}
+fn read(path: &Path) -> Value {
+    serde_json::from_slice(&fs::read(path.join("review.json")).unwrap()).unwrap()
+}
+fn run(args: &[&str], text: &str, ok: bool) -> Value {
+    serde_json::from_str(&raw(args, text, ok)).unwrap()
+}
+
+const SMALL: &str = "world Quay seed=91
+camera 1,-7,3 0,0,1 fov=41
+quality blockout
+prefab Beacon lamp at=0,0,0
+lighting overcast size=96,54 samples=2";
+
+#[test]
+fn capability_report_and_area_help_agree() {
+    let v = run(&["info", "--check"], "", true);
+    assert_eq!(v["check"]["areas"], true);
+    assert_eq!(v["contracts"]["areas"], 1);
+    assert_eq!(v["script_features"]["review"], 1);
+    assert_eq!(v["source_id"], env!("THEO_SOURCE_ID"));
+    let help = raw(&["spec", "areas"], "", true);
+    for term in [
+        "prefab",
+        "biome",
+        "settlement",
+        "lighting",
+        "river",
+        "decorate",
+        "--unpack",
+        "--review",
+        "--godot-stage",
+    ] {
+        assert!(help.contains(term), "{term}");
+    }
+}
+
+#[test]
+fn editable_source_recompiles_to_the_same_world_and_studio() {
+    let code = SMALL.replace("prefab", "mat ThGilt 91aabb\nprefab");
+    let plain = raw(&["script", "-", "--unpack"], &code, true);
+    assert!(plain.contains("model Beacon"));
+    assert!(!plain.contains("prefab"));
+    assert_eq!(plain.matches("mat ThGilt ").count(), 1);
+    assert!(plain.contains("mat ThGilt 91aabb"));
+    let dir = tempfile::tempdir().unwrap();
+    for (n, s) in [("a", &code), ("b", &plain)] {
+        let path = dir.path().join(n);
+        run(&["script", "-", "-o", path.to_str().unwrap()], s, true);
+    }
+    for file in ["world.glb", "source.json", "studio.json", "placements.bin"] {
+        let a = fs::read(dir.path().join("a").join(file)).unwrap();
+        let b = fs::read(dir.path().join("b").join(file)).unwrap();
+        assert!(a == b, "{file}");
+    }
+}
+
+#[test]
+fn diagnostics_refer_to_original_with_bom_comments_and_expanded_blocks() {
+    for (line, cmd) in [
+        (5, "quality fastest"),
+        (5, "prefab ID bad"),
+        (5, "decorate moss moss"),
+        (5, "river mountain width=-1"),
+        (5, "river stream waterfalls=6"),
+        (5, "lighting dusk"),
+        (5, "lighting overcast size=5.1,2"),
+        (5, "landmark gate strange=1"),
+        (5, "prefab Test root bad=1"),
+        (5, "prefab Same lamp at=1,2,3 at=2,3,4"),
+        (5, "prefab Test lamp at=0,0,0 atlas=192"),
+        (5, "biome alpine tornado"),
+        (6, "model B\nprefab ID lamp\nend"),
+        (6, "model B\nbox Moss 0,0,0 -1,2,3\nend"),
+    ] {
+        let src = format!("\u{feff}# notes\r\nworld A\r\n\r\nprefab T lamp at=0,0,0\r\n{cmd}");
+        let v = run(&["script", "-", "--check", "--draft"], &src, false);
+        assert_eq!(v["line"], line, "{v} for {cmd}");
+    }
+}
+
+#[test]
+fn stages_are_separate_and_camera_direction_survives_axis_conversion() {
+    let tmp = tempfile::tempdir().unwrap();
+    for (i, option) in ["--godot-only", "--godot-stage"].iter().enumerate() {
+        let path = tmp.path().join(i.to_string());
+        let res = run(
+            &["script", "-", "-o", path.to_str().unwrap(), option],
+            SMALL,
+            true,
+        );
+        assert_eq!(fs::read_dir(&path).unwrap().count(), 3);
+        let text = fs::read_to_string(path.join("world.tscn")).unwrap();
+        assert_eq!(text.contains("TheoCamera"), i == 1);
+        assert_eq!(text.contains("full_detail = true"), i == 1);
+        assert_eq!(text.contains("DirectionalLight3D"), i == 1);
+        if i == 1 {
+            assert_eq!(res["stage"]["lights"], 1);
+            let line = text
+                .lines()
+                .find(|line| line.starts_with("transform = Transform3D("))
+                .unwrap();
+            let nums: Vec<f64> = line
+                .split_once('(')
+                .unwrap()
+                .1
+                .trim_end_matches(')')
+                .split(',')
+                .map(|s| s.trim().parse().unwrap())
+                .collect();
+            assert_eq!(nums[9..], [1., 3., 7.]);
+            for (j, expected) in [1., 2., 7.].iter().enumerate() {
+                assert!((nums[2 + 3 * j] * 54f64.sqrt() - expected).abs() < 1e-6);
+            }
+        }
+    }
+    assert!(
+        fs::read(tmp.path().join("0/library.glb")).unwrap()
+            == fs::read(tmp.path().join("1/library.glb")).unwrap()
+    );
+}
+
+#[test]
+fn two_views_have_no_glbs_and_isolate_camera_and_placement_drift() {
+    let root = tempfile::tempdir().unwrap();
+    let mut reports = vec![];
+    for (i, src) in [
+        SMALL.to_owned(),
+        SMALL.replace("1,-7,3", "2,-8,3"),
+        SMALL.replace("at=0,0,0", "at=1,0,0"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let path = root.path().join(format!("case {i}"));
+        let receipt = run(
+            &[
+                "script",
+                "-",
+                "--review",
+                "--device",
+                "cpu",
+                "-o",
+                path.to_str().unwrap(),
+            ],
+            src,
+            true,
+        );
+        assert_eq!(receipt["review"]["status"], "attention");
+        assert_eq!(fs::read_dir(&path).unwrap().count(), 3);
+        let report = read(&path);
+        assert!(
+            report["issues"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("blockout"))
+        );
+        assert_ne!(report["views"][0]["eye"], report["views"][1]["eye"]);
+        for name in ["world.png", "angle.png"] {
+            assert!(fs::read(path.join(name)).unwrap().starts_with(b"\x89PNG"));
+        }
+        reports.push(report);
+    }
+    for f in ["geometry_id", "shading_id", "placement_id"] {
+        assert_eq!(reports[0][f], reports[1][f]);
+    }
+    assert_ne!(reports[0]["studio_id"], reports[1]["studio_id"]);
+    assert_ne!(reports[0]["placement_id"], reports[2]["placement_id"]);
+    assert_eq!(reports[0]["geometry_id"], reports[2]["geometry_id"]);
+}
+
+#[test]
+fn review_exposes_basic_primitives_and_a_missed_subject() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("new");
+    let src = "world Away\ncamera 0,-4,1 9,0,1 fov=20\nstudio {\"size\":[64,36],\"samples\":1}\nmodel Box at=0,0,0\nbox Stone 0,0,1 2,1,1\nend";
+    let args = ["script", "-", "--review", "-o", path.to_str().unwrap()];
+    let r = run(&args, src, true);
+    let list = r["review"]["issues"].as_array().unwrap();
+    for name in ["coarse_geometry", "little_or_no_subject", "flat_materials"] {
+        assert!(list.contains(&json!(name)), "{list:?}");
+    }
+    let old = read(&path);
+    run(&args, SMALL, false);
+    assert_eq!(old, read(&path));
+}
+
+#[test]
+fn no_silent_export_mode_changes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let p = tmp.path().join("out");
+    for (a, b) in [
+        ("--unpack", "--check"),
+        ("--unpack", "--draft"),
+        ("--review", "--meshopt"),
+        ("--review", "--preview"),
+        ("--review", "--godot-only"),
+        ("--review", "--godot-stage"),
+        ("--godot-stage", "--meshopt"),
+        ("--godot-stage", "--draft"),
+        ("--godot-stage", "--godot-only"),
+    ] {
+        let value = run(&["script", "-", a, b, "-o", p.to_str().unwrap()], "", false);
+        assert_eq!(value["err"], "cli");
+        assert!(!p.exists());
+    }
+}
+
+#[test]
+fn inset_masonry_keeps_short_end_stones_convex() {
+    for (name, cmd) in [
+        ("Preview", "prefab Theo gate at=0,0,0"),
+        ("Water", "river mountain width=.7 waterfalls=5"),
+    ] {
+        let seed = if name == "Preview" { 100 } else { 1 };
+        let src = format!("world {name} seed={seed}\nquality blockout\n{cmd}");
+        run(&["script", "-", "--check"], &src, true);
+    }
+}
+
+#[test]
+fn profile_changes_geometry_draft_keeps_it() {
+    let mut previous = 0;
+    for q in ["blockout", "standard", "hero"] {
+        let src = format!("world Nature\nquality {q}\nprefab T fir at=0,0,0");
+        let v = run(
+            &["script", "-", "--check", "--stats", "--draft"],
+            &src,
+            true,
+        );
+        assert_eq!(v["quality"], q);
+        assert_eq!(v["draft"], true);
+        assert!(v["triangles"].as_u64().unwrap() > previous);
+        previous = v["triangles"].as_u64().unwrap();
+    }
+}
+
+#[test]
+fn mixed_world_limits_and_reuse_survive_inserted_recipes() {
+    let src = "world Mixed\nasset Mid rock at=2,0,0\nprefab A lamp at=0,0,0\nprefab B lamp at=1,0,0\nasset End rock at=3,0,0";
+    let dir = tempfile::tempdir().unwrap();
+    let initial = dir.path().join("start.ths");
+    fs::write(&initial, src).unwrap();
+    let out = dir.path().join("out");
+    let updates = json!({"replace":["at=0,0,0","at=0,1,0"]});
+    let recolor = json!({"source":src.replace("asset Mid","mat ThGilt ff8800\nasset Mid")});
+    let reply = raw(
+        &[
+            "script",
+            initial.to_str().unwrap(),
+            "-i",
+            "-o",
+            out.to_str().unwrap(),
+            "--godot-only",
+            "--delta",
+        ],
+        &format!("{updates}\n{recolor}\n"),
+        true,
+    );
+    let events: Vec<Value> = reply
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(events[1]["reused"], 4);
+    assert_eq!(events[1]["files"], json!(["world.tscn"]));
+    assert_eq!(events[2]["reused"], 2);
+    assert_eq!(events[2]["files"], json!(["world.tscn", "library.glb"]));
+}
+
+#[test]
+fn foreground_check_identifies_a_crude_prop_in_a_complex_scene() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = "world Props
+camera 1,-7,2 0,0,1 fov=47
+studio {\"size\":[128,72],\"samples\":1}
+model Hero at=0,0,0
+ box Stone 0,0,1 2,1,2
+end
+prefab Beacon lamp at=2,2,0";
+    let out = dir.path().join("view");
+    let args = [
+        "script",
+        "-",
+        "-o",
+        out.to_str().unwrap(),
+        "--review",
+        "--focus",
+        "Missing",
+    ];
+    let err = run(&args, src, false);
+    assert_eq!(err["field"], "focus");
+    assert!(!out.exists());
+    let mut args = args;
+    args[6] = "Hero";
+    let receipt = run(&args, src, true);
+    let list = receipt["review"]["issues"].as_array().unwrap();
+    assert!(list.contains(&json!("coarse_focus")));
+    assert!(!list.contains(&json!("coarse_geometry")));
+    let data = read(&out);
+    let frame = &data["views"][1];
+    assert_eq!(frame["visibility"]["prominent"][0]["model"], "Hero");
+    assert!(frame["visibility"]["focus_coverage"].as_f64().unwrap() > 0.05);
+}
+
+#[test]
+fn tiny_foam_near_the_end_of_a_long_channel_keeps_its_glb_volume() {
+    run(
+        &["script", "-", "--check"],
+        "world Preview seed=9812\nquality blockout\nriver mountain waterfalls=5 width=.7",
+        true,
+    );
+}

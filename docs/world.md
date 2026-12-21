@@ -4,6 +4,8 @@
 
 The [hamlet](../examples/world/hamlet.json) combines building modules, 16 terrain tiles, foliage, fence rails, lamp posts and a handcart with two axles. Each model is built once. A placement changes its position, yaw and uniform scale. Editing the shared recipe updates every placement on the next build.
 
+See [TheoScript](theoscript.md) for compact area descriptions and [lossless GLB transport](meshopt.md) for `--meshopt`. Keep Godot exports separate. [Automatic surface transfer](nature.md#transfer-surfaces-to-a-glb) uses `atlas` and `bake_normals.surface` on a prototype.
+
 ## Run
 
 From the repository root, pick new output directories.
@@ -50,6 +52,8 @@ Save the JSON and pass its filename after `world`, or supply `-` for stdin. The 
 
 `snap` adds terrain height under the anchor to its Z coordinate. The interpolation follows the diagonal in the original two triangles of each cell. The footprint of a wide model may still cross a slope. Lower detail ground can depart from the original surface inside each tile. `spacing` is zero or 0.01–65,536 metres between anchors in **one scatter entry**. It does not test the space occupied by other entries or the model's canopy. Use `exclude` for paths. If 32 attempts per requested anchor plus 16 extra attempts are exhausted, the whole job fails cleanly.
 
+To bake relief on an instanced prototype, set `"atlas": 512, "bake_normals": {}` on it. The original model supplies the surface for every level. For a separate source, use an inline model as `bake_normals.high`. The optional `cage` (metres) and `max_miss` (fraction) belong inside `bake_normals`. The [projection guide](sculpt.md) explains the quality gate. The packed previews rotate each tangent frame with the placement.
+
 A prototype can provide an inline `look`, `lod`, `distances`, `colliders`, `keep`, `border` and one of `texture_size` or `atlas`. The [asset checks](game.md) use a 192-pixel reference in four views, a 6% per-part volume tolerance, 8% silhouette tolerance and 10% sampled colour RMS tolerance. The first mesh is always complete. At most seven decreasing caps follow. A missed threshold returns exit 4 with the prototype id and writes no directory. Unknown inputs and capacity errors return 2. File errors return 3. No directory is replaced.
 
 ## Files and measurements
@@ -74,7 +78,7 @@ Use `--preview --device gpu` to accelerate primary, shadow, atmosphere and bounc
 
 ## Work sharing
 
-In 1.1, independent single-level models can be checked and packed in parallel after preflight. A batch holds up to 400,000 input triangles and 4,194,304 source texture pixels. Since 1.3, larger eligible libraries use a series of batches in input order. A single oversized model, recipes, v3 graphs, booleans, custom atlas and resize jobs and simplification use the incremental path. Model order, material bindings and diagnostic order remain stable. `THEO_JOBS` limits the shared modelling pool to the requested worker count, capped at 32 and the machine's available parallelism. The default cap is 16. The look's `threads` controls rendering separately.
+In 1.1, independent single-level models can be checked and packed in parallel after preflight. A batch holds up to 400,000 input triangles, 4,194,304 source texture pixels and 4,194,304 atlas pixels. Since 1.3, larger eligible libraries use a series of batches in input order. A single oversized model, recipes, v3 graphs, booleans, custom high meshes, texture resize jobs and simplification use the incremental path. Model order, material bindings and diagnostic order remain stable. `THEO_JOBS` limits the shared modelling pool to the requested worker count, capped at 32 and the machine's available parallelism. The default cap is 16. The look's `threads` controls rendering separately.
 
 If every batch is visible at level zero, the two layouts are identical. Theo writes separate copies of the GLB and, when requested, the PNG. The preview report includes `view.preview.reused_from` and `time_us.preview_view` is zero. Any lower level or culled group triggers a fresh view. An empty view has no view image.
 
@@ -82,7 +86,7 @@ For procedural detail, emission and transmission, use the [material settings](pr
 
 ## Limits
 
-Up to 64 prototypes including ground tiles, 50,000 placements, 4,096 occupied chunks, 8,192 batches and 8,192 requested collision shapes. The complete library holds at most 1,000,000 triangles and 160 MiB of packed working payload. The total full-detail count including every placement is limited to 100,000,000 triangles. Preview textures are limited to 32 Mi texels for the selected mesh set. Counts, references and scatter constraints are checked before modeling. Bounds-dependent checks and exact geometry sizes follow as models become available.
+Up to 128 prototypes including ground tiles, 50,000 placements, 4,096 occupied chunks, 8,192 batches and 8,192 requested collision shapes. The complete library holds at most 1,000,000 triangles and 160 MiB of packed working payload. The total full-detail count including every placement is limited to 100,000,000 triangles. Preview textures are limited to 32 Mi texels for the selected mesh set. Counts, references and scatter constraints are checked before modeling. Bounds-dependent checks and exact geometry sizes follow as models become available.
 
 ## Optional Godot 4 import
 

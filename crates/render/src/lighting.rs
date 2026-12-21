@@ -12,10 +12,10 @@ use super::{
 
 pub(crate) trait Shading: Sync {
     fn query(&self, ray: Ray) -> Option<ShadingPoint>;
-    fn visibility(&self, ray: Ray, maximum: f64) -> Vec3;
+    fn visibility(&self, ray: Ray, maximum: f64, replace: f64) -> Vec3;
     #[cfg(test)]
     fn blocked(&self, ray: Ray, maximum: f64) -> bool {
-        self.visibility(ray, maximum) == Vec3::ZERO
+        self.visibility(ray, maximum, 0.) == Vec3::ZERO
     }
     fn distance(&self, ray: Ray, radius: f64) -> f64;
 }
@@ -23,8 +23,8 @@ impl<T: Shading> Shading for &T {
     fn query(&self, ray: Ray) -> Option<ShadingPoint> {
         T::query(*self, ray)
     }
-    fn visibility(&self, ray: Ray, maximum: f64) -> Vec3 {
-        T::visibility(*self, ray, maximum)
+    fn visibility(&self, ray: Ray, maximum: f64, replace: f64) -> Vec3 {
+        T::visibility(*self, ray, maximum, replace)
     }
     fn distance(&self, ray: Ray, radius: f64) -> f64 {
         T::distance(*self, ray, radius)
@@ -47,7 +47,8 @@ pub(crate) struct Single<'a, T: Trace> {
 #[derive(Clone, Copy)]
 pub(crate) struct ShadingPoint {
     pub optics: crate::optics::Optics,
-    pub guide: Vec3,
+    /// Unperturbed smooth normal, including the back of a curved dielectric.
+    pub smooth: Vec3,
     pub p: Vec3,
     pub part: u32,
     pub base: Vec3,
@@ -56,6 +57,14 @@ pub(crate) struct ShadingPoint {
 }
 
 impl ShadingPoint {
+    pub fn guide(&self) -> Vec3 {
+        if self.smooth.dot(self.material.v) <= 1e-8 {
+            self.ng
+        } else {
+            self.smooth
+        }
+    }
+
     pub fn interface(mut self) -> Self {
         self.material.sheen = self.optics.sheen;
 
@@ -78,7 +87,7 @@ impl ShadingPoint {
         ))
     }
     #[inline]
-    fn spawn(&self, dir: Vec3) -> Ray {
+    pub(crate) fn spawn(&self, dir: Vec3) -> Ray {
         // All triangles share a normalised scene frame. Offset along the
         // geometric normal even when the displayed corner normal is smooth.
         Ray {
@@ -97,12 +106,9 @@ impl<T: Trace> Shading for Single<'_, T> {
         let face = h.face as usize;
         let m = self.palette.get(self.g.faces[face].part);
         let ng = self.g.normals[face];
-        let mut n = self.surface.normal(h);
-        if n.dot(v) <= 1e-8 {
-            n = ng;
-        }
+        let smooth = self.surface.normal(h);
+        let n = if smooth.dot(v) <= 1e-8 { ng } else { smooth };
         let base = self.surface.color(h, m);
-        let guide = n;
         let (base, n, rough, optics) = m.effects.surface(
             self.space.world(self.g.point(h)),
             n,
@@ -114,7 +120,7 @@ impl<T: Trace> Shading for Single<'_, T> {
         let material = Brdf::new(base, m.metal, rough, n, v);
         Some(
             ShadingPoint {
-                guide,
+                smooth,
                 optics,
                 p: self.g.point(h),
                 part: self.g.faces[face].part,
@@ -125,7 +131,7 @@ impl<T: Trace> Shading for Single<'_, T> {
             .interface(),
         )
     }
-    fn visibility(&self, ray: Ray, maximum: f64) -> Vec3 {
+    fn visibility(&self, ray: Ray, maximum: f64, replace: f64) -> Vec3 {
         let mut shadow = crate::shadow::Shadow::default();
         let blocked = self.trace.occluded(ray, maximum, |h| {
             let i = h.face as usize;
@@ -142,7 +148,7 @@ impl<T: Trace> Shading for Single<'_, T> {
                 self.surface.color(h, m),
             )
         });
-        shadow.visibility(blocked, maximum, self.space.unit)
+        shadow.visibility(blocked, maximum, self.space.unit, replace)
     }
     fn distance(&self, ray: Ray, radius: f64) -> f64 {
         self.trace.nearest(ray, radius).map_or(radius, |h| h.t)
@@ -159,7 +165,7 @@ impl<T: Shading> Lighting<'_, T> {
         Some((distance, color))
     }
 
-    fn intersect(&self, ray: Ray, primary: bool) -> Option<ShadingPoint> {
+    pub(crate) fn intersect(&self, ray: Ray, primary: bool) -> Option<ShadingPoint> {
         let v = -ray.dir;
         if let Some(point) = self.trace.query(ray) {
             Some(point)
@@ -174,7 +180,7 @@ impl<T: Shading> Lighting<'_, T> {
             Some(ShadingPoint {
                 p,
                 optics: crate::optics::Optics::default(),
-                guide: Vec3::Z,
+                smooth: Vec3::Z,
                 part: u32::MAX - 1,
                 base: color,
                 ng: Vec3::Z,
@@ -196,33 +202,49 @@ impl<T: Shading> Lighting<'_, T> {
             // next path segment. A back-facing BRDF can diverge here.
             return (radiance, source);
         }
-        for light in &self.world.lights {
+        for (i, light) in self.world.lights.iter().enumerate() {
             let Some((l, intensity, distance)) = light.sample(point.p, self.world.unit, stream)
             else {
                 continue;
             };
-            if point.ng.dot(l) <= 0. || point.material.n.dot(l) <= 0. {
-                continue;
-            }
-            let ray = point.spawn(l);
-            if self.floor(ray).is_some_and(|(t, _)| t < distance) {
-                continue;
-            }
-            let visibility = self.trace.visibility(ray, distance);
-            if visibility != Vec3::ZERO {
-                if albedo != Vec3::ZERO {
-                    source +=
-                        intensity * visibility * (point.ng.dot(l) * std::f64::consts::FRAC_1_PI);
+            let layer = |d| {
+                let base = point.material.eval(d);
+                coating.map_or(base, |(coat, w)| base.lerp(coat.eval(d), w))
+            };
+            let mut replace = 0.;
+            let mut value = Vec3::ZERO;
+            // A refracted path can reach a point in geometric shadow.
+            if let Some(map) = self
+                .world
+                .caustics
+                .as_ref()
+                .filter(|m| m.spec.light == i && point.optics.glass.is_none())
+            {
+                let beam = map.gather(point);
+                replace = beam.replace;
+                if point.ng.dot(beam.light) > 0. && point.material.n.dot(beam.light) > 0. {
+                    value = layer(beam.light) * intensity * beam.flux;
                 }
-                let base = point.material.eval(l);
-                let layer = coating.map_or(base, |(coat, w)| base.lerp(coat.eval(l), w));
-                let mut value = layer * intensity * visibility;
-                let limit = self.world.direct_limit;
-                if limit > 0. && value.max_element() > limit {
-                    value *= limit / value.max_element();
-                }
-                radiance += value;
             }
+            if point.ng.dot(l) > 0. && point.material.n.dot(l) > 0. {
+                let ray = point.spawn(l);
+                if !self.floor(ray).is_some_and(|(t, _)| t < distance) {
+                    let visibility = self.trace.visibility(ray, distance, replace);
+                    if visibility != Vec3::ZERO {
+                        if albedo != Vec3::ZERO {
+                            source += intensity
+                                * visibility
+                                * (point.ng.dot(l) * std::f64::consts::FRAC_1_PI);
+                        }
+                        value += layer(l) * intensity * visibility;
+                    }
+                }
+            }
+            let limit = self.world.direct_limit;
+            if limit > 0. && value.max_element() > limit {
+                value *= limit / value.max_element();
+            }
+            radiance += value;
         }
         (radiance, albedo * source)
     }
@@ -275,7 +297,7 @@ impl<T: Shading> Lighting<'_, T> {
                 rgb,
                 ShadingPoint {
                     p: ray.origin + ray.dir * d,
-                    guide: n,
+                    smooth: n,
                     part: u32::MAX - 2,
                     base: bg,
                     ng: n,
@@ -286,18 +308,25 @@ impl<T: Shading> Lighting<'_, T> {
         }
     }
 
-    // Each boundary spends one existing path bounce. There is no recursive
-    // branch and no implicit increase in the global ray budget.
-    fn dielectric(
-        &self,
-        point: ShadingPoint,
+    // Each boundary spends one camera bounce or one light crossing. Keep
+    // the historical geometric exit for the camera. Forward flux can use
+    // smooth exits on a glass lens without moving a single camera sample.
+    pub(crate) fn interface(
+        point: &ShadingPoint,
         glass: crate::optics::Glass,
         stream: &mut Stream<'_>,
-    ) -> (Vec3, Vec3, bool) {
+        exit: Vec3,
+    ) -> (crate::optics::Interface, Basis, bool) {
         let incoming = -point.material.v;
         let entering = incoming.dot(point.ng) <= 0.;
         let normal = if entering { point.ng } else { -point.ng };
-        let front = if entering { point.material.n } else { normal };
+        let front = if entering {
+            point.material.n
+        } else if exit.dot(incoming) > 1e-8 && exit.dot(point.ng) > 0.02 {
+            -exit
+        } else {
+            normal
+        };
         // Perturb the interface with bounded micro-roughness in its tangent
         // frame. Fall back to the geometric interface across the horizon.
         let frame = Basis::new(front);
@@ -312,6 +341,16 @@ impl<T: Shading> Lighting<'_, T> {
         {
             iface = glass.boundary(incoming, normal, entering);
         }
+        (iface, frame, entering)
+    }
+
+    fn dielectric(
+        &self,
+        point: ShadingPoint,
+        glass: crate::optics::Glass,
+        stream: &mut Stream<'_>,
+    ) -> (Vec3, Vec3, bool) {
+        let (iface, frame, entering) = Self::interface(&point, glass, stream, point.ng);
         let pick = stream.next();
         if let Some(t) = iface.transmitted {
             if pick >= iface.fresnel {
@@ -322,7 +361,7 @@ impl<T: Shading> Lighting<'_, T> {
                     if pick >= iface.fresnel + (1. - iface.fresnel) * glass.amount {
                         let d = frame.cosine(stream.pair());
                         let weight = if d.dot(point.ng) > 0. {
-                            point.base * (1. - glass.boundary(-d, front, true).fresnel)
+                            point.base * (1. - glass.boundary(-d, frame.n, true).fresnel)
                         } else {
                             Vec3::ZERO
                         };
@@ -365,7 +404,7 @@ impl<T: Shading> Lighting<'_, T> {
     ) -> Vec3 {
         let mut throughput = Vec3::ONE;
         let mut medium: Option<(crate::optics::Glass, Vec3)> = None;
-        for _ in 0..self.world.bounces {
+        for depth in 0..self.world.bounces {
             // The same Fresnel share weights direct light and selects a
             // single secondary lobe. No splitting or extra bounce budget.
             let coat = point.coating().filter(|(_, w)| stream.next() < *w);
@@ -388,10 +427,7 @@ impl<T: Shading> Lighting<'_, T> {
                 }
                 (d, w)
             } else {
-                let cone = self
-                    .world
-                    .guide
-                    .and_then(|g| g.cone(point.p, point.material.n));
+                let cone = crate::indirect::proposal(&self.world.guides, point.p, point.material.n);
                 let Some((dir, weight)) = point.material.sample(stream.next(), stream.pair(), cone)
                 else {
                     break;
@@ -417,6 +453,23 @@ impl<T: Shading> Lighting<'_, T> {
                     let (direct, entry) = self.direct(&p, stream);
                     source = entry;
                     bounce += throughput * direct;
+                    // Closing a truncated path against the environment is useful
+                    // in deep arcades. Never add light behind a real occluder.
+                    if self.world.sky_exit
+                        && depth + 1 == self.world.bounces
+                        && medium.is_none()
+                        && p.optics.glass.is_none()
+                        && p.coating().is_none()
+                    {
+                        let cone = crate::indirect::proposal(&self.world.guides, p.p, p.material.n);
+                        if let Some((l, weight)) =
+                            p.material.sample(stream.next(), stream.pair(), cone)
+                        {
+                            if l.dot(p.ng) > 0. && self.intersect(p.spawn(l), false).is_none() {
+                                bounce += throughput * weight * self.world.sky(l, 0.);
+                            }
+                        }
+                    }
                     let limit = self.world.indirect_limit;
                     if limit > 0. && bounce.max_element() > limit {
                         bounce *= limit / bounce.max_element();

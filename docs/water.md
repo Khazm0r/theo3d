@@ -46,6 +46,38 @@ This is the `Spring` material in the `Bed` prototype. Use closed geometry for tr
 * `transmission.scatter` defaults to black. It tints an approximation to light scattered along a submerged path. The estimate uses visible illumination at entry and the fraction removed by absorption over the measured distance. This term vanishes in an unlit pool. Allow at least two bounces for a ray to enter and leave a slab. The example uses three.
 * These controls shade a surface. They do not simulate fluid dynamics, solve nested media, displace the mesh or create droplets. Model the waterline and spray separately. Static glTF geometry stays static as `time` changes.
 
+## Trace light through water and glass
+
+A bent camera ray shifts the apparent position of a submerged object. A bent light ray moves the illumination on that object. The first effect comes from `transmission` and the path bounce count. The second uses the optional `caustics` setting in the lighting look.
+
+Try the [submerged compass](../examples/sun-compass.json) and its [look](../examples/looks/sun-compass.json). The same option works for a single model and for a world preview. For a world, keep water materials on the relevant prototypes and put this setting in the separate preview look.
+
+```sh
+theo -f examples/sun-compass.json --look examples/looks/sun-compass.json --device auto --stats -o compass.png
+```
+
+```json
+{
+  "caustics": {
+    "center": [0, 0, 0.14],
+    "size": 3.6,
+    "light": 0,
+    "resolution": 320,
+    "samples": 20
+  }
+}
+```
+
+* `center` is a position in Theo world metres, Z up. `size` is the side of a cube aligned with the light, between 0.000001 and 1,000,000 metres and within 10⁻⁷ to 10⁴ times the scene scale. Centre it near the receiving surfaces. Leave room for sideways deflection. The outer eighth fades to the regular straight shadow estimate. Keep the centre within 10,000 scene units per axis.
+* `light` selects one directional source by zero-based index, default 0. Use a lamp with `from`. A small `angle` such as 0.3 degrees makes the pattern easier to see. Broad lights, high roughness, foam and strongly tinted water soften or darken it. Other lamps keep their usual shadows.
+* `resolution` is the number of cells per side, 16–1024, default 192. `samples` is the number of paths per cell, 1–64, default 16. The product `resolution² × samples` cannot exceed 16,777,216. Up to nine ray queries per emitted path count towards the [render budget](gpu.md#precision-and-work-limits). The camera has a separate sample count.
+* Keep the seed and camera fixed. Render a second look without `caustics` or with it set to `null`. Compare the pattern on the dial and the surrounding stone. Increasing light samples reduces grain. Increasing resolution or tightening the region resolves thinner lines. The material and light follow the same `time`.
+* With `--stats`, inspect `image.renderer.caustics` or `full.preview.renderer.caustics`. `emitted` counts launched paths. `deposited` counts refracted paths reaching a usable opaque receiver. A low count can indicate an obstruction or a misplaced region. `map_bytes` reports the packed map size. `overflow_cells` counts crowded cells that return to normal visibility.
+
+The CPU traces light paths for both renderers. Paths use Snell refraction, Fresnel transmission, total internal reflection and absorption along the actual distance. The camera integrator gathers flux at matching part IDs, depths and orientations, including receivers in geometric shadow. The estimate replaces transmitted direct light once. Unobstructed paths retain their contribution.
+
+This is a finite density estimate. Each cell stores up to 16 receivers within a total map budget of 128 MiB. Extremely grazing surfaces transition to ordinary visibility. A single mean direction per receiver can blur specular highlights. Light paths use at most eight dielectric events, one medium at a time and the first opaque receiver. Use closed solids without overlapping transparent volumes. Reflected caustics from mirrors, chromatic dispersion, point lights and volumetric caustics are outside this pass. Only beauty images use it. A glTF export carries no baked light map from this pass.
+
 ## Bring daylight through an opening
 
 Set these fields in the look. The mill uses two secondary paths. A guide is optional and is most useful indoors, where a bright opening occupies a small angle.

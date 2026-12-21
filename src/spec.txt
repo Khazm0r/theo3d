@@ -15,6 +15,7 @@ light Spot {"at":[0,0,5],"range":9,"radius":0.1,"volume":1,"spot":{"target":[0,0
 light Area {"at":[1,-2,4],"area":{"target":[0,0,0],"size":[3,2]},"power":24}. Optional look film {} and direct_limit (0 disables).
 light Optional look atmosphere {"density":0.02,"steps":4}, bloom {"strength":0.14}, contrast 0.25..4 and indirect_limit (0 disables).
 light In atmosphere, mist {"height":1,"falloff":0.2,"strength":0.4,"drift":[0.1,0,0],"halo":0.25}. In spot with breakup use gobo {"scale":[2,0.5],"rotate":40,"softness":0.7}.
+light Optional caustics {"center":[0,0,0],"size":3,"light":0,"resolution":192,"samples":16} traces one directional light through transmission. Cube side in metres. Light index starts at 0. Resolution 16..1024, samples 1..64, up to 16777216 emitted paths.
 light Look sky {"zenith":"8bbdef","horizon":"ffeddb","ground":"574331"}. Indirect paths require bounces>=1. Example indirect {"paths":2,"guide":{"target":[1,0,5],"radius":1,"weight":0.3}}. Guide optional. Paths 1..4.
 light {"lights":[{"from":[-1,-1,2],"power":3,"angle":6},{"at":[1,2,3],"power":1,"color":"ffddaa"}],"environment":0.66,"ground":"414858"}
 paint Material detail {"pattern":"stone","scale":2,"bump":0.18}. Patterns stone, bark, oxide, ripples, fabric, root, moss, foliage, current. Optional grain 0..1 and material sheen "664128".
@@ -78,13 +79,53 @@ budget {"changes":48,"tokens":16384,"ms":30000,"stall":16}. Rejections count. Ch
 budget tokens bounds compact event lines by UTF-8 bytes, not the job or final reply. Reserve worst case before each trial
 budget Soft per-call deadline between checks, including replay. Initial check always runs. No output cost included
 jobs Independent parts: THEO_JOBS=1..32, default at most 16. Rendering: --threads 1..64
-game game PROGRAM|-f FILE|stdin -o NEW_DIR [--lod 5000,2000 --distances 8,25] [--godot] [--look FILE] [--preview --device auto]
+game game PROGRAM|-f FILE|stdin -o NEW_DIR [--lod 5000,2000 --distances 8,25] [--godot | --meshopt] [--look FILE] [--preview --device auto]
 game Preserve each solid and its bounds. --keep IDS --border IDS --colliders 0..256 --max-volume .06 --max-loss .08 --resolution 192
 game asset.json and lodN.glb. Exit 4 for unmet levels, --best retains them. --stats adds time_us on stdout
-atlas game --atlas 32..2048 [--padding 1..8] bakes one PNG per level. --texture-size 16..1024 shrinks tiles instead
+sculpt sculpt [PROGRAM|-f FILE] [--part ID] [--subdivide 0..8] [--relax 0..1] -o studio.html writes a local brush editor. Open the HTML in a browser and save both JSON files
+sculpt JSON v1 part.sculpt = {"subdivide":2,"relax":0,"strokes":[{"brush":"draw","path":[[0,0,0.5]],"normal":[0,0,1],"radius":0.4,"strength":0.1}]}
+sculpt After ops, before boolean. Each step multiplies triangles by four. Up to 256 strokes of 1..256 XYZ points in metres. See brush, bake and docs/sculpt.md
+brush draw and flatten need normal. inflate and smooth use the local surface. grab needs delta [x,y,z]. pinch, crease and mask also accept negative strength to reverse
+brush Each stroke has brush, path, radius and nonzero strength -1..1 (positive for grab, smooth and flatten). Optional normal limits to the front, mirror x|y|z and falloff smooth|linear|sharp
+atlas game --atlas 32..2048 [--padding 1..8] bakes a color PNG per level. Add --bake-normals for a tangent-space normal map. --texture-size 16..1024 shrinks tiles instead
 atlas Sizes are powers of two. --max-color-error 0.1 gates sampled sRGB RMSE. --min-uv-area N gates the smallest UV triangle in square pixels
+bake game -f low.json --atlas 1024 --bake-normals [--high sculpted.json] [--cage N] [--max-miss 0.02] -o NEW_DIR
+bake Match part ids in metres. Default source is the original model. Project both ways within the cage (default 10% of each source diagonal). Includes surface bump at look.time
+bake lodN-normal.png is embedded in each GLB, linear RGB8 +Y. asset.json levels[].normal_map reports hits and missed texels. Exit 4 above --max-miss. --pass normal is a camera view
 generate generate RECIPE.json [-o NEW_DIR --preview --device auto] or game --recipe RECIPE.json -o NEW_DIR
 generate {"v":1,"seed":42,"make":{"pine":{"height":5,"tiers":5}}} or oak grass rock terrain building. See docs/generate.md
-world world SCENE.json -o NEW_DIR [--godot] [--preview --device auto --look FILE] [--stats] - shared meshes, deterministic placement and distance levels
+world world SCENE.json -o NEW_DIR [--godot | --meshopt] [--preview --device auto --look FILE] [--stats] - shared meshes, deterministic placement and distance levels
 world v1, seed, chunk, view, far, prototypes, place, scatter, ground. See docs/world.md
+world For baked normals, set atlas and bake_normals on a prototype. Optional high is an inline model, cage is in metres, max_miss defaults to 0.02
+meshopt Add --meshopt to a .glb export, game, world or script. EXT_meshopt_compression required. No quantization or changes to triangle order.
+meshopt theo meshopt source.glb -o small.glb / theo meshopt small.glb --decode -o restored.glb. Only for Theo exports. Use plain GLB for readers without EXT support.
+script script AREA.ths (-o NEW_DIR [--meshopt | --godot | --godot-only] [--preview --device auto] | --check | --expand) [--stats]
+script --draft skips bake=auto for --check or --preview. Recheck without --draft before export. --godot-only writes just three files and excludes --preview.
+script UTF-8, # comments, one instruction per line. First line world ID seed=42. Metres, Z up, degrees. V=x,y,z. P=x,y,z,radius.
+script asset Fir pine height=5 tiers=5 / put Fir V / row Fir N V V / trail Fir N V V ... jitter=.2 / scatter Fir N x0,y0,x1,y1 spacing=2
+script mat Slate 807769 rough=.82 / model Gate at=0,0,0 / arcade Slate 3 2 1.4 tracery=true / end. Separate lines at each " / ".
+script More shapes: box MAT V V, tube MAT P P ..., root MAT P P ..., stairs MAT N width tread bend=30 rail=left, fern MAT height.
+script camera V V fov=42 / studio JSON / light JSON. See examples/script/{allee,grove,workshop,brook}.ths, docs/theoscript.md and theo spec areas nature.
+script -i reads JSON lines, e.g. {"append":"move Fir 1 1,0,0"}. --delta --godot-only writes only world.tscn after a placement edit.
 info info [--check] [--devices] JSON v1 capabilities, limits and in-memory tests. Together they compare an automatic render to the CPU.
+nature Use these TheoScript lines separately. V=x,y,z. P=x,y,z,radius. Water uses full width instead of radius. See examples/script/brook.ths.
+nature mat Rock 807060 detail=stone wet=.02,.4 wear=.55 moss=566639,.3
+nature model Bank variants=3 bake=auto atlas=512 / boulder Rock .43,.5,.31 layers=2 / end / row Bank 7 0,0,0 .8,0,0
+nature For around=auto or rocks=auto put boulders first in the SAME model. Or specify x,y,z,radius|x,y,z,radius in local space.
+nature root Bark 2,1,2,.61 1,.3,.43,.3 1,-1,0,.11 forks=5 reach=1.1 floor=0 flatten=.3 around=auto moss=Moss
+nature brook Water 0,2,0,2 0,-2,-.09,2 rocks=auto bank=Rock edge=both stones=7 radius=.24 foamlines=16 flecks=60
+nature A brook below an earlier fall in the same model can add impact=auto for ripples and foam. Otherwise use impact=x,y,z,radius.
+nature fall Water 0,3,2,1.3 0,2.4,1.9,1.2 0,2,0,1.5 streams=7 splash=81 foamlines=14
+nature bounce 3 2,2,8,2,.32 0,-2,4,3 sky=true / shaft 1,1,8 0,0,0 520 cone=5,17 volume=1.6 color=ffe7cb seed=9
+nature variants=1..16 needs at least that many placements. bake=auto transfers colour, roughness, metal and normals. More in docs/nature.md.
+areas Start with world ID seed=1907. Each / below separates lines. Metres, Z up. Optional quality hero (default), standard or blockout before area commands.
+areas biome ancient_forest autumn / landmark fallen_bell scale=12 / settlement gothic_ruins density=.7 / river mountain width=4 waterfalls=3 / decorate moss roots leaves debris / lighting golden_morning
+areas biome ancient_forest|alpine|heath [autumn|winter|summer] density=1 radius=30. Optional ground and surroundings. Plain TheoScript can supply terrain instead.
+areas landmark fallen_bell|gate|spire|oak [id=Bell] [at=x,y,z] [yaw=0] [scale=WIDTH_IN_METRES]. Give each extra landmark a unique id.
+areas settlement gothic_ruins|village density=.1..1 / river mountain|stream width=.7..8 waterfalls=0..5 [at=x,y,z yaw=-13.6]
+areas decorate [moss] [roots] [leaves] [debris] density=1. Use each area command once. Repeat prefab, landmark and ordinary modelling commands as needed.
+areas lighting golden_morning|overcast|blue_hour [size=1280,720 samples=32 exposure=0 sun=2.5 mist=.006 shaft=true]. Override framing with camera EYE TARGET fov=42.
+areas prefab ID KIND [at=V scale=1 yaw=0] [variants=2] [bake=auto atlas=512] / put ID V. Usual model options, dimensionless scale. Supports row, trail, scatter, move.
+areas KIND fallen_bell gate spire cloister lodge bridge stairs paving oak fir root buttress river_rock moss debris lamp leaves. Try crown Leaf/Moss 0,0,3 2 twigs=9 leaves=8 or fir Moss 8 tiers=11 arms=7 pairs=2 inside a model.
+areas script FILE --unpack prints plain editable .ths. Keep it local. --check --draft for layout. -o NEW --review --device auto [--focus ID] for world.png, angle.png, review.json.
+areas Inspect both views. Fix shapes, detail, surfaces and lighting before final export. --godot-only for gameplay. --godot-stage for camera and lighting. docs/areas.md

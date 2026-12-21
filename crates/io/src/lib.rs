@@ -9,6 +9,7 @@ use std::io::{self, Write};
 use theo_geom::{BooleanResult, Bounds, GeometryError, ResultKind, Size, Solid};
 
 mod gltf;
+pub mod meshopt;
 mod precision;
 mod simple;
 

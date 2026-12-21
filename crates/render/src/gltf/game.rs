@@ -25,6 +25,8 @@ pub struct GameStats {
     pub bindings: Vec<usize>,
     pub mesh_indices: Vec<usize>,
     pub atlas_png: Option<Vec<u8>>,
+    pub normal_png: Option<Vec<u8>>,
+    pub normal_map: Option<Value>,
     pub atlas: Value,
     pub color_rmse: f64,
     pub textures: Value,
@@ -83,6 +85,9 @@ pub struct GameMaterials {
     ids: Vec<String>,
     atlas: Option<AtlasOptions>,
     resources: Resources,
+    projection: Option<atlas::Projector>,
+    workers: usize,
+    time: f64,
 }
 
 impl GameMaterials {
@@ -101,11 +106,46 @@ impl GameMaterials {
             ids,
             atlas,
             resources,
+            projection: None,
+            workers: image::workers(look),
+            time: look.time,
         })
     }
+
+    /// Build a projection index once, shared by every target detail level.
+    /// Source and target match by name, never by nearest unlabelled surface.
+    pub fn with_normal_bake(mut self, high: &Scene, cage: Option<f64>) -> Result<Self> {
+        if self.atlas.is_none() {
+            return Err(Error::invalid("bake", "normal baking requires an atlas"));
+        }
+        self.projection = Some(atlas::Projector::new(
+            high,
+            &self.ids,
+            &self.palette,
+            cage,
+            self.workers,
+            self.time,
+        )?);
+        Ok(self)
+    }
+
     /// Join all parts per material for instanced scenes, preserving seams,
     /// signed shells and material assignments. The source remains editable.
     pub fn join(&self, scene: &Scene) -> Result<super::JoinedMesh> {
+        self.join_impl(scene, false)
+    }
+    /// Export procedural colour, roughness and metalness alongside the
+    /// tangent-space normal map. Native shading keeps its analytic inputs.
+    pub fn join_surface(&self, scene: &Scene) -> Result<super::JoinedMesh> {
+        if self.projection.is_none() {
+            return Err(Error::invalid(
+                "bake",
+                "surface baking requires a normal atlas",
+            ));
+        }
+        self.join_impl(scene, true)
+    }
+    fn join_impl(&self, scene: &Scene, paint: bool) -> Result<super::JoinedMesh> {
         if scene.parts().iter().map(|p| &p.id).ne(&self.ids) {
             return Err(Error::invalid(
                 "game.parts",
@@ -116,7 +156,7 @@ impl GameMaterials {
         let space = Space::new(scene);
         let geom = Geometry::new(scene, space)?;
         let mut surface = Surface::new(&geom, scene, space, &self.palette, true);
-        let atlas = self
+        let mut atlas = self
             .atlas
             .map(|opts| {
                 atlas::build(
@@ -125,10 +165,20 @@ impl GameMaterials {
                     &self.palette,
                     &vec![true; self.ids.len()],
                     opts,
+                    self.projection.as_ref().map(|p| (p, space, paint)),
                 )
             })
             .transpose()?;
         drop(geom);
+        Ok(self.joined(scene, surface, atlas.as_mut(), std::mem::take))
+    }
+    fn joined(
+        &self,
+        scene: &Scene,
+        surface: Surface,
+        atlas: Option<&mut atlas::Atlas>,
+        image: impl Fn(&mut Vec<u8>) -> Vec<u8>,
+    ) -> super::JoinedMesh {
         let mut groups = std::collections::BTreeMap::new();
         let mut start = 0;
         for (i, p) in scene.parts().iter().enumerate() {
@@ -145,21 +195,51 @@ impl GameMaterials {
             start = end;
         }
         drop(surface);
+        let mut atlas = atlas;
         let mut mesh = super::JoinedMesh {
+            surface_tiles: atlas.as_mut().and_then(|a| a.surface.take()),
             effects: self.palette.materials.iter().map(|m| m.effects).collect(),
             groups: groups.into_iter().collect(),
-            materials: self.resources.records(&self.palette, atlas.is_some()),
+            materials: self.resources.records(
+                &self.palette,
+                atlas.is_some(),
+                self.projection.is_some(),
+            ),
+            normal_map: atlas
+                .as_ref()
+                .and_then(|a| a.normal.as_ref())
+                .map(|m| m.report.clone()),
             clamp: atlas.is_some(),
             misses: [0, 0],
             rmse: atlas.as_ref().map_or(self.resources.rmse, |a| a.rmse),
             pngs: atlas
-                .map(|a| vec![("BaseColor".into(), a.png)])
+                .map(|a| {
+                    let mut images = vec![("BaseColor".into(), image(&mut a.png))];
+                    if let Some(map) = a.normal.as_mut() {
+                        images.push(("Normal".into(), image(&mut map.png)));
+                    }
+                    images
+                })
                 .unwrap_or_else(|| self.resources.pngs()),
         };
         mesh.optimize();
-        Ok(mesh)
+        mesh
     }
     pub fn write(&self, scene: &Scene, out: impl Write) -> Result<GameStats> {
+        self.write_with_preview(scene, out, None).map(|p| p.0)
+    }
+
+    /// The optional preview uses exactly the packed UVs, tangents and both
+    /// textures of this level. Projection is performed only once.
+    pub fn write_with_preview(
+        &self,
+        scene: &Scene,
+        out: impl Write,
+        preview: Option<&Look>,
+    ) -> Result<(GameStats, Option<crate::Image>)> {
+        if let Some(look) = preview {
+            image::limits(look)?;
+        }
         if scene.parts().iter().map(|p| &p.id).ne(&self.ids) {
             return Err(Error::invalid(
                 "game.parts",
@@ -185,12 +265,22 @@ impl GameMaterials {
         for (i, p) in scene.parts().iter().enumerate() {
             let m = palette.indices[i];
             let textured = palette.materials[m].texture.is_some();
-            let same = originals.iter().enumerate().find_map(|(id, &other)| {
-                if palette.indices[other] != m || corners(i).len() != corners(other).len() {
-                    return None;
-                }
-                equivalent(scene, other, i, corners(other), corners(i), textured).map(|d| (id, d))
-            });
+            // Translated low meshes may see completely different high details.
+            let same = originals
+                .iter()
+                .take(if self.projection.is_some() {
+                    0
+                } else {
+                    originals.len()
+                })
+                .enumerate()
+                .find_map(|(id, &other)| {
+                    if palette.indices[other] != m || corners(i).len() != corners(other).len() {
+                        return None;
+                    }
+                    equivalent(scene, other, i, corners(other), corners(i), textured)
+                        .map(|d| (id, d))
+                });
             let (index, delta) = same.unwrap_or_else(|| {
                 originals.push(i);
                 (originals.len() - 1, Vec3::ZERO)
@@ -209,9 +299,18 @@ impl GameMaterials {
         for &i in &originals {
             store[i] = true;
         }
-        let atlas = self
+        let mut atlas = self
             .atlas
-            .map(|opts| atlas::build(&geom, &mut surface, palette, &store, opts))
+            .map(|opts| {
+                atlas::build(
+                    &geom,
+                    &mut surface,
+                    palette,
+                    &store,
+                    opts,
+                    self.projection.as_ref().map(|p| (p, space, false)),
+                )
+            })
             .transpose()?;
         drop(geom);
         for &i in &originals {
@@ -226,16 +325,22 @@ impl GameMaterials {
                 atlas.as_ref().map(|a| &a.tangents[range]),
             ));
         }
-        drop(surface);
+        let packed = if self.projection.is_some()
+            && preview.is_some_and(|p| {
+                matches!(
+                    p.pass,
+                    crate::Pass::Beauty | crate::Pass::Normal | crate::Pass::Albedo
+                )
+            }) {
+            Some(self.joined(scene, surface, atlas.as_mut(), |p| p.clone()))
+        } else {
+            drop(surface);
+            None
+        };
         let resources = &self.resources;
-        resources.attach(
-            &mut buffer,
-            &mut doc,
-            palette,
-            atlas.as_ref().map(|a| a.png.as_slice()),
-        );
+        resources.attach(&mut buffer, &mut doc, palette, atlas.as_ref());
         let output_texels = self.atlas.map_or(resources.output_texels, |opt| {
-            (opt.size * opt.size) as usize
+            (opt.size * opt.size) as usize * (1 + usize::from(self.projection.is_some()))
         });
         let color_rmse = atlas.as_ref().map_or(resources.rmse, |a| a.rmse);
         let bytes = |target: Option<u64>| {
@@ -246,7 +351,13 @@ impl GameMaterials {
                 .map(|v| v["byteLength"].as_u64().unwrap() as usize)
                 .sum()
         };
+        let (normal_map, normal_png) = atlas
+            .as_mut()
+            .and_then(|a| a.normal.take())
+            .map_or((None, None), |map| (Some(map.report), Some(map.png)));
         let stats = GameStats {
+            normal_map,
+            normal_png,
             meshes: meshes.len(),
             vertices: meshes
                 .iter()
@@ -281,6 +392,27 @@ impl GameMaterials {
         doc["accessors"] = Value::Array(buffer.accessors);
         super::declare_material_extensions(&mut doc);
         write_gltf_container(doc, buffer.data, Format::Glb, out)?;
-        Ok(stats)
+        let image = match (preview, packed) {
+            (Some(look), Some(model)) => {
+                let mut lib = super::Library::default();
+                let mesh = lib.insert("Asset".into(), model);
+                let groups = [super::LayoutGroup {
+                    name: "Asset".into(),
+                    nodes: vec![super::LayoutNode {
+                        mesh,
+                        name: "Asset".into(),
+                        object_id: 1,
+                        position: [0.; 3],
+                        scale: 1.,
+                        degrees: 0.,
+                    }],
+                }];
+                let camera = crate::Camera::new(scene, &look.camera, look.size)?;
+                Some(lib.render_camera(&groups, scene.bounds(), look, camera)?)
+            }
+            (Some(look), None) => Some(crate::render(scene, look)?),
+            (None, _) => None,
+        };
+        Ok((stats, image))
     }
 }

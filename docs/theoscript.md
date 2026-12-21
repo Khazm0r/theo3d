@@ -1,0 +1,148 @@
+# TheoScript · Theo3D 1.3.5
+
+[Patch notes in German](patchnotes-1.3.5.md) · [Source-token comparisons](results.md#135) · [Agent instructions](../AGENTS.md)
+
+For [catalog commands, reusable prefabs, full-detail reviews and Godot staging](areas.md), run `theo spec areas`. Expand a starting point with `theo script examples/script/court.ths --unpack`. To [compare two installations](abgleich.md) use the project launcher. For a close inspection use `--review --focus ThLandmark`. Export the matching inspection scene with `--godot-stage` into another directory.
+
+TheoScript defines an area in a UTF-8 `.ths` file. Named models and placement instructions compile into a self-contained [world v1](world.md). The same geometry checks, materials, level selection and export code run for both inputs. A script has no filesystem or subprocess commands.
+
+The [brook study](../examples/script/brook.ths) shows [contact, spray, variation, light and automatic maps](nature.md). Run `theo spec nature` for compact syntax. The [local agent guide](lokal.md) includes a short German prompt.
+
+## First run
+
+Build from this checkout with `cargo build --release --locked`. Substitute `target/release/theo` for `theo` below, or `.\target\release\theo.exe` on Windows. The commands work from the repository root.
+
+```sh
+theo info --check
+theo spec script
+theo script examples/script/grove.ths --check
+theo script examples/script/workshop.ths -o preview01 --preview --device auto
+theo script examples/script/grove.ths -o game01 --godot-only
+```
+
+Look for `check.script = true`. Inspect `preview01/world.png` and open `preview01/world.glb` in a 3D tool. The [grove](../examples/script/grove.ths) uses terrain and clear corridors. The [workshop](../examples/script/workshop.ths) exercises compound geometry. For an agent start with [AGENTS.md](../AGENTS.md).
+
+## Three lines to verify the installation
+
+Save [allee.ths](../examples/script/allee.ths) with this content.
+
+```text
+world Allee seed=7
+asset Tanne pine height=5
+row Tanne 8 0,0,0 3,0,0
+```
+
+Run `theo script examples/script/allee.ths --check`. The output is one line.
+
+```json
+{"area":"Allee","instances":8,"models":1,"ok":true,"reused":0,"triangles":10496}
+```
+
+One five-metre pine model appears eight times along X, at 0, 3, 6, 9, 12, 15, 18 and 21 metres. The reuse counter counts models retained from a previous successful interactive build. For an actual model file use `theo script examples/script/allee.ths -o allee01` and open `allee01/world.glb`.
+
+## Small scene
+
+```text
+world Walk seed=27 chunk=16
+camera 6,-10,4 0,1,1.3 fov=40
+studio {"size":[640,360],"samples":8,"bounces":1,"denoise":true}
+light {"from":[-3,-4,5],"power":5,"color":"ffdfaf","angle":2}
+mat Chalk c8b299 rough=.79 detail=stone
+model Porch at=-2,0,0
+  paving Chalk/Stone 4 3 1,1,.25
+  arcade Chalk 2 2 1.5 tracery=true at=0,.4,0
+  roof Copper 4.4 1.8 .86 at=-.2,0,3.41
+end
+asset Tree oak autumn=true height=4
+trail Tree 4 -4,1,0 -4,5,0 3,6,0 jitter=.2 scale=.7,1
+```
+
+One command per line. A `#` starts a comment. Names use ASCII letters, digits, hyphens or underscores, up to 48 characters. They are case-sensitive. Use metres, degrees, a decimal point and Z up. `V` below means `x,y,z`, `P` means `x,y,z,radius`. Write lists with commas and no spaces. Booleans take `true`, `false`, `1` or `0`. Define materials and models before using them. Every model needs at least one placement.
+
+## Scene
+
+| Command | Meaning |
+| --- | --- |
+| `world NAME seed=1 chunk=32 far=1000` | First instruction. Seed is a 32-bit unsigned integer. Chunk and far distances are in metres. |
+| `camera EYE TARGET fov=45` | Two vectors. The eye is also the position for choosing detail levels. |
+| `studio JSON` | One line of [look settings](render.md). Supply size, sky, lighting, atmosphere or postprocessing. Omit keys already set by another command. |
+| `bounce 3 0,1,6,3,.32 sky=true` | Indirect depth and up to four sampling guides. See [light through an opening](nature.md#direct-light-through-an-opening). |
+| `shaft V V POWER cone=5,16` | A shaped spotlight with volumetric scattering. Source, target, power. |
+| `light JSON` | Append one light. Use `theo spec light` for fields. |
+| `ground first=-1,-1 grid=2,2 size=24 cells=24 base=.5 relief=1 plaza=0 collision=true` | Optional tiled terrain. Collision defaults to false. Accepts a raw ground object too. |
+| `mat NAME RRGGBB rough=.75 metal=0 smooth=40` | Optional `glow=R,G,B` in linear radiance. Add `detail=stone frequency=4 bump=.04 contrast=.25 variation=.2`. |
+| `mat NAME RRGGBB RRGGBB texture=stone scale=2,2 texels=64 seed=1` | The second colour and texture option go together. Use `theo spec texture paint`. |
+| `material NAME JSON` | One raw material for full control, e.g. [currents and transmission](water.md). Omit name and part selectors. |
+
+Defaults are Stone, Bronze, Copper, Gold, Bark, Moss, Leaf, Iron, Water, Foam and Linen. Override a name once with `mat` or `material` at the start. Palette-aware commands accept a slash-separated list like `Stone/Stone/Chalk`. Repetition weights the selection.
+
+## Models and placement
+
+* `model ID` starts a group of shapes. `end` closes the group. `asset ID KIND` is a one-line recipe. Add `at=V` to either declaration to create one placement immediately. Without it, use a placement command below. Add `seed=N` for a fixed local seed.
+* Both forms accept `colliders=N`, `lod=800@10,480@20`, `atlas=1024` and `bake=true`. The latter requires an atlas. See [baking](sculpt.md) for what a normal map can represent. Groups larger than 256 parts are split into linked prototypes. Automatic surface baking can split too. With other per-model options stay within 256 parts.
+* `variants=3` builds a seeded family. Place it at least three times. `bake=auto` selects embedded colour, roughness, metallic and tangent normal maps. The atlas defaults to 512. See [the options and limits](nature.md).
+* Kinds are `pine height=6 tiers=6 snow=false`, `oak height=5 branches=8 autumn=false`, `rock size=1.4 moss=false`, `grass height=.45 blades=18 flowers=false` and building modules `house wall window gate corner tower roof` with `span`, `height` and `thickness`. The recipe limits still apply.
+* `program ID SOURCE` wraps a short modelling program. `proto ID JSON` accepts a raw world prototype without its id. Both require subsequent placement.
+
+| Command | Placement |
+| --- | --- |
+| `put ID V` | One copy. Supports `yaw=0 scale=1 snap=false spacing=0`, also on an inline placement. |
+| `row ID N START STEP turn=0` | N copies at regular vector increments. Optional rotation increment in degrees. |
+| `trail ID N V V ... jitter=0` | N positions at equal arc lengths, endpoints included. A single copy sits at half length. Local X follows the path. Jitter is a lateral distance. |
+| `scatter ID N xmin,ymin,xmax,ymax` | Reproducible scatter. Optional `z=0`, `exclude=xmin,ymin,xmax,ymax` and `spacing=0`. |
+| `clear xmin,ymin,xmax,ymax` | Reserve a rectangle for all following scatter commands. Explicit rows, trails and individual placements can cross it. |
+| `move ID INDEX V turn=0 factor=1` | Shift a previous placement by V. Index counts copies of ID from 1, before chunk sorting. Optionally add yaw and multiply scale. |
+
+Trail and scatter accept `seed`, `snap`, `spacing`, and single values or increasing ranges for `scale` and `yaw`. Scatter also accepts a range for `z`. With `snap=true` Z is the offset above terrain. A positive spacing reserves the centre for subsequent scatter, with the larger of the two radii used as minimum XY distance. This is a centre test. Check the actual footprint and collisions after manual placements and moves.
+
+## Shapes
+
+All shape commands except `part` accept `scale=1 rot=0,0,0 at=0,0,0` in that order of application, `repeat=N by=V spin=DEGREES` and `seed=N`. Repetition builds parts inside a model. Reuse an entire named model via placement for cheaper repeated geometry. `M` stands for one material, `A` for a palette.
+
+| Shape | Geometry and useful options |
+| --- | --- |
+| `box M CENTER SIZE` | Two vectors. Optional `angle=V` before group transforms. |
+| `orb M CENTER RADII` · `ico M CENTER RADII` | Ellipsoids. Use `sides` or `level` respectively. |
+| `cylinder M CENTER R H` · `cone M CENTER R H top=0` | Local Z axis. Optional `sides` and `angle`. |
+| `hoop M CENTER MAJOR MINOR` | Torus in XY. |
+| `beam M START END WIDTH DEPTH` | Rectangular beam between points. |
+| `tube M P P ...` | Sweep. Options `steps`, `sides`, `flute`, `twist`. For sharp turns try `steps=1`. |
+| `lathe M CENTER radius,z radius,z ...` | Closed section around local Z. Radii must be positive. |
+| `loft M x,y,z\|x,y,z\|... ...` | Equal rings with `caps=fan`, `strip` or `closed`. Use a literal pipe between vertices of one ring. |
+| `part M JSON` | One raw v1 part with shape and optional operations, without an id. |
+| `paving A NX NY width,step,thickness` | Positive X and Y, top near Z=0. Options `joint chip stagger wear`. `wall` turns courses upward along Z, facing −Y. |
+| `stairs A N WIDTH TREAD` | Ascent along +Y. Options `rise=.165 bend=0 rail=none height=.9 post=.09 every=2 base=.25 trim=M`. Positive bend curves right. Rails can be left, right or both. Add `litter=Leaf/Moss leaves=7` for scattered leaves per step. |
+| `arcade A N SPAN SHAFT` · `bridge A N SPAN SHAFT` | Bays along +X, face −Y. Options `rise depth pier rim point stones trim glass tracery open rail sides`. Point 0 gives a round arch. |
+| `roof A LENGTH SPAN RISE` | Tiles along X, rising toward +Y. Options `cols rows trim gable`. |
+| `root A P P ...` · `branch A P P ...` | First material for the core. Options `ribs grain fibres moss twist sides steps flute forks floor flatten reach around`. Branches omit additional ribs by default. |
+| `fern A HEIGHT` · `ivy A P P ...` | Options `stem fronds pairs` for fern, `stem leaves size` for ivy. |
+| `leaf M START END WIDTH normal=0,0,1` · `boulder A RADII` | Folded leaf or rock. Rock accepts `wear sides layers`. |
+| `brook M P P ...` · `fall M P P ...` | Fourth component is **full width**. Brook runs along the ground. Fall spans X. Options `steps across depth waves foamlines foamwidth foam flecks broken`. Add `bank edge stones radius rocks impact` on brooks or `streams splash` on falls. Use water materials explicitly for refraction. |
+| `bell M R H` | Hollow bell with mouth at Z=0, crown above. Options `sides trim thickness motifs clapper crack waist filigree`. Crack is a seam angle in degrees. Try `waist=.15 filigree=Bronze` for curvature and leaf veins. |
+| `rope A P P ...` · `lantern M HEIGHT` | Options `turns strands` for the cord, `trim ribs` for the lantern. Add a light independently of any emission. |
+| `cloth M WIDTH LENGTH` · `banner M WIDTH LENGTH` | Hang from the top centre. Options `folds wind sag flare notch fray trim`. |
+| `robe M x,y,z,rx,ry x,y,z,rx,ry ...` | Elliptical sections from hem to top in increasing Z. Options `pleat drift folds trim`. |
+| `spray A N HALF_EXTENTS RADII` | Small irregular clusters with optional `tilt sides`. |
+
+## Check, edit and export
+
+Use `--draft` with `--check`, `--review` or `--preview` to skip automatic surface baking while blocking out a scene. Repeat without it before delivery. Add `--meshopt` for [lossless GLB transport](meshopt.md) in a separate full export. Godot presets always write compatible uncompressed buffers.
+
+Use `--check` for a full geometry build and studio validation in memory. Rendering checks the chosen device and its own ray budget. A large GPU scene can pass validation yet need fewer samples for CPU or auto mode. A failure returns a JSON reason and, where available, a source line or model. `--expand` returns the world v1 JSON on stdout. Studio lighting is separate. Use the normal export to save both `source.json` and `studio.json` when a studio was set. `--stats` adds times in microseconds. The full command also writes `source.ths`, `world.json`, placements, a mesh library and both full and distance-selected GLBs. `--preview` adds PNGs, with `--look FILE` as a studio override.
+
+```sh
+theo script examples/script/grove.ths -i --godot-only --delta -o edits01
+```
+
+Send one JSON object per line, then EOF.
+
+```jsonl
+{"append":"move Marker 1 0.1,0,0"}
+{"replace":["523323","328aad"]}
+```
+
+The initial output is `0000`. Only successful edits advance the counter. `replace` requires one unique hit. `source` replaces the whole script with a string. Failure preserves the previous model cache and source. An interactive run retains one successful revision in memory. It still validates each edited program. A change to a material, recipe, geometry, bake option or terrain invalidates the corresponding models. Unchanged models at the same indices share compiled meshes.
+
+Each export needs a fresh target and an existing parent. With `--godot-only` import `world.tscn`, `world.gd` and `library.glb` together. With `--delta`, start from revision 0000 and overlay each later revision in order. A delta may contain only `world.tscn`. For a final standalone folder rerun from the latest saved source without `--delta`. Retain the initial script and edits yourself when using the three-file mode. The game supplies its own lighting, camera, shaders, gameplay and navigation.
+
+Use `theo info` for the current engine budgets. They apply after expansion, including generated models and tiles. At 1.3.5 the main caps are 128 prototypes, 50,000 placements, one million stored triangles and eight MiB of expanded source. When a group grows, prefer reusable placements, then separate independently loaded areas if needed.

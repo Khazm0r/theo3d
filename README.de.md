@@ -1,4 +1,12 @@
-# Theo3D 1.3
+# Theo3D 1.3.5
+
+**[Patch Notes für 1.3.5](docs/patchnotes-1.3.5.md) · [Auftrag für Codex oder Claude](docs/patchnotes-1.3.5.md#auftrag-für-deinen-agenten) · [Glockenhof](examples/script/court.ths)**
+
+**Mit Codex oder Claude starten** · Der [Abgleich für zwei Rechner](docs/abgleich.md) enthält den kopierbaren Auftrag und die Kontrolle mit `python tools/theo.py doctor -o Abgleich01`. Die [Gebietsbausteine](docs/areas.md) und der [Glockenhof in sieben Zeilen](examples/script/court.ths) zeigen den Weg vom Konzept über zwei Ansichten zur Godot-Szene.
+
+**Ganze Gebiete mit einem KI-Agenten bauen** · [TheoScript](docs/theoscript.md) · [Kurzanleitung](skills/theo/references/theoscript.md) · [Beispiele](examples/script). Starte mit `theo info --check`, `theo spec script` und `theo script examples/script/allee.ths --check`.
+
+**Für eigene Szenen** · [Bach und Wurzeln](examples/script/brook.ths) · [Oberflächen und Licht](docs/nature.md) · [Verlustfreie GLB-Kompression](docs/meshopt.md) · [Codex und Claude](docs/lokal.md). Prüfe `check.nature` und `check.meshopt` und rufe `theo spec nature` auf.
 
 [English](README.md) · [Spieleexport](docs/game.md)
 
@@ -12,7 +20,7 @@ Theo hat die [Wassermühle](examples/world/brook.json) mit Vulkan in 1.600 × 90
 
 ## Erstes Modell
 
-Für Version **1.3.0** brauchst du Cargo, Rust ab 1.85 und einen nativen Linker. Der erste Build benötigt die in `Cargo.lock` festgelegten Abhängigkeiten. Starte im Stammverzeichnis von Theo mit PowerShell oder einer POSIX-Shell.
+Für Version **1.3.5** brauchst du Cargo, Rust ab 1.85 und einen nativen Linker. Der erste Build benötigt die in `Cargo.lock` festgelegten Abhängigkeiten. Starte im Stammverzeichnis von Theo mit PowerShell oder einer POSIX-Shell.
 
 ```sh
 cargo install --locked --path .
@@ -24,6 +32,10 @@ theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb
 
 Der Selbsttest legt keine Dateien an. Die nächste Zeile bohrt ein Loch in einen Block und meldet das topologische Geschlecht `1`. Öffne anschließend `wheel.png` für die Ansicht des Rads von oben oder importiere das [Zahnradpaar](examples/getriebe.theo) aus `gears.glb`. Ohne Installation genügt `cargo build --release --locked`. Ersetze dann `theo` durch `target/release/theo` oder unter Windows durch `.\target\release\theo.exe`.
 
+## Modellieren mit Pinseln
+
+Erzeuge mit `theo sculpt -f examples/sculpt/fern-high.json -o farn.html` eine lokale Pinselansicht und öffne die Datei im Browser. Du kannst das Farnrelief mit acht Pinseln bearbeiten oder die Striche direkt in JSON ändern. Die [Anleitung zum Sculpting und Backen](docs/sculpt.md) zeigt, wie die Oberfläche von 81.920 auf 1.280 Dreiecke übertragen wird. Die GLB enthält die Normalmap. Theo zeigt sie in der CPU- und GPU-Vorschau an.
+
 ## Die Wassermühle rendern
 
 Wähle einen neuen Ausgabeordner. Die mitgelieferten [Einstellungen](examples/world/brook-light.json) verwenden 640 × 360 Pixel und acht Samples pro Pixel.
@@ -33,6 +45,16 @@ theo world examples/world/brook.json --preview --device auto --look examples/wor
 ```
 
 Öffne das Bild `mill/world.png` und das Modell `mill/world.glb`. Wenn du in einer Kopie der Lichtdatei `time` von `0.25` auf `1.5` setzt und einen neuen Ordner wählst, siehst du die Bewegung von Wasser und Nebel. [Messwerte und Grenzen](docs/ergebnisse-1.3.md).
+
+## Gebrochenes Licht auf dem Grund
+
+Unter der Wasseroberfläche liegt ein [Kompass](examples/sun-compass.json). Theo berechnet im [Lichtprofil](examples/looks/sun-compass.json) mit `caustics`, wie die Wellen Sonnenlicht auf dem Grund bündeln. Die hellen Linien heißen Kaustiken.
+
+```sh
+theo -f examples/sun-compass.json --look examples/looks/sun-compass.json --device auto --stats -o compass.png
+```
+
+Entferne für einen Vergleich nur `caustics` aus einer Kopie des Profils. Der Blick durchs Wasser bleibt gebrochen. Am Schatten und an den Lichtlinien auf dem Zifferblatt erkennst du, wie sich der Weg des Sonnenlichts ändert. [Berechnung und Grenzen](docs/render.md#gebrochenes-sonnenlicht)
 
 ## Die GPU ausprobieren
 
@@ -88,7 +110,7 @@ Die [Lokomotive](examples/agent/werkstatt.theo) hat [messbare Ziele und freigege
 
 ![Astronomische Uhr aus 239 Teilen mit Messingringen und Planeten](docs/bilder04/himmelsuhr.png)
 
-Die [Himmelsuhr](examples/himmelsuhr.theo) kombiniert 239 Teile und [neun Werkstoffe](examples/looks/himmelsuhr.json). Version 1.3 baut statische Geometrie und rendert Einzelbilder für einen gewählten Zeitpunkt. Externe Skripte können Kamera, Platzierungen und Materialzeit für eine Bildfolge ändern. Ein interaktiver Editor, Rigging, Flüssigkeitssimulation und der Import von Blender-Projekten fehlen bisher. Jede Hülle wird einzeln geprüft. Die Passung einer Baugruppe erfordert eine zusätzliche Kontrolle der Kontakte.
+Die [Himmelsuhr](examples/himmelsuhr.theo) kombiniert 239 Teile und [neun Werkstoffe](examples/looks/himmelsuhr.json). Version 1.3 baut statische Geometrie und rendert Einzelbilder für einen gewählten Zeitpunkt. Externe Skripte können Kamera, Platzierungen und Materialzeit für eine Bildfolge ändern. Ein grafischer Szeneneditor, Rigging, Flüssigkeitssimulation und der Import von Blender-Projekten fehlen bisher. Jede Hülle wird einzeln geprüft. Die Passung einer Baugruppe erfordert eine zusätzliche Kontrolle der Kontakte.
 
 ## Weitere Möglichkeiten
 

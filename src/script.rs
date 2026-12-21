@@ -1,0 +1,298 @@
+//! TheoScript produces the very same v1 world understood by the standalone
+//! builder. Programs are data. Only CLI arguments can select files.
+mod build;
+mod catalog;
+mod compile;
+mod words;
+
+use crate::{Diagnostic, Result, world};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::io::{self, BufRead, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::time::Instant;
+
+#[derive(Debug, clap::Args)]
+pub(crate) struct Args {
+    /// UTF-8 area script or - for stdin.
+    file: PathBuf,
+    /// New output directory. With -i each revision gets a new numbered child.
+    #[arg(short,long, required_unless_present_any=["check","expand","unpack"], conflicts_with_all=["check","expand","unpack"])]
+    out: Option<PathBuf>,
+    /// Lossless GLB geometry compression. Requires EXT_meshopt_compression support.
+    #[arg(long, requires = "out", conflicts_with_all=["godot_only","godot"])]
+    pub(crate) meshopt: bool,
+    /// Skip automatic PBR baking for a check or preview. Validate again without --draft before delivery.
+    #[arg(long,conflicts_with_all=["expand","godot","godot_only","meshopt"])]
+    draft: bool,
+    /// Build and validate in memory.
+    #[arg(long, conflicts_with = "expand")]
+    check: bool,
+    /// Write the validated world v1 document to stdout instead of a receipt.
+    #[arg(long)]
+    expand: bool,
+    /// Print regular editable TheoScript after validating the complete area.
+    #[arg(long,conflicts_with_all=["check","expand","draft","stats"])]
+    pub(crate) unpack: bool,
+    /// Include the Godot files in the full bundle.
+    #[arg(long, requires = "out", conflicts_with = "godot_only")]
+    godot: bool,
+    /// Emit just world.tscn, world.gd and library.glb.
+    #[arg(long, requires = "out", conflicts_with = "preview")]
+    godot_only: bool,
+    /// Three-file Godot inspection scene with camera, lights and full detail.
+    #[arg(long, requires="out", conflicts_with_all=["preview","review","godot","godot_only","draft","meshopt"])]
+    godot_stage: bool,
+    #[arg(long, requires = "out", group = "images")]
+    preview: bool,
+    /// Two bounded full-geometry views and an image + model review, without GLBs.
+    #[arg(long,requires="out",group="images",conflicts_with_all=["godot","godot_only","meshopt"])]
+    review: bool,
+    /// Reframe the second review around a named model and check its visibility.
+    #[arg(long, requires = "review")]
+    focus: Option<String>,
+    /// Override the studio embedded in the script.
+    #[arg(long, requires = "images")]
+    look: Option<PathBuf>,
+    #[arg(long,requires="images",value_parser=["cpu","gpu","auto"])]
+    device: Option<String>,
+    /// Keep a revision open and read one JSON edit per line.
+    #[arg(short = 'i', long, requires = "out")]
+    pub interactive: bool,
+    /// After revision 0 omit the fixed Godot script and unchanged library.
+    #[arg(long,requires_all=["interactive","godot_only"])]
+    delta: bool,
+    #[arg(short, long, conflicts_with = "expand")]
+    stats: bool,
+}
+
+fn error(why: impl Into<String>) -> Diagnostic {
+    Diagnostic::new("script", json!({}), why)
+}
+
+struct Revision {
+    templates: compile::Templates,
+    built: world::Built,
+}
+
+fn execute(
+    args: &Args,
+    script: &str,
+    dest: &Path,
+    prev: Option<&Revision>,
+) -> Result<(Value, Revision)> {
+    let t = Instant::now();
+    if args.draft && !args.preview && !args.review && !args.check {
+        return Err(error("--draft requires --check, --review or --preview"));
+    }
+    let expanded = catalog::expand(script)?;
+    let scene = compile::compile(
+        &expanded,
+        args.interactive,
+        prev.map(|v| &v.templates),
+        args.draft,
+    )?;
+    let dt = t.elapsed();
+    let params = world::Args {
+        job: args.file.clone(),
+        out: dest.to_owned(),
+        godot: args.godot || args.godot_only || args.godot_stage,
+        meshopt: args.meshopt,
+        preview: args.preview,
+        device: args.device.clone(),
+        look: args.look.clone(),
+        stats: args.stats,
+    };
+    let data = world::Prepared {
+        source: script,
+        world: &scene.world,
+        studio: scene.studio.as_deref(),
+        keys: scene.keys,
+        cache: args.interactive,
+        only: args.godot_only || args.godot_stage,
+        staged: args.godot_stage,
+        review: args.review,
+        focus: args.focus.as_deref().map(words::ident).transpose()?,
+        quality: expanded.quality,
+        draft: args.draft,
+        delta: args.delta,
+        check: args.check || args.expand || args.unpack,
+    };
+    let (mut value, built) = world::execute(&params, Some(data), prev.map(|v| &v.built))
+        .map_err(|e| scene.locations.explain(e, args.look.is_none()))?;
+    if args.unpack {
+        value = Value::String(expanded.text.trim_end().to_owned());
+    } else if args.expand {
+        value = serde_json::from_str(&scene.world).map_err(|_| error("invalid compiled source"))?;
+    } else {
+        if args.stats {
+            value["time_us"]["compile"] = json!(dt.as_micros());
+            value["time_us"]["total"] = json!(t.elapsed().as_micros());
+            value["source_id"] = json!(env!("THEO_SOURCE_ID"));
+            value["quality"] = json!(expanded.quality);
+            value["unpacked_bytes"] = json!(expanded.text.len());
+            value["script_bytes"] = json!(script.len());
+            value["world_bytes"] = json!(scene.world.len());
+        }
+        if args.draft {
+            value["draft"] = json!(true);
+        }
+        value["area"] = json!(scene.name);
+    }
+    Ok((
+        value,
+        Revision {
+            templates: scene.templates,
+            built,
+        },
+    ))
+}
+
+pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
+    let text = crate::read_source(None, Some(&args.file))?;
+    let (v, _) = execute(
+        args,
+        &text,
+        args.out.as_deref().unwrap_or(Path::new("")),
+        None,
+    )?;
+    Ok((v, 0))
+}
+pub(crate) fn self_check() -> Result<()> {
+    let program = "world Probe
+bounce 2 0,1,4,1 sky=true
+shaft 1,0,3 0,0,0 50
+mat Rock 807060 detail=stone wear=.4 wet=0,.2 moss=.12
+model Block at=0,0,0 bake=auto atlas=128
+ boulder Rock .33,.36,.25 layers=2
+end
+model Bank at=0,0,0
+ boulder Rock .24,.19,.16 at=.32,.13,0
+ brook Water 0,1,0,1 0,-1,0,1 rocks=auto
+ root Bark 1,1,1,.26 1,0,.4,.15 1,-1,.1,.05 around=auto forks=2 reach=.51
+end";
+    let args = Args {
+        file: PathBuf::new(),
+        out: None,
+        draft: false,
+        check: true,
+        expand: false,
+        unpack: false,
+        godot: false,
+        meshopt: false,
+        godot_only: false,
+        godot_stage: false,
+        preview: false,
+        review: false,
+        focus: None,
+        look: None,
+        device: None,
+        interactive: false,
+        delta: false,
+        stats: false,
+    };
+    let _ = execute(&args, program, Path::new(""), None)?;
+    let _ = execute(
+        &args,
+        "world Study seed=6\nquality blockout\nprefab Beacon lamp at=0,0,0\nlighting overcast",
+        Path::new(""),
+        None,
+    )?;
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Edit {
+    Source(String),
+    Append(String),
+    Replace([String; 2]),
+}
+
+fn edit(src: &str, line: &[u8]) -> Result<String> {
+    let cmd: Edit = serde_json::from_slice(line).map_err(|_| {
+        error(r#"use {"source":"..."}, {"append":"..."} or {"replace":["unique text","new text"]}"#)
+    })?;
+    let s = match cmd {
+        Edit::Source(value) => value,
+        Edit::Append(value) => format!("{src}\n{value}"),
+        Edit::Replace([old, new]) => {
+            let Some(i) = src.find(&old) else {
+                return Err(error("edit target missing"));
+            };
+            if old.is_empty()
+                || src[i..]
+                    .chars()
+                    .next()
+                    .is_some_and(|c| src[i + c.len_utf8()..].contains(&old))
+            {
+                return Err(error("edit target must be unique"));
+            }
+            src.replacen(&old, &new, 1)
+        }
+    };
+    if s.len() > crate::MAX_BYTES {
+        return Err(Diagnostic::limit("bytes", crate::MAX_BYTES));
+    }
+    Ok(s)
+}
+
+fn interact(args: &Args) -> Result<()> {
+    if args.file == Path::new("-") {
+        return Err(error("-i needs an initial script file"));
+    }
+    let root = args
+        .out
+        .as_ref()
+        .ok_or_else(|| error("-i needs an output directory"))?;
+    let mut source = crate::read_source(None, Some(&args.file))?;
+    let stage = crate::stage::Stage::new(root)?;
+    let (mut receipt, mut last) = execute(args, &source, &stage.dir().join("0000"), None)?;
+    receipt["revision"] = json!(0);
+    stage.finish()?;
+    let mut out = io::stdout().lock();
+    writeln!(out, "{receipt}")?;
+    out.flush()?;
+    let mut input = io::stdin().lock();
+    let mut revision = 1usize;
+    loop {
+        let mut bytes = Vec::new();
+        if (&mut input)
+            .take(crate::MAX_BYTES as u64 + 1)
+            .read_until(b'\n', &mut bytes)?
+            == 0
+        {
+            break;
+        }
+        if bytes.len() > crate::MAX_BYTES {
+            return Err(Diagnostic::limit("bytes", crate::MAX_BYTES));
+        }
+        let result = edit(&source, &bytes).and_then(|next| {
+            let (mut receipt, built) = execute(
+                args,
+                &next,
+                &root.join(format!("{revision:04}")),
+                Some(&last),
+            )?;
+            receipt["revision"] = json!(revision);
+            revision += 1;
+            source = next;
+            last = built;
+            Ok(receipt)
+        });
+        let value = result.unwrap_or_else(|e| e.detail("retained", revision - 1).render(true));
+        writeln!(out, "{value}")?;
+        out.flush()?;
+    }
+    Ok(())
+}
+pub(crate) fn session(args: &Args) -> ExitCode {
+    match interact(args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            let code = e.status;
+            crate::emit(&e.render(true).to_string(), code)
+        }
+    }
+}

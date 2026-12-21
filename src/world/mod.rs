@@ -2,16 +2,20 @@
 //! into the per-object array, even for static snapshot exports.
 mod godot;
 mod layout;
+mod reuse;
+mod review;
 use crate::{
     Diagnostic, Result,
     game::prototype::{Catalog, Model, Prototype},
     stage::Stage,
 };
+pub(crate) use layout::MAX_PROTOTYPES;
 use layout::{Instance, Job};
+pub(crate) use reuse::Built;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
-use std::io::{BufWriter, Write};
+
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use theo_geom::{Bounds, Vec3};
@@ -30,25 +34,28 @@ pub(crate) fn limits() -> Value {
 #[derive(Debug, clap::Args)]
 pub(crate) struct Args {
     /// Version 1 world job. Pass - to read stdin.
-    job: PathBuf,
+    pub(crate) job: PathBuf,
     /// New directory. Parent must already exist.
     #[arg(short, long)]
-    out: PathBuf,
+    pub(crate) out: PathBuf,
+    /// Lossless GLB geometry compression. Requires EXT_meshopt_compression support.
+    #[arg(long, conflicts_with = "godot")]
+    pub(crate) meshopt: bool,
     /// Add a portable Godot 4 MultiMesh scene and static collision resources.
     #[arg(long)]
-    godot: bool,
+    pub(crate) godot: bool,
     /// Trace both full-detail and distance-selected layouts.
     #[arg(long)]
-    preview: bool,
+    pub(crate) preview: bool,
     /// Render device. The default is cpu. GPU requires Vulkan ray queries.
     #[arg(long, requires = "preview", value_parser = ["cpu", "gpu", "auto"])]
-    device: Option<String>,
+    pub(crate) device: Option<String>,
     /// Optional studio look. Camera position is specified by the job's view.
     #[arg(long, requires = "preview")]
-    look: Option<PathBuf>,
+    pub(crate) look: Option<PathBuf>,
     /// Include wall times on stdout only.
     #[arg(short, long)]
-    stats: bool,
+    pub(crate) stats: bool,
 }
 
 fn fail(field: &str, why: &str) -> Diagnostic {
@@ -170,8 +177,21 @@ fn partition(job: &Job, models: &[Model], instances: Vec<Instance>) -> Result<Ve
     Ok(result)
 }
 
+struct Files<'a> {
+    dir: &'a Path,
+    meshopt: bool,
+}
+impl Files<'_> {
+    fn prototypes(&self, catalog: &Catalog) -> Result<Value> {
+        crate::meshopt::write(
+            File::create(self.dir.join("library.glb"))?,
+            self.meshopt,
+            |out| Ok(catalog.library.write_prototypes(out)?),
+        )
+    }
+}
 fn snapshot(
-    dir: &Path,
+    files: &Files<'_>,
     job: &Job,
     models: &[Model],
     batches: &[Batch],
@@ -179,6 +199,7 @@ fn snapshot(
     view: bool,
     preview: Option<(&theo_render::Look, Bounds)>,
 ) -> Result<(Value, std::time::Duration)> {
+    let dir = files.dir;
     let mut groups: Vec<LayoutGroup> = vec![];
     let mut previous = None;
     let mut count = 0usize;
@@ -222,9 +243,9 @@ fn snapshot(
     if !groups.is_empty() {
         let name = if view { "view.glb" } else { "world.glb" };
         let path = dir.join(name);
-        let mut out = BufWriter::new(File::create(&path)?);
-        report["resources"] = catalog.library.write(&groups, &mut out)?;
-        out.flush()?;
+        report["resources"] = crate::meshopt::write(File::create(&path)?, files.meshopt, |out| {
+            Ok(catalog.library.write(&groups, out)?)
+        })?;
         report["file"] = json!(name);
         report["file_bytes"] = json!(fs::metadata(path)?.len());
         if let Some((look, bounds)) = preview {
@@ -257,17 +278,57 @@ fn describe(m: &Model, id: &str, count: usize) -> Value {
 }
 
 pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
+    let (value, _) = execute(args, None, None)?;
+    Ok((value, 0))
+}
+
+pub(crate) struct Prepared<'a> {
+    pub source: &'a str,
+    pub world: &'a str,
+    pub studio: Option<&'a str>,
+    pub keys: Vec<String>,
+    pub cache: bool,
+    pub only: bool,
+    pub review: bool,
+    pub focus: Option<&'a str>,
+    pub staged: bool,
+    pub quality: &'static str,
+    pub draft: bool,
+    pub delta: bool,
+    pub check: bool,
+}
+
+pub(crate) fn execute(
+    args: &Args,
+    mut prepared: Option<Prepared<'_>>,
+    last: Option<&Built>,
+) -> Result<(Value, Built)> {
     let start = Instant::now();
-    let stage = Stage::new(&args.out)?;
-    let dir = stage.dir();
-    let text = crate::read_source(None, Some(&args.job))?;
-    let mut job: Job = crate::generate::parse_job(&text)?;
+    let check = prepared.as_ref().is_some_and(|p| p.check);
+    let stage = (!check).then(|| Stage::new(&args.out)).transpose()?;
+    let input;
+    let text = match &prepared {
+        Some(s) => s.world,
+        None => {
+            input = crate::read_source(None, Some(&args.job))?;
+            &input
+        }
+    };
+    let mut job: Job = crate::generate::parse_job(text)?;
     let plan = job.plan()?;
-    let studio = if args.preview {
-        let mut look = if let Some(path) = &args.look {
-            let s = crate::read_limited(File::open(path)?)?;
-            fs::write(dir.join("studio.json"), &s)?;
-            theo_render::Look::parse(&s)?
+    let embedded = prepared.as_ref().and_then(|p| p.studio);
+    let supplied = args
+        .look
+        .as_ref()
+        .map(|p| crate::read_limited(File::open(p)?))
+        .transpose()?;
+    let studio_text = supplied.as_deref().or(embedded);
+    let studio = if args.preview
+        || studio_text.is_some()
+        || prepared.as_ref().is_some_and(|p| p.review || p.staged)
+    {
+        let mut look = if let Some(s) = studio_text {
+            theo_render::Look::parse(s)?
         } else {
             theo_render::Look {
                 size: [768, 432],
@@ -277,6 +338,18 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         };
         if let Some(device) = &args.device {
             look.device = device.parse()?;
+        }
+        // Batch workers divide THEO_JOBS across processes. Apply the same
+        // budget during script previews and ID passes as during baking.
+        // Leave invalid explicit values for normal studio validation.
+        if prepared.is_some()
+            && std::env::var_os("THEO_JOBS").is_some()
+            && look
+                .threads
+                .is_none_or(|n| (1..=theo_render::MAX_WORKERS).contains(&n))
+        {
+            let cap = theo_geom::worker_budget();
+            look.threads = Some(look.threads.unwrap_or(cap).min(cap));
         }
         if look.camera.from.is_some()
             || look
@@ -295,15 +368,121 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         None
     };
     let planned = start.elapsed();
-    let (catalog, models) = Catalog::build(&job.prototypes, &plan.counts)?;
+    let mut keys = prepared
+        .as_mut()
+        .map(|s| std::mem::take(&mut s.keys))
+        .unwrap_or_default();
+    // Terrain tiles are appended after the input prototypes by Job::plan.
+    // Include their seed, tile index, sampling, LOD and collision settings.
+    if prepared.as_ref().is_some_and(|p| p.cache) {
+        for tile in job.prototypes.iter().skip(keys.len()) {
+            keys.push(
+                json!([
+                    "terrain",
+                    tile.id,
+                    tile.recipe,
+                    tile.lod,
+                    tile.distances,
+                    tile.colliders
+                ])
+                .to_string(),
+            );
+        }
+    }
+    let scene = Built::build(&job, &plan.counts, keys, last)?;
+    let (catalog, models) = (&scene.catalog, &scene.models);
     let built = start.elapsed();
-    let batches = partition(&job, &models, plan.instances)?;
+    let batches = partition(&job, models, plan.instances)?;
     let bounds = batches
         .iter()
         .map(|b| b.bounds)
         .reduce(Bounds::union)
         .unwrap();
     let chunked = start.elapsed();
+    if let Some(look) = studio.as_ref().filter(|_| !args.preview) {
+        theo_render::Library::check_studio(bounds, look)?;
+    }
+    let mut summary = json!({"ok":true,"models":models.len(),"reused":scene.reused,
+        "instances":plan.counts.iter().sum::<usize>(),"triangles":catalog.expanded});
+    if args.stats {
+        summary["stored_triangles"] = json!(catalog.triangles);
+        summary["colliders"] = json!(
+            models
+                .iter()
+                .zip(&plan.counts)
+                .map(|(m, n)| n * (m.boxes.len() + usize::from(m.terrain.is_some())))
+                .sum::<usize>()
+        );
+        summary["mesh_bytes"] = json!(catalog.bytes);
+        summary["time_us"] = json!({"plan":planned.as_micros(),"models":(built-planned).as_micros(),
+            "partition":(chunked-built).as_micros()});
+    }
+    let Some(stage) = stage else {
+        return Ok((summary, scene));
+    };
+    let dir = stage.dir();
+    let files = Files {
+        dir,
+        meshopt: args.meshopt,
+    };
+    if files.meshopt {
+        summary["compression"] = json!("EXT_meshopt_compression");
+    }
+    if let Some(s) = &prepared {
+        if s.review {
+            let inspection = review::Inspection {
+                job: &job,
+                scene: &scene,
+                batches: &batches,
+                bounds,
+                look: studio.as_ref().expect("review studio"),
+                studio_text: studio_text.unwrap_or(""),
+                script: s,
+            };
+            let report = inspection.write(dir)?;
+            summary["review"] = json!({"file":"review.json","status":report["status"],"issues":report["issues"],
+                "views":["world.png","angle.png"],"renderer":report["views"][0]["renderer"]["device"]});
+            stage.finish()?;
+            if args.stats {
+                summary["time_us"]["review"] = json!((start.elapsed() - chunked).as_micros());
+            }
+            return Ok((summary, scene));
+        }
+        if s.only {
+            let delta = s.delta && last.is_some();
+            let same = delta
+                && scene.reused == models.len()
+                && last.is_some_and(|l| l.models.len() == models.len());
+            if !same {
+                files.prototypes(catalog)?;
+            }
+            let staging = studio
+                .as_ref()
+                .filter(|_| s.staged)
+                .map(|look| (look, bounds));
+            godot::save(dir, &job, models, &batches, !delta, staging)?;
+            if let Some((look, _)) = staging {
+                summary["stage"] = json!({"camera":"TheoCamera","lights":look.lights.len(),"full_detail":true,"lighting":"approximate"});
+            }
+            summary["files"] = if !delta {
+                json!(["world.tscn", "world.gd", "library.glb"])
+            } else if same {
+                json!(["world.tscn"])
+            } else {
+                json!(["world.tscn", "library.glb"])
+            };
+            stage.finish()?;
+            if args.stats {
+                summary["time_us"]["write"] = json!((start.elapsed() - chunked).as_micros());
+                summary["time_us"]["total"] = json!(start.elapsed().as_micros());
+            }
+            return Ok((summary, scene));
+        }
+        fs::write(dir.join("source.ths"), s.source)?;
+    }
+    if let Some(s) = studio_text {
+        fs::write(dir.join("studio.json"), s)?;
+    }
     let mut records = vec![];
     for p in batches.iter().flat_map(|b| &b.items) {
         for x in p.at.into_iter().chain([p.yaw, p.scale]) {
@@ -311,9 +490,12 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         }
     }
     fs::write(dir.join("placements.bin"), &records)?;
-    fs::write(dir.join("source.json"), &text)?;
-    let preview = studio.as_ref().map(|l| (l, bounds));
-    let (full, full_time) = snapshot(dir, &job, &models, &batches, &catalog, false, preview)?;
+    fs::write(dir.join("source.json"), text)?;
+    let preview = studio
+        .as_ref()
+        .filter(|_| args.preview)
+        .map(|l| (l, bounds));
+    let (full, full_time) = snapshot(&files, &job, models, &batches, catalog, false, preview)?;
     // Identical layouts share all work, but the output files remain
     // independently editable. Counts alone cannot prove level equality.
     let (view, view_time) = if batches.iter().all(|b| b.choice == Some(0)) {
@@ -327,14 +509,14 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         }
         (view, std::time::Duration::ZERO)
     } else {
-        snapshot(dir, &job, &models, &batches, &catalog, true, preview)?
+        snapshot(&files, &job, models, &batches, catalog, true, preview)?
     };
     let lib = dir.join("library.glb");
-    let mut resources = catalog.library.write_prototypes(File::create(&lib)?)?;
+    let mut resources = files.prototypes(catalog)?;
     resources["file"] = json!("library.glb");
     resources["file_bytes"] = json!(fs::metadata(lib)?.len());
     let godot = if args.godot {
-        godot::save(dir, &job, &models, &batches)?;
+        godot::save(dir, &job, models, &batches, true, None)?;
         Some("world.tscn")
     } else {
         None
@@ -359,6 +541,9 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         "coordinates":"metres Z up, positive yaw around Z, GLB and Godot use X Z -Y",
         "bounds":[bounds.min.to_array(),bounds.max.to_array()],"full":full,"view":view,"library":resources,"stats":stats,
         "godot":godot,"placements":{"file":"placements.bin","stride":20,"format":"little-endian float32 x y z yaw_degrees scale"}});
+    if files.meshopt {
+        answer["compression"] = json!("EXT_meshopt_compression");
+    }
     let mut manifest = answer.clone();
     manifest["prototypes"] = Value::Array(
         models
@@ -377,5 +562,14 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         answer["time_us"] = json!({"plan":planned.as_micros(),"models":(built-planned).as_micros(),
         "partition":(chunked-built).as_micros(),"preview_full":full_time.as_micros(),"preview_view":view_time.as_micros(),"write":(start.elapsed()-chunked-full_time-view_time).as_micros(),"total":start.elapsed().as_micros()});
     }
-    Ok((answer, 0))
+    if prepared.is_some() {
+        if args.stats {
+            summary["time_us"] = answer["time_us"].take();
+            if let Some(preview) = answer["full"].get("preview") {
+                summary["preview"] = preview.clone();
+            }
+        }
+        return Ok((summary, scene));
+    }
+    Ok((answer, scene))
 }

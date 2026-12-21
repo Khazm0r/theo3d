@@ -37,6 +37,8 @@ struct Object {
     attributes: Vec<Vertex>,
     materials: Vec<Finish>,
     textures: Vec<Texture>,
+    // One TANGENT per stored vertex, only for models carrying a normal atlas.
+    tangents: Vec<[f32; 4]>,
     space: Space,
     half: Vec3,
     clamp: bool,
@@ -50,23 +52,40 @@ fn scalar(bytes: &[u8]) -> f64 {
 }
 
 impl Object {
-    fn color(&self, m: &Finish, h: Hit) -> Vec3 {
-        let obj = self;
+    fn uv(&self, h: Hit, t: &Texture) -> [f64; 2] {
         let face = self.geom.faces[h.face as usize];
         let [a, b, c] = face.indices.map(|id| &self.attributes[id as usize]);
         let w = h.bary;
+        std::array::from_fn(|i| {
+            let coord = a.uv[i] * w.x + b.uv[i] * w.y + c.uv[i] * w.z;
+            let half = 0.5 / t.size as f64;
+            if self.clamp {
+                coord.clamp(half, 1. - half)
+            } else {
+                coord
+            }
+        })
+    }
+
+    fn mapped_normal(&self, h: Hit, n: Vec3) -> Option<Vec3> {
+        if self.tangents.is_empty() {
+            return None;
+        }
+        let t = self.textures.last()?;
+        let map = t.tangent(self.uv(h, t));
+        let [a, b, c] = self.geom.faces[h.face as usize]
+            .indices
+            .map(|id| self.tangents[id as usize]);
+        let xyz = |v: [f32; 4]| Vec3::new(v[0] as f64, v[1] as f64, v[2] as f64);
+        let v = xyz(a) * h.bary.x + xyz(b) * h.bary.y + xyz(c) * h.bary.z;
+        let s = (v - n * n.dot(v)).try_normalize()?;
+        (s * map.x + n.cross(s) * (map.y * a[3] as f64) + n * map.z).try_normalize()
+    }
+
+    fn color(&self, m: &Finish, h: Hit) -> Vec3 {
         if let Some(tile) = m.tile {
-            let t = &obj.textures[tile];
-            let uv = std::array::from_fn(|i| {
-                let coord = a.uv[i] * w.x + b.uv[i] * w.y + c.uv[i] * w.z;
-                let half = 0.5 / t.size as f64;
-                if obj.clamp {
-                    coord.clamp(half, 1. - half)
-                } else {
-                    coord
-                }
-            });
-            t.at(uv)
+            let t = &self.textures[tile];
+            t.at(self.uv(h, t))
         } else {
             m.base
         }
@@ -80,6 +99,7 @@ impl Object {
         let mut attributes = vec![];
         let mut textures = vec![];
         let mut materials = vec![];
+        let mut tangents = vec![];
         for (_, png) in &model.pngs {
             let fail = || Error::invalid("library.png", "invalid internal texture payload");
             let mut reader = png::Decoder::new(Cursor::new(png))
@@ -135,6 +155,10 @@ impl Object {
                 } else {
                     [0.; 2]
                 };
+                if model.normal_map.is_some() {
+                    let [x, y, z] = vector(&v[32..]).to_array().map(|x| x as f32);
+                    tangents.push([x, y, z, scalar(&v[44..]) as f32]);
+                }
                 attributes.push(Vertex { normal, uv });
             }
             for f in group.indices.chunks_exact(3) {
@@ -163,6 +187,7 @@ impl Object {
             space,
             half,
             clamp: model.clamp,
+            tangents,
         })
     }
 }
@@ -292,21 +317,32 @@ impl Layout {
         let [a, b, c] = face.indices.map(|id| &obj.attributes[id as usize]);
         let ng = inst.rotate(obj.geom.normals[hit.face as usize]);
         let w = hit.bary;
-        let mut n = inst
+        let smooth = inst
             .rotate(a.normal * w.x + b.normal * w.y + c.normal * w.z)
             .normalize_or_zero();
-        if n.dot(-ray.dir) <= 1e-8 {
-            n = ng;
-        }
+        let n = if smooth.dot(-ray.dir) <= 1e-8 {
+            ng
+        } else {
+            smooth
+        };
         let p = inst.center + inst.rotate(obj.geom.point(hit)) * inst.zoom;
         let base = obj.color(m, hit);
-        let guide = n;
-        let (base, n, rough, optics) =
+        let (base, procedural, rough, optics) =
             m.effects
                 .surface(self.space.world(p), n, base, m.rough, ng, -ray.dir);
+        // The map already contains the procedural relief. Use its normal
+        // once, keeping the analytic colour, roughness and optical effects.
+        let n = if obj.tangents.is_empty() {
+            procedural
+        } else {
+            obj.mapped_normal(hit, inst.inverse(n))
+                .map(|v| inst.rotate(v))
+                .filter(|v| v.dot(ng) >= 0.02 && v.dot(-ray.dir) > 1e-8)
+                .unwrap_or(n)
+        };
         let material = Brdf::new(base, m.metal, rough, n, -ray.dir);
         ShadingPoint {
-            guide,
+            smooth,
             optics,
             p,
             part: (hit.instance << 10) | face.part,
@@ -322,7 +358,7 @@ impl Shading for Layout {
         self.hit::<false>(ray, f64::INFINITY)
             .map(|h| self.point(h, ray))
     }
-    fn visibility(&self, ray: Ray, maximum: f64) -> Vec3 {
+    fn visibility(&self, ray: Ray, maximum: f64, replace: f64) -> Vec3 {
         let mut shadow = crate::shadow::Shadow::default();
         let blocked = self
             .index
@@ -355,7 +391,7 @@ impl Shading for Layout {
                 })
             })
             .is_some();
-        shadow.visibility(blocked, maximum, self.space.unit)
+        shadow.visibility(blocked, maximum, self.space.unit, replace)
     }
     fn distance(&self, ray: Ray, radius: f64) -> f64 {
         self.hit::<false>(ray, radius).map_or(radius, |h| h.t)
@@ -367,6 +403,60 @@ impl Library {
     /// different LODs to keep camera framing and depth comparable.
     pub fn render(&self, groups: &[LayoutGroup], bounds: Bounds, look: &Look) -> Result<Image> {
         image::limits(look)?;
+        let camera = Self::layout_camera(bounds, look)?;
+        self.render_camera(groups, bounds, look, camera)
+    }
+
+    /// Trace tiny centre-sampled ID images for camera selection. Use one
+    /// CPU index for every candidate, including on machines using Vulkan for
+    /// beauty views. No material, lighting or stochastic sampling is needed.
+    pub fn camera_probes(
+        &self,
+        groups: &[LayoutGroup],
+        bounds: Bounds,
+        looks: &[Look],
+    ) -> Result<Vec<Vec<u16>>> {
+        if looks.len() > 24
+            || looks
+                .iter()
+                .any(|l| l.size.contains(&0) || l.size.iter().any(|n| *n > 160))
+        {
+            return Err(Error::invalid(
+                "camera",
+                "use up to 24 nonempty camera probes of at most 160 by 160",
+            ));
+        }
+        let trace = Layout::build(self, groups, Space::from_bounds(bounds))?;
+        let mut results = Vec::with_capacity(looks.len());
+        for look in looks {
+            let camera = Self::layout_camera(bounds, look)?;
+            let [w, h] = look.size;
+            let mut ids = Vec::with_capacity((w * h) as usize);
+            for y in 0..h {
+                for x in 0..w {
+                    let ray = camera.ray((x as f64 + 0.5) / w as f64, (y as f64 + 0.5) / h as f64);
+                    ids.push(
+                        trace
+                            .hit::<false>(ray, f64::INFINITY)
+                            .map_or(0, |hit| trace.placements[hit.instance as usize].object_id),
+                    );
+                }
+            }
+            results.push(ids);
+        }
+        Ok(results)
+    }
+
+    /// Validate a layout studio without constructing a ray index, selecting
+    /// a device or tracing an image. Use the actual instance bounds.
+    pub fn check_studio(bounds: Bounds, look: &Look) -> Result<()> {
+        image::studio_limits(look, None)?;
+        let camera = Self::layout_camera(bounds, look)?;
+        World::in_bounds(bounds, camera.space, look)?;
+        Ok(())
+    }
+
+    fn layout_camera(bounds: Bounds, look: &Look) -> Result<Camera> {
         if !look.materials.is_empty() {
             return Err(Error::invalid(
                 "look.materials",
@@ -390,15 +480,27 @@ impl Library {
                 }
             }))
         });
-        let camera = Camera::frame(space, &look.camera, look.size, corners, true)?;
-        let world = World::in_bounds(bounds, space, look)?;
+        Camera::frame(space, &look.camera, look.size, corners, true)
+    }
+
+    /// Use the original camera fit of a single game asset.
+    pub(in crate::gltf) fn render_camera(
+        &self,
+        groups: &[LayoutGroup],
+        bounds: Bounds,
+        look: &Look,
+        camera: Camera,
+    ) -> Result<Image> {
+        let space = camera.space;
+        let mut world = World::in_bounds(bounds, space, look)?;
         let mut trace = Layout::build(self, groups, space)?;
         for object in &mut trace.objects {
             for finish in &mut object.materials {
                 finish.effects.set_time(look.time);
             }
         }
-        crate::backend::choose(
+        world.trace_light(&trace, look)?;
+        let image = crate::backend::choose(
             look,
             #[cfg(feature = "gpu")]
             || crate::gpu::render(trace.pack_gpu()?, camera, &world, look),
@@ -432,6 +534,7 @@ impl Library {
                     })
                 })
             },
-        )
+        )?;
+        Ok(world.report(image))
     }
 }

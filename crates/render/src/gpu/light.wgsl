@@ -158,7 +158,7 @@ fn atmosphere(ray:Ray,depth:f32,rgb:vec3f,r:ptr<function,Rng>)->vec3f{
             let p=ray.o+ray.d*t;
             let light=illuminate(lamp,p,r);
             if light.far==0. {continue;}
-            let shadow=visibility(Ray(p,light.d),light.far);
+            let shadow=visibility(Ray(p,light.d),light.far,0.);
             if all(shadow==ZERO){continue;}
             let dist=light.far*scale;
             let lamp_dist=select(dist,0.,light.far==FAR);

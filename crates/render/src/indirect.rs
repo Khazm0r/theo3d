@@ -47,12 +47,19 @@ pub struct IndirectSpec {
     pub paths: u32,
     #[serde(deserialize_with = "crate::strict::optional")]
     pub guide: Option<GuideSpec>,
+    /// Up to four alternative apertures. The best visible hemisphere match
+    /// is selected again at every diffuse hit, including secondary surfaces.
+    pub guides: Vec<GuideSpec>,
+    /// One final, occlusion-tested environment sample from an opaque hit.
+    pub sky_exit: bool,
 }
 impl Default for IndirectSpec {
     fn default() -> Self {
         Self {
             paths: 1,
             guide: None,
+            guides: vec![],
+            sky_exit: false,
         }
     }
 }
@@ -71,17 +78,36 @@ pub(crate) struct Cone {
 }
 
 impl IndirectSpec {
-    pub(crate) fn checked(&self, space: Space, bounces: u32) -> Result<Option<Guide>> {
+    pub(crate) fn checked(&self, space: Space, bounces: u32) -> Result<Vec<Guide>> {
         if !(1..=4).contains(&self.paths) {
             return Err(Error::invalid("indirect.paths", "expected 1..4"));
         }
-        if bounces == 0 && (self.paths != 1 || self.guide.is_some()) {
+        if bounces == 0
+            && (self.paths != 1 || self.guide.is_some() || !self.guides.is_empty() || self.sky_exit)
+        {
             return Err(Error::invalid(
                 "indirect",
                 "set bounces to at least 1 for secondary paths",
             ));
         }
-        let Some(g) = self.guide else { return Ok(None) };
+        if self.guides.len() > 4 || (!self.guides.is_empty() && self.guide.is_some()) {
+            return Err(Error::invalid(
+                "indirect.guides",
+                "choose one guide or up to four guides",
+            ));
+        }
+        let mut result = Vec::new();
+        for g in self.guide.iter().chain(&self.guides) {
+            if let Some(guide) = g.checked(space)? {
+                result.push(guide)
+            }
+        }
+        Ok(result)
+    }
+}
+impl GuideSpec {
+    fn checked(&self, space: Space) -> Result<Option<Guide>> {
+        let g = self;
         let target = Vec3::from_array(g.target);
         if !target.is_finite() || target.abs().max_element() > 1e8 {
             return Err(Error::invalid(
@@ -136,6 +162,22 @@ impl Guide {
             weight: self.weight,
         })
     }
+}
+/// Choose before sampling the BRDF. Each cone includes the full local lobe
+/// in its PDF, so this selection changes variance, not the energy estimate.
+pub(crate) fn proposal(guides: &[Guide], p: Vec3, n: Vec3) -> Option<Cone> {
+    let mut best = None;
+    let mut score = 0.;
+    for g in guides {
+        if let Some(cone) = g.cone(p, n) {
+            let next = cone.weight * (1. - cone.cosine) * (0.06 + cone.frame.n.dot(n).max(0.));
+            if next > score {
+                best = Some(cone);
+                score = next;
+            }
+        }
+    }
+    best
 }
 impl Cone {
     pub(crate) fn sample(self, [u, v]: [f64; 2]) -> Vec3 {

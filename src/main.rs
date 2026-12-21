@@ -7,9 +7,12 @@ mod game;
 mod generate;
 mod info;
 mod language;
+mod meshopt;
 mod model;
 mod output;
 mod report;
+mod script;
+mod sculpt;
 mod stage;
 mod stream;
 mod world;
@@ -75,12 +78,18 @@ enum Command {
     Spec { topics: Vec<String> },
     /// Measure, correct and recheck a constrained model, using a local JSON job.
     Agent(Box<agent::Args>),
+    /// Create an offline brush editor for a part and save editable v1 strokes.
+    Sculpt(sculpt::Args),
     /// Optimize an asset, measure detail levels and export game-ready meshes.
     Game(Box<game::Args>),
     /// Generate an editable model, material look and connection data from a seeded recipe.
     Generate(Box<generate::Args>),
     /// Assemble reusable models and terrain into a chunked, instanced 3D scene.
     World(Box<world::Args>),
+    /// Compile or build a deterministic TheoScript area. See theo spec script.
+    Script(Box<script::Args>),
+    /// Losslessly pack or restore a Theo GLB with EXT_meshopt_compression.
+    Meshopt(meshopt::Args),
 }
 
 /// Shape commands double as help topics. Keep one source for full and
@@ -258,8 +267,16 @@ fn main() -> ExitCode {
         Some(Command::Info { check, devices }) => Some(info::run(*check, *devices)),
         Some(Command::Agent(args)) => Some(agent::run(args)),
         Some(Command::Game(args)) => Some(game::run(args)),
+        Some(Command::Sculpt(args)) => Some(sculpt::run(args)),
         Some(Command::Generate(args)) => Some(generate::run(args)),
+        Some(Command::Meshopt(args)) => Some(meshopt::run(args)),
         Some(Command::World(args)) => Some(world::run(args)),
+        Some(Command::Script(args)) if args.interactive => return script::session(args),
+        Some(Command::Script(args)) if args.unpack => match script::run(args) {
+            Ok((serde_json::Value::String(text), status)) => return emit(&text, status),
+            other => Some(other),
+        },
+        Some(Command::Script(args)) => Some(script::run(args)),
         _ => None,
     };
     if let Some(result) = result {
