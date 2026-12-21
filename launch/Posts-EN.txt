@@ -1,0 +1,103 @@
+Theo3D   /   X posts in English
+
+Use post 1 on its own or follow it with 2 to 5 as replies. Post 6 is an alternative opener. Copy only the text below each media filename.
+
+──── 1   /   Theo3D-Code.mp4 ────
+
+I started making a game with a friend and ended up building Theo3D, a local 3D tool for AI agents.
+
+Across 25 modeling tasks, Theo3D used 70.1% fewer code tokens than the Blender Python scripts I tested. All 25 pairs passed geometry checks.
+
+https://github.com/Khazm0r/theo3d
+
+
+──── 2   /   Theo3D-Wheel.png + Theo3D-Scripts.png ────
+
+How much code does an eight-spoke wheel take?
+
+wheel2 .5 .1
+
+That’s the whole Theo3D program. The wheel is a built-in command, so the agent writes just 6 tokens. The Blender Python script I tested took 107.
+
+Here’s the code for both.
+
+
+──── 3   /   Theo3D-Tokens.png ────
+
+What does 70.1% measure?
+
+I counted the modeling code for 25 fixed tasks with o200k_base. Include the task, JSON and a fixed reply and the gap drops to 45.0%. Actual API spend depends on the agent and its retries.
+
+https://github.com/Khazm0r/theo3d/blob/main/benchmarks/v13-pc/tokens.json
+
+
+──── 4   /   Theo3D-Export.mp4 ────
+
+One handcart changed the result.
+
+Modeling + GLB export, Theo3D 1.2 vs. Blender 5.3
+
+25 tasks · 122.44 vs. 401.01 ms
+Without the cart · 114.06 vs. 188.55 ms
+
+Median of 9 rounds with both tools running. Rendering excluded.
+
+https://github.com/Khazm0r/theo3d/blob/main/docs/results.md
+
+
+──── 5   /   Theo3D-Showcase.mp4 ────
+
+The watermill scene uses 21 meshes in 1,599 places.
+
+I rendered it locally in Theo3D. The lantern and astronomical clock are in the repo too, so you can change the models and light them yourself.
+
+What should I build next?
+
+https://github.com/Khazm0r/theo3d
+
+
+──── 6   /   Theo3D-Poster.png ────
+
+I built Theo3D so AI agents could model 3D objects with short commands.
+
+It runs locally, checks the geometry and exports GLB files you can open in Blender or Godot. Written in Rust. MIT licensed.
+
+What’s the first model you’d try?
+
+https://github.com/Khazm0r/theo3d
+
+
+ALT TEXT AND VIDEO DESCRIPTIONS
+
+Theo3D-Code.mp4
+Animated comparison of the wheel and handcart programs followed by code and exchange token totals for 25 tasks.
+
+Theo3D-Export.mp4
+The 106-part handcart accounts for much of the time difference. Median modeling and GLB export times appear with and without that task.
+
+Theo3D-Showcase.mp4
+Three Theo3D renders show a woodland watermill, a metal lantern at dusk and a golden astronomical clock.
+
+Theo3D-Poster.png
+Illustration of a gold eight-spoke wheel on navy beside the Theo3D command wheel2 .5 .1 and the GitHub project link.
+
+Theo3D-Wheel.png
+Eight-spoke wheel diagram. The built-in Theo3D command takes 6 code tokens against 107 in the tested Blender Python script.
+
+Theo3D-Scripts.png
+The Theo3D line wheel2 .5 .1 appears above the Blender Python code that creates a rim, a hub and eight radial spokes.
+
+Theo3D-Tokens.png
+25 modeling tasks, Theo3D vs. Blender Python. Code alone used 498 vs. 1,663 tokens. Adding the task, JSON and reply gives 1,522 vs. 2,765. All pairs passed geometry checks.
+
+Theo3D-Export.png
+Nine warm rounds. Theo3D 1.2 vs. Blender 5.3 took 122.44 vs. 401.01 ms for 25 jobs. Without the cart the times were 114.06 vs. 188.55 ms.
+
+Watermill.png
+Sunlight cuts through orange foliage above a stream and the wooden wheel of a forest mill. The scene uses 21 meshes in 1,599 placements.
+
+Tide-Lantern.png
+Warm light shines through the glass of a bronze lantern with turquoise patina, a curved handle and a slate base.
+
+Astronomical-Clock.png
+Colored planets on gold arms surround a central sun on a blue and gold astronomical clock.

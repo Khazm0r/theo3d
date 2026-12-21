@@ -1,0 +1,101 @@
+Theo3D   /   X-Posts auf Deutsch
+
+Post 1 funktioniert allein. Die Posts 2 bis 5 passen als Antworten darunter. Post 6 ist ein alternativer Einstieg. Kopiere jeweils nur den Text unter dem Dateinamen.
+
+──── 1   /   Theo3D-Code.mp4 ────
+
+Eigentlich wollte ich mit einem Freund ein Spiel entwickeln. Dann hab ich ein 3D-Tool für KI-Agenten gebaut.
+
+Theo3D brauchte bei 25 festen Aufgaben 70,1 % weniger Tokens für den Modelliercode als die getesteten Blender-Python-Skripte.
+
+https://github.com/Khazm0r/theo3d
+
+
+──── 2   /   Theo3D-Wheel.png + Theo3D-Scripts.png ────
+
+Wie viel Code braucht ein Rad mit acht Speichen?
+
+wheel2 .5 .1
+
+Das ist das ganze Theo3D-Programm. Das Rad ist als Befehl eingebaut. So kommt der Agent mit 6 Tokens aus. Das getestete Blender-Python-Skript braucht 107.
+
+Hier sind beide Varianten.
+
+
+──── 3   /   Theo3D-Tokens.png ────
+
+Was steckt hinter den 70,1 %?
+
+Ich habe den Code für 25 Aufgaben mit o200k_base gezählt. Mit Aufgabe, JSON und einer festen Antwort sind es 45,0 % weniger Tokens. Die tatsächlichen API-Kosten hängen auch von Rückfragen und Fehlversuchen ab.
+
+https://github.com/Khazm0r/theo3d/blob/main/benchmarks/v13-pc/tokens.json
+
+
+──── 4   /   Theo3D-Export.mp4 ────
+
+Ein Handwagen macht hier viel aus.
+
+Modellieren und GLB-Export mit Theo3D 1.2 und Blender 5.3
+
+25 Aufgaben · 122,44 vs. 401,01 ms
+Ohne Wagen · 114,06 vs. 188,55 ms
+
+Median aus 9 Runden bei laufenden Programmen. Renderzeit ausgenommen.
+
+https://github.com/Khazm0r/theo3d/blob/main/docs/results.md
+
+
+──── 5   /   Theo3D-Showcase.mp4 ────
+
+Für diese Wassermühle samt Wald und Bach reichen 21 Meshes, verteilt auf 1.599 Positionen.
+
+Alle drei Szenen sind in Theo3D gerendert. Die Beispiele liegen im Repo. Probiert sie aus und zeigt mir, was ihr daraus macht!
+
+https://github.com/Khazm0r/theo3d
+
+
+──── 6   /   Theo3D-Poster.png ────
+
+Ich hab Theo3D gebaut, damit KI-Agenten mit kurzen Befehlen 3D-Modelle erstellen können.
+
+Es läuft lokal, prüft die Geometrie und exportiert GLB-Dateien für Blender oder Godot. In Rust geschrieben, MIT-Lizenz.
+
+Was würdet ihr zuerst bauen?
+
+https://github.com/Khazm0r/theo3d
+
+
+ALTERNATIVTEXTE UND VIDEOBESCHREIBUNGEN
+
+Theo3D-Code.mp4
+Animierter Vergleich des Rads und des Handwagens. Danach folgen die Tokenzahlen für den Code und den festgelegten Nachrichtenaustausch bei 25 Aufgaben.
+
+Theo3D-Export.mp4
+Der Handwagen aus 106 Teilen beeinflusst den Zeitunterschied stark. Der Clip zeigt die mittlere Laufzeit für Modellierung und GLB-Export mit und ohne ihn.
+
+Theo3D-Showcase.mp4
+Drei Theo3D-Renderings zeigen eine Wassermühle im Wald, eine Metalllaterne in der Dämmerung und eine goldene astronomische Uhr.
+
+Theo3D-Poster.png
+Goldene Illustration eines Rads mit acht Speichen neben dem Theo3D-Befehl wheel2 .5 .1 und dem GitHub-Link.
+
+Theo3D-Wheel.png
+Schema eines achtspeichigen Rads. Der eingebaute Theo3D-Befehl benötigt 6 Code-Tokens, das getestete Blender-Python-Skript 107.
+
+Theo3D-Scripts.png
+Die Theo3D-Zeile wheel2 .5 .1 steht über dem Blender-Python-Code für Felge, Nabe und acht radial angeordnete Speichen.
+
+Theo3D-Tokens.png
+25 Aufgaben mit Theo3D und Blender Python. Der Code umfasst 498 bzw. 1.663 Tokens, mit Aufgabe, JSON und Antwort sind es 1.522 bzw. 2.765. Alle Modellpaare bestanden die Geometrieprüfung.
+
+Theo3D-Export.png
+Median aus neun Runden bei laufenden Programmen. Theo3D 1.2 und Blender 5.3 brauchten für 25 Aufgaben 122,44 bzw. 401,01 ms. Ohne Wagen waren es 114,06 bzw. 188,55 ms.
+
+Watermill.png
+Sonnenstrahlen fallen durch das Herbstlaub auf einen Bach und das Holzrad einer Waldmühle. 21 Meshes wurden 1.599-mal platziert.
+
+Tide-Lantern.png
+Warmes Licht scheint durch das Glas einer bronzenen Laterne mit türkisfarbener Patina, geschwungenem Griff und Schiefersockel.
+
+Astronomical-Clock.png
+Farbige Planeten an goldenen Armen umkreisen eine Sonne auf einer blau-goldenen astronomischen Uhr.
