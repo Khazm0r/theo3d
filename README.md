@@ -1,91 +1,119 @@
-# Theo3D 1.3.5
+# Theo3D 1.3.6
 
-**Local library edition.** Start with [sharing models](docs/library.md) and the [terrace example](examples/library/terrace.ths). Check `check.library` and `check.brief` with `python tools/theo.py info --check`. Earlier 1.3.5 builds lack these commands. Model packs are plain text. Load them explicitly instead of pasting geometry into the conversation.
+[Deutsch](README.de.md) · [TheoScript](#theoscript) · [Examples](examples) · [Changelog](CHANGELOG.md#136) · [MIT](LICENSE)
 
-```sh
-python tools/theo.py library list examples/library/sun.thlib --details
-python tools/theo.py script examples/library/terrace.ths --library sun=examples/library/sun.thlib -o terrace-check --review --brief --focus Dial
-```
+Theo3D turns short text files into checked 3D models and complete scenes. Describe a place in a few lines, look at the pictures Theo renders, change a line and export the result for Godot or any program that reads glTF. It runs locally on the CPU or a Vulkan GPU and is made for people as well as for coding agents such as Codex and Claude.
 
-**[Patch notes in German](docs/patchnotes-1.3.5.md) · [What's new in English](CHANGELOG.md#135) · [For Codex and Claude](AGENTS.md)**
+![A courtyard in an autumn forest with gothic arcades, a huge fallen bell and a small waterfall](docs/1.3.5/glockenhof.png)
 
-**Using Codex or Claude?** Run `python tools/theo.py doctor -o calibration` from this checkout. See the [area guide](docs/areas.md), [seven-line courtyard](examples/script/court.ths) and [two-machine checklist in German](docs/abgleich.md). Compare source identifiers as well as version numbers.
+This courtyard is [seven lines of TheoScript](examples/script/court.ths), built from Theo's own catalog and rendered by Theo.
 
-**Building an area with an agent?** Start with [TheoScript for 1.3.5](docs/theoscript.md) and [runnable examples](examples/script). Run `theo info --check`, `theo spec script` and `theo script examples/script/allee.ths --check`. The [agent entry point](AGENTS.md) works with a fresh checkout.
+## Install
 
-**New in 1.3.5** · [Roots and water](examples/script/brook.ths) · [PBR and lighting](docs/nature.md) · [Lossless GLB compression](docs/meshopt.md) · [Local agents](tools/mcp/README.md). Check `check.nature` and `check.meshopt` and run `theo spec nature`.
-
-[Deutsch](README.de.md) · [CLI reference](docs/cli.md) · [GPU rendering](docs/gpu.md) · [Examples](examples) · [Results](docs/results.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
-
-Theo3D turns short programs and JSON into checked 3D models. You can cut holes, build assemblies, assign materials, render images and place thousands of copies of a shared model. It runs locally, supports CPU and Vulkan GPU rendering and prints results that scripts and agents can read.
-
-![A wooden waterwheel in an autumn forest, with a cascade and light filtering through the trees](docs/atelier/brook.png)
-
-Theo rendered the [watermill](examples/world/brook.json) in Vulkan at 1,600 × 900 with 96 samples per pixel. The stream, spray, roots, moss and sunbeams use [native materials and lights](docs/water.md). All 1,599 placements share 21 meshes.
-
-## First model
-
-Build the **1.3.5 source release** with Cargo, Rust 1.85 or newer and a native linker. The first build needs the dependencies in `Cargo.lock`. Run from this directory in PowerShell or a POSIX shell.
+You need Rust 1.85 or newer with Cargo and a native linker. On Windows these are the C++ build tools with a Windows SDK. The first build downloads the libraries listed in `Cargo.lock`.
 
 ```sh
+git clone https://github.com/Khazm0r/theo3d
+cd theo3d
 cargo install --locked --path .
 theo info --check
+```
+
+The self-test writes no files and should report `"ok":true`. To run Theo without installing it, use `cargo build --release --locked` and call `target/release/theo`, on Windows `.\target\release\theo.exe`.
+
+**Working with Codex or Claude?** Open this folder in your agent. It finds its instructions in [AGENTS.md](AGENTS.md) and can build and check Theo with `python tools/theo.py doctor -o calibration`.
+
+## TheoScript
+
+TheoScript is the language for places: courtyards, halls, forests, streets. A script is a plain `.ths` file with one instruction per line. Lengths are metres, Z points up.
+
+### A place in seven lines
+
+```text
+world Glockenhof seed=1907
+biome ancient_forest autumn
+landmark fallen_bell scale=12
+settlement gothic_ruins density=.7
+river mountain width=4 waterfalls=3
+decorate moss roots leaves debris
+lighting golden_morning
+```
+
+Check it, look at it, then export it. Choose a new output folder for each run.
+
+```sh
+theo script examples/script/court.ths --check --draft
+theo script examples/script/court.ths -o look --review --brief --device auto
+theo script examples/script/court.ths -o game --godot-only
+```
+
+The second command renders two views, `look/world.png` and `look/angle.png`, and a short report. The third writes `world.tscn`, `world.gd` and `library.glb`. Copy that folder into a Godot 4 project and place `world.tscn` in your scene. Without `--godot-only` you get `world.glb` for other programs.
+
+### Your own shapes
+
+The catalog is a starting point. Define your own models and place them as often as you like.
+
+```text
+world Yard seed=4
+camera 6,-9,3 0,0,1
+mat Stone b9ab94 rough=.85 detail=stone
+mat Wood 7a5436 rough=.7
+model Table
+  box Wood 0,0,.76 1.6,.8,.06
+  box Wood -.7,0,.365 .08,.7,.73
+  box Wood .7,0,.365 .08,.7,.73
+end
+model Floor
+  paving Stone 8 8 1,1,.2 at=-4,-4,0
+end
+put Floor 0,0
+row Table 3 -2.5,1 2.5,0
+put lamp 3,3
+lighting golden_morning
+```
+
+### Get the size right
+
+A picture has no scale, so a hall easily ends up as a small room. Write down the size you want and Theo measures what was built.
+
+```text
+plan room 24,60,18 eye=1.7 layers=12,30
+gauge Door door
+```
+
+This asks for a hall 24 m wide, 60 m deep and 18 m high, seen from 1.7 m, with a door of ordinary height. `plan area 40,40` does the same for open land. Theo reports what is too small, too large or empty, and a review adds a floor plan and a view with figures of 1.8 m. They appear only in these check pictures.
+
+| Main view with figures | Floor plan in metres, planned in orange, built in blue |
+| --- | --- |
+| <img src="docs/1.3.6/court-scale.png" alt="The courtyard with two orange figures marked 20 and 31 metres away" width="480"> | <img src="docs/1.3.6/court-plan.png" alt="The courtyard from above with a five metre grid, the planned square and the slightly smaller built area" width="300"> |
+
+Theo compares the scene with your plan. Whether the plan suits your concept picture remains your decision or that of your agent.
+
+### More
+
+| Task | Where to look |
+| --- | --- |
+| Learn all commands | [TheoScript guide](docs/theoscript.md) or `theo spec script` |
+| Choose ready-made pieces for areas | [Catalog and quality checks](docs/areas.md) or `theo spec areas` |
+| Collect your own models and share selected ones | [Model libraries (German)](docs/library.md) |
+| Place animated figures and play them in Godot | [Figures from Anima](docs/theoscript.md#figures-from-anima) |
+| Find floating parts and gaps | [Hints](docs/theoscript.md#hints) |
+| Water, roots, surfaces and light | [Natural scenes](docs/nature.md) |
+| Start from a finished example | [Example scripts](examples/script) |
+
+## Single models
+
+For one object there is a compact language and a JSON format. Both check the geometry while they build it.
+
+```sh
 theo 'b2;c.5 4;-' -m g
 theo 'wheel2 .5 .1' -v top:beauty:384:8 -p brass -o wheel.png
 theo -f examples/getriebe.theo --look examples/looks/getriebe.json -o gears.glb
 ```
 
-The self-test writes no files. The next command drills a hole through a block and prints `1` for its genus. Open `wheel.png` to see the wheel from above or import `gears.glb` into your 3D tool. To run without installing, use `cargo build --release --locked` and replace `theo` with `target/release/theo` or `.\target\release\theo.exe` on Windows.
+The first command drills a hole through a block and prints `1`, the number of holes. The others render a wheel from above and export a pair of gears. `theo spec` explains the language.
 
-## Sculpt and bake a game model
-
-Run `theo sculpt -f examples/sculpt/fern-high.json -o fern.html` and open the file in a browser. Edit the relief with eight brushes or change its strokes directly in JSON. The [sculpting guide](docs/sculpt.md) walks through projecting the 81,920-triangle sculpture onto a 1,280-triangle mesh. Both native renderers can preview the result. The exported GLB contains the tangent-space normal map.
-
-## Render the watermill
-
-Use a fresh output directory. The supplied [look](examples/world/brook-light.json) starts at 640 × 360 with eight samples per pixel.
-
-```sh
-theo world examples/world/brook.json --preview --device auto --look examples/world/brook-light.json -o mill --stats
-```
-
-Open `mill/world.png` and import `mill/world.glb` in a 3D viewer. Change `time` from `0.25` to `1.5` in a copy of the look and render to another folder to move the water and mist. [See how the example works](docs/water.md).
-
-## Trace sunlight through water
-
-A [compass](examples/sun-compass.json) sits beneath a rippling surface. The [look](examples/looks/sun-compass.json) enables `caustics` to trace sunlight through the waves. Watch the bright lines cross the dial and the stone beneath it.
-
-```sh
-theo -f examples/sun-compass.json --look examples/looks/sun-compass.json --device auto --stats -o compass.png
-```
-
-For a comparison, remove only `caustics` in a copy of the look and choose another output filename. The camera rays still bend. [See how the light paths work](docs/water.md#trace-light-through-water-and-glass).
-
-## Try the GPU renderer
-
-Use `theo info --devices --check` to test camera rays against an instanced scene. The [dusk look](examples/looks/tide-lantern-dusk.json) combines rectangular light sources, a thin lens, weathered surfaces and clearcoat.
-
-```sh
-theo -f examples/tide-lantern.json --look examples/looks/tide-lantern-dusk.json --device auto --size 396x480 --samples 8 --stats -o dusk.png
-```
-
-Read `image.renderer.device` in the result. `auto` uses the GPU when possible and reports a CPU fallback. Request `--device gpu` to require Vulkan ray queries. A job without a device setting uses the CPU. The [rendering guide](docs/gpu.md) covers adapter selection, precision, memory limits and building without GPU support.
-
-<img src="docs/atelier/tide-lantern-dusk.png" alt="The weathered lantern at dusk with warm light on the metal and a blue rim highlight" width="370">
-
-## Light the tide lantern
-
-In 1.1, three [profile shapes](docs/profiles.md) build curved handles, hollow glass and turned metal. The [lantern](examples/tide-lantern.json) combines 153 parts. Its [look](examples/looks/tide-lantern.json) sets up glass transmission, patina and a visible beam. Try a small preview first.
-
-```sh
-theo -f examples/tide-lantern.json --look examples/looks/tide-lantern.json --size 360x400 --samples 6 -o lantern.png
-```
-
-<img src="docs/atelier/tide-lantern.png" alt="A bronze lantern with a turquoise canopy and a glowing flame on a slate base, rendered in Theo3D" width="370">
-
-## Build assets
-
-Use a fresh output directory for each command. A standalone output file such as `wheel.png` can replace an older file of the same name.
+Theo can also simplify a model into detail levels, generate buildings and plants from recipes and place many copies of shared models.
 
 ```sh
 theo game -f examples/handwagen.theo --look examples/looks/handwagen.json --texture-size 128 --lod 5000,2000 --distances 8,25 --godot -o cart
@@ -93,41 +121,29 @@ theo generate examples/generate/house.json -o house --preview
 theo world examples/world/hamlet.json -o village --preview --look examples/world/morning.json --godot --stats
 ```
 
-| Open | What to look for |
+| Result | More |
 | --- | --- |
-| `cart/asset.json` | A [106-part handcart](examples/handwagen.theo) at 7,524, 5,000 and 2,000 triangles, checked from four directions. The three GLBs keep the parts separate. [Detail levels](docs/game.md) · [UVs and texture sizes](docs/surfaces.md) |
-| `house/model.json` | An editable model with a separate material file and connection data. Change the [recipe](examples/generate/house.json), or edit the generated parts. [Vegetation, terrain and building modules](docs/generate.md) |
-| `village/world.png` | The complete scene. Compare `view.png` at the same camera. Open `world.glb` in a glTF viewer or copy the directory into a Godot 4 project and instantiate `world.tscn` after import. [Shared models](docs/world.md) |
+| `cart` holds a handcart with 7,524, 5,000 and 2,000 triangles | [Detail levels and collision](docs/game.md) · [Textures](docs/surfaces.md) |
+| `house` holds an editable model with its materials | [Buildings, plants and terrain](docs/generate.md) |
+| `village` holds a scene with 779 placed models | [Scenes](docs/world.md) |
 
-Use `--max-tris` for a hard limit on modelling work and `game --lod` for automatic simplification. Check the exit code and quality report. A target that cannot be met returns 4. A box collider can cover a doorway. Inspect clearances and choose dedicated collision geometry where it matters.
+[The tour](docs/tour.md) continues with sculpting, a watermill, light through water, GPU rendering and automatic correction.
 
-## Let an agent correct a model
+![A wooden watermill in an autumn forest with light between the trees](docs/atelier/brook.png)
 
-```sh
-theo agent examples/agent/lok.json -f examples/agent/werkstatt.theo --trace -o lok.theo
-theo -f lok.theo --look examples/agent/lok.look.json -o lok.glb
-theo -f lok.theo --look examples/agent/lok.look.json --size 640x460 --samples 8 -o lok.png
-```
+## Good to know
 
-An existing [locomotive program](examples/agent/werkstatt.theo) has a set of [measurable goals and allowed edits](examples/agent/lok.json). Theo tries parameter changes, rejects regressions and writes the corrected program. The search runs without a language model. The GLB and PNG commands use that corrected source. Read the [agent guide](docs/agent.md) for checkpoints, budgets and incomplete results.
+* Theo builds static geometry and renders single images. It has no graphical scene editor, rigging or fluid simulation and does not read Blender projects.
+* Each closed shape is checked on its own. Whether parts fit together, a door is passable or an object can be manufactured needs a separate look.
+* `--device auto` uses the GPU when possible and names the reason when it falls back to the CPU. [GPU rendering](docs/gpu.md)
+* Exports are GLB, glTF, OBJ and binary STL. [All commands, exit codes and limits](docs/cli.md)
 
-## Where to go next
+## Documentation
 
-* Use `theo spec` to learn the compact language. `theo -i` accepts successive edits and queries. See the [command line contract](docs/cli.md) for exit codes, resource limits and six editor schemas.
-* Model in metres with Z up. Export GLB, glTF, OBJ or binary STL. Render PNGs of the lit scene, base colour, normals, depth, part IDs or silhouettes. The [astronomical clock](examples/himmelsuhr.theo) combines 239 parts and [nine materials](examples/looks/himmelsuhr.json).
-* Integrate the CLI directly, use the [local MCP adapter](tools/mcp) or follow the [modelling skill](skills/theo/SKILL.md). The adapter and inspection tools are optional.
+* **Agents:** [instructions](AGENTS.md) · [modelling skill](skills/theo/SKILL.md) · [optional MCP adapter](tools/mcp/README.md) · [comparing two computers (German)](docs/abgleich.md)
+* **Versions:** [changelog](CHANGELOG.md) · [patch notes 1.3.6 (German)](docs/patchnotes-1.3.6.md)
+* **Background:** [measurements and limits](docs/results.md) · [compact GLB files](docs/meshopt.md) · [project history](docs/roadmap.md)
 
-![An astronomical clock rendered with Theo3D](docs/bilder04/himmelsuhr.png)
+To work on Theo itself, run `cargo test --workspace --locked` and read [Contributing](CONTRIBUTING.md).
 
-Theo3D 1.3.5 builds static geometry and renders one image at a given time. External scripts can vary the camera, placements and material time for a sequence. A graphical scene editor, rigging, fluid solvers and reading Blender projects remain outside its scope. Each shell is checked individually. A successful export alone cannot establish that an assembly fits together or is safe to manufacture.
-
-## Verification and licensing
-
-```sh
-cargo test --workspace --locked
-cargo test --workspace --locked --release
-```
-
-The Rust tests work without external 3D software. See [Contributing](CONTRIBUTING.md) for optional import, schema and documentation checks. The [measurement tool](tools/measure) has a separate lockfile and needs Rust 1.95 or newer. [Measurements and limitations](docs/results.md) include cases where Blender performs better. Many in-depth engineering notes are in German.
-
-Theo3D is available under the [MIT license](LICENSE). Dependencies retain their [own licenses](docs/abhaengigkeiten.md).
+Theo3D is available under the [MIT license](LICENSE). Dependencies keep their [own licenses](docs/abhaengigkeiten.md).

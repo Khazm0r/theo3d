@@ -892,6 +892,24 @@ end"
 }
 
 #[test]
+fn readme_examples_build_and_agree() {
+    let blocks = |page: &'static str| -> Vec<&'static str> {
+        page.split("```text\n")
+            .skip(1)
+            .map(|b| b.split("```").next().unwrap())
+            .collect()
+    };
+    let page = blocks(include_str!("../README.md"));
+    assert_eq!(page, blocks(include_str!("../README.de.md")));
+    let court = include_str!("../examples/script/court.ths").replace("\r\n", "\n");
+    assert_eq!(page[0].trim(), court.trim());
+    let yard = page.iter().find(|b| b.starts_with("world Yard")).unwrap();
+    let reply = one(&["script", "-", "--check"], yard, true);
+    assert_eq!(reply["instances"], 5);
+    assert!(reply["hints"].is_null(), "{reply}");
+}
+
+#[test]
 fn nature_reference_blocks_are_runnable_programs() {
     let guide = include_str!("../docs/nature.md");
     let mut verified = 0;

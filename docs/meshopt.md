@@ -1,4 +1,4 @@
-# Lossless GLB transport in Theo3D 1.3.5
+# Lossless GLB transport in Theo3D
 
 A regular GLB remains the default. Use `--meshopt` for a reader that supports [EXT_meshopt_compression](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Vendor/EXT_meshopt_compression/README.md). Check `theo info --check` for `check.meshopt`.
 

@@ -15,12 +15,10 @@ fn raw(dir: &Path, args: &[&str], input: &str, ok: bool) -> String {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(input.as_bytes())
-        .unwrap();
+    if let Err(e) = child.stdin.take().unwrap().write_all(input.as_bytes()) {
+        // Theo may refuse an existing target before it reads the script.
+        assert!(!ok && e.kind() == std::io::ErrorKind::BrokenPipe, "{e}");
+    }
     let result = child.wait_with_output().unwrap();
     let answer = String::from_utf8(result.stdout).unwrap();
     assert!(

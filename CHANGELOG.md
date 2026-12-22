@@ -2,7 +2,9 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
-## Unreleased
+## 1.3.6
+
+[Patch Notes auf Deutsch](docs/patchnotes-1.3.6.md)
 
 * TheoScript records the size read from a concept with `plan` and `gauge`. Theo measures the finished geometry against it and names what is too small, too large, crowded or empty in the receipt. `--review` adds `scale.png`, `plan.png` and `eye.png` with 1.8 m figures and a metre scale. Exports do not change. [Plan the space first](docs/areas.md#plan-the-space-first)
 * Added upright circles to the short syntax. `!12^ry30@z5` moves copies around an axis without turning them, for example the gondolas of a Ferris wheel. `!8^@x5` fills a circle around Z. Existing programs keep their meaning.
@@ -12,6 +14,7 @@ This file follows the command line and file formats. Earlier measurements and de
 * `--godot`, `--godot-only` and `--godot-stage` accept these figures. `world.tscn` then contains an `Actors` node that plays the scene by itself and hands each figure to the game. [Figures in Godot](docs/theoscript.md#figures-in-godot)
 * Script receipts list [small modelling slips](docs/theoscript.md#hints) under `hints`: parts that hang in the air or narrowly miss their neighbour, ivy beside its wall and roots that cut through a stone. Reviews add the issue `model_hints`. A single object names its parts. Exported files do not change.
 * `studio` and `light` in TheoScript accept `key=value` settings besides JSON. Existing scripts build identical files.
+* Shorter README with its own TheoScript chapter. The longer examples moved to [the tour](docs/tour.md).
 
 ## 1.3.5
 

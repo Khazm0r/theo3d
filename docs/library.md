@@ -1,6 +1,6 @@
 # Eigene TheoScript-Modelle sammeln und austauschen
 
-**Theo3D 1.3.5 · lokale Bibliotheksfassung** · [Beispiele](../examples/library) · [Patch Notes](patchnotes-1.3.5.md) · [Abgleich zweier PCs](abgleich.md)
+**Theo3D ab 1.3.5** · [Beispiele](../examples/library) · [Patch Notes](patchnotes-1.3.5.md) · [Abgleich zweier PCs](abgleich.md)
 
 Einmal entwerfen, in mehreren Gebieten einsetzen. Ein Agent kann neue Bauteile aus einer geprüften Szene übernehmen. Beim nächsten Auftrag sucht er nach passenden Modellen und gibt nur Namen, Abweichungen und Platzierungen an. Aus den gespeicherten Bauanweisungen erzeugt Theo wieder die Geometrie und die Materialien. Der erste Entwurf und die künstlerische Beurteilung bleiben Arbeit für den Menschen und seinen Agenten.
 
@@ -11,14 +11,14 @@ Eine `.thlib` ist eine Textdatei mit Bauanweisungen. Ihr könnt verschiedene Kon
 Entpacke den Quellstand in einen eigenen Ordner und öffne dort das Terminal. Du brauchst Python ab 3.10, Rust mit Cargo ab 1.85 und einen passenden Linker. Beim ersten Start holt Cargo bei Bedarf die in `Cargo.lock` festgelegten Abhängigkeiten und baut Theo. Der erstmalige Build kann länger dauern. Auf manchen Systemen heißt der Python-Befehl `python3`. Verwende für jede Ausgabe einen neuen Namen.
 
 ```sh
-python tools/theo.py doctor -o Abgleich01 --against docs/1.3.5/doctor.json
+python tools/theo.py doctor -o Abgleich01 --against docs/1.3.6/doctor.json
 python tools/theo.py info --check
 python tools/theo.py library check examples/library/sun.thlib
 python tools/theo.py library list examples/library/sun.thlib --find bea --details
 python tools/theo.py script examples/library/terrace.ths --library sun=examples/library/sun.thlib -o Terrasse01 --review --brief --focus Dial --device auto
 ```
 
-Beide Rechner sollten dieselbe `source_id` und jeweils `check.library = true` und `check.brief = true` melden. Die Versionsnummer 1.3.5 allein reicht dafür nicht aus. Die Referenz in diesem Paket wurde mit `e6b3a94253b888b4` erzeugt. Wenn bei `doctor` das Feld `path_binary_differs` gesetzt ist, verwende weiter den Projektstarter oder den Pfad aus `python tools/theo.py path`. Ein global installiertes Theo kann älter sein.
+Beide Rechner sollten dieselbe `source_id` und jeweils `check.library = true` und `check.brief = true` melden. Die Versionsnummer allein reicht dafür nicht aus. Die Referenz in diesem Paket wurde mit `9ada606d1add5641` erzeugt. Wenn bei `doctor` das Feld `path_binary_differs` gesetzt ist, verwende weiter den Projektstarter oder den Pfad aus `python tools/theo.py path`. Ein global installiertes Theo kann älter sein.
 
 [Die Terrasse](../examples/library/terrace.ths) hat vier Modelltypen, zwölf Instanzen und 39.428 Dreiecke. Öffne `Terrasse01/world.png` und `Terrasse01/angle.png`. Achte auf die zwei unterschiedlich hohen und gefärbten Leuchtenreihen und die Ringe der Armillarsphäre.
 

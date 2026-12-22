@@ -1,8 +1,8 @@
-# Theo3D 1.3.5
+# Theo3D 1.3.6
 
 Check `check.library` and `check.brief`. Use [the model library](docs/library.md) for user-supplied packs. Search by name before modelling. With `--library kit=FILE.thlib`, use `use kit:Name` and the required placements. After approval, extend a private collection with `library save --base` into a new snapshot. For sharing use `library merge --only` to select just the approved names. Never upload automatically.
 
-For an update summary use [the patch notes](docs/patchnotes-1.3.5.md) and [the changelog](CHANGELOG.md#135). Explain the seven-line example, how the user can make it their own, and the difference between source token savings and actual build time.
+For an update summary use [the patch notes](docs/patchnotes-1.3.6.md) and [the changelog](CHANGELOG.md#136). Explain `plan` and the seven-line example, how the user can make it their own, and the difference between source token savings and actual build time.
 
 Read [AGENTS.md](AGENTS.md) before building an area. Use `python tools/theo.py doctor` in this checkout, then `python tools/theo.py spec areas`. For a different computer compare the two `doctor.json` files. Use the same named executable throughout.
 

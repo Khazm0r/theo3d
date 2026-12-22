@@ -1,4 +1,4 @@
-# Natural scenes in TheoScript 1.3.5
+# Natural scenes in TheoScript
 
 Build the [brook study](../examples/script/brook.ths) with the same executable you plan to use for export. The scene uses one editable text file and no external meshes or texture files.
 
