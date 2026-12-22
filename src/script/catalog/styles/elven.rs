@@ -12,16 +12,16 @@ pub(super) const STYLE: Style = Style {
     bay: 0.28,
     columns: 9.,
     thick: [0.04, 0.36, 2.4],
-    lamp: ("fff3dc", 0.72),
-    materials: r#"mat ThElvenWall c4ccc4 detail=stone frequency=.7 contrast=.1 bump=.03 rough=.7 smooth=34
-mat ThElvenTrim e9eae2 detail=stone frequency=.9 contrast=.1 bump=.02 rough=.55 smooth=50
-mat ThElvenColumn dfe1d8 detail=bark frequency=2.2 contrast=.14 bump=.04 rough=.5 smooth=50
-mat ThElvenShell 8ea398 detail=stone frequency=.6 contrast=.12 bump=.04 rough=.75 smooth=40
+    lamp: ("fff3dc", 0.79),
+    materials: r#"mat ThElvenWall b8c2b8 detail=stone frequency=.7 contrast=.1 bump=.03 rough=.7 smooth=34
+mat ThElvenTrim ccccc1 detail=stone frequency=.9 contrast=.1 bump=.02 rough=.55 smooth=50
+mat ThElvenColumn caccc1 detail=bark frequency=2.2 contrast=.14 bump=.04 rough=.5 smooth=50
+mat ThElvenShell 98aea2 detail=stone frequency=.6 contrast=.12 bump=.04 rough=.75 smooth=40
 mat ThElvenFloor d2d6cb detail=stone frequency=.8 contrast=.18 bump=.015 rough=.26 smooth=30
-mat ThElvenInlay 9dae9d detail=stone frequency=1.1 contrast=.26 bump=.015 rough=.24 smooth=30
+mat ThElvenInlay a2b4a3 detail=stone frequency=1.1 contrast=.26 bump=.015 rough=.24 smooth=30
 mat ThElvenLeaf 7d9469 detail=foliage frequency=3 contrast=.3 bump=.05 rough=.6 smooth=60
 mat ThElvenGold d6c48c detail=oxide frequency=2.5 contrast=.18 bump=.03 rough=.34 metal=.85 smooth=40
-mat ThElvenLight ffe9bd glow=3.2,2.5,1.4 rough=.4"#,
+mat ThElvenLight ffe0a0 glow=1.8,1.35,.45 rough=.4"#,
 };
 
 type Point = [f64; 3];
@@ -179,6 +179,11 @@ impl Kit<'_> {
         let (t, half) = (self.thick, self.half);
         let [wall, trim, shell] = ["Wall", "Trim", "Shell"].map(|r| self.mat(r));
         let depth = (0.025 * width).clamp(0.12, 0.7).min(0.08 * height);
+        if self.columns > 0 {
+            // People also pass between the columns of the lowest rooms.
+            self.rise = self.rise.min((height - 1.95) / 0.62);
+            self.top = height - self.rise;
+        }
         match self.roof {
             "beams" => {
                 self.top = height + depth;
@@ -825,53 +830,148 @@ impl Kit<'_> {
         let r = g.trunk;
         let k = 8;
         let count = k * self.q.pick(2, 6, 10);
-        let turn = 0.75 * std::f64::consts::PI;
+        let turn = |z: f64| 0.75 * std::f64::consts::PI * (z / g.fork - 1.);
+        let lobe = |phase: f64| (std::f64::consts::PI * k as f64 * phase).cos().abs();
         let ring = |z: f64, wide: f64, deep: f64| -> Vec<Point> {
             (0..count)
                 .map(|i| {
                     let phase = i as f64 / count as f64;
-                    let lobe = (std::f64::consts::PI * k as f64 * phase).cos().abs();
-                    let q = r * wide * (1. - deep * (1. - lobe));
-                    let angle = std::f64::consts::TAU * phase + turn * (z / g.fork - 1.);
-                    let (b, a) = libm::sincos(angle);
+                    let q = r * wide * (1. - deep * (1. - lobe(phase)));
+                    let (b, a) = libm::sincos(std::f64::consts::TAU * phase + turn(z));
                     [a * q, b * q, z]
                 })
                 .collect()
         };
-        // The roots are a part of their own, so that people walk close by.
+        // Width and depth of the grooves. The roots reach up to `foot`.
         let foot = 2.6 * r;
-        let n = self.q.pick(2, 6, 10);
-        let roots: Vec<_> = (0..=n)
-            .map(|i| {
-                let v = i as f64 / n as f64;
+        let girth = |z: f64| {
+            if z < foot {
+                let v = (z / foot).max(0.);
                 let e = (1. - v) * (1. - v);
-                ring(
-                    if i == 0 { -0.01 } else { v * foot },
-                    1. + 0.9 * e * (1.2 - 0.2 * v),
-                    0.17 + 0.3 * e,
-                )
-            })
-            .collect();
-        let n = self.q.pick(3, 14, 26);
-        let shaft: Vec<_> = (0..=n)
+                [1. + 0.9 * e * (1.2 - 0.2 * v), 0.17 + 0.3 * e]
+            } else {
+                let v = (z - foot) / (g.fork - foot);
+                [1. - 0.42 * v * (1. - v) + 0.1 * v * v * v, 0.17]
+            }
+        };
+        let [low, high] = [self.q.pick(2, 6, 10), self.q.pick(3, 14, 26)];
+        let mut rings: Vec<_> = (0..=low + high)
             .map(|i| {
-                let v = i as f64 / n as f64;
-                let z = foot + (g.fork - foot) * v;
-                ring(z, 1. - 0.42 * v * (1. - v) + 0.1 * v * v * v, 0.17)
+                let z = if i <= low {
+                    foot * i as f64 / low as f64
+                } else {
+                    foot + (g.fork - foot) * (i - low) as f64 / high as f64
+                };
+                let [wide, deep] = girth(z);
+                ring(if i == 0 { -0.01 } else { z }, wide, deep)
             })
             .collect();
         // Caps need a round edge.
-        let closed = |mut rings: Vec<Vec<Point>>| {
-            let [low, high] = [&rings[0], &rings[rings.len() - 1]].map(|r| ring(r[0][2], 0.7, 0.));
-            rings.insert(0, low);
-            rings.push(high);
-            loft(&mat, &rings)
+        rings.insert(0, ring(-0.01, 0.7, 0.));
+        rings.push(ring(g.fork, 0.7, 0.));
+        self.model("Trunk", false, &loft(&mat, &rings));
+
+        // People stop at a core of boxes inside the trunk. One box around it
+        // would block the floor between the roots. The levels follow the
+        // roots in equal steps, then the shaft beside and above a person.
+        let steps = (r / 0.12).ceil().clamp(1., 8.);
+        let mut levels: Vec<_> = (0..=steps as usize)
+            .map(|i| foot * (1. - (1. - i as f64 / steps).sqrt()))
+            .collect();
+        if foot < 1.6 && g.fork > 2.8 {
+            levels.push(2.2);
+        }
+        levels.push(g.fork - 0.1 * r);
+        let spare = self.q.pick(0.8, 0.94, 0.97);
+        let mut s = String::new();
+        for level in levels.windows(2) {
+            for angle in [0.26, 0.785, 1.31] {
+                let (y, x) = libm::sincos(angle);
+                // The largest box of this shape whose corners stay below the
+                // bark and whose sides stay below the grooves, which turn.
+                let mut size = f64::MAX;
+                for i in 0..=48 {
+                    let z = level[0] + (level[1] - level[0]) * i as f64 / 48.;
+                    let [wide, deep] = girth(z);
+                    for angle in [angle, -angle] {
+                        let lobe = lobe((angle - turn(z)) / std::f64::consts::TAU);
+                        size = size.min(r * wide * (1. - deep * (1. - lobe)));
+                    }
+                    for j in 0..k {
+                        let phase = (j as f64 + 0.5) / k as f64;
+                        let (b, a) = libm::sincos(std::f64::consts::TAU * phase + turn(z));
+                        let q = r * wide * (1. - deep);
+                        size = size.min(q * (a.abs() / x).max(b.abs() / y));
+                    }
+                }
+                let [x, y] = [x, y].map(|v| v * size * spare);
+                s += &block(&mat, [-x, -y, level[0]], [x, y, level[1]]);
+            }
+        }
+        // People would stand inside the deep roots of a large trunk, so each
+        // of these gets boxes of its own, as far as the limit for a world
+        // allows with many columns.
+        let most = 1200 / (self.bays + 1);
+        let inside = |x: f64, y: f64, z: f64| {
+            let (b, a) = libm::sincos(turn(z));
+            let (u, v) = (a * x + b * y, a * y - b * x);
+            let (q, c, d) = (u * u + v * v, u * u - v * v, 2. * u * v);
+            let [wide, deep] = girth(z);
+            // The cosine of four times the angle, as in `lobe`.
+            let lobe = ((c * c - d * d) / (q * q)).abs();
+            q.sqrt() < spare * r * wide * (1. - deep * (1. - lobe))
         };
-        let body = closed(roots) + &closed(shaft);
-        self.model("Column", true, &body);
+        for level in levels.windows(2) {
+            let [wide, deep] = girth(level[0]);
+            let gap = r * wide * deep;
+            if gap < 0.36 || level[0] > 1.8 || s.lines().count() + k > most {
+                break;
+            }
+            let tip = r * girth(level[1])[0];
+            for j in 0..k {
+                let angle =
+                    std::f64::consts::TAU * j as f64 / k as f64 + turn(0.5 * (level[0] + level[1]));
+                let (b, a) = libm::sincos(angle);
+                let mut best = [0.; 4];
+                for i in 1..=8 {
+                    let c = tip - 0.1 * i as f64 * gap;
+                    let fits = |h: f64| {
+                        (0..=6).all(|n| {
+                            let z = level[0] + (level[1] - level[0]) * n as f64 / 6.;
+                            let [wide, deep] = girth(z);
+                            let q = spare * r * wide * (1. - deep);
+                            (0..9).all(|n| {
+                                let [x, y] = [n % 3, n / 3].map(|v| (v as f64 - 1.) * h);
+                                inside(a * c + x, b * c + y, z)
+                            }) && (0..k).all(|n| {
+                                // A box must not bridge a groove either.
+                                let phase = (n as f64 + 0.5) / k as f64;
+                                let (d, e) = libm::sincos(std::f64::consts::TAU * phase + turn(z));
+                                (e * q - a * c).abs().max((d * q - b * c).abs()) > h
+                            })
+                        })
+                    };
+                    let mut h = 0.5 * tip;
+                    while h > 0.02 && !fits(h) {
+                        h *= 0.94;
+                    }
+                    // Far out and large, so that little of the root is left.
+                    if h > 0.02 && c + 2. * h > best[0] {
+                        best = [c + 2. * h, a * c, b * c, h];
+                    }
+                }
+                let [_, x, y, h] = best;
+                if h > 0. {
+                    s += &block(&mat, [x - h, y - h, level[0]], [x + h, y + h, level[1]]);
+                }
+            }
+        }
+        self.model("Column", true, &s);
         let (x, y) = (self.aisle, self.half[1]);
-        for x in [-x, x] {
-            self.text += &self.site.row("Column", self.bays + 1, x, -y, self.bay, 0.);
+        for part in ["Trunk", "Column"] {
+            for x in [-x, x] {
+                self.text += &self.site.row(part, self.bays + 1, x, -y, self.bay, 0.);
+            }
         }
     }
 
@@ -1253,8 +1353,12 @@ impl Kit<'_> {
         let [width, _, h] = self.size;
         let z = self.lamp();
         let r = (0.02 * width).min(0.05 * h).clamp(0.08, 0.6);
+        // Below a low ceiling the pods are smaller and hang side by side.
+        let room = self.elven_sky(3.6 * r).min(h) - z;
+        let r = r.min(room / 7.4);
+        let spread = ((room / r - 6.1) / 3.4).min(1.);
         let sides = self.q.pick(6, 12, 20);
-        let node = z + 9. * r;
+        let node = z + (5.6 + 3.4 * spread) * r;
         let mut s = beam(
             &gold,
             [0., 0., node - 0.05 * r],
@@ -1268,7 +1372,7 @@ impl Kit<'_> {
             let k = if i == 0 { 1.25 } else { 1. } * r;
             let (b, a) = libm::sincos(std::f64::consts::TAU * i as f64 / 3.);
             let far = if i == 0 { 0. } else { 2.6 * r };
-            let low = z + [0., 1.6, 2.7, 3.8][i] * r;
+            let low = z + [0., 1.6, 2.7, 3.8][i] * spread * r;
             let [x, y] = [a * far, b * far];
             // A glowing seed between slim ribs.
             let n = self.q.pick(4, 9, 14);
