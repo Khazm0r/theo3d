@@ -128,8 +128,8 @@ fn crowded(rows: &[usize]) -> Option<[usize; 2]> {
     let mut best: Option<[usize; 2]> = None;
     for a in 0..rows.len() {
         let mut sum = 0;
-        for b in a..rows.len() {
-            sum += rows[b];
+        for (b, n) in rows.iter().enumerate().skip(a) {
+            sum += n;
             if total > 0 && sum * 10 >= total * 9 {
                 if best.is_none_or(|[c, d]| b + 1 - a < d - c) {
                     best = Some([a, b + 1]);

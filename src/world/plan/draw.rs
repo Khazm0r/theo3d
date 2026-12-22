@@ -390,10 +390,10 @@ impl Survey<'_> {
         .find(|s| s * scale >= 64.)
         .unwrap_or(5000.);
         let dot = 3;
-        for k in 0..2 {
+        for (k, half) in f.half.into_iter().enumerate() {
             let mut n = 0.;
-            while n * step <= 2. * f.half[k] + 1e-6 {
-                let t = n * step - f.half[k];
+            while n * step <= 2. * half + 1e-6 {
+                let t = n * step - half;
                 let (ends, label) = if k == 0 {
                     let p = place(t, -b);
                     ([p, place(t, b)], [p[0], p[1] + 16.])
