@@ -80,6 +80,20 @@ pub(crate) struct Model {
     pub source: std::sync::Arc<theo_io::Scene>,
     pub hints: crate::hints::Memory,
 }
+/// Full geometry of a prototype without its surfaces and levels.
+pub(crate) fn solid(text: &str) -> Result<theo_io::Scene> {
+    let proto: Prototype = crate::generate::parse_job(text)?;
+    if let Some(recipe) = &proto.recipe {
+        return recipe.generate()?.scene();
+    }
+    let text = proto
+        .program
+        .as_deref()
+        .or_else(|| proto.model.as_deref().map(|m| m.get()))
+        .ok_or_else(|| super::invalid("prototypes", "choose a recipe, model or program"))?;
+    let built = crate::build_with_limit(text, Some(STORED), None)?.0;
+    Ok(built.scene.ok_or(theo_io::ExportError::EmptyResult)?)
+}
 #[derive(Default)]
 pub(crate) struct Catalog {
     pub library: Library,

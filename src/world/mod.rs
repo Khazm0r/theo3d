@@ -12,8 +12,8 @@ use crate::{
     game::prototype::{Catalog, Model, Prototype},
     stage::Stage,
 };
-pub(crate) use layout::MAX_PROTOTYPES;
 use layout::{Instance, Job};
+pub(crate) use layout::{MAX_PROTOTYPES, height};
 pub(crate) use reuse::Built;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};

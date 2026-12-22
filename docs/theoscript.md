@@ -82,8 +82,8 @@ put rock 350,-120
 ```
 
 * `unit cm` reads every length below its line in centimetres, `unit m` switches back. This covers positions, sizes, radii, guides, `spacing`, `jitter`, level distances, waterlines and the catalog options `radius`, `width` and `at` as well as the nominal width `scale` of a landmark. Angles, factors, counts, the direction `from`, powers, colours and all JSON values stay as they are. `chunk` and `far` on the world line are always metres. Whole centimetres are shorter than decimal metres. For a script made only of catalog commands stay with metres.
-* A position may omit a height of 0. This applies to `put`, `row`, `trail`, `move`, `at=` and `by=`. Shape centres, sizes and camera points always need three numbers.
-* `put`, `row`, `trail` and `scatter` accept a [catalog prefab](areas.md#keep-the-parts-that-fit-the-reference) or an asset kind without a definition. The model then has the default settings and the name of its kind. `oak` and `gate` exist in both lists and give the prefab. Your own model of that name always takes precedence. Define a named `asset` or `prefab` for other settings.
+* A position may omit a height of 0. This applies to `put`, `row`, `grid`, `ring`, `trail`, `move`, `at=`, `by=`, `about=` and `shift=`. Shape centres, sizes and camera points always need three numbers.
+* `put`, `row`, `grid`, `ring`, `trail` and `scatter` accept a [catalog prefab](areas.md#keep-the-parts-that-fit-the-reference) or an asset kind without a definition. The model then has the default settings and the name of its kind. `oak` and `gate` exist in both lists and give the prefab. Your own model of that name always takes precedence. Define a named `asset` or `prefab` for other settings.
 * `studio` and `light` take plain settings as `key=value`. A bare `denoise` or `transparent` switches it on. `sky` lists the colours for zenith, horizon and ground. Nested settings like `film`, `bloom`, `atmosphere`, `spot` or `area` need JSON. Both forms can be used on separate lines.
 
 ## Scene
@@ -117,6 +117,10 @@ Defaults are Stone, Bronze, Copper, Gold, Bark, Moss, Leaf, Iron, Water, Foam an
 | --- | --- |
 | `put ID V` | One copy. Supports `yaw=0 scale=1 snap=false spacing=0`, also on an inline placement. |
 | `row ID N START STEP turn=0` | N copies at regular vector increments. Optional rotation increment in degrees. |
+| `put ID right=OTHER gap=.1` | One copy beside another, without a position. Also `left`, `front`, `behind`, `on` and `under`. See [beside another copy](#beside-another-copy). |
+| `grid ID NX,NY START STEPX,STEPY` | NX by NY copies in one plane, X first. With `center=true` START is the middle. Same options as `put`. |
+| `ring ID N CENTER RADIUS from=0 arc=360` | N copies on a circle, each with its front (-Y) towards the middle. `yaw=180` turns them outwards. Angles are counter-clockwise from +X. A full circle has N equal gaps, a smaller `arc` starts and ends with a copy. A negative one runs clockwise. |
+| `repeat N by=V turn=0 about=0,0` ... `end` | Repeats the placements up to `end`. See [repeat a group](#repeat-a-group). |
 | `trail ID N V V ... jitter=0` | N positions at equal arc lengths, endpoints included. A single copy sits at half length. Local X follows the path. Jitter is a lateral distance. |
 | `scatter ID N xmin,ymin,xmax,ymax` | Reproducible scatter. Optional `z=0`, `exclude=xmin,ymin,xmax,ymax` and `spacing=0`. |
 | `clear xmin,ymin,xmax,ymax` | Reserve a rectangle for all following scatter commands. Explicit rows, trails and individual placements can cross it. |
@@ -124,6 +128,40 @@ Defaults are Stone, Bronze, Copper, Gold, Bark, Moss, Leaf, Iron, Water, Foam an
 | `move ID INDEX V turn=0 factor=1` | Shift a previous placement by V. Index counts copies of ID from 1, before chunk sorting. Optionally add yaw and multiply scale. |
 
 Trail and scatter accept `seed`, `snap`, `spacing`, and single values or increasing ranges for `scale` and `yaw`. Scatter also accepts a range for `z`. With `snap=true` Z is the offset above terrain. A positive spacing reserves the centre for subsequent scatter, with the larger of the two radii used as minimum XY distance. This is a centre test. Check the actual footprint and collisions after manual placements and moves.
+
+### Beside another copy
+
+Theo measures both models, so no position has to be calculated.
+
+```text
+put Table 2,1 yaw=30
+put Lamp on=Table shift=.3,0
+put Crate right=Table gap=.1
+put Crate right=Crate gap=.1
+put Crate on=Crate:1 yaw=15
+```
+
+* `right` is +X, `left` -X, `front` -Y, `behind` +Y, `on` +Z and `under` -Z, along the axes of the other copy including its yaw. The front of catalog models is -Y.
+* `Crate` means the copy placed last, `Crate:2` the second one, counted as in `move`. Place it before you refer to it.
+* The new copy takes over the yaw of the other one, `yaw=` turns it further. Scale is its own. Beside a copy it stands on the same base height, above it on the highest point. It is centred on the other directions.
+* `gap` is the free distance between the two outer bounds. A negative one overlaps. `shift=x,y,z` then moves the copy along the same axes.
+* Beside a copy with `snap=true` the new one stands on the terrain too. `snap=false` keeps it level with the other instead. `on` and `under` follow the other copy. These two and `snap=false` need the `ground` line above them.
+* The position is fixed at this line. A later `move` of the other copy does not take it along.
+
+### Repeat a group
+
+```text
+repeat 3 by=2.5,0
+  put Table 0,0
+  ring Chair 4 0,0 .9
+  put Jug on=Table
+end
+repeat 12 by=0,0,.18 turn=30
+  put Step 0,0
+end
+```
+
+The first pass runs as written. Each further copy of the group is shifted by `by` once more and turned by `turn` around the vertical axis at `about`. The second block is a spiral staircase. Blocks can contain other blocks. Models defined inside are made once. `move` runs once, on the first pass. Everything placed inside is copied, also by `trail` and `scatter`. Copies count for `Crate:2` and `move` one group after the other. Variants are drawn anew, relations inside the group keep their gap. Scene commands such as `light`, `clear` or `hall` belong outside. For repeated shapes inside a model use `repeat=N by=V` on the shape. [The market](../examples/script/market.ths) uses all of these.
 
 ## Shapes
 
