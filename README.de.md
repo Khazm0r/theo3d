@@ -119,7 +119,7 @@ lighting golden_morning shaft=false
 
 <img src="docs/atelier/spaces.png" alt="Eine Säulenhalle, eine Höhle, eine Schlucht und ein Tal, jeweils aus einer Zeile gebaut" width="800">
 
-Ein Wort ändert den Charakter: `hall 14,34,10 style=castle`, auch `temple`, `industrial` oder `timber`. Höhlen und Schluchten gibt es in Eis, Lava, Moos, Sandstein und Kalkstein.
+Ein Wort ändert den Charakter: `hall 14,34,10 style=castle`, auch `temple` (Tempel), `industrial` (Fabrik), `timber` (Holzhalle), `elven` (Elfen), `dwarven` (Zwerge), `desert` (Wüstenpalast), `station` (Raumstation), `nordic` (nordisch) oder `underworld` (Unterwelt). Höhlen und Schluchten gibt es in Eis, Lava, Moos, Sandstein, Kalkstein, rotem Wüstenfels (`dune`), Kristall und dunkel wie die Unterwelt (`abyss`).
 
 <img src="docs/1.3.7/halls.png" alt="Burg, Tempel, Fabrik und Holzhalle, jeweils aus einer Zeile gebaut" width="800">
 

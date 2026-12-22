@@ -8,12 +8,14 @@ This file follows the command line and file formats. Earlier measurements and de
 
 * Ready-made downloads for Windows, macOS and Linux. Unpack and run, without Rust or a compiler. `python tools/theo.py` uses the executable in the unpacked folder. [Download](README.md#download)
 * TheoScript builds large spaces in the size you name with `hall`, `cave`, `canyon` and `landscape`. New shapes `cavern`, `gorge` and `ridge` make the rock and can be used in your own models. [Large spaces in one line](docs/areas.md#large-spaces-in-one-line)
-* `hall` takes `style=castle|temple|industrial|timber`. A style sets materials, shapes and defaults. `stone` stays the default. `roof=pitched` gives these styles a pitched roof.
-* `cave` and `canyon` take `style=ice|lava|moss|sandstone|limestone`.
+* `hall` takes `style=castle|temple|industrial|timber|elven|dwarven|desert|station|nordic|underworld`. A style sets materials, shapes and defaults. `stone` stays the default. `roof=pitched` gives these styles a pitched roof.
+* `cave` and `canyon` take `style=ice|lava|moss|sandstone|limestone|dune|crystal|abyss`.
 * New texture pattern `brick` with bricks of the same size on every part.
 * A `mat` before the first space of a style replaces its material.
 * Rock is finer and smoother. Pillars and hanging stones have grooves and lumps instead of flat sides.
 * Godot exports carry the fine structure of stone, earth, bark and rusty metal, and give the ground of a scene one. Up to now only the plain colour arrived there. `surfaces = false` on the world node switches it off. [Godot import](docs/world.md#optional-godot-4-import)
+* Repeating textures are exported with mipmaps, so distant bricks no longer turn into a coarse grid in Godot. `brick` also runs around cylinders and spheres in whole bricks.
+* Caves and canyons have smaller collision boxes along the foot of their walls and leave more of the visible floor free. Mountains and hills around a `landscape` begin with a steep foot where a player stops.
 * `plan room` measures walls with a row of windows more reliably. Up to now it could call them open.
 * `--review --concept PICTURE` and `theo concept A B -o SHEET.png` put a PNG, JPEG or WebP concept beside the result, with outlines, a light map and a short list of differences. [Compare with a concept](docs/concept.md)
 * `python tools/theo.py godot AREA.ths --godot EXE -o NEW` takes a picture of an area in an empty Godot 4 project and compares it as well.

@@ -103,7 +103,7 @@ lighting golden_morning shaft=false
 
 | Line | Settings and effect |
 | --- | --- |
-| `hall W,D,H` | [`style=stone\|castle\|temple\|industrial\|timber`](#one-word-for-the-character). Free size between the walls and up to the ceiling. `columns=8` in **each** of two rows. `windows=tall\|high\|none`, `arch=round\|pointed\|flat`, `roof=beams\|vault\|flat\|open`, `doors=0..2`, `glass=true`, `lamps=0..4`. With a vault, `H` is the crown. |
+| `hall W,D,H` | [`style=`](#one-word-for-the-character) for its character, eleven to choose from. Free size between the walls and up to the ceiling. `columns=8` in **each** of two rows. `windows=tall\|high\|none`, `arch=round\|pointed\|flat`, `roof=beams\|vault\|flat\|open`, `doors=0..2`, `glass=true`, `lamps=0..4`. With a vault, `H` is the crown. |
 | `cave W,D,H` | `rough=0..1`, `openings=0..4` (near, far, right, left), `mouth` and `clear` for their width and height, `passage` for their length, `pillars=0..8`, `drops=0..30` hanging stones, `stones=0..24` at the walls, `lamps=0..4`. |
 | `canyon W,D,H` | `W` is the way at the bottom. `bends=0..12`, `sway` for their width, `slope=0..1.5` how far the walls lean back, `ledges=0..12`, `rough=0..1`, `stones=0..48`. Both ends are open. |
 | `landscape W,D` | Ground with collision for open country. `relief` for hills, `edge=mountains\|hills\|open` with `height`, `cover=fir\|oak\|none`, `density=0..3`, `clearing` for a flat middle. A lane along Y stays free. Once per script, instead of `biome` or `ground`. |
@@ -124,7 +124,7 @@ The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon`
 
 `roof=beams` is the usual ceiling of the style and lies above the named height, `roof=pitched` is for these four styles only and rises further. The four styles bring two rows of columns from a width of 9 m (`temple`), 11 m (`timber`), 12 m (`castle`) or 18 m (`industrial`), if the room is at least a fifth as high as wide. `columns=0` leaves them out. `quality blockout` keeps the masses without joints and small parts. The outside is plain.
 
-`cave` and `canyon` take `style=rock|ice|lava|moss|sandstone|limestone`. This changes surfaces and lamp colour only.
+`cave` and `canyon` take `style=rock|ice|lava|moss|sandstone|limestone|dune|crystal|abyss`. This changes surfaces and lamp colour only. `dune` is red rock above pale sand, `crystal` has violet stones that glow faintly, `abyss` is dark rock with embers.
 
 Halls of different styles fit into one scene with their own `id`. Each one uses up to 20 of the 128 models a scene may have. Materials are called `Th`, style, part, such as `ThCastleWall`, `ThTempleColumn`, `ThIndustrialBrick`, `ThTimberFloor` or `ThIceRock`. `--unpack` lists them. A `mat` of that name before the first space of that style replaces it. [Four halls side by side](../examples/script/styles.ths).
 

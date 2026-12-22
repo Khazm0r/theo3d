@@ -99,16 +99,16 @@ mat ThDuneStone 7f3f28 detail=stone frequency=.9 contrast=.5 bump=.2 rough=.92 s
     Strata {
         name: "Crystal",
         lamp: "cfc4ff",
-        materials: "mat ThCrystalRock 4a4a5e detail=stone frequency=.9 contrast=.5 bump=.26 rough=.7 smooth=30
+        materials: "mat ThCrystalRock 56566c detail=stone frequency=.9 contrast=.7 bump=.3 rough=.7 smooth=30
 mat ThCrystalFloor 3c3d4c detail=stone frequency=1.5 contrast=.36 bump=.14 rough=.62 smooth=30
-mat ThCrystalStone 8f6fd6 detail=stone frequency=.7 contrast=.4 bump=.05 rough=.12 smooth=8 glow=.1,.045,.3",
+mat ThCrystalStone 9a78e0 detail=stone frequency=1.6 contrast=.9 bump=.1 rough=.1 smooth=4 glow=.03,.012,.1",
     },
     Strata {
         name: "Abyss",
-        lamp: "ff9a78",
-        materials: "mat ThAbyssRock 34313a detail=stone frequency=.8 contrast=.6 bump=.32 rough=.8 smooth=30
-mat ThAbyssFloor 28262c detail=stone frequency=1.3 contrast=.5 bump=.2 rough=.86 smooth=30
-mat ThAbyssStone 4a2f33 detail=oxide frequency=.8 contrast=.9 bump=.34 rough=.66 smooth=30 glow=.05,.004,.006",
+        lamp: "ffb49a",
+        materials: "mat ThAbyssRock 56505a detail=stone frequency=.7 contrast=.95 bump=.4 rough=.62 smooth=30
+mat ThAbyssFloor 3a363d detail=oxide frequency=.7 contrast=.9 bump=.26 rough=.7 smooth=30
+mat ThAbyssStone 8a3a30 detail=oxide frequency=1.1 contrast=1 bump=.34 rough=.5 smooth=30 glow=.1,.012,.005",
     },
 ];
 

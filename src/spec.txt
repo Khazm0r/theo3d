@@ -147,8 +147,8 @@ areas settlement gothic_ruins|village density=.1..1 / river mountain|stream widt
 areas decorate [moss] [roots] [leaves] [debris] density=1. Use each area command once. Repeat prefab, landmark and ordinary modelling commands as needed.
 areas lighting golden_morning|overcast|blue_hour [size=1280,720 samples=32 exposure=0 sun=2.5 mist=.006 shaft=true]. Override framing with camera EYE TARGET fov=42.
 areas Large spaces by free inner size. hall W,D,H [columns=8 per row] [windows=tall|high|none] [arch=round|pointed|flat] [roof=beams|vault|flat|open] [doors=1] [lamps=3]
-areas hall style=stone|castle|temple|industrial|timber sets materials, shapes and defaults, options still win. Extra roof=pitched, columns by themselves in wide halls (columns=0 off). Materials e.g. ThCastleWall.
-areas cave or canyon style=rock|ice|lava|moss|sandstone|limestone changes materials only.
+areas hall style=stone|castle|temple|industrial|timber|elven|dwarven|desert|station|nordic|underworld sets materials, shapes and defaults, options still win. Extra roof=pitched, columns by themselves in wide halls (columns=0 off). Materials e.g. ThCastleWall.
+areas cave or canyon style=rock|ice|lava|moss|sandstone|limestone|dune|crystal|abyss changes materials only.
 areas cave W,D,H [rough=.5 openings=0..4 mouth=4 pillars=0 drops=20 lamps=3] / canyon W,D,H [bends=2 slope=.22 ledges=4]. All three take at=V yaw=0 id=East.
 areas landscape W,D [relief=9] [edge=mountains|hills|open] [cover=fir|oak|none] [density=1]. Brings its ground, instead of biome. Check with plan room or plan area.
 areas prefab ID KIND [at=V scale=1 yaw=0] [variants=2] [bake=auto atlas=512] / put ID V. Usual model options, dimensionless scale. Supports row, trail, scatter, move.

@@ -119,7 +119,7 @@ lighting golden_morning shaft=false
 
 <img src="docs/atelier/spaces.png" alt="A columned hall, a cave, a canyon and a valley, each built from one line" width="800">
 
-One word changes the character: `hall 14,34,10 style=castle`, also `temple`, `industrial` or `timber`. Caves and canyons come in ice, lava, moss, sandstone and limestone.
+One word changes the character: `hall 14,34,10 style=castle`, also `temple`, `industrial`, `timber`, `elven`, `dwarven`, `desert`, `station`, `nordic` or `underworld`. Caves and canyons come in ice, lava, moss, sandstone, limestone, red desert rock (`dune`), crystal and dark `abyss`.
 
 <img src="docs/1.3.7/halls.png" alt="A castle, a temple, a factory and a timber hall, each built from one line" width="800">
 

@@ -18,8 +18,8 @@ lighting golden_morning shaft=false
 
 Du nennst Breite, Tiefe und Höhe, Theo baut den Raum dazu. Neben `hall` gibt es `cave` für Höhlen, `canyon` für Schluchten und `landscape` für weite Landschaften. Mit `style` bekommt der Raum seinen Charakter:
 
-- Hallen: `stone`, `castle`, `temple`, `industrial` und `timber`
-- Höhlen und Schluchten: `rock`, `ice`, `lava`, `moss`, `sandstone` und `limestone`
+- Hallen: `stone` (Stein), `castle` (Burg), `temple` (Tempel), `industrial` (Fabrik), `timber` (Holzhalle), `elven` (Elfen), `dwarven` (Zwerge), `desert` (Wüstenpalast), `station` (Raumstation), `nordic` (nordisch) und `underworld` (Unterwelt)
+- Höhlen und Schluchten: `rock` (Fels), `ice` (Eis), `lava`, `moss` (Moos), `sandstone` (Sandstein), `limestone` (Kalkstein), `dune` (rote Wüste), `crystal` (Kristall) und `abyss` (Unterwelt)
 
 ![Burg, Tempel, Fabrik und Holzhalle, jeweils aus einer Zeile gebaut](1.3.7/halls.png)
 
@@ -45,6 +45,8 @@ Theo erkennt dabei keine Gegenstände. Die Liste zeigt, wo du hinsehen solltest,
 ## Schönerer Fels, auch in Godot
 
 Fels ist feiner und weicher geformt. Säulen und Zapfen in Höhlen haben Rillen und Beulen statt glatter Kanten.
+
+In Höhlen und Schluchten bleibt mehr vom sichtbaren Boden begehbar, vor allem in den Ecken. Berge beginnen mit einer steilen Felskante, genau dort, wo man stehen bleibt. Ziegelwände sehen auch aus der Ferne sauber aus.
 
 Stein, Erde, Rinde und rostiges Metall behalten in Godot ihre feine Struktur. Bisher kam dort nur die einfache Farbe an. Mit `surfaces = false` am Weltknoten schaltest du das ab.
 
