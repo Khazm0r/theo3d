@@ -97,17 +97,17 @@ impl Kit<'_> {
             s += &block(
                 &concrete,
                 [o.mid - o.half - 0.12, -0.06, o.sill - 0.12],
-                [o.mid + o.half + 0.12, t + 0.05, o.sill],
+                [o.mid + o.half + 0.12, t + 0.05, o.sill + 0.005],
             );
             if o.rise == 0. {
                 let k = (0.05 * height).clamp(0.12, 0.45);
                 s += &block(
                     &concrete,
-                    [0., -0.02, o.spring],
+                    [0., -0.02, o.spring - 0.005],
                     [bay, t + 0.02, o.spring + k],
                 );
             } else {
-                s += &self.frame(&concrete, o, 0., 0.05 * bay, [-0.03, t + 0.02]);
+                s += &self.frame(&concrete, o, -0.01, 0.05 * bay, [-0.03, t + 0.02]);
             }
         }
         self.model("Trim", false, &s);
@@ -496,18 +496,20 @@ impl Kit<'_> {
                     q = neat(1.07 * r)
                 );
             }
+            // It rests on brackets, so that it needs no roof above.
             let x = 0.25 * bay;
-            for side in [-1., 1.] {
-                s += &block(
-                    &frame,
-                    [x - 0.02, y + side * 1.06 * r - 0.015, z],
-                    [x + 0.02, y + side * 1.06 * r + 0.015, free + 0.05],
-                );
-            }
+            let bar = (0.09 * r).clamp(0.015, 0.05);
             s += &block(
                 &frame,
-                [x - 0.02, y - 1.08 * r, z - 1.1 * r],
-                [x + 0.02, y + 1.08 * r, z - 1.05 * r],
+                [x - 0.02, y - 1.08 * r, z - 1.05 * r - bar],
+                [x + 0.02, 0.02, z - 1.05 * r],
+            );
+            s += &beam(
+                &frame,
+                [x, 0., z - 1.7 * r],
+                [x, y, z - 1.05 * r - 0.5 * bar],
+                0.04,
+                bar,
             );
             for side in [-1., 1.] {
                 s += &block(

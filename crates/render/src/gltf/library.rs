@@ -127,20 +127,35 @@ impl<'a> Slots<'a> {
                 (Some([_, mr]), 2) => ("MetallicRoughness", mr),
                 _ => (m.pngs[index].0.as_str(), &m.pngs[index].1),
             };
-            let slot=self.slots.entry((png.as_slice(),m.clamp)).or_insert_with(||{
-                let start=buffer.data.len();
-                buffer.data.extend_from_slice(png);
-                let view=buffer.view(start,None,None);
-                let wrap=if m.clamp{33071}else{10497};
-                let sampler=self.samplers.iter().position(|s|s["wrapS"]==wrap).unwrap_or_else(||{
-                    self.samplers.push(json!({"magFilter":9729,"minFilter":9729,"wrapS":wrap,"wrapT":wrap}));
-                    self.samplers.len()-1
+            let slot = self
+                .slots
+                .entry((png.as_slice(), m.clamp))
+                .or_insert_with(|| {
+                    let start = buffer.data.len();
+                    buffer.data.extend_from_slice(png);
+                    let view = buffer.view(start, None, None);
+                    // Tiles repeat and use mipmaps. The narrow gutters of an atlas do not allow them.
+                    let (wrap, min) = if m.clamp {
+                        (33071, 9729)
+                    } else {
+                        (10497, 9987)
+                    };
+                    let sampler = self
+                        .samplers
+                        .iter()
+                        .position(|s| s["wrapS"] == wrap)
+                        .unwrap_or_else(|| {
+                            self.samplers.push(
+                                json!({"magFilter":9729,"minFilter":min,"wrapS":wrap,"wrapT":wrap}),
+                            );
+                            self.samplers.len() - 1
+                        });
+                    let slot = self.images.len();
+                    self.textures.push(json!({"source":slot,"sampler":sampler}));
+                    self.images
+                        .push(json!({"name":name,"mimeType":"image/png","bufferView":view}));
+                    slot
                 });
-                let slot=self.images.len();
-                self.textures.push(json!({"source":slot,"sampler":sampler}));
-                self.images.push(json!({"name":name,"mimeType":"image/png","bufferView":view}));
-                slot
-            });
             texture["index"] = json!(*slot);
         }
         self.materials.push(mat);

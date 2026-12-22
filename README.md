@@ -1,6 +1,6 @@
-# Theo3D 1.3.6
+# Theo3D 1.3.7
 
-[Deutsch](README.de.md) · [TheoScript](#theoscript) · [Examples](examples) · [Changelog](CHANGELOG.md#136) · [MIT](LICENSE)
+[Deutsch](README.de.md) · [TheoScript](#theoscript) · [Examples](examples) · [Changelog](CHANGELOG.md#137) · [MIT](LICENSE)
 
 Theo3D turns short text files into checked 3D models and complete scenes. Describe a place in a few lines, look at the pictures Theo renders, change a line and export the result for Godot or any program that reads glTF. It runs locally on the CPU or a Vulkan GPU and is made for people as well as for coding agents such as Codex and Claude.
 
@@ -105,6 +105,8 @@ put lamp 3,3
 lighting golden_morning
 ```
 
+There is no need to calculate coordinates. `put Jug on=Table` puts a jug on the table, `put Crate right=Crate gap=.1` a crate beside another one. `grid`, `ring` and `repeat` place many copies. [How it works](docs/theoscript.md#beside-another-copy) · [Market example](examples/script/market.ths)
+
 ### Large spaces in one line
 
 `hall`, `cave`, `canyon` and `landscape` build a whole space in the size you name. Everything else has a default, and you add your own models to it.
@@ -116,6 +118,10 @@ lighting golden_morning shaft=false
 ```
 
 <img src="docs/atelier/spaces.png" alt="A columned hall, a cave, a canyon and a valley, each built from one line" width="800">
+
+One word changes the character: `hall 14,34,10 style=castle`, also `temple`, `industrial` or `timber`. Caves and canyons come in ice, lava, moss, sandstone and limestone.
+
+<img src="docs/1.3.7/halls.png" alt="A castle, a temple, a factory and a timber hall, each built from one line" width="800">
 
 [All settings](docs/areas.md#large-spaces-in-one-line)
 
@@ -189,7 +195,7 @@ theo world examples/world/hamlet.json -o village --preview --look examples/world
 ## Documentation
 
 * **Agents:** [instructions](AGENTS.md) · [modelling skill](skills/theo/SKILL.md) · [optional MCP adapter](tools/mcp/README.md) · [comparing two computers (German)](docs/abgleich.md)
-* **Versions:** [changelog](CHANGELOG.md) · [patch notes 1.3.6 (German)](docs/patchnotes-1.3.6.md)
+* **Versions:** [changelog](CHANGELOG.md) · [patch notes 1.3.7 (German)](docs/patchnotes-1.3.7.md)
 * **Background:** [measurements and limits](docs/results.md) · [compact GLB files](docs/meshopt.md) · [project history](docs/roadmap.md)
 
 To work on Theo itself, run `cargo test --workspace --locked` and read [Contributing](CONTRIBUTING.md). Maintainers find the release steps in [docs/release.md](docs/release.md).

@@ -1,4 +1,4 @@
-# Theo 1.3.6 mit Codex oder Claude
+# Theo 1.3.7 mit Codex oder Claude
 
 Die [Patch Notes](patchnotes-1.3.5.md) enthalten den Überblick, die gemessene Eingabeersparnis und einen kopierbaren Auftrag für deinen Agenten.
 

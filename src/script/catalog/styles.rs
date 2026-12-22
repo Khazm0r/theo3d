@@ -54,7 +54,7 @@ mat ThIceStone 78a6bb detail=stone frequency=.8 contrast=.4 bump=.12 rough=.14 s
         lamp: "ffb27a",
         materials: "mat ThLavaRock 5d5450 detail=stone frequency=1.1 contrast=.6 bump=.34 rough=.88 smooth=32
 mat ThLavaFloor 453d3a detail=oxide frequency=.9 contrast=.7 bump=.26 rough=.8 smooth=30
-mat ThLavaStone 5e2413 detail=oxide frequency=1.3 contrast=.85 bump=.3 rough=.7 smooth=32 glow=.5,.06,.004",
+mat ThLavaStone 6e3412 detail=oxide frequency=.9 contrast=1 bump=.34 rough=.72 smooth=32 glow=.06,.012,.0005",
     },
     Strata {
         name: "Moss",
@@ -113,7 +113,7 @@ impl Area {
             self.rocks()?;
             return Ok((rock.to_owned(), lamp));
         }
-        let Some(s) = STRATA.iter().find(|s| s.name.eq_ignore_ascii_case(name)) else {
+        let Some(s) = STRATA.iter().find(|s| s.name.to_ascii_lowercase() == name) else {
             return Err(
                 error("use style=rock, ice, lava, moss, sandstone or limestone")
                     .detail("option", "style"),
@@ -150,8 +150,15 @@ impl Area {
         };
         let lamps = w.whole("lamps", spare, 4)?;
         let glass = w.flag("glass")?;
+        let rise = if roof == "vault" {
+            (0.34 * width).min(0.45 * height)
+        } else {
+            0.
+        };
         // Columns come by themselves where people still pass between them.
-        let usual = if width >= style.columns && height >= 0.2 * width {
+        // Above the aisles a vault keeps three quarters of its rise.
+        let room = height - 0.25 * rise >= 2.4;
+        let usual = if room && width >= style.columns && height >= 0.2 * width {
             pick_bays(depth, style.bay / 0.3 * width, style.bay / 0.3 * height).min(41) - 1
         } else {
             0
@@ -173,11 +180,6 @@ impl Area {
                 .detail("option", "columns"));
         }
         self.dress(style.name, style.materials)?;
-        let rise = if roof == "vault" {
-            (0.34 * width).min(0.45 * height)
-        } else {
-            0.
-        };
         let [share, lo, hi] = style.thick;
         let mut kit = Kit {
             site,
@@ -267,6 +269,16 @@ impl Hole {
     }
     fn top(&self) -> f64 {
         self.spring + self.rise
+    }
+    /// A low opening gets a flatter arch, never a lower passage.
+    fn passable(mut self) -> Self {
+        if self.rise > 0. && self.spring < 2. {
+            let top = self.top();
+            self.spring = self.spring.max(2_f64.min(top - 0.3));
+            self.rise = top - self.spring;
+            self.point = self.point.min(0.2);
+        }
+        self
     }
     /// Left to right along the arch, moved outwards by `off`.
     fn curve(&self, n: usize, off: f64) -> Vec<[f64; 2]> {
@@ -514,22 +526,15 @@ impl Kit<'_> {
     }
     /// The entrance. People of 1.8 m pass below its shoulders.
     fn door(&self, share: f64, lo: f64, hi: f64, tall: f64) -> Hole {
-        let z = self.top.min(self.size[2]);
+        // The end walls rise to the crown of a vault.
+        let z = self.size[2];
         let width = (share * self.size[0]).clamp(lo, hi);
         let top = (tall * width).min(0.66 * z).max(2.3_f64.min(0.92 * z));
         let mid = self.half[0] + self.thick;
         let mut hole = Hole::new(self.arch, mid, width, 0., top);
-        if hole.spring < 2. {
-            // A low room gets a flatter arch, never a lower passage.
-            hole.spring = 2_f64.min(0.8 * top);
-            hole.rise = top - hole.spring;
-            hole.half = 0.5 * width.min(4. * hole.rise);
-            if hole.rise < 0.12 {
-                hole.rise = 0.;
-                hole.spring = top;
-            }
-            hole.half = hole.half.max(0.6);
-            hole.point = hole.point.min(0.2);
+        if hole.rise > 0. && hole.spring < 2. {
+            hole = hole.passable();
+            hole.half = (0.5 * width.min(4. * hole.rise)).max(0.6);
         }
         hole
     }

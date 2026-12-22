@@ -456,6 +456,117 @@ fn large_spaces_have_the_planned_size() {
 }
 
 #[test]
+fn collision_boxes_leave_the_floor_between_slanting_rock_free() {
+    // Corners of every closed panel. Each one gets an upright box.
+    let panels = |line: &str, model: &str| -> Vec<Vec<[f64; 3]>> {
+        let world = run(
+            &["script", "-", "--expand"],
+            &format!("world A\n{line}"),
+            true,
+        );
+        let list = world["prototypes"].as_array().unwrap();
+        let model = list.iter().find(|p| p["id"] == model).unwrap();
+        let parts = model["model"]["parts"].as_array().unwrap();
+        assert!(parts.len() <= 256 && model["colliders"] == 256);
+        let rings = parts
+            .iter()
+            .filter_map(|p| p["shape"]["loft"]["rings"].as_array());
+        rings
+            .map(|r| {
+                serde_json::from_value::<Vec<Vec<[f64; 3]>>>(json!(r))
+                    .unwrap()
+                    .concat()
+            })
+            .collect()
+    };
+    // Share of the free floor taken by boxes between two heights.
+    let taken = |panels: &[Vec<[f64; 3]>], [w, d]: [f64; 2], [low, high]: [f64; 2]| {
+        let bounds = |p: &Vec<[f64; 3]>| -> [[f64; 2]; 3] {
+            std::array::from_fn(|k| {
+                let v = p.iter().map(|p| p[k]);
+                [
+                    v.clone().fold(f64::MAX, f64::min),
+                    v.fold(f64::MIN, f64::max),
+                ]
+            })
+        };
+        let mut boxes: Vec<_> = panels.iter().map(bounds).collect();
+        boxes.retain(|b| b[2][1] > low && b[2][0] < high);
+        let [mut free, mut hit] = [0., 0.];
+        for i in 0..100 {
+            for j in 0..100 {
+                let [u, v] = [i, j].map(|k| (f64::from(k) + 0.5) / 50. - 1.);
+                if u.abs().powf(3.4) + v.abs().powf(3.4) < 1. {
+                    let p = [0.5 * w * u, 0.5 * d * v];
+                    let inside =
+                        |b: &[[f64; 2]; 3]| (0..2).all(|k| b[k][0] < p[k] && p[k] < b[k][1]);
+                    free += 1.;
+                    hit += f64::from(u8::from(boxes.iter().any(inside)));
+                }
+            }
+        }
+        hit / free
+    };
+    for (size, line, most) in [
+        ([20., 30.], "cave 20,30,9 stones=0", 0.07),
+        ([20., 30.], "cave 20,30,9 openings=4", 0.07),
+        ([12., 60.], "cave 12,60,7 openings=2", 0.03),
+    ] {
+        let share = taken(&panels(line, "ThCave"), size, [0.35, 1.8]);
+        assert!(share < most, "{line}: {share}");
+    }
+    let edge = panels("landscape 120,120", "ThEdge");
+    assert!(taken(&edge, [120., 120.], [2.6, 4.]) < 0.02);
+    // The visible rock begins there too. Two metres behind the edge it is
+    // higher than the ground, which rises to 2.1 m at most.
+    let foot = edge
+        .iter()
+        .flatten()
+        .filter(|p| p[0] > 62. && p[0] < 64. && p[1].abs() < 20.);
+    let (count, low) = foot.fold((0, f64::MAX), |(n, z), p| {
+        // The lower side of a panel lies below the ground.
+        if p[2] > 0. {
+            (n + 1, z.min(p[2]))
+        } else {
+            (n, z)
+        }
+    });
+    assert!(count > 8 && low > 2.1, "{count} {low}");
+}
+
+#[test]
+fn distant_tiles_are_exported_with_mipmaps_but_an_atlas_is_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("out");
+    let source = r#"world A
+material Brick {"color":"86402c","texture":{"pattern":"brick","size":64}}
+model Wall at=0,0,0
+box Brick 0,0,1 3,.4,2
+end
+model Baked at=5,0,0 bake=auto atlas=64
+box Brick 0,0,1 1,1,2
+end"#;
+    let args = ["script", "-", "--godot-only", "-o", out.to_str().unwrap()];
+    run(&args, source, true);
+    let glb = fs::read(out.join("library.glb")).unwrap();
+    let end = 20 + u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+    let doc: Value = serde_json::from_slice(&glb[20..end]).unwrap();
+    let mut kinds: Vec<_> = doc["samplers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            [
+                s["wrapS"].as_u64().unwrap(),
+                s["minFilter"].as_u64().unwrap(),
+            ]
+        })
+        .collect();
+    kinds.sort_unstable();
+    assert_eq!(kinds, [[10497, 9987], [33071, 9729]]);
+}
+
+#[test]
 fn large_spaces_follow_units_and_stay_editable() {
     let head = "world A seed=5\nquality blockout\n";
     for (m, cm) in [

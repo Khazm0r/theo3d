@@ -170,9 +170,12 @@ impl Resources {
         if !textures.is_empty() {
             doc["images"] = Value::Array(images);
             doc["textures"] = Value::Array(textures);
-            let wrap = if atlas.is_some() { 33071 } else { 10497 };
-            doc["samplers"] =
-                json!([{"magFilter":9729,"minFilter":9729,"wrapS":wrap,"wrapT":wrap}]);
+            let (wrap, min) = if atlas.is_some() {
+                (33071, 9729)
+            } else {
+                (10497, 9987)
+            };
+            doc["samplers"] = json!([{"magFilter":9729,"minFilter":min,"wrapS":wrap,"wrapT":wrap}]);
         }
     }
 }

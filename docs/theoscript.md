@@ -1,10 +1,10 @@
-# TheoScript · Theo3D 1.3.6
+# TheoScript · Theo3D 1.3.7
 
 [Reusable models and short reviews](library.md) · [Working source](../examples/library/workbench.ths) · [Reused in another scene](../examples/library/terrace.ths)
 
 In the library edition, `param height 2` before the shapes in a `model` block declares a numeric default. Use `$height` in numeric positions. Mount `--library sun=examples/library/sun.thlib`, then `use sun:Beacon as=Lamp p.height=1.8 color.Enamel=397c89 at=0,0,0` after the world line. Each imported model has its own palette. `--unpack` embeds the definitions for editing without the external pack. For a concise report use `--review --brief`. The original two images and full report are still written.
 
-[Patch notes in German](patchnotes-1.3.6.md) · [Source-token comparisons](results.md#135) · [Agent instructions](../AGENTS.md)
+[Patch notes in German](patchnotes-1.3.7.md) · [Source-token comparisons](results.md#135) · [Agent instructions](../AGENTS.md)
 
 For [catalog commands, reusable prefabs, full-detail reviews and Godot staging](areas.md), run `theo spec areas`. Expand a starting point with `theo script examples/script/court.ths --unpack`. To [compare two installations](abgleich.md) use the project launcher. For a close inspection use `--review --focus ThLandmark`. Export the matching inspection scene with `--godot-stage` into another directory.
 
@@ -265,4 +265,4 @@ The initial output is `0000`. Only successful edits advance the counter. `replac
 
 Each export needs a fresh target and an existing parent. With `--godot-only` import `world.tscn`, `world.gd` and `library.glb` together. With `--delta`, start from revision 0000 and overlay each later revision in order. A delta may contain only `world.tscn`. For a final standalone folder rerun from the latest saved source without `--delta`. Retain the initial script and edits yourself when using the three-file mode. The game supplies its own lighting, camera, shaders, gameplay and navigation.
 
-Use `theo info` for the current engine budgets. They apply after expansion, including generated models and tiles. At 1.3.6 the main caps are 128 prototypes, 50,000 placements, one million stored triangles and eight MiB of expanded source. When a group grows, prefer reusable placements, then separate independently loaded areas if needed.
+Use `theo info` for the current engine budgets. They apply after expansion, including generated models and tiles. At 1.3.7 the main caps are 128 prototypes, 50,000 placements, one million stored triangles and eight MiB of expanded source. When a group grows, prefer reusable placements, then separate independently loaded areas if needed.

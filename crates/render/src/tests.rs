@@ -435,6 +435,34 @@ fn cylinder_side_normals_are_radial_across_the_uv_seam_and_caps_are_flat() {
 }
 
 #[test]
+fn whole_bricks_of_the_same_size_run_around_every_cylinder() {
+    let look = r#"{"materials":[{"projection":"cylinder","texture":{"pattern":"brick","size":32,"scale":[0.75,0.75]}}]}"#;
+    let look = Look::parse(look).unwrap();
+    for radius in [0.4, 1., 3.] {
+        let shape = Primitive::Cylinder {
+            radius,
+            height: 2.,
+            segments: 24,
+        };
+        let s = Scene::new(vec![part("can", shape, Vec3::new(5., -2., 1.))]).unwrap();
+        let (g, surface) = attributed(&s, &look);
+        for (f, corners) in surface.corners.iter().enumerate() {
+            if g.normals[f].z.abs() > 0.5 {
+                continue;
+            }
+            let u = corners.map(|c| f64::from(c.uv[0]));
+            let wide = u.iter().fold(f64::MIN, |a, v| a.max(*v))
+                - u.iter().fold(f64::MAX, |a, v| a.min(*v));
+            // A brick is a third of a metre long at this scale.
+            let bricks = 24. * wide * 8.;
+            assert!((bricks - bricks.round()).abs() < 1e-3, "{radius}: {bricks}");
+            let around = std::f64::consts::TAU * radius;
+            assert!((bricks / 3. - around).abs() < 0.17, "{radius}: {bricks}");
+        }
+    }
+}
+
+#[test]
 fn per_part_colors_do_not_leak_across_shared_materials() {
     let make = |id, x| part(id, Primitive::Cuboid { size: Vec3::ONE }, Vec3::X * x);
     let scene = Scene::new(vec![

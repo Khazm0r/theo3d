@@ -177,6 +177,54 @@ fn doorways_stay_open_down_to_the_floor() {
     }
 }
 
+/// The lowest edge above the way through the door, from boxes and lofts.
+fn lintel(plain: &str) -> f64 {
+    let list = |s: &str| -> Vec<f64> { s.split(',').map(|n| n.parse().unwrap()).collect() };
+    let start = plain.find("model ThHallDoor ").unwrap();
+    let body = plain[start..].split("\nend").next().unwrap();
+    let mut spans = vec![];
+    for line in body.lines().skip(1) {
+        let w: Vec<_> = line.split_whitespace().collect();
+        let [x, z] = match w[0] {
+            "box" => {
+                let (p, d) = (list(w[2]), list(w[3]));
+                [0, 2].map(|k| [p[k] - 0.5 * d[k], p[k] + 0.5 * d[k]])
+            }
+            "loft" => {
+                let all: Vec<_> = w[2..].iter().flat_map(|r| r.split('|')).map(list).collect();
+                [0, 2].map(|k| {
+                    let v = all.iter().map(|p| p[k]);
+                    [
+                        v.clone().fold(f64::MAX, f64::min),
+                        v.fold(f64::MIN, f64::max),
+                    ]
+                })
+            }
+            other => panic!("{other}"),
+        };
+        spans.push((x, z));
+    }
+    let end = spans.iter().map(|s| s.0[1]).fold(0., f64::max);
+    let over = |x: &[f64; 2]| x[0] < 0.5 * end - 0.4 && x[1] > 0.5 * end + 0.4;
+    let above = spans.iter().filter(|s| over(&s.0)).map(|s| s.1[0]);
+    above.fold(f64::MAX, f64::min)
+}
+
+#[test]
+fn people_pass_the_door_of_low_and_vaulted_halls() {
+    for style in HALLS {
+        for hall in [
+            "6,8,4 roof=vault",
+            "5,8,3 roof=vault",
+            "6,8,2.4 arch=pointed",
+            "3,3,2.4 roof=vault arch=round",
+        ] {
+            let z = lintel(&unpack(&format!("world A\nhall {hall} style={style}")));
+            assert!(z > 1.8 && z < 4., "{hall} {style}: {z}");
+        }
+    }
+}
+
 #[test]
 fn columns_come_only_with_room_or_on_request() {
     let count = |line: &str| {
@@ -190,6 +238,9 @@ fn columns_come_only_with_room_or_on_request() {
         assert!(!count(&format!("6,10,4 style={style}")));
         assert!(count(&format!("6,10,4 style={style} columns=2")));
     }
+    // The aisles of so low a vault would be lower than a door.
+    assert!(!count("14,24,2.4 style=castle roof=vault"));
+    assert!(count("14,24,3 style=castle roof=vault"));
 }
 
 #[test]
@@ -232,6 +283,7 @@ fn mistakes_name_the_choices() {
         ("hall 9,20,6 style=timber columns=30", "fewer columns"),
         ("cave 14,18,6 style=castle", "sandstone or limestone"),
         ("canyon 8,60,15 style=snow", "rock, ice, lava"),
+        ("canyon 8,60,15 style=Ice", "rock, ice, lava"),
     ] {
         let src = format!("world A\nquality blockout\n{line}");
         let v: Value = serde_json::from_str(&raw(CHECK, &src, false)).unwrap();

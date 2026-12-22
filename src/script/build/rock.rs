@@ -51,6 +51,41 @@ fn knots(a: f64, b: f64, n: usize) -> impl Iterator<Item = f64> {
 fn pieces(length: f64, size: f64, max: usize) -> usize {
     ((length / size).round() as usize).clamp(1, max)
 }
+/// Value at cell `t` of a grid with `n` cells between two knots.
+fn cell(us: &[f64], n: usize, t: f64) -> f64 {
+    let (i, a) = (t as usize / n, t as usize % n);
+    if a == 0 {
+        us[i]
+    } else {
+        us[i] + (us[i + 1] - us[i]) * a as f64 / n as f64
+    }
+}
+/// Divides the parts at the foot of a wall into ranges of whole cells. Every
+/// part gets an upright collision box. The box of a slanting part stands
+/// `gap` metres in front of it, so the most slanting ones become shorter.
+fn finer(gaps: &[Option<f64>], n: usize, mut extra: usize) -> Vec<[usize; 2]> {
+    let mut cuts: Vec<_> = gaps.iter().map(|g| (g.unwrap_or(0.), 1)).collect();
+    while extra > 0 {
+        let far = |c: &(f64, usize)| if c.1 < n { c.0 / c.1 as f64 } else { 0. };
+        let Some(c) = cuts.iter_mut().max_by(|a, b| far(a).total_cmp(&far(b))) else {
+            break;
+        };
+        if far(c) < 0.4 {
+            break;
+        }
+        c.1 += 1;
+        extra -= 1;
+    }
+    let mut all = vec![];
+    for (i, (_, k)) in cuts.into_iter().enumerate() {
+        if gaps[i].is_some() {
+            all.extend((0..k).map(|j| [i * n + j * n / k, i * n + (j + 1) * n / k]));
+        }
+    }
+    all
+}
+/// Parts of one rock with its finer foot. The rest is left for the script.
+const PARTS: usize = 240;
 const PLAN: f64 = 3.4;
 const DOME: f64 = 2.7;
 
@@ -89,28 +124,33 @@ impl Builder<'_> {
         }
     }
 
-    /// Panels between knots `us` and `vs`, each with `n` by `n` faces. The
+    /// Panels between knots `us` and `vs`, each with `cells` faces. The
     /// surface returns a point on the visible side and one behind it.
     fn sheet(
         &mut self,
         mat: &str,
         [us, vs]: [&[f64]; 2],
-        n: usize,
+        [nu, nv]: [usize; 2],
         surface: impl Fn(f64, f64) -> [Vec3; 2],
         skip: impl Fn(usize, usize) -> bool,
     ) -> Result<()> {
-        let along = |k: &[f64], i: usize, a: usize| k[i] + (k[i + 1] - k[i]) * a as f64 / n as f64;
         // The end of a panel is the start of its neighbour to the last bit.
-        let at = |k: &[f64], i: usize, a: usize| if a == n { k[i + 1] } else { along(k, i, a) };
+        let at = |k: &[f64], i: usize, a: usize, n: usize| {
+            if a == n {
+                k[i + 1]
+            } else {
+                k[i] + (k[i + 1] - k[i]) * a as f64 / n as f64
+            }
+        };
         for i in 0..us.len() - 1 {
             for j in 0..vs.len() - 1 {
                 if skip(i, j) {
                     continue;
                 }
-                let rows: Vec<_> = (0..=n)
+                let rows: Vec<_> = (0..=nu)
                     .map(|a| {
-                        let row: Vec<_> = (0..=n)
-                            .map(|b| surface(at(us, i, a), at(vs, j, b)))
+                        let row: Vec<_> = (0..=nv)
+                            .map(|b| surface(at(us, i, a, nu), at(vs, j, b, nv)))
                             .collect();
                         let back = row.iter().rev().map(|p| p[1]);
                         row.iter().map(|p| p[0]).chain(back).collect::<Vec<_>>()
@@ -134,7 +174,7 @@ impl Builder<'_> {
         self.sheet(
             mat,
             [&vs, &us],
-            n,
+            [n, n],
             |y, x| {
                 let p = v(x, y, 0.);
                 [p - Z * (0.09 * relief(p, 3.1, seed)), p - Z * 0.8]
@@ -235,14 +275,7 @@ impl Builder<'_> {
         let low = vs.len();
         vs.extend(knots(lintel, CROWN, 3));
         vs.push(CROWN);
-        let hole = |i: usize, j: usize| {
-            let mid = 0.5 * (us[i] + us[i + 1]);
-            j < low
-                && gates
-                    .iter()
-                    .any(|&(a, d, _)| [a, a + TAU].iter().any(|a| (mid - a).abs() < d))
-        };
-        self.sheet(skin.shell, [&us, &vs], n, shell, hole)?;
+        self.sheet(skin.shell, [&us, &vs[low..]], [n, n], shell, |_, _| false)?;
         // The crown closes the remaining ring with one thick lid.
         let edge: Vec<_> = us
             .windows(2)
@@ -292,7 +325,7 @@ impl Builder<'_> {
             self.sheet(
                 skin.shell,
                 [&vs, &us],
-                n.div_ceil(2),
+                [n.div_ceil(2); 2],
                 |b, t| {
                     let [c, s] = outline(b * PI, 4.);
                     let q = side * (0.5 * mouth * c) + Z * (tall * s);
@@ -418,6 +451,28 @@ impl Builder<'_> {
                 self.stone(skin.loose, p, r)?;
             }
         }
+        // Closed parts at the foot, between the openings.
+        let gaps: Vec<_> = us
+            .windows(2)
+            .map(|s| {
+                let mid = 0.5 * (s[0] + s[1]);
+                let near = |a: f64, d: f64| (mid - a).abs() < d;
+                let open = |&(a, d, _): &(f64, f64, f64)| near(a, d) || near(a + TAU, d);
+                let d = (dome(s[1], 0.).0 - dome(s[0], 0.).0).abs();
+                (!gates.iter().any(open)).then_some(d.x.min(d.y))
+            })
+            .collect();
+        let spare = PARTS.saturating_sub(self.body.parts.len()) / low;
+        let closed = gaps.iter().flatten().count();
+        for [a, b] in finer(&gaps, n, spare.saturating_sub(closed).min(40)) {
+            self.sheet(
+                skin.shell,
+                [&[a as f64, b as f64], &vs[..=low]],
+                [b - a, n],
+                |t, u| shell(cell(&us, n, t), u),
+                |_, _| false,
+            )?;
+        }
         Ok(())
     }
 
@@ -513,6 +568,8 @@ impl Builder<'_> {
                 .collect()
         };
         let vs = [0., (3. / height).min(0.25), 0.5, 0.76, 1.];
+        // Two walls of four rows, two rows of floor and the stones.
+        let rest = 10 * (us.len() - 1) + stones;
         for sign in [-1., 1.] {
             let wall = |z: f64, y: f64| {
                 let (c, half) = way(y);
@@ -537,17 +594,49 @@ impl Builder<'_> {
                 }
                 [front, back]
             };
+            let extra = PARTS.saturating_sub(rest) / 2;
+            let gaps: Vec<_> = us
+                .windows(2)
+                .map(|s| {
+                    let [a, b] = [s[0], s[1]].map(|y| way(y).0.x + sign * way(y).1);
+                    Some((b - a).abs().min(s[1] - s[0]))
+                })
+                .collect();
+            for [a, b] in finer(&gaps, n, extra.min(20)) {
+                let along = [a as f64, b as f64];
+                let foot = |z: f64, t: f64| wall(z, cell(&us, n, t));
+                if sign > 0. {
+                    let grid: [&[f64]; 2] = [&along, &vs[..2]];
+                    self.sheet(
+                        skin.shell,
+                        grid,
+                        [b - a, n],
+                        |t, z| foot(z, t),
+                        |_, _| false,
+                    )?;
+                } else {
+                    let grid: [&[f64]; 2] = [&vs[..2], &along];
+                    self.sheet(skin.shell, grid, [n, b - a], foot, |_, _| false)?;
+                }
+            }
+            let vs = &vs[1..];
             if sign > 0. {
-                self.sheet(skin.shell, [&us, &vs], n, |y, z| wall(z, y), |_, _| false)?;
+                self.sheet(
+                    skin.shell,
+                    [&us, vs],
+                    [n, n],
+                    |y, z| wall(z, y),
+                    |_, _| false,
+                )?;
             } else {
-                self.sheet(skin.shell, [&vs, &us], n, wall, |_, _| false)?;
+                self.sheet(skin.shell, [vs, &us], [n, n], wall, |_, _| false)?;
             }
         }
         let spare = depth_of + 0.1 * slope * height + 0.5;
         self.sheet(
             skin.floor,
             [&us, &[-1., 0., 1.]],
-            n,
+            [n, n],
             |y, t| {
                 let (c, half) = way(y);
                 let p = c - X * (t * (half + spare));
@@ -576,29 +665,49 @@ impl Builder<'_> {
         range(sink, 0., 500.)?;
         let seed = self.rng.0;
         let us: Vec<_> = knots(-PI, PI, 40).chain([PI]).collect();
-        let vs = [0., 0.2, 0.41, 0.62, 1.];
-        self.sheet(
-            skin.shell,
-            [&us, &vs],
-            n,
-            |a, t| {
-                // The closing edge uses the same angle as the first one.
-                let [x, y] = outline(if a == PI { -PI } else { a }, PLAN);
-                let foot = v(0.5 * width * x, 0.5 * depth * y, 0.);
-                let p = foot + v(x, y, 0.) * (band * t);
-                let q = foot / (1.7 * height);
-                let crest = 1. - (2. * noise(q, seed ^ 3) - 1.).abs();
-                let peak = 0.4 + 0.5 * crest * crest + 0.25 * noise(q * 2.7, seed ^ 13);
-                let rise = if t < 0.62 {
-                    power(t / 0.62, 1.35)
-                } else {
-                    1. - 0.75 * (t - 0.62) / 0.38
-                };
-                let cut = relief(p, 0.75 * height, seed) * rough;
-                let z = height * rise * peak * (1.1 - 0.7 * cut);
-                [p + Z * (z - sink), p - Z * (sink + 1.)]
-            },
-            |_, _| false,
-        )
+        // A steep foot shows where the open ground ends. It reaches above
+        // the ground, which may lie as high as the foot is sunk.
+        let base = (2. * sink + 1.5).min(0.3 * height);
+        let step = (0.35 * base / band).min(0.1);
+        let vs = [step, 0.2, 0.41, 0.62, 1.];
+        let foot = |a: f64| {
+            // The closing edge uses the same angle as the first one.
+            let [x, y] = outline(if a == PI { -PI } else { a }, PLAN);
+            (v(0.5 * width * x, 0.5 * depth * y, 0.), v(x, y, 0.))
+        };
+        let surface = |a: f64, t: f64| {
+            let (foot, out) = foot(a);
+            let p = foot + out * (band * t);
+            let q = foot / (1.7 * height);
+            let crest = 1. - (2. * noise(q, seed ^ 3) - 1.).abs();
+            let peak = 0.4 + 0.5 * crest * crest + 0.25 * noise(q * 2.7, seed ^ 13);
+            let rise = if t < 0.62 {
+                power(t / 0.62, 1.35)
+            } else {
+                1. - 0.75 * (t - 0.62) / 0.38
+            };
+            let cut = relief(p, 0.75 * height, seed) * rough;
+            let bank = (t / step).min(1.) * (0.85 + 0.4 * noise(p / 4., seed ^ 29));
+            let z = base * bank + (height - base) * rise * peak * (1.1 - 0.7 * cut);
+            [p + Z * (z - sink), p - Z * (sink + 1.)]
+        };
+        self.sheet(skin.shell, [&us, &vs], [n, n], surface, |_, _| false)?;
+        let gaps: Vec<_> = us
+            .windows(2)
+            .map(|s| {
+                let d = (foot(s[1]).0 - foot(s[0]).0).abs();
+                Some(d.x.min(d.y))
+            })
+            .collect();
+        for [a, b] in finer(&gaps, n, 40) {
+            self.sheet(
+                skin.shell,
+                [&[a as f64, b as f64], &[0., step]],
+                [b - a, 2],
+                |t, u| surface(cell(&us, n, t), u),
+                |_, _| false,
+            )?;
+        }
+        Ok(())
     }
 }

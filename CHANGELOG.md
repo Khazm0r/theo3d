@@ -2,7 +2,9 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
-## Unreleased
+## 1.3.7
+
+[Patch Notes auf Deutsch](docs/patchnotes-1.3.7.md)
 
 * Ready-made downloads for Windows, macOS and Linux. Unpack and run, without Rust or a compiler. `python tools/theo.py` uses the executable in the unpacked folder. [Download](README.md#download)
 * TheoScript builds large spaces in the size you name with `hall`, `cave`, `canyon` and `landscape`. New shapes `cavern`, `gorge` and `ridge` make the rock and can be used in your own models. [Large spaces in one line](docs/areas.md#large-spaces-in-one-line)

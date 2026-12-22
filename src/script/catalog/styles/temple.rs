@@ -34,7 +34,7 @@ impl Kit<'_> {
         match self.roof {
             "beams" => {
                 self.top = height + depth;
-                self.ceiling = height + 0.8 * depth;
+                self.ceiling = height + depth;
             }
             "pitched" => {
                 self.pitched(&coffer, &trim, &wall, depth);
@@ -97,7 +97,7 @@ impl Kit<'_> {
                 s += &block(
                     &trim,
                     [h.mid - h.half - 1.7 * rim, -0.09, h.sill - 0.09],
-                    [h.mid + h.half + 1.7 * rim, 0.5 * inner, h.sill],
+                    [h.mid + h.half + 1.7 * rim, 0.5 * inner, h.sill + 0.005],
                 );
             }
             if let Some(h) = niche {
@@ -126,20 +126,20 @@ impl Kit<'_> {
         }
         // Cornice in three steps, around the whole room.
         let step = 0.022 * free;
-        let cornice = |l: f64| {
+        let cornice = |[a, b]: [f64; 2]| {
             let mut s = String::new();
             for (i, out) in [0.035, 0.08, 0.13].into_iter().enumerate() {
                 let lo = free - (3 - i) as f64 * step;
                 s += &block(
                     &trim,
-                    [0., -out * t.max(0.8), lo],
-                    [l, relief + 0.02, lo + step],
+                    [a, -out * t.max(0.8), lo],
+                    [b, relief + 0.02, lo + step],
                 );
             }
             let z = free - 6.4 * step;
-            s + &block(&trim, [0., -0.03, z], [l, relief + 0.02, z + 0.4 * step])
+            s + &block(&trim, [a, -0.03, z], [b, relief + 0.02, z + 0.4 * step])
         };
-        let body = cornice(bay);
+        let body = cornice([0., bay]);
         self.model("Cornice", false, &body);
         self.sides("Cornice");
 
@@ -178,7 +178,14 @@ impl Kit<'_> {
                 let cut = o.map(|h| (h, 0.6 * rim));
                 s += &self.courses(&[&wall], l, [0., high], cut, &ashlar);
             }
-            s += &cornice(l);
+            // A gate that reaches into the cornice interrupts it.
+            match o.filter(|o| o.top() + rim > lower) {
+                None => s += &cornice([0., l]),
+                Some(o) => {
+                    let a = o.half + 0.5 * rim;
+                    s += &(cornice([0., o.mid - a]) + &cornice([o.mid + a, l]));
+                }
+            }
             if open {
                 s += &self.frame(&trim, gate, -0.01, rim, [-0.05, t + 0.05]);
                 s += &self.frame(&trim, gate, 0.8 * rim, 0.45 * rim, [-0.1, 0.05]);

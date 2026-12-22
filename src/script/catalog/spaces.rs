@@ -308,9 +308,10 @@ impl Area {
         // Both ends cover the side walls and rise to the ceiling.
         let door = {
             let mut width = (0.2 * width).clamp(1.3, 5.);
+            // The end walls rise to the crown of a vault.
             let top = (1.6 * width)
-                .min(0.62 * spring)
-                .max(2.2_f64.min(0.9 * spring));
+                .min(0.62 * height)
+                .max(2.2_f64.min(0.9 * height));
             if wall.needs(width) > 0.7 * top {
                 width *= 0.7 * top / wall.needs(width);
             }
@@ -620,7 +621,7 @@ end",
             let band = if edge == "hills" { 3. } else { 1.7 } * tall;
             let mat = if edge == "hills" { "ThMoss" } else { "ThMount" };
             self.emit(&format!(
-                "model ThEdge at=0,0,0 colliders=160
+                "model ThEdge at=0,0,0 colliders=256
   ridge {mat} {} rough={rough} band={} sink={} cells={}
 end",
                 show([width, depth, tall]),

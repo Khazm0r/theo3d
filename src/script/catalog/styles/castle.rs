@@ -38,7 +38,7 @@ impl Kit<'_> {
         match self.roof {
             "beams" => {
                 self.top = height + depth;
-                self.ceiling = height + 0.5 * depth;
+                self.ceiling = height + depth;
             }
             "pitched" => {
                 self.pitched(&plank, &beam_mat, &wall, depth);
@@ -118,7 +118,7 @@ impl Kit<'_> {
                 s += &self.courses(&[&wall, &wall, &wall, &stone], l, [0., high], cut, &masonry);
             }
             if open {
-                s += &self.voussoirs(&trim, gate, 0., rim, [-relief - 0.04, t + 0.04]);
+                s += &self.voussoirs(&trim, gate, -0.01, rim, [-relief - 0.04, t + 0.04]);
                 if fine {
                     s += &self.frame(&trim, gate, 1.02 * rim, 0.3 * rim, [-relief - 0.09, 0.05]);
                 }
@@ -157,10 +157,10 @@ impl Kit<'_> {
 
         // Round piers in drums below pointed arches.
         let crown = self.crown(0.5 * shaft);
+        let r = (0.058 * crown)
+            .min(0.15 * bay)
+            .clamp(0.14, 0.05 * width.max(8.));
         if self.columns > 0 {
-            let r = (0.058 * crown)
-                .min(0.15 * bay)
-                .clamp(0.14, 0.05 * width.max(8.));
             let sides = self.q.pick(10, 20, 36);
             let arch = Hole::new(
                 self.arch,
@@ -168,7 +168,8 @@ impl Kit<'_> {
                 bay - 1.7 * r,
                 0.45 * crown,
                 crown - 0.055 * crown - 0.1,
-            );
+            )
+            .passable();
             let head = arch.spring;
             let cap = (1.1 * r).min(0.12 * head);
             let drums = ((head - cap - 0.9 * r) / (1.5 * r)).round().clamp(1., 14.) as usize;
@@ -208,7 +209,7 @@ impl Kit<'_> {
             if fine && arch.rise > 0. {
                 let mut open = arch;
                 open.sill = arch.spring;
-                let body = self.voussoirs(&trim, open, 0., rim, [-1.07 * deep, 1.07 * deep]);
+                let body = self.voussoirs(&trim, open, -0.01, rim, [-1.07 * deep, 1.07 * deep]);
                 self.model("Arch", false, &body);
                 parts.push("Arch");
             }
@@ -287,11 +288,7 @@ impl Kit<'_> {
             let wide = (0.17 * bay).clamp(0.3, 1.5);
             let mut long = (0.32 * height).min(3.6 * wide);
             let (x, z, y) = if self.columns > 0 {
-                (
-                    self.aisle,
-                    0.93 * crown,
-                    -(0.86 * (0.058 * crown).min(0.15 * bay)).max(0.14) - 0.14,
-                )
+                (self.aisle, 0.93 * crown, -0.86 * r - 0.14)
             } else {
                 long = long.min(0.42 * height);
                 (self.half[0], 0.78 * top.min(height), -0.12)

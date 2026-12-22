@@ -2,7 +2,7 @@
 
 For your own components see [sharing model libraries](library.md). The operator can supply `--library kit=FILE.thlib`. Use `use kit:Name as=LocalName` to load a definition by name. Add placements as usual. Keep using the same library snapshot while reviewing, editing and exporting. A pack of model recipes is separate from the baked Godot file `library.glb`.
 
-Theo 1.3.6 expands short instructions to ordinary [TheoScript](theoscript.md). The same native compiler handles both forms. The catalog is compiled into the binary. A script cannot import files or run programs. Use Codex or Claude to interpret the artwork, select dimensions, edit the model and inspect the resulting pictures. No local language model or service is required.
+Theo 1.3.7 expands short instructions to ordinary [TheoScript](theoscript.md). The same native compiler handles both forms. The catalog is compiled into the binary. A script cannot import files or run programs. Use Codex or Claude to interpret the artwork, select dimensions, edit the model and inspect the resulting pictures. No local language model or service is required.
 
 ## Try it in a fresh checkout
 
@@ -15,7 +15,7 @@ python tools/theo.py script examples/script/court.ths --check --draft
 python tools/theo.py script examples/script/court.ths -o review01 --review --focus ThLandmark --device auto
 ```
 
-Open `review01/world.png` and `review01/angle.png`. Compare both against the concept. Run `python tools/theo.py path` for the native executable to use directly during frequent edits. `python tools/theo.py --cpu-only doctor` builds a separate CPU-only copy. Each build uses this checkout's own target directory. `theo info --check` on the selected binary must report `check.areas` and `contracts.areas = 1`. The Rust-only path in [AGENTS.md](../AGENTS.md) works without Python. On 1.3.6, `python tools/theo.py doctor -o comparison --against docs/1.3.6/doctor.json` compares against a [CPU reference](1.3.6/doctor.json). See [both](1.3.5/world.png) [views](1.3.5/angle.png).
+Open `review01/world.png` and `review01/angle.png`. Compare both against the concept. Run `python tools/theo.py path` for the native executable to use directly during frequent edits. `python tools/theo.py --cpu-only doctor` builds a separate CPU-only copy. Each build uses this checkout's own target directory. `theo info --check` on the selected binary must report `check.areas` and `contracts.areas = 1`. The Rust-only path in [AGENTS.md](../AGENTS.md) works without Python. On 1.3.7, `python tools/theo.py doctor -o comparison --against docs/1.3.7/doctor.json` compares against a [CPU reference](1.3.7/doctor.json). See [both](1.3.5/world.png) [views](1.3.5/angle.png).
 
 ## Plan the space first
 
@@ -126,13 +126,13 @@ The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon`
 
 `cave` and `canyon` take `style=rock|ice|lava|moss|sandstone|limestone`. This changes surfaces and lamp colour only.
 
-Halls of different styles fit into one scene with their own `id`. Materials are called `Th`, style, part, such as `ThCastleWall`, `ThTempleColumn`, `ThIndustrialBrick`, `ThTimberFloor` or `ThIceRock`. `--unpack` lists them. A `mat` of that name before the first space of that style replaces it. [Four halls side by side](../examples/script/styles.ths).
+Halls of different styles fit into one scene with their own `id`. Each one uses up to 18 of the 128 models a scene may have. Materials are called `Th`, style, part, such as `ThCastleWall`, `ThTempleColumn`, `ThIndustrialBrick`, `ThTimberFloor` or `ThIceRock`. `--unpack` lists them. A `mat` of that name before the first space of that style replaces it. [Four halls side by side](../examples/script/styles.ths).
 
 ### Change and check
 
 These are starting points, not finished rooms. Another `seed` gives another rock face. Define `ThWall`, `ThTrim`, `ThFloor`, `ThTimber`, `ThRock`, `ThSoil`, `ThCliff`, `ThSand` or `ThMount` with `mat` **before** the line for other surfaces, and add your own models to the space. `--unpack` prints the walls of a hall as ordinary shapes. Rock appears there as one editable shape: `cavern`, `gorge` or `ridge`, see [the TheoScript guide](theoscript.md).
 
-Rock relief only leads away from the free space, so the measured size is the planned one or slightly more. Collision uses boxes. Halls, cave floors and passages are walkable, windows and trees do not stop a player, and boxes along sloping rock may stand up to a few metres in front of the visible surface above head height or in tight bends. Walk the route in your engine. A cave may be 16 times as long and 6 times as high as its narrow side.
+Rock relief only leads away from the free space, so the measured size is the planned one or slightly more. Collision uses boxes. Halls, cave floors and passages are walkable. Windows, trees, roofs and small trim do not stop a player. Boxes along slanting rock stand in front of the visible surface, usually less than a metre at foot height, more in very large caves, above head height and in tight bends. Mountains and hills begin with a steep foot at the named edge, and a player stops there. Walk the route in your engine. A cave may be 16 times as long and 6 times as high as its narrow side.
 
 ## Keep the parts that fit the reference
 

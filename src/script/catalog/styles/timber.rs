@@ -70,7 +70,7 @@ impl Kit<'_> {
         match self.roof {
             "beams" => {
                 self.top = height + depth;
-                self.ceiling = height + 0.5 * depth;
+                self.ceiling = height + depth;
             }
             "pitched" => rise = self.pitched(&board, &beam_mat, &wall, depth),
             _ => {}
@@ -114,7 +114,7 @@ impl Kit<'_> {
                 s += &block(
                     &beam_mat,
                     [o.mid - a, -0.5 * p, o.sill - 0.8 * rim],
-                    [o.mid + a, t + 0.05, o.sill],
+                    [o.mid + a, t + 0.05, o.sill + 0.005],
                 );
                 let rows = ((o.top() - o.sill) / (1.1 * o.half)).round().clamp(2., 7.) as usize;
                 s += &self.bars(

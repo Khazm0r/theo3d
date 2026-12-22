@@ -220,7 +220,7 @@ impl Buffer {
             doc["textures"] = Value::Array(textures);
             doc["images"] = Value::Array(images);
             doc["samplers"] =
-                json!([{"magFilter":9729,"minFilter":9729,"wrapS":10497,"wrapT":10497}]);
+                json!([{"magFilter":9729,"minFilter":9987,"wrapS":10497,"wrapT":10497}]);
         }
         Ok(())
     }

@@ -1,7 +1,7 @@
 # A canyon that leads into a cave of the same rock. The passage is wider
 # than the canyon and closes its end.
 world Gorge seed=12
-mat ThRock a4775b detail=stone frequency=.8 contrast=.5 bump=.2 rough=.88 smooth=0
+mat ThRock a4775b detail=stone frequency=.8 contrast=.5 bump=.2 rough=.88 smooth=32
 canyon 11,120,32 bends=3
 cave 32,45,15 rough=.7 openings=2 mouth=8 clear=7 passage=9 at=0,97
 lighting golden_morning shaft=false

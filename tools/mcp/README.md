@@ -12,7 +12,7 @@ Ein Entwurf kann etwa `use sun:Beacon as=Lamp at=0,0,0` verwenden. Im Exportmodu
 
 Für [Gebiete](../../docs/areas.md) liefere dem Adapter die mit `python tools/theo.py path` ermittelte Version und prüfe das Thema `areas`. Bei einem geladenen Glockenhof kann der Agent zum Beispiel `{"name":"theo_script_export","arguments":{"revision":3,"mode":"review","focus":"ThLandmark"}}` mit der jeweils aktuellen Revision anfordern. Öffne beide Bilder und prüfe die Details. Für einen [Vergleich zweier Rechner](../../docs/abgleich.md) nutze die CLI.
 
-Der optionale Adapter arbeitet synchron über Standardeingabe und Standardausgabe. Er benötigt Python ab 3.10 und die vertrauenswürdige lokale Theo-CLI. Der zugehörige Quellstand ist Theo 1.3.6. Der eigenständig versionierte Adapter bleibt bei Protokollstand 1.0.0. Er installiert keine Pakete, öffnet keinen Port und trägt sich nirgends ein.
+Der optionale Adapter arbeitet synchron über Standardeingabe und Standardausgabe. Er benötigt Python ab 3.10 und die vertrauenswürdige lokale Theo-CLI. Der zugehörige Quellstand ist Theo 1.3.7. Der eigenständig versionierte Adapter bleibt bei Protokollstand 1.0.0. Er installiert keine Pakete, öffnet keinen Port und trägt sich nirgends ein.
 
 Im [fertigen Download](https://github.com/Khazm0r/theo3d/releases/latest) liegt `theo.exe` im obersten Ordner. Setze sie dort statt `target/release/theo.exe` ein. Die Prüfprogramme unter `tools/measure` gibt es nur im Quellstand.
 

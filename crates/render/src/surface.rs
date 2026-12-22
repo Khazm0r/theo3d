@@ -119,23 +119,32 @@ struct Frame {
 }
 impl Frame {
     fn uv(&self, tri: [Vec3; 3], n: Vec3, m: &Finish) -> [[f32; 2]; 3] {
-        let q = match m.texture.as_ref().and_then(|t| t.metres) {
+        let metres = m.texture.as_ref().and_then(|t| t.metres);
+        let q = match metres {
             Some(side) => tri.map(|p| (p - self.min) * (self.unit / side)),
             None => tri.map(|p| ((p - self.min) / self.size).clamp(Vec3::ZERO, Vec3::ONE)),
         };
         let axis = n.abs();
         let cylinder = m.mapping == Mapping::Cylinder && axis.z < 0.7;
+        // Angles start at the middle of the part, whatever its tiles measure.
+        let middle = |p: Vec3| match metres {
+            Some(side) => p - self.size * (0.5 * self.unit / side),
+            None => p - Vec3::splat(0.5),
+        };
         let mut uv = q.map(|p| match m.mapping {
             Mapping::Xy => [p.x, 1. - p.y],
             Mapping::Xz => [p.x, 1. - p.z],
             Mapping::Yz => [p.y, 1. - p.z],
             Mapping::Cylinder if cylinder => {
-                let angle = libm::atan2(p.y - 0.5, p.x - 0.5) / std::f64::consts::TAU;
-                [angle + 0.5, 1. - p.z]
+                let d = middle(p);
+                [
+                    libm::atan2(d.y, d.x) / std::f64::consts::TAU + 0.5,
+                    1. - p.z,
+                ]
             }
             Mapping::Cylinder => [p.x, 1. - p.y],
             Mapping::Sphere => {
-                let d = p - Vec3::splat(0.5);
+                let d = middle(p);
                 let angle = libm::atan2(d.y, d.x) / std::f64::consts::TAU;
                 let latitude =
                     libm::atan2(d.z, (d.x * d.x + d.y * d.y).sqrt()) / std::f64::consts::PI;
@@ -152,7 +161,8 @@ impl Frame {
             // unwrapping, then interpolate the two adjacent longitudes.
             let pole = if m.mapping == Mapping::Sphere {
                 q.iter()
-                    .position(|v| (v.x - 0.5).abs() + (v.y - 0.5).abs() < 1e-10)
+                    .map(|p| middle(*p))
+                    .position(|d| d.x.abs() + d.y.abs() < 1e-10)
             } else {
                 None
             };
@@ -171,6 +181,15 @@ impl Frame {
             if let Some(i) = pole {
                 uv[i][0] = (uv[(i + 1) % 3][0] + uv[(i + 2) % 3][0]) * 0.5;
             }
+        }
+        let round = cylinder || m.mapping == Mapping::Sphere;
+        if let Some(side) = metres.filter(|_| round) {
+            // As many whole bricks as fit around the part, without a seam.
+            let half = self.size * (0.5 * std::f64::consts::PI * self.unit / side);
+            let bricks = 8. * m.scale[0];
+            let around = ((half.x + half.y) * bricks).round().max(1.) / bricks;
+            let up = if cylinder { 1. } else { half.z };
+            uv = uv.map(|[u, v]| [u * around, v * up]);
         }
         let [c, s] = m.rotation;
         uv.map(|[u, v]| {
