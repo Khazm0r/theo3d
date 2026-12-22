@@ -208,8 +208,10 @@ impl Kit<'_> {
             let mut parts = vec!["Beam"];
             if fine && arch.rise > 0. {
                 let mut open = arch;
-                open.sill = arch.spring;
-                let body = self.voussoirs(&trim, open, -0.01, rim, [-1.07 * deep, 1.07 * deep]);
+                // Stones stand out from the wall below on every side.
+                open.spring += 0.01;
+                open.sill = open.spring;
+                let body = self.voussoirs(&trim, open, -0.02, rim, [-1.07 * deep, 1.07 * deep]);
                 self.model("Arch", false, &body);
                 parts.push("Arch");
             }
@@ -304,7 +306,10 @@ impl Kit<'_> {
                 show([0.62 * wide, y, z]),
                 neat(r)
             );
-            for (mat, w, l, y) in [(&gold, 1., 1., y), (&cloth, 0.84, 0.94, y - 0.02 * wide)] {
+            for (mat, w, l, y) in [
+                (&gold, 1., 1., y),
+                (&cloth, 0.84, 0.94, y - 0.04 * wide),
+            ] {
                 s += &format!(
                     "  banner {mat} {} {} {wear} sag={} at={}\n",
                     neat(w * wide),

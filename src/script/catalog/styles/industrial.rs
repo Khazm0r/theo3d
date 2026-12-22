@@ -233,7 +233,7 @@ impl Kit<'_> {
         if width >= 5. {
             let w = (0.006 * width).clamp(0.05, 0.14);
             let x = 0.2 * width;
-            let z = if fine { 0.003 } else { 0.004 };
+            let z = if fine { 0.006 } else { 0.004 };
             let mut s = String::new();
             for x in [-x, x] {
                 s += &block(&paint, [x - w, 0., -0.01], [x + w, bay, z]);
@@ -377,7 +377,7 @@ impl Kit<'_> {
                 s += &loft(&deck, &rings);
                 self.model("Roof", false, &s);
                 self.bays("Roof", 0., 0.);
-                self.cap(&concrete, top - 0.01, top + h + 0.1);
+                self.cap(&concrete, top, top + h + 0.1);
             }
             "pitched" => {
                 let ridge = self.ceiling;

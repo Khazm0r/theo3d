@@ -250,7 +250,11 @@ impl Kit<'_> {
                     s += &block(&trim, [x - r, 0., z], [x + r, bay, up + 0.02]);
                 }
                 for y in [[0., r], [bay - r, bay]] {
-                    s += &block(&trim, [-out, y[0], z + 0.004], [out, y[1], up + 0.02]);
+                    s += &block(
+                        &trim,
+                        [0.02 - out, y[0], z + 0.004],
+                        [out - 0.02, y[1], up + 0.02],
+                    );
                 }
                 if fine {
                     let hole = |x: f64, r: f64, w: f64, low: f64| {
@@ -279,7 +283,7 @@ impl Kit<'_> {
                 s += &block(&coffer, [-out, 0., up], [out, bay, up + 0.25]);
                 self.model("Roof", false, &s);
                 self.bays("Roof", 0., 0.);
-                self.cap(&trim, up - 0.02, up + 0.24);
+                self.cap(&trim, up, up + 0.24);
             }
             "pitched" => {
                 let half = self.half[0];

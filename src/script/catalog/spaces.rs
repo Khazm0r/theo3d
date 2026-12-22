@@ -198,7 +198,7 @@ impl Area {
         let step = d / n.max(1) as f64;
         let reach = w.max(step).max(h);
         // The floor below a low lamp must not turn white in a wide room.
-        let strong = reach.min(4. * z);
+        let strong = reach.min(3. * z + 6.);
         for i in 0..n {
             let p = site.point(0., -0.5 * d + (i as f64 + 0.5) * step, z);
             self.emit(&format!(
@@ -461,8 +461,13 @@ impl Area {
                 let line: Vec<_> = (0..=n)
                     .map(|i| format!("{},{}", at(i, 0., 0.), neat(r)))
                     .collect();
-                s += &format!("  tube ThTrim {} sides=7 steps=2\nend\n", line.join(" "));
+                // One box around a rib would close the nave.
+                s += &format!(
+                    "end\nmodel {id}Rib\n  tube ThTrim {} sides=7 steps=2\nend\n",
+                    line.join(" ")
+                );
                 s += &site.row("Roof", bays, 0., -half[1], bay, 0.);
+                s += &site.row("Rib", bays, 0., -half[1], bay, 0.);
             }
             kind => {
                 s += &format!("model {id}Roof colliders=2\n");
