@@ -126,12 +126,13 @@ impl Row<'_> {
 fn stars(mats: [&str; 3], face: Face, u: [f64; 2], v: [f64; 2], n: [usize; 2], d: f64) -> String {
     let [ground, star, cross] = mats;
     let step = [(u[1] - u[0]) / n[0] as f64, (v[1] - v[0]) / n[1] as f64];
+    // A little larger than the tiles, whose cut edges would share its own.
+    let [low, high] = [v[0] - 0.007, v[1] + 0.007];
     let ring = |u: f64| {
-        [(v[0], -0.03), (v[1], -0.03), (v[1], d), (v[0], d)]
+        [(low, -0.03), (high, -0.03), (high, d), (low, d)]
             .map(|(v, d)| face(u, v, d))
             .to_vec()
     };
-    // A little longer than the tiles, whose cut ends would share its own.
     let mut s = loft(ground, &[ring(u[0] - 0.004), ring(u[1] + 0.004)]);
     let r = step.map(|s| 0.5 * s * 0.93);
     let row = |motif, first: f64, at: f64, out: f64| Row {
@@ -249,17 +250,44 @@ fn screen(
     s
 }
 
+/// How deep lobes or brackets may reach into an opening above people's heads.
+fn lobe(o: Hole, deep: f64) -> f64 {
+    let room = if o.rise > 0. {
+        0.6 * (o.spring - 1.82)
+    } else {
+        0.45 * (o.spring - 1.85)
+    };
+    deep.min(room.max(0.02))
+}
+
 /// The openings between the columns and what stands above and below them.
 struct Span {
     /// Radius of a shaft, and half the thickness of the wall above.
     r: f64,
     deep: f64,
     arch: Hole,
+    /// Depth of the lobes, then half the length and thickness of the stone
+    /// below two arches and its height.
+    lobe: f64,
+    wide: f64,
+    thick: f64,
+    stone: f64,
     /// How far the lobes continue below the start of the arch, then the height
     /// where the wall stands on its columns.
     drop: f64,
     foot: f64,
     crown: f64,
+}
+
+/// One kind of end wall: with the door, or closed behind a tiled recess.
+struct Front {
+    open: bool,
+    hole: Hole,
+    rim: f64,
+    /// Half the width inside the tiled frame, its height and its band.
+    frame: Option<[f64; 3]>,
+    /// Half the width and the height of all that surrounds the opening.
+    edge: [f64; 2],
 }
 
 impl Kit<'_> {
@@ -406,7 +434,8 @@ impl Kit<'_> {
     }
     /// The same screen on tiles, where the wall behind it stays closed.
     fn desert_blind(&self, o: Hole, y: f64) -> String {
-        let line = o.path(self.q.pick(6, 12, 16), 0.);
+        let sill = o.sill - 0.006;
+        let line = Hole { sill, ..o }.path(self.q.pick(6, 12, 16), 0.006);
         plate(&self.mat("Tile"), &line, [y - 0.012, y + 0.02]) + &self.desert_screen(o, y - 0.07)
     }
     /// Lobes around an opening that is `m` larger than `o`, on two small
@@ -517,8 +546,8 @@ impl Kit<'_> {
         );
         let tiers = 3;
         let tall = 0.21 * h;
-        let n = (l / (1.05 * tall)).round().clamp(1., 400.);
-        let m = if n > 150. { 2 } else { self.q.pick(2, 4, 8) };
+        let n = (l / (1.05 * tall)).round().max(1.);
+        let m = if n > 150. { 2 } else { self.q.pick(2, 4, 6) };
         for i in 0..tiers {
             let high = top - band - i as f64 * tall;
             let front = y - out * (tiers - i) as f64 / tiers as f64;
@@ -556,7 +585,7 @@ impl Kit<'_> {
         };
         s += &row.draw(&trim, &|u, v, d| [u, y - d, v]);
         for z in z {
-            let k = 0.018 * h;
+            let k = (0.018 * h).max(0.005);
             s += &block(&clay, [x[0], y - 0.024, z - k], [x[1], y + 0.02, z + k]);
         }
         s
@@ -618,13 +647,16 @@ impl Kit<'_> {
                 o.spring + angle.sin() / end.sin() * (o.rise + lift),
             ]
         };
+        // Both curves have flat facets, this keeps the lobes below the wall.
+        let below = 0.008 + 0.007 * o.half;
         for i in 0..n {
             let rings: Vec<_> = (0..=m)
                 .map(|j| {
                     let k = j as f64 / m as f64;
                     let f = (i as f64 + k) / n as f64;
                     let round = (1. - (2. * k - 1.).powi(2)).max(0.).sqrt();
-                    let ([a, b], [c, d]) = (at(f, -deep * (1. - round) - 0.006), at(f, rim));
+                    let inner = -deep * (1. - round) - below;
+                    let ([a, b], [c, d]) = (at(f, inner), at(f, rim));
                     vec![[a, y[0], b], [c, y[0], d], [c, y[1], d], [a, y[1], b]]
                 })
                 .collect();
@@ -649,6 +681,85 @@ impl Kit<'_> {
         loft(mat, &rings)
     }
 
+    /// The opening of an end wall and the frame that fits around it, below `low`.
+    fn desert_front(&self, open: bool, free: f64, low: f64) -> Front {
+        let [half, height] = [self.half[0], self.size[2]];
+        let mut hole = self.door(0.2, 1.3, 5., 1.7);
+        if !open {
+            let wide = 0.56 * half;
+            let top = (0.68 * free).max(0.6 * height).min(2.6 * wide.max(0.9));
+            hole = Hole::new(self.arch, hole.mid, wide, 0., top);
+        }
+        let rim = (0.24 * hole.half).clamp(0.1, 0.8);
+        let [a, z] = [hole.half, hole.top()].map(|v| v + 1.35 * rim);
+        let band = (0.7 * rim).max(0.12);
+        // Where the roof or the cornice begins, seen from the middle.
+        let limit = if self.roof == "vault" {
+            let k = ((a + band) / half).min(1.);
+            self.top + self.rise * (1. - k * k).sqrt()
+        } else {
+            low
+        };
+        let fits = a + 1.2 * band < 0.94 * half && z + 1.2 * band < limit;
+        let frame = (self.q != Quality::Blockout && fits).then_some([a, z, band]);
+        let edge = match frame {
+            Some(_) => [a + 1.1 * band, z + 1.1 * band],
+            None => [hole.half + 0.5 * rim, hole.top() + rim],
+        };
+        Front {
+            open,
+            hole,
+            rim,
+            frame,
+            edge,
+        }
+    }
+
+    /// Tiles and cornice of the end walls as one model that both sides of all
+    /// ends share. Returns how far it reaches from the corner on each of them.
+    fn desert_strips(&mut self, fronts: &[Front], [foot, free, frieze]: [f64; 3]) -> Vec<f64> {
+        let t = self.thick;
+        let flanks: Vec<_> = fronts.iter().map(|f| self.half[0] - f.edge[0]).collect();
+        let mut least = flanks.iter().copied().fold(f64::MAX, f64::min);
+        // What a longer side has left over must have room for some whole stars.
+        let few = 0.8 * foot;
+        if flanks.iter().any(|f| f - least > 1e-6 && f - least < few) {
+            least -= few;
+        }
+        if least < foot {
+            return vec![t; fronts.len()];
+        }
+        let unit = least / (least / (30. * foot)).ceil();
+        let body =
+            self.desert_dado([0., unit], foot) + &self.desert_cornice([0., unit], free, frieze, 0.);
+        self.model("Strip", false, &body);
+        let gates = self.gates();
+        let mut ends = vec![];
+        for (front, flank) in fronts.iter().zip(flanks) {
+            let mut n = (flank / unit + 1e-6).floor();
+            let rest = flank - n * unit;
+            if rest > 1e-6 && rest < few - 1e-6 {
+                n -= 1.;
+            }
+            for (side, _) in [-1., 1.]
+                .into_iter()
+                .zip(gates)
+                .filter(|g| g.1 == front.open)
+            {
+                for i in 0..n as usize {
+                    let far = self.half[0] - i as f64 * unit;
+                    for x in [far, unit - far] {
+                        let yaw = if side < 0. { 180. } else { 0. };
+                        let at = [-side * x, side * self.half[1]];
+                        self.text += &self.site.put("Strip", at[0], at[1], yaw);
+                    }
+                }
+            }
+            ends.push(t + n * unit);
+        }
+        ends
+    }
+
     /// The gate in a tiled frame, or a tall tiled recess where no door is.
     fn desert_ends(&mut self, foot: f64, frieze: f64, seen: Hole, m: f64, span: &Span) {
         let [half, height] = [self.half[0], self.size[2]];
@@ -660,73 +771,70 @@ impl Kit<'_> {
         let high = self.ends_top();
         let free = self.top.min(height);
         let low = free - frieze;
-        // Where the roof or the cornice begins, seen from the middle.
-        let (vault, spring, rise) = (self.roof == "vault", self.top, self.rise);
-        let limit = |x: f64| {
-            if vault {
-                let k = (x / half).min(1.);
-                spring + rise * (1. - k * k).sqrt()
-            } else {
-                low
-            }
-        };
-        let gates = self.gates();
         let deep = 0.42 * t;
-        for (part, faced, open) in [("Door", "Gate", true), ("End", "Back", false)] {
-            if gates.iter().all(|g| *g != open) {
-                continue;
-            }
-            let mut o = self.door(0.2, 1.3, 5., 1.7);
+        let gates = self.gates();
+        let fronts: Vec<_> = [true, false]
+            .into_iter()
+            .filter(|open| gates.contains(open))
+            .map(|open| self.desert_front(open, free, low))
+            .collect();
+        let strips = self.desert_strips(&fronts, [foot, free, frieze]);
+        for (front, start) in fronts.into_iter().zip(strips) {
+            let Front {
+                open,
+                hole: o,
+                rim,
+                frame,
+                edge,
+            } = front;
+            let (part, faced) = if open {
+                ("Door", "Gate")
+            } else {
+                ("End", "Back")
+            };
             let body = if open {
                 self.wall(&wall, l, high, [0., t], Some(o), 0.)
             } else {
-                let wide = 0.56 * half;
-                let top = (0.68 * free).max(0.6 * height).min(2.6 * wide.max(0.9));
-                o = Hole::new(self.arch, o.mid, wide, 0., top);
                 self.wall(&wall, l, high, [0., deep + 0.01], Some(o), 0.)
                     + &block(&wall, [0., deep, 0.], [l, t, high])
             };
             self.model(part, true, &body);
 
-            let rim = (0.24 * o.half).clamp(0.1, 0.8);
             let back = if open { t + 0.03 } else { 0.6 * deep };
             let mut s = String::new();
-            // A band of tiles frames the arch.
-            let a = o.half + 1.35 * rim;
-            let band = (0.7 * rim).max(0.12);
-            let z = o.top() + 1.35 * rim;
-            let frame = fine && a + 1.2 * band < 0.94 * half && z + 1.2 * band < limit(a + band);
-            let mut edge = [o.half + 0.5 * rim, o.top() + rim];
             if fine {
                 let drop = if o.rise > 0. {
                     ((o.spring - 1.95) / o.rise).clamp(0., 0.3)
                 } else {
                     0.
                 };
-                let lobe = (0.13 * o.half).min(0.3);
+                let lobe = lobe(o, (0.13 * o.half).min(0.3));
                 let y = [-0.04, back];
                 s += &self.desert_lobes(&[&trim, &clay], o, 11, [lobe, rim, drop], y);
             } else {
                 s += &self.frame(&trim, o, -0.01, rim, [-0.04, back]);
             }
-            if frame {
-                edge = [a + 1.1 * band, z + 1.1 * band];
+            // A band of tiles frames the arch.
+            if let Some([a, z, band]) = frame {
                 s += &self.desert_frame(o.mid, a, z, band);
                 // Stars in the corners above the arch.
                 let r = 0.42 * rim;
-                for side in [-1., 1.] {
-                    let at = [o.mid + side * (a - 1.6 * r), z - 1.6 * r];
-                    s += &self.desert_star(at, r, 0., [0., l]);
+                if o.rise > 0. {
+                    for side in [-1., 1.] {
+                        let at = [o.mid + side * (a - 1.6 * r), z - 1.6 * r];
+                        s += &self.desert_star(at, r, 0., [0., l]);
+                    }
                 }
             }
-            for x in [[t, o.mid - edge[0]], [o.mid + edge[0], l - t]] {
+            let flanks = [[start, o.mid - edge[0]], [o.mid + edge[0], l - start]];
+            for x in flanks.into_iter().filter(|x| x[1] - x[0] > 1e-6) {
                 s += &self.desert_dado(x, foot);
                 if edge[1] > low {
                     s += &self.desert_cornice(x, free, frieze, 0.);
                 }
             }
             if edge[1] <= low {
-                s += &self.desert_cornice([t, l - t], free, frieze, 0.);
+                s += &self.desert_cornice([start, l - start], free, frieze, 0.);
             }
             if !open {
                 s += &plate(
@@ -739,7 +847,7 @@ impl Kit<'_> {
                 let size = 0.9_f64.max(0.1 * o.half).min(0.4 * o.half);
                 let n = 2 * (o.half / size).round() as usize + 1;
                 let step = 2. * o.half / n as f64;
-                let up = (o.spring / step).round().max(1.) as usize;
+                let up = (o.spring / step).round().clamp(1., 24.) as usize;
                 let u = [o.mid - o.half, o.mid + o.half];
                 let v = [0., o.spring];
                 let mats = [trim.as_str(), &tile, &blue];
@@ -758,7 +866,9 @@ impl Kit<'_> {
                 };
                 let room = half - inner;
                 let k = (0.3 * room / seen.half).min(1.);
-                if k * seen.half > 0.12 {
+                // On a very long wall a tiny window is lost, and so is the
+                // precision of its bars.
+                if k * seen.half > 0.12_f64.max(0.0016 * l) {
                     for side in [-1., 1.] {
                         let o = Hole {
                             mid: o.mid + side * (inner + 0.5 * room),
@@ -782,7 +892,7 @@ impl Kit<'_> {
                     s += &self.desert_gallery([o.mid - wide, o.mid + wide], z);
                 }
                 let peak = match self.roof {
-                    "vault" => [edge[1].max(free), limit(0.)],
+                    "vault" => [edge[1].max(free), height],
                     "pitched" => [self.top, self.ceiling - 0.1 * (self.ceiling - self.top)],
                     _ => [0.; 2],
                 };
@@ -798,15 +908,15 @@ impl Kit<'_> {
                 let ring = |a: f64, out: f64, z: f64| {
                     [[-a, 0.02], [a, 0.02], [a, -out], [-a, -out]].map(|[x, y]| [x, y, z])
                 };
-                let out = 0.5 * self.bay - 0.94 * span.arch.half + 0.05 * self.bay;
+                let out = span.wide;
                 let z = span.foot;
                 for side in [-1., 1.] {
                     let rings = [
                         ring(0.5 * r, 0.3 * r, z - 5.5 * r),
                         ring(1.3 * r, 1.2 * r, z - 3. * r),
                         ring(1.62 * r, 0.7 * out, z - 1.7 * r),
-                        ring(1.84 * r, out, z - 0.6 * r),
-                        ring(1.84 * r, out, z),
+                        ring(span.thick, out, z - 0.6 * r),
+                        ring(span.thick, out, z),
                     ];
                     let rings: Vec<_> = rings
                         .iter()
@@ -877,7 +987,12 @@ impl Kit<'_> {
         let last = [[-0.05, z[0]], [-0.05, z[1]], [0.02, z[1]], [0.02, z[0]]];
         rings.push(last.map(|[y, z]| [x[1], y, z]).to_vec());
         let mut s = long(&trim, &rings);
-        s += &block(&blue, [x[0], -0.012, z[0]], [x[1], 0.02, z[1] - 0.01]);
+        // The layers end one behind the other, an arch may show them from the side.
+        s += &block(
+            &blue,
+            [x[0] + 0.01, -0.012, z[0]],
+            [x[1] - 0.01, 0.02, z[1] - 0.01],
+        );
         let r = 0.24 * step;
         let row = Row {
             motif: STAR,
@@ -892,7 +1007,11 @@ impl Kit<'_> {
         s += &row.draw(&tile, &|u, v, d| [u, -d, v]);
         for (z, out) in [(z[0], 0.075), (z[1], 0.065)] {
             let k = 0.035 * h;
-            s += &block(&clay, [x[0], -out, z - k], [x[1], 0.02, z + k]);
+            s += &block(
+                &clay,
+                [x[0] - 0.01, -out, z - k],
+                [x[1] + 0.01, 0.02, z + k],
+            );
         }
         s
     }
@@ -1009,20 +1128,35 @@ impl Kit<'_> {
     fn desert_span(&self) -> Span {
         let bay = self.bay;
         let crown = self.crown(0.);
-        let r = (0.018 * crown).min(0.05 * bay).clamp(0.07, 0.6);
-        let high = (0.76 * crown).max((0.945 * crown - 0.1).min(2.7));
-        let arch = Hole::new(self.arch, 0.5 * bay, bay - 5.4 * r, 0.2 * crown, high).passable();
+        let r = (0.018 * crown).clamp(0.07, 0.6).min(0.055 * bay);
+        let high = (0.76 * crown).max((0.96 * crown - 0.04).min(2.7));
+        let mut arch = Hole::new(self.arch, 0.5 * bay, bay - 5.4 * r, 0.2 * crown, high).passable();
+        if arch.rise > 0. && arch.spring < 1.87 {
+            // Low rooms keep a hint of an arch, people pass below its foot.
+            arch.spring = 1.87_f64.min(high - 0.08);
+            arch.rise = high - arch.spring;
+        }
         let drop = if arch.rise > 0. {
             ((arch.spring - 2.) / arch.rise).clamp(0., 0.32)
         } else {
             0.
         };
+        let foot = arch.spring - drop * arch.rise;
+        let lobe = lobe(arch, (0.085 * arch.half).min(0.12 * bay));
         Span {
             r,
             deep: 1.55 * r,
             arch,
+            lobe,
+            wide: (0.55 * bay - 0.94 * arch.half)
+                .min(0.5 * bay - arch.half + 3. * lobe)
+                .min(0.5 * bay - 0.31)
+                .max(3.1 * r),
+            // It stands out from the lobes above it.
+            thick: (1.84 * r).max(1.55 * r + 0.045),
+            stone: (1.7 * r).min(0.1 * foot).min((foot - 1.81).max(0.05)),
             drop,
-            foot: arch.spring - drop * arch.rise,
+            foot,
             crown,
         }
     }
@@ -1036,6 +1170,10 @@ impl Kit<'_> {
             r,
             deep,
             arch,
+            lobe,
+            wide,
+            thick,
+            stone,
             drop,
             foot,
             crown,
@@ -1044,7 +1182,7 @@ impl Kit<'_> {
         // Two shafts share a plinth, a block and the stone below the arch.
         let sides = self.q.pick(8, 16, 32);
         let gap = 1.5 * r;
-        let stone = (1.7 * r).min(0.1 * foot);
+
         let cap = (2.4 * r).min(0.12 * foot);
         let up = foot - stone - cap;
         let scale =
@@ -1099,13 +1237,13 @@ impl Kit<'_> {
             });
             s += &loft(&trim, &rings);
         }
-        let wide = (0.55 * bay - 0.94 * arch.half).max(gap + 1.6 * r);
+
         let k = foot - stone;
         let rings = [
             (1.62 * r, gap + 1.6 * r, k),
             (1.62 * r, gap + 1.6 * r, k + 0.3 * stone),
-            (1.84 * r, wide, k + 0.7 * stone),
-            (1.84 * r, wide, foot),
+            (thick, wide, k + 0.7 * stone),
+            (thick, wide, foot),
         ]
         .map(|(a, b, z)| vec![[-a, -b, z], [a, -b, z], [a, b, z], [-a, b, z]]);
         s += &loft(&trim, &rings);
@@ -1139,12 +1277,14 @@ impl Kit<'_> {
             s += &block(&trim, [0., -y, crown - 0.01], [bay, y, crown + 0.5 * r]);
         }
         if fine {
-            let rim = 2.1 * r;
-            let lobe = (0.085 * arch.half).min(0.12 * bay);
+            let rim = (2.1 * r).min(crown - arch.top() - 0.02);
+
             let y = [-deep - 0.03, deep + 0.03];
             s += &self.desert_lobes(&[&trim, &clay], arch, 11, [lobe, rim, drop], y);
-            let frieze = frieze.min(0.12 * crown);
-            s += &self.desert_cornice([0., bay], crown, frieze, -deep);
+            let frieze = frieze.min(0.12 * crown).min(crown - arch.top() - 0.6 * rim);
+            if frieze > 0.08 {
+                s += &self.desert_cornice([0., bay], crown, frieze, -deep);
+            }
             // Half a star on both sides joins with the one of the next bay.
             let low = crown - frieze;
             let z = (arch.top() - 0.1 * arch.rise).min(low);
@@ -1175,7 +1315,7 @@ impl Kit<'_> {
 
     /// A shaft with ridges that wind around it.
     fn desert_shaft(&self, mat: &str, y: f64, r: f64, z: [f64; 2]) -> String {
-        let (ridges, k, n) = self.q.pick((8, 1, 1), (8, 3, 14), (12, 4, 40));
+        let (ridges, k, n) = self.q.pick((8, 1, 1), (8, 3, 14), (12, 4, 28));
         let count = ridges * k;
         let rings: Vec<_> = (0..=n)
             .map(|j| {
@@ -1218,11 +1358,12 @@ impl Kit<'_> {
             for side in [-1., 1.] {
                 for (k, mat) in [(0., &trim), (1., &tile), (2., &trim)] {
                     let x = side * (0.33 * width - 2.2 * depth - 0.45 * k * depth);
-                    s += &cylinder(mat, at(x), 1.03 * r, 0.3 * depth, sides, " angle=0,90,0");
+                    let wide = r + (0.03 * r).max(0.005);
+                    s += &cylinder(mat, at(x), wide, 0.3 * depth, sides, " angle=0,90,0");
                 }
             }
             let q = 0.34 * (step - depth);
-            let k = (width / (2.9 * q)).round().max(1.);
+            let k = (width / (2.9 * q)).round().clamp(1., 64.);
             let row = Row {
                 motif: STAR,
                 first: 0.5 * width / k - 0.5 * width,
@@ -1260,7 +1401,8 @@ impl Kit<'_> {
         if self.q != Quality::Blockout {
             let cell = (0.12 * width).clamp(0.9, 4.).max(width / 40.);
             let ny = (bay / cell.max(bay / 10.)).round().max(1.);
-            let nx = (width / (bay / ny)).round().max(1.);
+            // Four straps for each star, a model has 256 parts at most.
+            let nx = (width / (bay / ny)).round().clamp(1., 58. - ny);
             let cell = [width / nx, bay / ny];
             let half = 0.5 * width;
             let line = [[-half, 0.], [half, 0.], [half, bay], [-half, bay]];
@@ -1309,8 +1451,8 @@ impl Kit<'_> {
             .into_iter()
             .enumerate()
         {
-            // Wide stars bulge towards the room, the next one lies above that.
-            let out = (0.3 * step).powi(2) / rise + 0.012 + i as f64 * (0.008 + 0.005 * rise);
+            // The vault has flat facets, and wide stars bulge towards the room.
+            let out = 0.012 + 0.014 * rise + i as f64 * (0.008 + 0.005 * rise);
             for turn in turns.clone() {
                 let r = k * step;
                 // The width follows the curve, the stars stay regular.
@@ -1381,10 +1523,64 @@ impl Kit<'_> {
         self.end("Rampart", false);
     }
 
+    /// A tall lantern of radius `r` around a light at `z`. Its bars are `w`
+    /// wide and hold back most of the light, more leaves it up and down.
+    fn desert_shade(&self, r: f64, z: f64, w: f64) -> String {
+        let brass = self.mat("Brass");
+        let at = |i: usize, a: f64, up: f64| {
+            let (b, c) = libm::sincos(std::f64::consts::TAU * i as f64 / 8.);
+            [c * a * r, b * a * r, z + up * r]
+        };
+        let bar = |a: [f64; 3], b: [f64; 3], w: f64, d: f64| beam(&brass, a, b, w * r, d * r);
+        let n = self.q.pick(1, 3, 3);
+        let level = |k: usize| 1.7 * (2. * k as f64 / n as f64 - 1.);
+        let mut s = String::new();
+        for i in 0..8 {
+            let j = i + 1;
+            s += &bar(at(i, 1., -1.7), at(i, 1., 1.7), 0.12, 0.12);
+            s += &bar(at(i, 1., 1.7), at(i, 0.12, 2.6), 0.1, 0.1);
+            s += &bar(at(i, 1., -1.7), at(i, 0.1, -2.4), 0.08, 0.08);
+            for k in 0..=n {
+                s += &bar(at(i, 1., level(k)), at(j, 1., level(k)), 0.15, 0.09);
+            }
+            for k in 0..n {
+                let [low, high] = [level(k), level(k + 1)];
+                s += &bar(at(i, 1., low), at(j, 1., high), w, 0.05);
+                s += &bar(at(j, 1., low), at(i, 1., high), w, 0.065);
+            }
+        }
+        let bead = |mat: &str, up: f64, a: f64| {
+            let line = [[0.03, -1.], [0.7, -0.7], [1., 0.], [0.7, 0.7], [0.03, 1.]];
+            lathe(
+                mat,
+                [0., 0., z + up * r],
+                &line.map(|p| p.map(|v| v * a * r)),
+                8,
+            )
+        };
+        s += &bead(&brass, 2.65, 0.22);
+        s += &bead(&self.mat("Flame"), -2.48, 0.18);
+        let top = [0., 0., self.ceiling + 0.02];
+        s + &beam(&brass, [0., 0., z + 2.7 * r], top, 0.05 * r, 0.05 * r)
+    }
+
     /// An eight-sided lantern of pierced brass around a soft light.
     fn desert_lantern(&self) -> String {
         let [brass, flame] = ["Brass", "Flame"].map(|r| self.mat(r));
         let [width, _, h] = self.size;
+        let light = LAMP * h;
+        let step = 2. * self.half[1] / self.hang.len().max(1) as f64;
+        let reach = width.max(step).max(h);
+        // Close to the walls the lantern hangs around its light and shades it.
+        let near = reach.min(4. * light) / self.half[0];
+        let wide = (0.08 * width).max(1.3 * (0.02 * reach).clamp(0.1, 1.5));
+        let wide = wide.min(0.16 * width).min(0.05 * h);
+        // Lamps far apart have to light the long way between them.
+        let apart = step / width;
+        if near > 3.25 && apart < 1.8 && light - 2.7 * wide > 2.3 {
+            let bars = (0.06 + 0.03 * near).min(0.4) * (1.15 - 0.45 * apart).min(1.);
+            return self.desert_shade(wide, light, bars);
+        }
         let r = (0.036 * width).min(0.09 * h).clamp(0.14, 1.2);
         let z = self.lamp();
         let part = |mat: &str, line: &[[f64; 2]]| {
@@ -1397,7 +1593,7 @@ impl Kit<'_> {
         );
         s += &part(
             &self.mat("Wood"),
-            &[[0.03, 0.2], [0.4, 0.34], [0.72, 0.6], [0.03, 0.6]],
+            &[[0.02, 0.2], [0.4, 0.34], [0.72, 0.6], [0.02, 0.6]],
         );
         s += &part(
             &brass,
