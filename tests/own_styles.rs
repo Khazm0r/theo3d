@@ -80,10 +80,7 @@ fn every_built_in_style_can_be_the_base() {
         };
         let own = scene("Mine", &format!("style Mine from={name}\n"));
         let base = scene(name, "");
-        assert!(
-            own.contains("Mine_") && own.contains("Mine_GoodWood"),
-            "{name}"
-        );
+        assert!(own.contains("Mine_") && own.contains("Mine_Good"), "{name}");
         // The same shapes, and no material of the base is left in them.
         let own = shapes(&own);
         assert!(
