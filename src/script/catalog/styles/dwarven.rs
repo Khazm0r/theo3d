@@ -243,9 +243,14 @@ impl Kit<'_> {
         // The openings end below a frieze and a cornice.
         let crest = 0.86 * free;
         let room = bay - 2.6 * post;
-        let hole = self.window(0.55 * room, 0.2, 0.76);
+        // Tall windows stay narrow and stand on a massive foot, so that the
+        // side of the hall still reads as a wall.
+        let mut hole = self.window(0.36 * room, 0.2, 0.76);
+        if let Some(o) = hole.as_mut().filter(|_| self.windows == "tall") {
+            o.sill = o.sill.max(0.35 * free);
+        }
         let niche = (hole.is_none() && fine).then(|| {
-            let wide = (0.6 * room).min(0.42 * free);
+            let wide = (0.7 * room).min(0.46 * free);
             let sill = 0.95 * foot;
             let high = (0.68 * free).min(sill + 4. * wide);
             Hole::new(self.arch, 0.5 * bay, wide, sill, high)
@@ -267,46 +272,49 @@ impl Kit<'_> {
             body = self.wall(&wall, bay, top, [relief, deep], Some(o), 0.)
                 + &block(&stone, [0., deep, 0.], [bay, t, top]);
         }
-        self.model("Bay", true, &body);
-        self.sides("Bay");
         if fine {
+            // What people could walk into belongs to the solid wall.
             let open = hole.or(niche);
             let rim = open.map_or(0., rim);
             let cut = open.map(|o| (o, 0.7 * rim));
             let mut s = self.courses(&[&wall, &wall, &stone], bay, [foot, top], cut, &blocks);
-            s += &hewn(
+            body += &hewn(
                 &trim,
                 [0., -0.12 * foot - 0.03, 0.],
                 [bay, relief + 0.02, 0.9 * foot],
                 0.12 * foot,
             );
-            s += &self.dwarven_frieze([0., bay], crest, free);
+            s += &self.dwarven_frieze([0., bay], crest, free + 0.004);
             if let Some(o) = open {
                 let back = if hole.is_some() {
                     t - 0.02
                 } else {
                     deep + 0.02
                 };
-                s += &self.dwarven_mouth(o, rim, [-0.5 * relief - 0.03, relief + 0.03], back);
+                body += &self.dwarven_mouth(o, rim, [-0.5 * relief - 0.03, relief + 0.03], back);
                 if hole.is_some() {
                     let bar = 0.07 * o.half + 0.02;
                     let rows = ((o.top() - o.sill) / (1.1 * o.half)).round().clamp(2., 8.);
                     let y = [0.7 * t, 0.7 * t + 1.4 * bar];
-                    s += &self.bars(&iron, o, [3, rows as usize], bar, y);
+                    body += &self.bars(&iron, o, [3, rows as usize], bar, y);
                 } else {
-                    s += &self.dwarven_fire(o, 0., deep);
+                    let [bed, coals] = self.dwarven_fire(o, 0., deep);
+                    body += &bed;
+                    s += &coals;
                 }
                 let room = o.sill - foot;
                 if room > 0.25 * height {
                     // The wall below a high window carries the peaks instead.
                     let a = (0.3 * bay).min(0.6 * room);
                     let z = foot + 0.5 * (room + 0.75 * a);
-                    s += &self.dwarven_peaks([o.mid, z], a, 0.1 * a, [-0.12 * out - 0.02, 0.1]);
+                    body += &self.dwarven_peaks([o.mid, z], a, 0.1 * a, [-0.12 * out - 0.02, 0.1]);
                 }
             }
             self.model("Stones", false, &s);
             self.sides("Stones");
         }
+        self.model("Bay", true, &body);
+        self.sides("Bay");
         if let Some(o) = hole.filter(|_| self.glass) {
             let body = self.pane(o, 0.85 * t);
             self.model("Glass", false, &body);
@@ -485,10 +493,11 @@ impl Kit<'_> {
         let cut = 0.12 * rim;
         if o.rise == 0. {
             let tall = (0.36 * (o.top() - o.sill)).min(1.3 * o.half);
+            let set = (0.12 * rim).min(0.2 * (back - y[1]));
             for k in 0..3 {
                 let reach = o.half * 0.18 * (k + 1) as f64;
                 let z = [k, k + 1].map(|k| o.spring - tall * (1. - k as f64 / 3.));
-                let front = y[1] + 0.12 * rim * (3 - k) as f64;
+                let front = y[1] + set * (3 - k) as f64;
                 for side in [-1., 1.] {
                     let [a, b] = [o.half + 0.02, o.half - reach].map(|x| o.mid + side * x);
                     s += &hewn(
@@ -514,8 +523,9 @@ impl Kit<'_> {
         }
         s
     }
-    /// Coals behind a stone lip, with nested angles on the wall behind them.
-    fn dwarven_fire(&mut self, o: Hole, front: f64, deep: f64) -> String {
+    /// A glowing bed behind a stone lip, which is solid, then loose coals with
+    /// nested angles on the wall behind them.
+    fn dwarven_fire(&mut self, o: Hole, front: f64, deep: f64) -> [String; 2] {
         let [trim, bronze, iron, ember, flame] =
             ["Trim", "Bronze", "Iron", "Ember", "Flame"].map(|r| self.mat(r));
         let a = o.half - 0.005;
@@ -539,20 +549,37 @@ impl Kit<'_> {
             [o.mid + a, deep + 0.01, bed],
         );
         // The heap is highest in the middle, with the hottest coals on top.
+        let heap = 0.42 * o.half;
+        for (w, y, up) in [
+            (0.94, [0.2, 0.97], 0.2),
+            (0.76, [0.26, 0.95], 0.45),
+            (0.5, [0.32, 0.86], 0.7),
+            (0.27, [0.4, 0.74], 0.92),
+        ] {
+            let [y0, y1] = y.map(|y| front + y * depth);
+            s += &hewn(
+                &ember,
+                [o.mid - w * a, y0, bed - 0.01],
+                [o.mid + w * a, y1, bed + up * heap],
+                0.2 * up * heap,
+            );
+        }
+        let mut coals = String::new();
         let n = self.q.pick(0, 45, 80);
         for i in 0..n {
-            let r = (0.075 * o.half).min(0.14 * depth) * self.rng.between(0.7, 1.4);
+            let r = (0.095 * o.half).min(0.17 * depth) * self.rng.between(0.7, 1.4);
             let u = 2. * (i as f64 + 0.5) / n as f64 - 1.;
             let v = self.rng.between(-1., 1.);
             let y = front + depth * (0.55 + 0.33 * v);
             let up = (1. - u * u) * (1. - 0.6 * v * v);
             let mat = [&iron, &ember, &ember, &iron, &flame][i % 5];
-            let at = [o.mid + u * (a - 1.5 * r), y, bed + 0.28 * o.half * up];
-            s += &self.dwarven_coal(mat, at, r);
+            let at = [o.mid + u * (a - 1.5 * r), y, bed + heap * up];
+            coals += &self.dwarven_coal(mat, at, r);
         }
         let h = o.top() - bed;
         let y = [deep - 0.07 * depth, deep + 0.01];
-        s + &self.dwarven_peaks([o.mid, bed + 0.62 * h], 0.66 * a, 0.055 * h, y)
+        coals += &self.dwarven_peaks([o.mid, bed + 0.62 * h], 0.66 * a, 0.055 * h, y);
+        [s, coals]
     }
     /// A broken lump with five uneven sides.
     fn dwarven_coal(&mut self, mat: &str, at: [f64; 3], r: f64) -> String {
@@ -568,14 +595,22 @@ impl Kit<'_> {
         });
         loft(mat, &rings)
     }
-    /// A tall panel on the side of a pier: a chain of squares around embers.
-    fn dwarven_panel(&self, y: f64, a: f64, z: [f64; 2], rim: f64) -> String {
+    /// A tall panel on the side of a pier or a wall: its frame, then a chain of
+    /// squares around embers or a stack of angles above embers.
+    fn dwarven_panel(
+        &self,
+        [x, y]: [f64; 2],
+        a: f64,
+        z: [f64; 2],
+        rim: f64,
+        angles: bool,
+    ) -> [String; 2] {
         let [trim, bronze, iron, ember] = ["Trim", "Bronze", "Iron", "Ember"].map(|r| self.mat(r));
         let b = a - 0.5 * rim;
-        let mut s = block(
+        let mut frame = block(
             &iron,
-            [-b, y - 0.1 * rim, z[0] + 0.01],
-            [b, y + 0.05, z[1] - 0.01],
+            [x - b, y - 0.1 * rim, z[0] + 0.01],
+            [x + b, y + 0.05, z[1] - 0.01],
         );
         for (p, q) in [
             ([-a, z[0]], [rim - a, z[1]]),
@@ -583,32 +618,53 @@ impl Kit<'_> {
             ([rim - a, z[0]], [a - rim, z[0] + rim]),
             ([rim - a, z[1] - rim], [a - rim, z[1]]),
         ] {
-            let line = [p, [q[0], p[1]], q, [p[0], q[1]]];
-            s += &facet(&trim, &line, [y - 0.9 * rim, y + 0.05], 0.2 * rim);
+            let line = [p, [q[0], p[1]], q, [p[0], q[1]]].map(|[u, z]| [x + u, z]);
+            frame += &facet(&trim, &line, [y - 0.9 * rim, y + 0.05], 0.2 * rim);
         }
         let b = a - rim;
         let [low, high] = [z[0] + rim, z[1] - rim];
+        if angles {
+            let n = ((high - low) / (1.35 * b)).round().clamp(1., 7.) as usize;
+            let h = (high - low) / n as f64;
+            let slope = -(0.42 * h / b).min(0.7);
+            let mut s = String::new();
+            for k in 0..n {
+                let at = [x, low + h * (k as f64 + 0.98) - 0.24 * h];
+                s += &chevron(&trim, at, b, [slope, 0.24 * h], [y - 0.7 * rim, y]);
+                let at = [x, at[1] - 0.2 * h];
+                s += &chevron(&bronze, at, b, [slope, 0.13 * h], [y - 0.5 * rim, y]);
+                let z = low + h * k as f64;
+                let foot = [
+                    [x - 0.4 * b, z + 0.06 * h],
+                    [x + 0.4 * b, z + 0.06 * h],
+                    [x, at[1] - 0.06 * h],
+                ];
+                s += &facet(&ember, &foot, [y - 0.45 * rim, y], 0.06 * b);
+            }
+            return [frame, s];
+        }
         let n = ((high - low) / (2.7 * b)).round().clamp(1., 5.) as usize;
         let h = 0.5 * (high - low) / n as f64;
+        let mut s = String::new();
         for k in 0..n {
             let m = low + (2 * k + 1) as f64 * h;
-            s += &diamond(&bronze, [0., m], [b, h], 0.24, [y - 0.7 * rim, y]);
+            s += &diamond(&bronze, [x, m], [b, h], 0.24, [y - 0.7 * rim, y]);
             let [u, v] = [0.4 * b, 0.4 * h];
-            let core = lozenge([0., m], [u, v]);
+            let core = lozenge([x, m], [u, v]);
             s += &facet(&ember, &core, [y - 0.5 * rim, y], 0.3 * u.min(v));
             for side in [-1., 1.] {
                 // Wedges fill the corners between two squares.
                 for up in [-1., 1.] {
                     let line = [
-                        [side * b, m + up * 0.3 * h],
-                        [side * b, m + up * h],
-                        [side * 0.3 * b, m + up * h],
+                        [x + side * b, m + up * 0.3 * h],
+                        [x + side * b, m + up * h],
+                        [x + side * 0.3 * b, m + up * h],
                     ];
                     s += &facet(&trim, &line, [y - 0.4 * rim, y], 0.06 * b);
                 }
             }
         }
-        s
+        [frame, s]
     }
     /// Both end walls with a portal or a great hearth, below the frieze.
     fn dwarven_ends(&mut self, blocks: &Courses, [foot, crest, free]: [f64; 3]) {
@@ -637,17 +693,22 @@ impl Kit<'_> {
                 self.dwarven_hearth(front, blocks)
             };
             if self.q != Quality::Blockout {
-                // Out of sight behind the side walls, the corners are closed.
-                for x in [[0., t - 0.03], [l - t + 0.03, l]] {
-                    body += &block(&wall, [x[0], 0.004, 0.], [x[1], blocks.relief + 0.02, high]);
+                // Blocks inside the side walls close the corners.
+                let e = t - blocks.relief - 0.01;
+                for x in [[0.004, e], [l - e, l - 0.004]] {
+                    let to = [x[1], blocks.relief + 0.02, high - 0.01];
+                    body += &block(&wall, [x[0], -0.02, 0.], to);
                 }
+                s += &self.dwarven_seam(front, blocks.relief + 0.02);
+                let from = self.dwarven_corner(blocks);
                 let spans = if over > crest {
-                    vec![[0., 0.5 * l - skip], [0.5 * l + skip, l]]
+                    vec![[from, 0.5 * l - skip], [0.5 * l + skip, l - from]]
                 } else {
-                    vec![[0., l]]
+                    vec![[from, l - from]]
                 };
+                let mut band = String::new();
                 for x in spans {
-                    s += &self.dwarven_frieze(x, crest, free);
+                    band += &self.dwarven_frieze(x, crest + 0.004, free + 0.008);
                 }
                 if over > crest {
                     // A stone closes each end that the gap leaves open.
@@ -657,8 +718,14 @@ impl Kit<'_> {
                     for x in [0.5 * l - skip, 0.5 * l + skip] {
                         let [a, b] = [x - 0.2 * h, x + 0.2 * h];
                         let z = [crest - 0.02, free - 0.006];
-                        s += &hewn(&trim, [a, y[0], z[0]], [b, y[1], z[1]], 0.06 * h);
+                        band += &hewn(&trim, [a, y[0], z[0]], [b, y[1], z[1]], 0.06 * h);
                     }
+                }
+                // Below a low vault it hangs beside the heads of people.
+                if crest < 2. {
+                    body += &band;
+                } else {
+                    s += &band;
                 }
             }
             self.model(part, true, &body);
@@ -671,6 +738,53 @@ impl Kit<'_> {
             }
         }
     }
+    /// The stones of an end wall stand a little behind the end of the roof.
+    /// This strip inside the roof keeps the sky out of the seam.
+    fn dwarven_seam(&self, w: Front, back: f64) -> String {
+        let wall = self.mat("Wall");
+        match self.roof {
+            "beams" => {
+                let low = 0.6 * self.ceiling + 0.4 * w.height;
+                let [a, b] = [
+                    [0.01, -0.02, low],
+                    [w.length - 0.01, back, w.height - 0.014],
+                ];
+                block(&wall, a, b)
+            }
+            "vault" => {
+                // As many corners as the vault itself has.
+                let n = self.q.pick(8, 14, 20);
+                let o = self.dwarven_vault(0.5 * w.length);
+                let rings: Vec<_> = o
+                    .curve(n, 0.03)
+                    .iter()
+                    .zip(o.curve(n, 0.12))
+                    .map(|([x, z], [u, v])| {
+                        vec![[*x, -0.02, *z], [u, -0.02, v], [u, back, v], [*x, back, *z]]
+                    })
+                    .collect();
+                loft(&wall, &rings)
+            }
+            _ => String::new(),
+        }
+    }
+    /// Where the stones of an end wall end inside a side wall, out of sight
+    /// from both sides.
+    fn dwarven_corner(&self, blocks: &Courses) -> f64 {
+        self.thick - blocks.relief - 0.04
+    }
+    fn dwarven_courses(&mut self, w: Front, (o, off): (Hole, f64), blocks: &Courses) -> String {
+        let [wall, stone] = ["Wall", "Stone"].map(|r| self.mat(r));
+        let from = self.dwarven_corner(blocks);
+        let cut = Hole {
+            mid: o.mid - from,
+            ..o
+        };
+        let z = [0., w.height - 0.004];
+        let stones = [&*wall, &wall, &stone];
+        let s = self.courses(&stones, w.length - 2. * from, z, Some((cut, off)), blocks);
+        moved(&s, from)
+    }
     /// A door in three rings below stepped stones, between two tall panels.
     fn dwarven_portal(&mut self, w: Front, blocks: &Courses) -> Facade {
         let [wall, stone, trim, bronze, ember] =
@@ -682,30 +796,35 @@ impl Kit<'_> {
         let room = self.dwarven_roof(1.4 * o.half) - o.top() - 0.02;
         let rim = (0.2 * o.half).clamp(0.1, 0.6).min(room / 5.6).max(0.03);
         let free = [o.half + 3. * rim, o.top() + 5.2 * rim];
-        let body = self.wall(&wall, w.length, w.height, [relief, t], Some(o), 0.);
+        // The innermost ring covers the edge of the wall. It leaves exactly the
+        // passage free, and every ring is as solid as it looks.
+        let edge = tighter(o, -0.01);
+        let mut body = self.wall(&wall, w.length, w.height, [relief, t], Some(edge), 0.);
         // Each ring stands further out than the one inside it.
         let p = (0.3 * rim).max(0.03);
-        let mut s = String::new();
         for (k, mat) in [&trim, &stone, &trim].into_iter().enumerate() {
             let y = -relief - p * (1. + 1.6 * k as f64);
             let back = if k == 0 { t + 0.05 } else { relief + 0.03 };
-            let off = rim * k as f64 - 0.01 * (k + 1) as f64;
-            s += &self.dwarven_ring(mat, o, off, rim, [y, back]);
+            let off = (rim - 0.01) * k as f64;
+            let ring = Hole {
+                spring: o.spring + 0.004 * k as f64,
+                ..o
+            };
+            body += &self.dwarven_ring(mat, ring, off, rim, [y, back]);
         }
         if self.q == Quality::Blockout {
-            return ([body, s], free);
+            return ([body, String::new()], free);
         }
         // Smooth stone around the rings, up to the next joint.
-        let a = o.half + 3. * rim - 0.04;
-        let z = joint([0., w.height], blocks.height, o.top() + 2.6 * rim);
-        let hole = tighter(Hole { mid: a, ..o }, 0.004);
+        let a = o.half + 3. * rim - 0.03;
+        let z = joint([0., w.height - 0.004], blocks.height, o.top() + 2.6 * rim);
+        let hole = tighter(Hole { mid: a, ..edge }, 0.004);
         let y = [-0.006, relief + 0.03];
         let slab = self.wall(&stone, 2. * a, z + blocks.bevel + 0.01, y, Some(hole), 0.);
-        s += &moved(&slab, mid - a);
+        let mut s = moved(&slab, mid - a);
         let mut cut = Hole::new("flat", mid, 2. * a - 0.04, 0., z + 0.002);
         cut.sill = -1.;
-        let stones = [&*wall, &wall, &stone];
-        s += &self.courses(&stones, w.length, [0., w.height], Some((cut, 0.)), blocks);
+        s += &self.dwarven_courses(w, (cut, 0.), blocks);
         // Stepped stones above them, with a square that holds an ember.
         let base = o.top() + 2.95 * rim;
         let y = -relief - 4.6 * p;
@@ -737,9 +856,13 @@ impl Kit<'_> {
         let a = (0.18 * space).min(0.07 * self.size[2]);
         if a > 0.16 {
             let z = [1.2 * w.foot, 0.66 * w.crest];
-            let panel = self.dwarven_panel(-relief - 0.02, a, z, 0.17 * a);
             let x = free[0] + 0.33 * space;
-            s += &(moved(&panel, mid - x) + &moved(&panel, mid + x));
+            for x in [mid - x, mid + x] {
+                let at = [x, -relief - 0.02];
+                let [frame, squares] = self.dwarven_panel(at, a, z, 0.17 * a, false);
+                body += &frame;
+                s += &squares;
+            }
         }
         ([body, s], free)
     }
@@ -781,14 +904,13 @@ impl Kit<'_> {
         if hole.is_none() {
             return ([body, String::new()], free);
         }
-        let stones = [&*wall, &wall, &stone];
-        let cut = Some((o, 0.3 * o.half));
-        let mut s = self.courses(&stones, w.length, [0., w.height], cut, blocks);
+        let mut s = self.dwarven_courses(w, (o, 0.3 * o.half), blocks);
         let wide = [1.06, 0.9, 0.76].map(|k| k * a);
         let z = [up - 0.02, (0.035 * height).min(0.03 * unit)];
-        s += &self.dwarven_stack(mid, wide, z, [-0.88 * p, 0.05], 0.16 * p);
-        s += &self.dwarven_mouth(o, 0.2 * o.half, [-1.25 * p, relief], deep + 0.02);
-        s += &self.dwarven_fire(o, -p, deep);
+        body += &self.dwarven_stack(mid, wide, z, [-0.88 * p, 0.05], 0.16 * p);
+        body += &self.dwarven_mouth(o, 0.2 * o.half, [-1.25 * p, relief], deep + 0.02);
+        // A single great fire can afford a solid heap.
+        body += &self.dwarven_fire(o, -p, deep).concat();
         // The sign of the house: nested squares around an ember.
         let low = up + 3. * z[1];
         let at = [mid, 0.5 * (low + top)];
@@ -815,16 +937,23 @@ impl Kit<'_> {
         };
         // In a tiny hall people still pass between two feet.
         let r = (0.075 * crown)
-            .min(0.17 * bay)
+            .min(0.155 * bay)
             .min((bay - 0.64) / 3.)
             .min(0.055 * self.size[0])
             .max(0.08);
-        let lintel = (0.82 * crown).max(2.05_f64.min(crown - 0.12));
-        let open = Hole::new(self.arch, 0.5 * bay, bay - 2.7 * r, 0.4 * crown, lintel).passable();
+        let lintel = (0.82 * crown).max(2.15_f64.min(crown - 0.08));
+        let mut open =
+            Hole::new(self.arch, 0.5 * bay, bay - 2.7 * r, 0.4 * crown, lintel).passable();
+        if open.rise > 0. && open.spring < 1.85 {
+            // A flatter arch keeps the shoulders above the heads of people.
+            let top = open.top();
+            open.spring = 1.85_f64.min(top - 0.1);
+            open.rise = top - open.spring;
+        }
         let head = if open.rise > 0. {
             open.spring
         } else {
-            0.6 * crown
+            0.66 * crown
         };
         let step = (0.42 * r).min(0.06 * head);
         let neck = head - 3. * step;
@@ -857,7 +986,6 @@ impl Kit<'_> {
         // The core continues between the stones above the capital.
         s += &part(&stone, &[[0.7, head - 0.02], [0.7, lintel + 0.05]]);
         self.model("Column", true, &s);
-        let mut parts = vec!["Column"];
         if self.q != Quality::Blockout {
             // Bands with rivets around both ends of the shaft, then a panel.
             let h = 0.11 * r;
@@ -878,18 +1006,25 @@ impl Kit<'_> {
                 }
             }
             let z = [set + 0.12 * r, neck - 4. * h];
-            if z[1] - z[0] > 0.8 * r {
-                side += &self.dwarven_panel(-0.99 * r, 0.52 * r, z, 0.11 * r);
-            }
-            for yaw in [0., 90., 180., 270.] {
+            for (i, yaw) in [0., 90., 180., 270.].into_iter().enumerate() {
                 s += &turned(&side, yaw);
+                if z[1] - z[0] > 0.8 * r {
+                    let panel =
+                        self.dwarven_panel([0., -0.99 * r], 0.52 * r, z, 0.11 * r, i % 2 > 0);
+                    s += &turned(&panel.concat(), yaw);
+                }
             }
             self.model("Relief", false, &s);
-            parts.push("Relief");
         }
         for x in [-self.aisle, self.aisle] {
-            for part in &parts {
-                self.lines(part, x, 0.);
+            self.lines("Column", x, 0.);
+            // Every second pier is turned and shows its other motif.
+            for (i, yaw) in [(1, 0.), (2, 90.)] {
+                let n = (self.bays - i).div_ceil(2);
+                if n > 0 && self.q != Quality::Blockout {
+                    let y = bay * i as f64 - self.half[1];
+                    self.text += &self.site.row("Relief", n, x, y, 2. * bay, yaw);
+                }
             }
         }
         self.dwarven_lintel(r, head, crown, open);
@@ -1118,7 +1253,7 @@ impl Kit<'_> {
         let mut s = String::new();
         for k in 0..4 {
             let low = steps.level[k] - steps.rib;
-            let top = steps.level[k] + 0.95 * lift;
+            let top = (steps.level[k] + 0.95 * lift).min(self.ceiling + 0.6 * cover);
             let w = b * (1. - 0.05 * k as f64);
             let a = if k == 0 {
                 half + 0.1
@@ -1231,16 +1366,20 @@ impl Kit<'_> {
         self.model("Truss", false, &s);
         self.lines("Truss", 0., 0.);
     }
-    /// Broad arches of single stones below a vault.
-    fn dwarven_ribs(&mut self, post: f64) {
-        let o = Hole {
-            mid: 0.,
+    /// The lower side of a vault as an opening.
+    fn dwarven_vault(&self, mid: f64) -> Hole {
+        Hole {
+            mid,
             half: self.half[0],
             sill: self.top,
             spring: self.top,
             rise: self.rise,
             point: 0.,
-        };
+        }
+    }
+    /// Broad arches of single stones below a vault.
+    fn dwarven_ribs(&mut self, post: f64) {
+        let o = self.dwarven_vault(0.);
         let deep = (0.045 * self.size[0]).min(0.09 * self.size[2]);
         let b = 0.8 * post;
         let trim = self.mat("Trim");
