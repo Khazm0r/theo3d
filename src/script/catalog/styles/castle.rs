@@ -306,10 +306,7 @@ impl Kit<'_> {
                 show([0.62 * wide, y, z]),
                 neat(r)
             );
-            for (mat, w, l, y) in [
-                (&gold, 1., 1., y),
-                (&cloth, 0.84, 0.94, y - 0.04 * wide),
-            ] {
+            for (mat, w, l, y) in [(&gold, 1., 1., y), (&cloth, 0.84, 0.94, y - 0.04 * wide)] {
                 s += &format!(
                     "  banner {mat} {} {} {wear} sag={} at={}\n",
                     neat(w * wide),
