@@ -153,6 +153,7 @@ Theo vergleicht die Szene mit deinem Plan. Ob der Plan zum Konzeptbild passt, en
 | Das Ergebnis mit einem Konzeptbild vergleichen | [Bildvergleich (englisch)](docs/concept.md) |
 | Schwebende Teile und Lücken finden | [Hinweise (englisch)](docs/theoscript.md#hints) |
 | Wasser, Wurzeln, Oberflächen und Licht | [Naturszenen (englisch)](docs/nature.md) |
+| Segel, Stoff, Seile, Schnee, Fell und Berge bauen, ein Konzeptbild ausmessen | [Techniken (englisch)](docs/techniques.md) |
 | Mit einem fertigen Beispiel beginnen | [Beispielskripte](examples/script) |
 
 ## Einzelne Modelle

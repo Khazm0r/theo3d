@@ -153,6 +153,7 @@ Theo compares the scene with your plan. Whether the plan suits your concept pict
 | Compare the result with a concept picture | [Concept check](docs/concept.md) |
 | Find floating parts and gaps | [Hints](docs/theoscript.md#hints) |
 | Water, roots, surfaces and light | [Natural scenes](docs/nature.md) |
+| Build sails, cloth, ropes, snow, fur and mountains, measure a concept picture | [Techniques](docs/techniques.md) |
 | Start from a finished example | [Example scripts](examples/script) |
 
 ## Single models

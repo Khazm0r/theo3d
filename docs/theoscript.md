@@ -10,7 +10,7 @@ For [catalog commands, reusable prefabs, full-detail reviews and Godot staging](
 
 TheoScript defines an area in a UTF-8 `.ths` file. Named models and placement instructions compile into a self-contained [world v1](world.md). The same geometry checks, materials, level selection and export code run for both inputs. A script has no filesystem or subprocess commands.
 
-The [brook study](../examples/script/brook.ths) shows [contact, spray, variation, light and automatic maps](nature.md). Run `theo spec nature` for compact syntax. The [local agent guide](lokal.md) includes a short German prompt.
+The [brook study](../examples/script/brook.ths) shows [contact, spray, variation, light and automatic maps](nature.md). Run `theo spec nature` for compact syntax. [Techniques](techniques.md) has tested recipes for sails, cloth, ropes, snow, fur, mountains and for measuring a concept picture. The [local agent guide](lokal.md) includes a short German prompt.
 
 ## First run
 

@@ -1,0 +1,37 @@
+world Fur seed=5
+camera -1.7,-4,1.55 -.05,0,1.42 fov=44
+studio size=960,540 samples=64 bounces=2 denoise background=c4d2da sky=a9c0d8,efe6d6,8a765e exposure=.1
+light from=-3,-4,3.2 power=4 color=ffe2bc angle=2
+mat Clay a8977a detail=stone rough=.95 contrast=.12
+mat Plaster d6ccb8 detail=stone frequency=1 rough=.95 contrast=.12
+mat Under 5a3c29 rough=1
+mat Fur 74513a rough=1
+mat Tip 94704f rough=1
+mat Hide b7a688 rough=1
+mat Wool d9ccb4 rough=1
+mat Reed 8a6d3a rough=.95
+mat Husk a88a4c rough=.95
+mat Straw c8a55c rough=.95
+model Hut at=0,0
+  box Clay 0,0,-.1 40,30,.2
+  box Plaster 0,1.3,1.2 3.4,.2,2.4
+  tube Bark -1.6,-.6,0,.06 -1.6,-.6,1.9,.05 repeat=2 by=3.2,0
+  cylinder Bark 0,-.6,1.88 .05 3.6 angle=0,90,0
+  beam Bark -1.6,-.9,1.7 -1.6,1.4,2.85 .06 .08 repeat=5 by=.8,0
+end
+model Thatch at=0,.25,2.36
+  part Reed {"shape":{"box":[3.9,2.9,0.24]},"ops":[{"rotate":[27,0,0]}],"sculpt":{"subdivide":3,"relax":0.2}}
+  spray Reed/Husk/Straw/Straw 1500 1.95,.03,1.38 .016,.016,.26 tilt=5 rot=-63,0,0 at=0,-.06,.13
+  spray Reed/Husk/Straw 500 1.93,.07,.06 .016,.016,.24 tilt=7 rot=-63,0,0 at=0,-1.24,-.62
+end
+model Pelt
+  robe Under 0,0,0,.1,.02 0,0,.1,.27,.04 0,0,.45,.23,.05 0,0,.85,.29,.05 0,0,1.03,.14,.04 folds=5
+  spray Under/Fur/Fur/Tip 1500 .25,.05,.48 .009,.007,.1 tilt=12 at=0,-.02,.5
+end
+model Fleece
+  robe Hide 0,0,0,.1,.02 0,0,.1,.27,.04 0,0,.45,.23,.05 0,0,.85,.29,.05 0,0,1.03,.14,.04 folds=5
+  spray Hide/Wool/Wool 1100 .25,.05,.48 .013,.011,.07 tilt=28 at=0,-.02,.5
+end
+put Pelt -.95,-.6,.8
+put Fleece -.2,-.6,.8
+put Pelt .55,-.6,.78 yaw=5

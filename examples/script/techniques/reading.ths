@@ -1,0 +1,26 @@
+world Reading seed=11 far=2000
+camera 0,0,1.5 0,20,2.92 fov=42
+studio size=960,540 samples=48 bounces=2 denoise background=e3cdb4 sky=8fa6c0,f2d9b8,6b5a48 exposure=.2
+light from=-2.27,-1.08,1.75 power=4 color=ffd09a angle=1
+mat Grass 8a8a55 rough=1
+mat Way b59d78 rough=1
+mat Block a39684 rough=.9
+mat Roof 8a4a38 rough=.8
+mat Figure 55606e rough=.9
+model Land at=0,0
+  box Grass 0,150,-.1 900,700,.2
+  loft Way -.68,4.8,0|1.96,4.8,0|1.96,4.8,.02|-.68,4.8,.02 .21,8.4,0|2.87,8.4,0|2.87,8.4,.02|.21,8.4,.02 1.15,14.7,0|3.75,14.7,0|3.75,14.7,.02|1.15,14.7,.02
+end
+model Person at=-1.33,6.67
+  cone Figure 0,0,.75 .3 1.5 top=.12
+  orb Figure 0,0,1.6 .13,.13,.15
+end
+model Gate at=2.46,15.05
+  box Block -1.75,0,1.76 .83,.8,3.52 repeat=2 by=3.5,0,0
+  box Roof -1.75,0,3.62 1.03,1,.21 repeat=2 by=3.5,0,0
+  box Bark 0,0,3.13 2.8,.3,.37
+end
+model Tower at=-15,65.9
+  cylinder Block 0,0,10.5 3.95 21
+  cone Roof 0,0,23.6 4.95 5.2
+end

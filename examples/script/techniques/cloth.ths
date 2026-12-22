@@ -1,0 +1,42 @@
+world Cloth seed=5
+camera -1.1,-5.2,1.6 .1,.3,1.42 fov=41
+studio size=960,540 samples=64 bounces=2 denoise background=c4d2da sky=a9c0d8,efe6d6,6b5a48
+light from=-3,-3.4,3.8 power=3.8 color=ffe6c4 angle=2
+mat Plaster d9d2c4 detail=stone frequency=1 rough=.95 contrast=.12
+mat Oak 7a5534 4a3018 texture=grain scale=1,1 texels=256 rough=.7
+mat Blue 35568a detail=fabric frequency=6 bump=.04 rough=.9 smooth=80
+mat Wine 8a2f3c detail=fabric frequency=6 bump=.04 rough=.9 smooth=80
+mat Ochre d0a040 detail=fabric frequency=6 bump=.04 rough=.9 smooth=80
+mat Wool d6c7a2 9c4a3a texture=checker scale=.001,5 texels=512 rough=1 smooth=80
+mat Twine d9cda8 rough=.9
+model Room at=0,0
+  box Plaster 0,1,1.5 12,.2,3
+  box Stone 0,-1,-.05 40,4.2,.1
+  box Bark .1,.88,1.05 1.1,.06,2.1
+end
+model Banner at=-1.7,.8,2.3
+  banner Blue .8 1.7 trim=Gold folds=2 notch=.2 fray=0 wind=0 sag=.05
+  cylinder Oak 0,0,.02 .025 1 angle=0,90,0
+end
+model Curtain at=.1,.72,2.25
+  cloth Wine .5 2.15 folds=6 wind=0 sag=0 flare=.25 at=-.42,0,0
+  cloth Wine .5 2.15 folds=6 wind=0 sag=0 flare=.25 at=.42,0,0
+  cylinder Iron 0,0,.03 .02 1.7 angle=0,90,0
+end
+model Bench at=1.55,-.7,0
+  box Oak 0,0,.72 1.5,.7,.06
+  box Oak -.68,-.28,.35 .07,.07,.7 repeat=2 by=1.36,0,0
+  box Oak -.68,.28,.35 .07,.07,.7 repeat=2 by=1.36,0,0
+  part Wool {"shape":{"loft":{"rings":[[[-0.45,0.3,0.75],[-0.45,-0.355,0.75],[-0.45,-0.36,0.25],[-0.45,-0.375,0.25],[-0.45,-0.37,0.77],[-0.45,0.3,0.77]],[[0.45,0.3,0.75],[0.45,-0.355,0.75],[0.45,-0.36,0.25],[0.45,-0.375,0.25],[0.45,-0.37,0.77],[0.45,0.3,0.77]]],"caps":"strip"}},"sculpt":{"subdivide":4,"strokes":[{"brush":"grab","path":[[-0.3,-0.37,0.2],[-0.3,-0.37,0.6]],"radius":0.13,"delta":[0,-0.06,0],"strength":1},{"brush":"grab","path":[[0,-0.37,0.2],[0,-0.37,0.55]],"radius":0.13,"delta":[0,-0.05,0],"strength":1},{"brush":"grab","path":[[0.3,-0.37,0.2],[0.3,-0.37,0.62]],"radius":0.13,"delta":[0,-0.07,0],"strength":1}]}}
+end
+model Line at=0,-.3,2.55
+  tube Twine -3,0,.4,.009 -1.5,0,.1,.009 0,0,0,.009 1.5,0,.1,.009 3,0,.4,.009 steps=6
+end
+model FlagA
+  cloth Ochre .26 .32 folds=1 flare=-.8 wind=.03 sag=0
+end
+model FlagB
+  cloth Blue .26 .32 folds=1 flare=-.8 wind=-.03 sag=0
+end
+trail FlagA 5 -2.4,-.3,2.81 -1.2,-.3,2.62 0,-.3,2.55 1.2,-.3,2.62 2.4,-.3,2.81
+trail FlagB 4 -1.8,-.3,2.69 -.6,-.3,2.57 .6,-.3,2.57 1.8,-.3,2.69

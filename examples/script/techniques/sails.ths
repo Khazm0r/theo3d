@@ -1,0 +1,28 @@
+world Sails seed=3
+camera -1.9,-6.7,1.6 1.4,.4,2.1 fov=48
+studio size=960,540 samples=64 bounces=2 denoise background=b9cbd8 sky=8fb0d8,e9e2d2,8a765e exposure=.15
+light from=-3,-1.9,4 power=4 color=ffe2b4 angle=1
+mat Sand c4ae8a detail=stone rough=.95 contrast=.12
+mat Wall d8c8ae detail=stone rough=.95 frequency=1 contrast=.12
+mat Red b8323a 7a1f29 texture=brick scale=.3,.13 texels=512 rough=.9 smooth=80
+mat Stripe e6dcc6 2f6f78 texture=checker scale=5,.001 texels=512 rough=.9 smooth=80
+mat Teal 2f6f78 rough=.9
+mat Cord b39a70 rough=.9 smooth=60
+model Yard at=0,0
+  box Sand 0,0,-.1 60,40,.2
+  box Wall 2,3.2,2 18,.4,4
+  box Bark 6.5,2.98,1.05 1.1,.1,2.1
+end
+model Sail at=0,0
+  part Red {"shape":{"box":[4,3,0.02]},"ops":[{"move":[0,0,3]}],"sculpt":{"subdivide":4,"strokes":[{"brush":"grab","path":[[-2,-1.5,3]],"radius":3,"delta":[-0.1,-0.1,0.8],"strength":1,"falloff":"sharp"},{"brush":"grab","path":[[2,1.5,3]],"radius":3,"delta":[0.1,0.1,0.5],"strength":1,"falloff":"sharp"},{"brush":"grab","path":[[0,0,3]],"radius":2.4,"delta":[0,0,-0.75],"strength":1},{"brush":"grab","path":[[0,-1.5,3]],"radius":1.8,"delta":[0,0.4,0],"strength":1,"mirror":"y"}]}}
+  part Cord {"shape":{"sweep":{"path":[[-2,-1.5,3,0.022],[2,-1.5,3,0.022]],"segments":6,"steps":24}},"sculpt":{"strokes":[{"brush":"grab","path":[[-2,-1.5,3]],"radius":3,"delta":[-0.1,-0.1,0.8],"strength":1,"falloff":"sharp"},{"brush":"grab","path":[[2,1.5,3]],"radius":3,"delta":[0.1,0.1,0.5],"strength":1,"falloff":"sharp"},{"brush":"grab","path":[[0,0,3]],"radius":2.4,"delta":[0,0,-0.75],"strength":1},{"brush":"grab","path":[[0,-1.5,3]],"radius":1.8,"delta":[0,0.4,0],"strength":1,"mirror":"y"}]}}
+  tube Bark -2.14,-1.64,0,.07 -2.14,-1.64,3.95,.06 repeat=2 by=4.28,3.28
+  tube Bark 2.04,-1.54,0,.07 2.04,-1.54,3.2,.06 repeat=2 by=-4.08,3.08
+  hoop Cord 2.04,-1.54,2.95 .067 .013 repeat=4 by=0,0,.026
+  tube Cord 2.04,-1.54,3.02,.012 3.4,-2.6,0,.012
+end
+model Awning at=6.5,2.98,2.3
+  part Stripe {"shape":{"box":[2.4,1.3,0.015]},"ops":[{"rotate":[24,0,0]},{"move":[0,-0.6,0.25]}],"sculpt":{"subdivide":4,"strokes":[{"brush":"grab","path":[[-0.7,-0.6,0.25],[0.7,-0.6,0.25]],"radius":0.62,"delta":[0,0,-0.14],"strength":1}]}}
+  cylinder Teal -1.08,-1.19,-.02 .12 .012 angle=90,0,0 repeat=10 by=.24,0
+  beam Bark -1.1,-1.17,-.02 -1.1,.05,-.35 .04 .04 repeat=2 by=2.2,0
+end

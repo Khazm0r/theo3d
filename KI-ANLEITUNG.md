@@ -204,6 +204,22 @@ Aufruf mit `--actor Magier=Magier.glb --anima-runtime PFAD/anima.mjs -o Ordner`.
 
 **Für Godot:** denselben Aufruf mit `--godot-only` ergänzen, `-o` darf direkt in das Godot-Projekt zeigen. Es entstehen fünf Dateien, die zusammenbleiben müssen. `world.tscn` in die eigene Szene ziehen, fertig: Die Figur läuft beim Start von selbst. Danach übernimmt das Spiel mit `$TheoWorld/Actors.figure("Magier")` und `$TheoWorld/Actors.player.play("walk")`. Braucht `actor_godot` in `theo info --check`. Es ist kein Zusatzprogramm und kein bestimmtes Godot nötig, ein eigener Umbau von Godot 4 geht genauso.
 
+## Schwierige Dinge: fertige Rezepte
+
+Für manches gibt es keinen eigenen Befehl. Dafür stehen geprüfte Rezepte in [docs/techniques.md](docs/techniques.md) (englisch). Öffne die Datei, **bevor** du so etwas selbst ausprobierst, und lies nur den passenden Abschnitt:
+
+| Du brauchst | Abschnitt |
+| --- | --- |
+| Sonnensegel oder Markise, die zwischen Pfosten durchhängt | Sails and awnings |
+| Banner, Vorhang, Decke über einer Kante, Wimpelkette | Cloth |
+| Seil, Kette oder Netz mit Durchhang, Knoten, aufgerolltes Seil | Ropes, chains and nets |
+| Schnee auf Dach und Ast, Verwehung, Trampelpfad, Eiszapfen | Snow |
+| Strohdach, Fell | Fur and thatch |
+| Berge und Ferne mit Dunst | Mountains and far background |
+| Kamera, Abstände und Lichtrichtung aus einem Konzeptbild | Reading a concept picture |
+
+Jeder Abschnitt hat eine vollständige Szene, die sofort läuft, dazu Bild, wichtige Zahlen, typische Fehler und die Zahl der Dreiecke. Dieselben Szenen liegen in `examples/script/techniques/`. Übernimm die Zeilen und ändere die Zahlen.
+
 ## Arbeitsablauf
 
 1. **Planen.** Leg Maßstab, Blickrichtung und die drei auffälligsten Formen fest.
