@@ -1523,64 +1523,10 @@ impl Kit<'_> {
         self.end("Rampart", false);
     }
 
-    /// A tall lantern of radius `r` around a light at `z`. Its bars are `w`
-    /// wide and hold back most of the light, more leaves it up and down.
-    fn desert_shade(&self, r: f64, z: f64, w: f64) -> String {
-        let brass = self.mat("Brass");
-        let at = |i: usize, a: f64, up: f64| {
-            let (b, c) = libm::sincos(std::f64::consts::TAU * i as f64 / 8.);
-            [c * a * r, b * a * r, z + up * r]
-        };
-        let bar = |a: [f64; 3], b: [f64; 3], w: f64, d: f64| beam(&brass, a, b, w * r, d * r);
-        let n = self.q.pick(1, 3, 3);
-        let level = |k: usize| 1.7 * (2. * k as f64 / n as f64 - 1.);
-        let mut s = String::new();
-        for i in 0..8 {
-            let j = i + 1;
-            s += &bar(at(i, 1., -1.7), at(i, 1., 1.7), 0.12, 0.12);
-            s += &bar(at(i, 1., 1.7), at(i, 0.12, 2.6), 0.1, 0.1);
-            s += &bar(at(i, 1., -1.7), at(i, 0.1, -2.4), 0.08, 0.08);
-            for k in 0..=n {
-                s += &bar(at(i, 1., level(k)), at(j, 1., level(k)), 0.15, 0.09);
-            }
-            for k in 0..n {
-                let [low, high] = [level(k), level(k + 1)];
-                s += &bar(at(i, 1., low), at(j, 1., high), w, 0.05);
-                s += &bar(at(j, 1., low), at(i, 1., high), w, 0.065);
-            }
-        }
-        let bead = |mat: &str, up: f64, a: f64| {
-            let line = [[0.03, -1.], [0.7, -0.7], [1., 0.], [0.7, 0.7], [0.03, 1.]];
-            lathe(
-                mat,
-                [0., 0., z + up * r],
-                &line.map(|p| p.map(|v| v * a * r)),
-                8,
-            )
-        };
-        s += &bead(&brass, 2.65, 0.22);
-        s += &bead(&self.mat("Flame"), -2.48, 0.18);
-        let top = [0., 0., self.ceiling + 0.02];
-        s + &beam(&brass, [0., 0., z + 2.7 * r], top, 0.05 * r, 0.05 * r)
-    }
-
     /// An eight-sided lantern of pierced brass around a soft light.
     fn desert_lantern(&self) -> String {
         let [brass, flame] = ["Brass", "Flame"].map(|r| self.mat(r));
         let [width, _, h] = self.size;
-        let light = LAMP * h;
-        let step = 2. * self.half[1] / self.hang.len().max(1) as f64;
-        let reach = width.max(step).max(h);
-        // Close to the walls the lantern hangs around its light and shades it.
-        let near = reach.min(4. * light) / self.half[0];
-        let wide = (0.08 * width).max(1.3 * (0.02 * reach).clamp(0.1, 1.5));
-        let wide = wide.min(0.16 * width).min(0.05 * h);
-        // Lamps far apart have to light the long way between them.
-        let apart = step / width;
-        if near > 3.25 && apart < 1.8 && light - 2.7 * wide > 2.3 {
-            let bars = (0.06 + 0.03 * near).min(0.4) * (1.15 - 0.45 * apart).min(1.);
-            return self.desert_shade(wide, light, bars);
-        }
         let r = (0.036 * width).min(0.09 * h).clamp(0.14, 1.2);
         let z = self.lamp();
         let part = |mat: &str, line: &[[f64; 2]]| {
