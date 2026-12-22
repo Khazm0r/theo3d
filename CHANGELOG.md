@@ -12,6 +12,9 @@ This file follows the command line and file formats. Earlier measurements and de
 * `--review --concept PICTURE` and `theo concept A B -o SHEET.png` put a PNG, JPEG or WebP concept beside the result, with outlines, a light map and a short list of differences. [Compare with a concept](docs/concept.md)
 * `python tools/theo.py godot AREA.ths --godot EXE -o NEW` takes a picture of an area in an empty Godot 4 project and compares it as well.
 * The receipt of `--godot-stage` names the picture `size`.
+* Place models beside each other without calculating: `put Jug on=Table`, `put Crate right=Crate gap=.1`, also `left`, `front`, `behind` and `under`. Theo measures the real models, including yaw, scale and variants.
+* `grid` and `ring` place regular rows and circles. Copies on a ring face the middle.
+* `repeat N by=V turn=DEGREES` ... `end` repeats a whole group, for example table, chairs and jug, or the steps of a spiral staircase. Blocks can be nested. [Example](examples/script/market.ths)
 
 ## 1.3.6
 
