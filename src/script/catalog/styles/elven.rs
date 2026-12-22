@@ -153,6 +153,13 @@ fn seat(o: Hole, splay: f64, deep: f64) -> Hole {
     }
 }
 
+/// Height of the arch of an opening at a distance from its middle.
+fn arch(o: Hole, x: f64) -> f64 {
+    let end = o.point / (1. + o.point);
+    let c = (x / o.half + o.point) / (1. + o.point);
+    o.spring + o.rise * ((1. - c * c).max(0.) / (1. - end * end)).sqrt()
+}
+
 /// Sizes that several parts of the hall share.
 #[derive(Clone, Copy)]
 struct Grove {
@@ -337,7 +344,8 @@ impl Kit<'_> {
             self.sides("Frieze");
         }
         if let Some(o) = hole.filter(|_| self.glass) {
-            let body = self.pane(seat(o, splay, 0.6), 0.6 * t);
+            // Even the thinnest twigs lie in front of the glass.
+            let body = self.pane(seat(o, splay, 0.62), 0.62 * t + 0.1 * rim);
             self.model("Glass", false, &body);
             self.sides("Glass");
         }
@@ -423,51 +431,69 @@ impl Kit<'_> {
         }
         s
     }
-    /// Slender trees side by side whose branches bend into the frame. High
-    /// windows get more branches, wide ones more trees.
+    /// Slender trees side by side in an opening. Every trunk and branch ends
+    /// as a twig with a leaf below the arch, because a stem that runs into the
+    /// slanted wall looks cut off. High windows get more branches, wide ones
+    /// more trees.
     fn elven_tracery(&self, [mat, leaf]: [&str; 2], o: Hole, r: f64, y: f64) -> String {
         let tall = o.top() - o.sill;
         let trees = (2. * o.half / (0.62 * tall)).round().clamp(1., 6.);
         let wide = 2. * o.half / trees;
-        // A branch needs this share of the height to reach the frame.
+        // The share of the height that a branch needs on its way out.
         let way = (1.05 * wide / tall).min(0.62);
         let tiers = ((0.86 - way) / (0.8 * way)).round().clamp(1., 9.);
         // Many branches carry one leaf each, so that a wall stays light.
         let leaves = if trees * (tiers + 1.) > 10. { 1 } else { 3 };
         let n = self.q.pick(5, 10, 16);
         let sides = self.q.pick(5, 7, 10);
-        let at = |u: f64, v: f64| {
-            let z = o.sill + v * tall;
-            [o.mid + u * o.reach(z.min(o.top() - 1e-4), 0.), y, z]
-        };
+        let size = 0.11 * wide;
+        // Leaves need room below a sloping arch.
+        let free = |x: f64| arch(o, (x - o.mid).abs() + 0.6 * size) - size;
         let mut s = String::new();
         for tree in 0..trees as usize {
-            let mid = (2. * tree as f64 + 1.) / trees - 1.;
-            let trunk: Vec<_> = (0..=2 * n)
+            let x = o.mid - o.half + (tree as f64 + 0.5) * wide;
+            let high = free(x) - o.sill;
+            let thick = |v: f64| r * (1.15 - v);
+            let line: Vec<_> = (0..=n)
                 .map(|i| {
-                    let v = i as f64 / (2 * n) as f64;
-                    (at(mid, v), r * (1.15 - 0.6 * v))
+                    let v = i as f64 / n as f64;
+                    // A splayed sill lies lower on the side of the room.
+                    let z = if i == 0 { -0.4 * r } else { v * high };
+                    ([x, y, o.sill + z], thick(v))
                 })
                 .collect();
-            s += &stem(mat, &trunk, sides);
+            s += &stem(mat, &line, sides);
+            let line: Vec<_> = line[n - 1..].iter().map(|p| p.0).collect();
+            s += &foliage(leaf, &line, [0., -1., 0.], size, 1);
             for tier in 0..=tiers as usize {
                 let from = 0.14 + (0.86 - way) * tier as f64 / tiers;
+                let low = o.sill + from * high;
                 for side in [-1., 1.] {
+                    // The last two stay close to the trunk below the arch.
+                    let (to, up) = if tier == tiers as usize {
+                        let to = x + side * 0.25 * wide;
+                        (to, free(to).min(o.sill + 0.97 * high))
+                    } else {
+                        let up = low + 0.92 * way * high;
+                        let edge = o.reach(up + 0.6 * size, 0.) - 0.9 * size;
+                        let to = (o.mid - edge).max((o.mid + edge).min(x + side * 0.39 * wide));
+                        (to, up)
+                    };
+                    // No room for a twig under the end of an arch.
+                    if side * (to - x) < 0.12 * wide || up < low + 0.1 * high {
+                        continue;
+                    }
                     let line: Vec<_> = (0..=n)
                         .map(|i| {
                             let t = i as f64 / n as f64;
-                            // Its end grows wider like a root and lies
-                            // inside the wall.
-                            let root = t * t * t;
-                            let u = mid + side / trees * t * t * (2.3 - 1.3 * t);
-                            let mut p = at(u, from + way * t);
-                            p[0] += side * 1.4 * r * root;
-                            (p, r * (0.85 - 0.3 * t + 0.6 * root * root))
+                            let out = t * t * (2.3 - 1.3 * t);
+                            let at = [x + (to - x) * out, y, low + (up - low) * t];
+                            (at, 0.85 * thick(from) * (1. - 0.84 * t))
                         })
                         .collect();
                     s += &stem(mat, &line, sides);
-                    let line: Vec<_> = line[n / 3..n].iter().map(|p| p.0).collect();
-                    s += &foliage(leaf, &line, [0., -1., 0.], 0.11 * wide, leaves);
+                    let line: Vec<_> = line[n / 3..].iter().map(|p| p.0).collect();
+                    s += &foliage(leaf, &line, [0., -1., 0.], size, leaves);
                 }
             }
         }
@@ -684,33 +710,38 @@ impl Kit<'_> {
             + &self.frame(trim, o, -0.01, 1.5 * r, [-0.05, 0.02])
             + &self.elven_tracery([trim, leaf], o, 0.6 * r, -0.02)
     }
-    /// Tracery of a wide window: stems rise together and part one by one.
+    /// Tracery of a wide window: stems rise together, part one by one and end
+    /// as twigs along the frame.
     fn elven_tree(&self, [mat, leaf]: [&str; 2], o: Hole, r: f64, y: f64) -> String {
         let tall = o.top() - o.sill;
         let count = self.q.pick(3, 5, 6);
         let n = self.q.pick(8, 20, 32);
+        let size = 0.13 * o.half;
         let mut s = String::new();
         let ease = |v: f64| {
             let v = v.clamp(0., 1.);
-            v * v * (3. - 2. * v)
+            v * v * (1.7 - 0.7 * v)
         };
         for side in [-1., 1.] {
             for i in 0..count {
                 let k = i as f64 / (count - 1) as f64;
-                let (from, to) = (0.04 + 0.42 * k, 0.4 + 0.6 * k);
-                let u0 = 0.16 * (1. - k) + 0.02;
+                let (from, to) = (0.04 + 0.42 * k, 0.4 + 0.52 * k);
+                // The last leaf needs room below the frame.
+                let edge = o.reach(o.sill + to * tall + size, 0.) - size;
+                let start = (0.16 * (1. - k) + 0.02) * o.half;
+                let end = edge.max(start);
                 let line: Vec<_> = (0..=n)
                     .map(|j| {
                         let v = to * j as f64 / n as f64;
                         let z = o.sill + v * tall;
-                        let u = u0 + (1.03 - u0) * ease((v - from) / (to - from));
-                        let x = o.mid + side * u * o.reach(z.min(o.top() - 1e-4), 0.);
-                        ([x, y, z], r * (1. - 0.45 * v))
+                        let out = ease((v - from) / (to - from));
+                        let x = o.mid + side * (start + (end - start) * out);
+                        ([x, y, z], r * (1. - 0.3 * v) * (1. - 0.84 * out))
                     })
                     .collect();
                 s += &stem(mat, &line, self.q.pick(5, 8, 12));
-                let way: Vec<_> = line[n / 2..n - n / 10].iter().map(|p| p.0).collect();
-                s += &foliage(leaf, &way, [0., -1., 0.], 0.13 * o.half, 4);
+                let way: Vec<_> = line[n / 2..].iter().map(|p| p.0).collect();
+                s += &foliage(leaf, &way, [0., -1., 0.], size, 4);
             }
         }
         s
