@@ -1,0 +1,8 @@
+# One word changes the character of a hall. The halls share the lights of a scene.
+world Styles seed=1907
+quality standard
+hall 12,24,8 style=castle lamps=1 id=Castle
+hall 12,24,8 style=temple lamps=1 id=Temple at=24,0
+hall 12,24,8 style=industrial lamps=1 id=Works at=48,0
+hall 12,24,8 style=timber lamps=1 id=Barn at=72,0
+lighting golden_morning shaft=false

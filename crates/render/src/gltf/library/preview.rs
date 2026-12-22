@@ -126,7 +126,11 @@ impl Object {
             }
             let mut pixels = vec![0; 3 * (n as usize).pow(2)];
             reader.next_frame(&mut pixels).map_err(|_| fail())?;
-            textures.push(Texture { size: n, pixels });
+            textures.push(Texture {
+                size: n,
+                metres: None,
+                pixels,
+            });
         }
         let mut bounds = Bounds {
             min: Vec3::splat(f64::INFINITY),

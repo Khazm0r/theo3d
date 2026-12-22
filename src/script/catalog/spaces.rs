@@ -14,10 +14,10 @@ mat ThFloor 9c8f7c detail=stone frequency=1.3 contrast=.42 bump=.1 rough=.6
 mat ThTrim cdbd9e detail=stone frequency=1.7 contrast=.3 bump=.08 rough=.8";
 
 /// The place of a space in the world.
-struct Site {
-    id: String,
+pub(super) struct Site {
+    pub id: String,
     at: Vec3,
-    yaw: f64,
+    pub yaw: f64,
 }
 impl Site {
     fn parse(w: &mut Words<'_>, id: &str) -> Result<Self> {
@@ -35,16 +35,16 @@ impl Site {
         let (s, c) = libm::sincos(self.yaw.to_radians());
         [x * c - y * s, x * s + y * c].map(neat)
     }
-    fn point(&self, x: f64, y: f64, z: f64) -> String {
+    pub fn point(&self, x: f64, y: f64, z: f64) -> String {
         let [a, b] = self.turn(x, y);
         show([self.at.x + a, self.at.y + b, self.at.z + z])
     }
-    fn put(&self, part: &str, x: f64, y: f64, yaw: f64) -> String {
+    pub fn put(&self, part: &str, x: f64, y: f64, yaw: f64) -> String {
         let p = self.point(x, y, 0.);
         format!("put {}{part} {p} yaw={}\n", self.id, neat(self.yaw + yaw))
     }
     /// `n` copies along the depth.
-    fn row(&self, part: &str, n: usize, x: f64, y: f64, step: f64, yaw: f64) -> String {
+    pub fn row(&self, part: &str, n: usize, x: f64, y: f64, step: f64, yaw: f64) -> String {
         if n == 1 {
             return self.put(part, x, y, yaw);
         }
@@ -58,14 +58,14 @@ impl Site {
         )
     }
 }
-fn neat(x: f64) -> f64 {
+pub(super) fn neat(x: f64) -> f64 {
     (x * 1e6).round() / 1e6 + 0.
 }
-fn show(p: [f64; 3]) -> String {
+pub(super) fn show(p: [f64; 3]) -> String {
     p.map(|x| neat(x).to_string()).join(",")
 }
 /// A box between two corners.
-fn block(mat: &str, a: [f64; 3], b: [f64; 3]) -> String {
+pub(super) fn block(mat: &str, a: [f64; 3], b: [f64; 3]) -> String {
     let mid = std::array::from_fn(|i| 0.5 * (a[i] + b[i]));
     let size = std::array::from_fn(|i| b[i] - a[i]);
     format!("  box {mat} {} {}\n", show(mid), show(size))
@@ -159,7 +159,7 @@ impl Wall<'_> {
 }
 
 impl Area {
-    fn rocks(&mut self) -> Result<()> {
+    pub(super) fn rocks(&mut self) -> Result<()> {
         if self.made.insert("rock materials".into()) {
             for line in MATERIALS.lines() {
                 if !self.overrides.contains(head(head(line).1).0) {
@@ -180,11 +180,19 @@ impl Area {
         self.emit(&format!("camera {a} {b} fov={fov}"))
     }
     /// Several spaces share six lamps, `lighting` needs up to two lights.
-    fn spare_lamps(&self) -> usize {
+    pub(super) fn spare_lamps(&self) -> usize {
         6_usize.saturating_sub(self.lamps).min(3)
     }
     /// A few lamps along the depth. The renderer allows eight in total.
-    fn lamps(&mut self, n: usize, site: &Site, size: [f64; 3], z: f64, color: &str) -> Result<()> {
+    pub(super) fn lamps(
+        &mut self,
+        n: usize,
+        site: &Site,
+        size: [f64; 3],
+        z: f64,
+        color: &str,
+        gain: f64,
+    ) -> Result<()> {
         self.lamps += n;
         let [w, d, h] = size;
         let step = d / n.max(1) as f64;
@@ -193,7 +201,7 @@ impl Area {
             let p = site.point(0., -0.5 * d + (i as f64 + 0.5) * step, z);
             self.emit(&format!(
                 "light {{\"at\":[{p}],\"power\":{},\"radius\":{},\"range\":{},\"color\":\"{color}\"}}",
-                neat(0.42 * reach * reach),
+                neat(0.42 * gain * reach * reach),
                 neat((0.02 * reach).clamp(0.1, 1.5)),
                 neat(2.2 * reach)
             ))?;
@@ -206,6 +214,10 @@ impl Area {
         let all = within(size, [3., 3., 2.4], [200., 600., 100.])?;
         let [width, depth, height] = all;
         let site = Site::parse(w, "ThHall")?;
+        let style = w.pop("style").unwrap_or("stone");
+        if style != "stone" {
+            return self.styled(w, style, &site, all);
+        }
         let columns = w.whole("columns", 0, 40)?;
         let windows = choice(w, "windows", &["tall", "high", "none"])?;
         let arch = choice(w, "arch", &["round", "pointed", "flat"])?;
@@ -470,12 +482,16 @@ impl Area {
             }
         }
         self.emit(&s)?;
-        self.lamps(lamps, &site, all, 0.62 * height, "ffdcb0")?;
-        let y = -half[1] + (0.04 * depth).min(1.5);
+        self.lamps(lamps, &site, all, 0.62 * height, "ffdcb0", 1.)?;
+        self.welcome(&site, all)
+    }
+    /// The view from the entrance of a hall.
+    pub(super) fn welcome(&mut self, site: &Site, [width, depth, height]: [f64; 3]) -> Result<()> {
+        let y = -0.5 * depth + (0.04 * depth).min(1.5);
         let ahead = (0.45 * depth).min(0.5 * width);
         let level = 1.7_f64.min(0.6 * height);
         self.stand(
-            &site,
+            site,
             [0., y, level],
             [0., y + ahead, level + ahead * 0.16],
             72.,
@@ -499,18 +515,18 @@ impl Area {
                 more += &format!(" {k}={v}");
             }
         }
-        self.rocks()?;
+        let (rock, lamp) = self.strata(w, "ThRock/ThSoil/ThRock", "ffd9ad")?;
         let cells = self.quality.pick(3, 8, 14);
         self.emit(&format!(
             "model {} colliders=256 at={} yaw={}
-  cavern ThRock/ThSoil/ThRock {}{more} cells={cells}
+  cavern {rock} {}{more} cells={cells}
 end",
             site.id,
             site.point(0., 0., 0.),
             neat(site.yaw),
             show(all)
         ))?;
-        self.lamps(lamps, &site, all, 0.55 * height, "ffd9ad")?;
+        self.lamps(lamps, &site, all, 0.55 * height, lamp, 1.)?;
         let y = -0.42 * depth;
         let ahead = width.min(0.5 * depth);
         self.stand(
@@ -535,11 +551,11 @@ end",
                 more += &format!(" {k}={v}");
             }
         }
-        self.rocks()?;
+        let (rock, _) = self.strata(w, "ThCliff/ThSand/ThCliff", "")?;
         let cells = self.quality.pick(3, 8, 14);
         self.emit(&format!(
             "model {} colliders=256 at={} yaw={}
-  gorge ThCliff/ThSand/ThCliff {}{more} cells={cells}
+  gorge {rock} {}{more} cells={cells}
 end",
             site.id,
             site.point(0., 0., 0.),
@@ -658,7 +674,7 @@ end",
         )
     }
 }
-fn pick_bays(depth: f64, width: f64, height: f64) -> usize {
+pub(super) fn pick_bays(depth: f64, width: f64, height: f64) -> usize {
     let size = (0.3 * width.min(1.6 * height)).clamp(2., 9.);
     ((depth / size).round() as usize).clamp(1, 60)
 }
