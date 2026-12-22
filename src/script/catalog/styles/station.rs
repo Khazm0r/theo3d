@@ -1,5 +1,6 @@
 //! Off-white plates with chamfered corners over dark joints, bulkhead rings
-//! with strips of light, wide windows, and hatches with sliding leaves.
+//! with strips of light, wide windows, and hatches with sliding leaves. The
+//! far end is a control wall around a coloured hatch.
 use super::*;
 
 pub(super) const STYLE: Style = Style {
@@ -11,13 +12,14 @@ pub(super) const STYLE: Style = Style {
     bay: 0.34,
     columns: 16.,
     thick: [0.05, 0.5, 1.8],
-    lamp: ("eef3ff", 0.8),
+    lamp: ("eef3ff", 0.95),
     materials: r#"mat ThStationPanel dcd9d0 detail=oxide frequency=.7 contrast=.08 bump=.006 rough=.46 smooth=24
 mat ThStationShade 8d9396 detail=oxide frequency=.9 contrast=.12 bump=.004 rough=.56 metal=.1 smooth=24
 mat ThStationFrame 2c3136 detail=oxide frequency=1.2 contrast=.12 bump=.003 rough=.62 metal=.1 smooth=24
 mat ThStationFloor 5d6367 detail=oxide frequency=.8 contrast=.18 bump=.005 rough=.38 metal=.2 smooth=24
 mat ThStationMetal aeb3b7 detail=oxide frequency=2 contrast=.14 bump=.01 rough=.28 metal=.85 smooth=40
 mat ThStationAccent c4501c detail=oxide frequency=1.6 contrast=.18 bump=.01 rough=.5 smooth=24
+mat ThStationScreen 0b2a38 glow=.012,.075,.11 rough=.3
 mat ThStationSoft 71899a glow=.1,.17,.22 rough=.6
 mat ThStationLight dcecff glow=1.6,2.05,2.4 rough=.4"#,
 };
@@ -164,7 +166,7 @@ fn corners([a, b]: Flat, [c, d]: Flat) -> [[Flat; 2]; 4] {
 /// Cells of about `size` with a gap around each: an even or odd one, then
 /// its range to the side and upwards.
 fn cells([a, b]: Flat, [c, d]: Flat, size: Flat, gap: f64) -> Vec<(bool, Flat, Flat)> {
-    let count = |l: f64, s: f64| (l / s).round().clamp(1., 6.) as usize;
+    let count = |l: f64, s: f64| (l / s).round().clamp(1., 5.) as usize;
     let (nu, nv) = (count(b - a, size[0]), count(d - c, size[1]));
     let [w, l] = [(b - a) / nu as f64, (d - c) / nv as f64];
     let part = |a: f64, w: f64, i: usize| [a + i as f64 * w + gap, a + (i + 1) as f64 * w - gap];
@@ -375,6 +377,7 @@ struct Hull {
     frame: String,
     metal: String,
     accent: String,
+    screen: String,
     soft: String,
     light: String,
 }
@@ -385,6 +388,8 @@ impl Kit<'_> {
         let (bay, t) = (self.bay, self.thick);
         let fine = self.q != Quality::Blockout;
         let module = width.min(1.7 * height);
+        // Half of the last ring stays inside the end wall.
+        let rib = (0.052 * bay).clamp(0.08, 0.46).min(0.5 * t);
         let mut h = Hull {
             recess: (0.4 * t).min(0.12 * height),
             reach: (0.014 * width).clamp(0.03, 0.4),
@@ -393,21 +398,23 @@ impl Kit<'_> {
             neck: 0.,
             lean: 0.,
             ceiling: height,
-            rib: (0.052 * bay).clamp(0.08, 0.46),
-            proud: (0.016 * module).clamp(0.06, 0.4),
+            rib,
+            // A ring in a narrow bay is never deeper than wide.
+            proud: (0.016 * module).clamp(0.06, 0.4).min(1.8 * rib),
             joint: (0.0028 * module).clamp(0.012, 0.06),
             bevel: if fine {
                 0.0016 * module.clamp(4., 19.)
             } else {
                 0.
             },
-            lift: (0.0006 * module).clamp(0.005, 0.02),
+            lift: (0.0006 * module).clamp(0.007, 0.02),
             fine,
             panel: self.mat("Panel"),
             shade: self.mat("Shade"),
             frame: self.mat("Frame"),
             metal: self.mat("Metal"),
             accent: self.mat("Accent"),
+            screen: self.mat("Screen"),
             soft: self.mat("Soft"),
             light: self.mat("Light"),
         };
@@ -424,7 +431,7 @@ impl Kit<'_> {
                 h.ceiling += h.proud;
                 h.neck = (0.13 * height).clamp(0.24, 3.);
                 h.lean = (0.045 * width).min(0.9 * h.neck);
-                let deep = (0.055 * width).clamp(0.3, 1.8);
+                let deep = (0.055 * width).min(0.15 * height).clamp(0.3, 1.8);
                 self.top = h.ceiling + if roof == "beams" { deep } else { 0.06 };
             }
         }
@@ -468,7 +475,7 @@ impl Kit<'_> {
             return s;
         }
         let cells = cells(u, v, size, 0.5 * h.joint);
-        let bolts = self.q == Quality::Hero && cells.len() < 7;
+        let bolts = self.q == Quality::Hero && cells.len() < 5;
         for (even, u, v) in cells {
             let small = (u[1] - u[0]).min(v[1] - v[0]);
             let cut = |k: f64| if even { [0., k, 0., k] } else { [k, 0., k, 0.] };
@@ -544,17 +551,28 @@ impl Kit<'_> {
         let y = h.recess;
         let back = y + 0.06;
         let clear = bay - 2. * h.rib;
-        let wide = 0.76 * clear;
-        let hole = self.window(wide, 0.17, 0.8);
         // Without a window the same frame holds a niche.
-        let blind = hole.is_none();
+        let blind = self.windows == "none";
         let z = top.min(self.size[2]);
-        let v = [(0.17 * z).clamp(0.9, 2.6).min(0.45 * z), 0.8 * z];
-        let niche = (v[1] - v[0] > 0.5 && clear > 0.6)
-            .then(|| Hole::new(self.arch, 0.5 * bay, wide, v[0], v[1]));
-        let port = hole
-            .or(niche)
-            .map(|o| Port::new(o, self.arch, false, self.q.pick(3, 6, 10)));
+        let sill = if self.windows == "high" {
+            0.52 * z
+        } else {
+            (0.17 * z).clamp(0.55, 2.6).min(0.34 * z)
+        };
+        // Low halls get narrower windows instead of slits.
+        let tall = 0.77 * z - sill;
+        // Close to each other they leave more wall between them.
+        let share = (0.46 + 0.7 * bay / z).clamp(0.52, 0.76);
+        let wide = (share * clear).min(1.45 * tall);
+        let port = (tall > 0.3 && wide > 0.3).then(|| {
+            let arch = if self.arch == "round" {
+                "round"
+            } else {
+                "flat"
+            };
+            let hole = Hole::new(arch, 0.5 * bay, wide, sill, sill + tall);
+            Port::new(hole, self.arch, false, self.q.pick(3, 6, 10))
+        });
         let plain = |y: Flat| block(&h.frame, [0., y[0], 0.], [bay, y[1], top]);
         let deep = back + 0.35 * (t - back);
         let mut s = match port {
@@ -711,7 +729,7 @@ impl Kit<'_> {
     /// Struts in a window: two posts and a level bar.
     fn station_struts(&self, f: &Field, p: Port, depth: f64, h: &Hull) -> String {
         let w = (0.045 * p.half).clamp(0.02, 0.14);
-        let f = f.raised(-0.75 * depth);
+        let f = f.raised(-0.8 * depth);
         let strut = |f: Field, u: Flat, v: f64, w: f64| {
             let half = [[1., 0.], [1., 1.8], [0.4, 3.]];
             let mut line = half.map(|[x, d]| [v + x * w, d * w]).to_vec();
@@ -774,9 +792,7 @@ impl Kit<'_> {
             "open" => line.push([wall, self.top]),
             "pitched" => {
                 // Below the rafters and purlins.
-                let drop = 3.8 * (0.011 * self.size[0]).clamp(0.05, 0.22);
-                let slope = (self.ceiling - self.top) / (half + self.thick);
-                let level = |x: f64| self.ceiling - slope * x - drop;
+                let level = |x: f64| self.station_pitch(x, 3.8);
                 line.extend([[wall, level(wall)], [0., level(0.)]]);
             }
             "vault" => {
@@ -791,6 +807,11 @@ impl Kit<'_> {
             _ => line.extend([[wall, h.neck], [half - h.lean, h.ceiling], [0., h.ceiling]]),
         }
         line
+    }
+    /// The height below a pitched roof, `k` halves of a rafter under its skin.
+    fn station_pitch(&self, x: f64, k: f64) -> f64 {
+        let slope = (self.ceiling - self.top) / (self.half[0] + self.thick);
+        self.ceiling - slope * x - k * (0.011 * self.size[0]).clamp(0.05, 0.22)
     }
     /// Flat pieces of a vault, more of them where they would get very wide.
     fn station_steps(&self) -> usize {
@@ -861,38 +882,88 @@ impl Kit<'_> {
         self.text += &self.site.row("Ring", self.bays + 1, 0., y, self.bay, 0.);
     }
 
-    /// The ends: a hatch with parked leaves, or a sealed one.
+    /// The ends: an entrance, and a control wall around a hatch in colour.
     fn station_ends(&mut self, h: &Hull) {
-        let (t, l, high) = (self.thick, self.end_length(), self.ends_top());
+        let (t, l) = (self.thick, self.end_length());
+        // The back of the last ring needs a cover above a vault.
+        let vault = self.roof == "vault";
+        let high = self.ends_top() + if vault { 0.1 } else { 0. };
         let gates = self.gates();
-        for (part, faced, open) in [("Door", "Gate", true), ("End", "Back", false)] {
-            if gates.iter().all(|g| *g != open) {
+        let n = self.q.pick(3, 6, 10);
+        for (part, open) in [("Door", true), ("End", false)] {
+            if !gates.contains(&open) {
                 continue;
             }
-            let [share, lo, hi, tall] = if open {
-                [0.24, 1.4, 6., 1.15]
+            let port = if open {
+                Port::new(self.door(0.24, 1.4, 6., 1.15), self.arch, true, n)
             } else {
-                [0.44, 1.5, 16., 0.9]
+                // Nobody passes a sealed hatch, so its head may start lower.
+                let arch = std::mem::replace(&mut self.arch, "flat");
+                let hole = self.door(0.44, 1.5, 16., 0.9);
+                self.arch = arch;
+                let mut port = Port::new(hole, "flat", true, n);
+                // A nearly half round head closes fully, without a short edge.
+                let r = port.half.min(0.55 * port.top);
+                let x = if r > 0.8 * port.half { port.half } else { r };
+                match arch {
+                    "round" => (port.up, port.arc) = ([x, r], true),
+                    "pointed" => port.up = [0.5 * port.half, 0.42 * port.top],
+                    _ => {}
+                }
+                port
             };
-            let hole = self.door(share, lo, hi, tall);
-            let port = Port::new(hole, self.arch, true, self.q.pick(3, 6, 10));
             let body = if open {
                 port.wall(&h.frame, l, high, [0.05, t])
             } else {
                 block(&h.frame, [0., 0.05, 0.], [l, t, high])
             };
             self.model(part, true, &body);
-            let body = self.station_gate(port, open, h);
-            self.model(faced, false, &body);
-            for (near, _) in [true, false].into_iter().zip(gates).filter(|g| g.1 == open) {
+            for (face, near) in [("Gate", true), ("Back", false)] {
+                if gates[usize::from(!near)] != open {
+                    continue;
+                }
                 self.end(part, near);
-                self.end(faced, near);
+                // Without a door both ends are the same.
+                if near && !open {
+                    self.end("Back", true);
+                    continue;
+                }
+                let mut body = self.station_gate(port, open, !near, h);
+                if vault {
+                    body += &self.station_spandrels(high - 0.01, h);
+                }
+                self.model(face, false, &body);
+                self.end(face, near);
             }
         }
     }
-    fn station_gate(&mut self, p: Port, open: bool, h: &Hull) -> String {
-        let (f, l) = (UPRIGHT, self.end_length());
-        let high = h.ceiling.min(self.ends_top());
+    /// Dark covers above a vault, where the plates would show outside.
+    fn station_spandrels(&self, high: f64, h: &Hull) -> String {
+        let (l, n) = (self.end_length(), self.station_steps() / 2);
+        let k = 0.35 * self.thick.min(0.6);
+        let mut line: Vec<_> = (0..=n)
+            .map(|i| {
+                let (s, c) = libm::sincos(std::f64::consts::FRAC_PI_2 * i as f64 / n as f64);
+                [(self.half[0] + k) * c, self.top + (self.rise + k) * s]
+            })
+            .collect();
+        line.insert(0, [0.5 * l - 0.01, self.top]);
+        let half = |side: f64| {
+            let ring = |[x, z]: &Flat| {
+                let (x, up) = (0.5 * l + side * x, high.max(z + 0.02));
+                let line = [[-0.12, *z], [0.06, *z], [0.06, up], [-0.12, up]];
+                line.map(|[y, z]| [x, y, z]).to_vec()
+            };
+            loft(&h.frame, &line.iter().map(ring).collect::<Vec<_>>())
+        };
+        half(-1.) + &half(1.)
+    }
+    fn station_gate(&mut self, p: Port, open: bool, goal: bool, h: &Hull) -> String {
+        let f = UPRIGHT;
+        // The plates end below the edge of the last ring, clear of its light.
+        let under = 0.95 * h.proud;
+        let flat = matches!(self.roof, "flat" | "beams");
+        let high = h.ceiling.min(self.ends_top()) - if flat { under } else { 0. };
         let line = Port { low: -0.01, ..p }.line();
         let rim = (0.2 * p.half)
             .clamp(0.1, 0.9)
@@ -923,18 +994,80 @@ impl Kit<'_> {
             let section = bar(k.map(|k| k * rim), [base - 0.01, d * out]);
             s += &f.mould(mat, &line, &section, false);
         }
-        s += &self.station_leaves(p, open, &line, [rim, out], h);
-        // Plates over the rest of the wall.
-        let side = self.thick - h.recess + 0.5 * h.proud;
+        // Open leaves need a place beside the frame.
+        let side = self.thick - h.recess + under;
+        let room = p.mid - p.half - self.thick + h.recess - 3. * h.rib;
+        let slide = if open { room.min(0.85 * p.half) } else { 0. };
+        s += &self.station_leaves(p, &line, [rim, out, slide], goal, h);
         let u = [p.mid - p.half - rim, p.mid + p.half + rim];
-        let side_by = (0.16 * self.size[0]).max(0.6);
-        let size = [side_by, (0.24 * high).clamp(0.6, 3. * side_by)];
-        for (u, v) in [
-            ([side, u[0]], [h.toe, high]),
-            ([u[1], l - side], [h.toe, high]),
-            (u, [p.top + rim, high]),
-        ] {
-            s += &self.station_tiles(&f, u, v, size, h);
+        // Larger plates around a control wall, which has enough small parts.
+        let k = if goal { 1.3 } else { 1. };
+        let side_by = (0.16 * k * self.size[0]).max(0.6);
+        let size = [side_by, (0.24 * k * high).clamp(0.6, 3. * k * side_by)];
+        // Beside the hatch a plain field: behind a desk, or for open leaves.
+        let (inner, outer) = (p.half + rim, p.mid - side);
+        let near = p.half + slide.max(rim) + if open { 0.1 } else { 0. };
+        let edge = h.reach + h.proud + 0.08;
+        let wide = (outer - near - edge - 0.08).min((0.34 * high).clamp(2.4, 6.));
+        let desk = goal && h.fine && wide > 0.75;
+        let tall = (0.56 * wide).min(0.6 * (high - 1.2));
+        let (mut end, top) = if desk {
+            (near + wide + 0.16, (1.4 + tall).min(high))
+        } else if open {
+            (near, p.top + 0.5 * rim)
+        } else {
+            (inner, h.toe)
+        };
+        if end > inner && outer - end < edge + 1.2 {
+            end = outer;
+        }
+        for k in [-1., 1.] {
+            let span = |a: f64, b: f64| {
+                let [a, b] = [a, b].map(|x| p.mid + k * x);
+                [a.min(b), a.max(b)]
+            };
+            if end > inner {
+                let zone = tile(span(inner, end), [h.toe, top], [0.; 4]);
+                let zone = shift(&zone, -0.5 * h.joint, true);
+                s += &f.plate(&h.shade, &zone, [-0.05, 0.], h.bevel);
+                s += &self.station_tiles(&f, span(inner, end), [top, high], size, h);
+            }
+            if desk {
+                s += &self.station_desk(span(near + 0.08, near + 0.08 + wide), tall, k > 0., h);
+            }
+            s += &self.station_tiles(&f, span(end, outer), [h.toe, high], size, h);
+        }
+        let mut low = p.top + rim;
+        if goal && h.fine && high - low > 1. {
+            let tall = (0.62 * (high - low)).min(0.44 * p.half);
+            let v = [low + 0.12 * tall, low + 1.12 * tall];
+            s += &self.station_screen(&f, [p.mid - 0.8 * p.half, p.mid + 0.8 * p.half], v, true, h);
+            let zone = tile(u, [low, low + 1.24 * tall], [0.; 4]);
+            s += &f.plate(
+                &h.shade,
+                &shift(&zone, -0.5 * h.joint, true),
+                [-0.05, 0.],
+                h.bevel,
+            );
+            low += 1.24 * tall;
+        }
+        s += &self.station_tiles(&f, u, [low, high], size, h);
+        if goal {
+            // Marks on the floor lead to the hatch, between the gratings.
+            let floor = Field {
+                v: [0., 1., 0.],
+                ..UPRIGHT
+            };
+            let width = self.size[0];
+            let a = p.half.min(if width < 5. { 0.4 } else { 0.185 } * width);
+            let deep = (0.9 * a).min(0.25 * self.size[1]);
+            let w = 0.07 * deep;
+            for i in 0..3 {
+                let y = -(0.2 + 0.3 * i as f64) * deep;
+                let line = [[-a, y - 0.3 * deep], [0., y], [a, y - 0.3 * deep]];
+                let line = line.map(|[x, y]| [p.mid + x, y]);
+                s += &floor.mould(&h.accent, &line, &bar([-w, w], [-0.02, 0.006]), false);
+            }
         }
         s + &self.station_corners(&f, p, u, [0., p.top + rim], h)
     }
@@ -942,17 +1075,17 @@ impl Kit<'_> {
     fn station_leaves(
         &self,
         p: Port,
-        open: bool,
         line: &[Flat],
-        [rim, out]: Flat,
+        [rim, out, slide]: [f64; 3],
+        goal: bool,
         h: &Hull,
     ) -> String {
         let mut s = String::new();
-        let room = p.mid - p.half - self.thick + h.recess - 3. * h.rib;
-        let (edge, slide, d) = if open {
-            (p.half + 0.5 * rim, room.min(0.85 * p.half), 0.4 * out)
+        let open = slide != 0.;
+        let (edge, d) = if open {
+            (p.half + 0.5 * rim, 0.4 * out)
         } else {
-            (0.006, 0., 0.2 * out)
+            (0.006, 0.2 * out)
         };
         let wide = p.half + slide - edge;
         if wide < 0.6 * rim {
@@ -968,10 +1101,15 @@ impl Kit<'_> {
         let foot = p.top - p.up[1];
         let (low, high, g) = (0.24 * foot, 0.62 * foot, 0.8 * h.joint);
         let upper = cut(&inner, [1, 1], low + g, least);
+        let (main, mark) = if goal {
+            (&h.accent, &h.panel)
+        } else {
+            (&h.panel, &h.accent)
+        };
         let bands = [
             (&h.shade, cut(&inner, [1, -1], low - g, least)),
-            (&h.panel, cut(&upper, [1, -1], high - g, least)),
-            (&h.panel, cut(&upper, [1, 1], high + g, least)),
+            (main, cut(&upper, [1, -1], high - g, least)),
+            (main, cut(&upper, [1, 1], high + g, least)),
         ];
         let face = d + 0.2 * out;
         for side in [-1., 1.] {
@@ -990,14 +1128,14 @@ impl Kit<'_> {
             if !h.fine {
                 continue;
             }
-            // Slanted marks in the accent colour beside the seam.
+            // Slanted marks beside the seam.
             let w = 0.05 * p.half;
             let (a, b) = (0.42 * low, 0.8 * low);
             for i in 0..3 {
                 let x = edge + 2. * e + 2.6 * w * i as f64;
                 if x + w + b - a < edge + wide - 2. * e {
-                    let mark = [[x, a], [x + w, a], [x + w + b - a, b], [x + b - a, b]];
-                    s += &UPRIGHT.plate(&h.accent, &put(&mark), [d, face + 0.006], 0.);
+                    let line = [[x, a], [x + w, a], [x + w + b - a, b], [x + b - a, b]];
+                    s += &UPRIGHT.plate(mark, &put(&line), [d, face + 0.006], 0.);
                 }
             }
             let v = [high + 0.1 * foot, foot - 0.02 * p.top];
@@ -1007,24 +1145,11 @@ impl Kit<'_> {
                 s += &self.station_slots(&UPRIGHT.raised(face), u, v, h);
             }
         }
-        // A small console beside the hatch.
-        let x = p.half + slide.max(rim) + 0.25;
-        if h.fine && x + 0.4 < room + p.half {
-            for (mat, u, v, d) in [
-                (&h.frame, [0., 0.36], [1., 1.5], [0., 0.07]),
-                (&h.soft, [0.05, 0.31], [1.22, 1.44], [0.06, 0.075]),
-                (&h.accent, [0.05, 0.12], [1.08, 1.15], [0.06, 0.085]),
-                (&h.shade, [0.16, 0.31], [1.08, 1.15], [0.06, 0.08]),
-            ] {
-                let u = u.map(|u| p.mid + x + u);
-                s += &UPRIGHT.plate(mat, &tile(u, v, [0.015; 4]), d, 0.);
-            }
-        }
         if !open {
             let z = 0.5 * (low + high);
             for (mat, r, d) in [
                 (&h.frame, 0.24, 0.55),
-                (&h.accent, 0.19, 0.62),
+                (mark, 0.19, 0.62),
                 (&h.frame, 0.165, 0.7),
                 (&h.light, 0.05, 0.74),
             ] {
@@ -1032,6 +1157,113 @@ impl Kit<'_> {
                 let line = tile([p.mid - r, p.mid + r], [z - r, z + r], [0.55 * r; 4]);
                 s += &UPRIGHT.plate(mat, &line, [0., d * out], h.bevel);
             }
+        }
+        s
+    }
+    /// A desk with keys at the height of people, below a screen.
+    fn station_desk(&mut self, u: Flat, tall: f64, curve: bool, h: &Hull) -> String {
+        let (f, deep) = (UPRIGHT, 0.48_f64.min(0.05 * self.size[0]));
+        let k = deep / 0.48;
+        let foot = [[0., -0.01], [0., 0.2 * k], [0.72, 0.2 * k], [0.72, -0.01]];
+        let body = [
+            [0.7, -0.01],
+            [0.7, 0.3 * k],
+            [0.8, deep],
+            [0.86, deep],
+            [1.08, 0.06 * k],
+            [1.08, -0.01],
+        ];
+        let e = 0.08 * (u[1] - u[0]);
+        let mut s = f.rail(&h.frame, [u[0] + e, u[1] - e], &foot);
+        s += &f.rail(&h.panel, u, &body);
+        let front = f.raised(deep);
+        s += &front.strip(
+            &h.accent,
+            [u[0] + 0.02, u[1] - 0.02],
+            [0.815, 0.845],
+            [-0.01, 0.008],
+        );
+        // Keys on the slope.
+        let (top, l) = Field::slope([-deep, 0.86], [-0.06 * k, 1.08]);
+        let line = [u[0] + 0.05, u[1] - 0.05];
+        s += &top.strip(&h.frame, line, [0.12 * l, 0.88 * l], [-0.01, 0.006]);
+        let size = [((line[1] - line[0]) / 6.).max(0.1), 0.38 * l];
+        for (_, u, v) in cells(
+            [line[0] + 0.02, line[1] - 0.02],
+            [0.17 * l, 0.83 * l],
+            size,
+            0.014,
+        ) {
+            let kind = self.rng.unit();
+            let mat = match (8. * kind) as usize {
+                0 => &h.accent,
+                1 => &h.light,
+                2 | 3 => &h.screen,
+                _ => &h.shade,
+            };
+            s += &top.strip(mat, u, v, [0., 0.018]);
+        }
+        s + &self.station_screen(&f, u, [1.2, 1.2 + tall], curve, h)
+    }
+    /// A lit screen with a dial and bars, or with a curve.
+    fn station_screen(&mut self, f: &Field, u: Flat, v: Flat, curve: bool, h: &Hull) -> String {
+        let (w, tall) = (u[1] - u[0], v[1] - v[0]);
+        let rim = 0.05 * tall;
+        let line = shift(&tile(u, v, [0.12 * tall; 4]), -rim, true);
+        let mut s = f.plate(&h.screen, &line, [-0.01, 0.03], 0.);
+        s += &f.mould(
+            &h.frame,
+            &line,
+            &bar([-0.004, rim], [-0.01, 0.03 + 0.6 * rim]),
+            true,
+        );
+        let f = f.raised(0.03);
+        let at = |x: f64, z: f64| [u[0] + x * w, v[0] + z * tall];
+        let thin = (0.012 * tall).max(0.006);
+        let d = [-0.01, 0.008];
+        // Faint lines behind the signs.
+        for z in [0.26, 0.5, 0.74] {
+            let z = at(0., z)[1];
+            s += &f.strip(
+                &h.soft,
+                [at(0.07, 0.)[0], at(0.93, 0.)[0]],
+                [z - 0.3 * thin, z + 0.3 * thin],
+                [-0.01, 0.004],
+            );
+        }
+        let start = if curve {
+            let mut z = 0.4;
+            let points: Vec<_> = (0..=8)
+                .map(|i| {
+                    z = (z + 0.5 * (self.rng.unit() - 0.45)).clamp(0.2, 0.8);
+                    at(0.08 + 0.065 * i as f64, z)
+                })
+                .collect();
+            s += &f.mould(&h.light, &points, &bar([-thin, thin], d), false);
+            0.7
+        } else {
+            let r = 0.32 * tall;
+            let [x, z] = at(0.08, 0.5);
+            let dial = |r: f64| {
+                tile(
+                    [x + 0.32 * tall - r, x + 0.32 * tall + r],
+                    [z - r, z + r],
+                    [0.58 * r; 4],
+                )
+            };
+            s += &f.mould(&h.light, &dial(r), &bar([-2. * thin, 0.], d), true);
+            s += &f.mould(&h.accent, &dial(0.62 * r), &bar([-3. * thin, 0.], d), true);
+            s += &f.plate(&h.light, &dial(0.2 * r), d, 0.);
+            0.08 + 0.72 * tall / w
+        };
+        let n = 6;
+        let step = (0.92 - start) / n as f64;
+        for i in 0..n {
+            let z = 0.24 + 0.52 * self.rng.unit();
+            let mat = if i == 3 { &h.accent } else { &h.light };
+            let [a, low] = at(start + i as f64 * step, 0.18);
+            let [b, top] = at(start + (i as f64 + 0.55) * step, z);
+            s += &f.strip(mat, [a, b], [low, top], d);
         }
         s
     }
@@ -1212,7 +1444,7 @@ impl Kit<'_> {
                 let (a, b) = libm::sincos(std::f64::consts::PI * i as f64 / n as f64);
                 [-(self.half[0] + k) * b, self.top + (self.rise + k) * a]
             };
-            let ring = [at(i, 0.05), at(i, t), at(i + 1, t), at(i + 1, 0.05)];
+            let ring = [at(i, 0.062), at(i, t), at(i + 1, t), at(i + 1, 0.062)];
             shell += &plate(&h.frame, &ring, [0., self.bay]);
             let ([a, c], [b, d]) = (at(i, 0.), at(i + 1, 0.));
             let l = distance([a, c], [b, d]);
@@ -1260,10 +1492,19 @@ impl Kit<'_> {
             .min(0.12 * bay)
             .clamp(0.12, 0.02 * width.max(8.) + 0.12);
         let a = 1.15 * r;
-        // A vault is lower on the side of the wall.
-        let flat = matches!(self.roof, "flat" | "beams");
-        let top = [a, -a].map(|x| if flat { h.ceiling } else { self.crown(x) } + 0.02);
-        let up = self.crown(-a) - (1.5 * r).min(0.12 * crown);
+        // The girder carries the roof, which may be lower beside the wall.
+        let under = |x: f64| match self.roof {
+            "flat" | "beams" => h.ceiling,
+            "pitched" => self.station_pitch(self.aisle - x, 2.2),
+            _ => self.crown(x),
+        };
+        let top = [a, -a].map(|x| under(x) + 0.02);
+        let low = if self.roof == "pitched" {
+            under(-a)
+        } else {
+            self.crown(-a)
+        };
+        let up = low - (1.5 * r).min(0.12 * crown);
         // Rings of a square with cut corners: half its width, then the height.
         let stack = |mat: &str, line: &[Flat]| {
             let ring = |[a, z]: &Flat| {
@@ -1342,8 +1583,9 @@ impl Kit<'_> {
         let glow = bar([0.8, 0.86], [0.05, 0.19]);
         let mut s = lathe(&h.frame, at, &body.map(|p| p.map(|v| v * r)), 8);
         s += &lathe(&h.light, at, &glow.map(|p| p.map(|v| v * r)), 8);
-        for (a, b) in [(1., 0.), (0., 1.), (-1., 0.), (0., -1.)] {
-            let (k, q) = (0.95 * r, 0.28 * r);
+        // Beside the middle axis, where the plan of a room is measured.
+        for (a, b) in [(1., 1.), (-1., 1.), (-1., -1.), (1., -1.)] {
+            let (k, q) = (0.65 * r, 0.2 * r);
             let low = [a * k, b * k, at[2] + 0.2 * r];
             let high = [a * q, b * q, self.ceiling + 0.02];
             s += &beam(&h.frame, low, high, 0.03 * r, 0.03 * r);
