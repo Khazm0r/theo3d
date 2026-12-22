@@ -72,6 +72,20 @@ put lamp 3,3
 lighting golden_morning
 ```
 
+### Large spaces in one line
+
+`hall`, `cave`, `canyon` and `landscape` build a whole space in the size you name. Everything else has a default, and you add your own models to it.
+
+```text
+world Hall seed=1907
+hall 24,60,18 columns=8 windows=tall
+lighting golden_morning shaft=false
+```
+
+<img src="docs/atelier/spaces.png" alt="A columned hall, a cave, a canyon and a valley, each built from one line" width="800">
+
+[All settings](docs/areas.md#large-spaces-in-one-line)
+
 ### Get the size right
 
 A picture has no scale, so a hall easily ends up as a small room. Write down the size you want and Theo measures what was built.

@@ -72,6 +72,20 @@ put lamp 3,3
 lighting golden_morning
 ```
 
+### Große Räume in einer Zeile
+
+`hall` (Halle), `cave` (Höhle), `canyon` (Schlucht) und `landscape` (weite Landschaft) bauen einen ganzen Raum in der Größe, die du nennst. Alles andere hat einen Standardwert, und du ergänzt deine eigenen Modelle.
+
+```text
+world Hall seed=1907
+hall 24,60,18 columns=8 windows=tall
+lighting golden_morning shaft=false
+```
+
+<img src="docs/atelier/spaces.png" alt="Eine Säulenhalle, eine Höhle, eine Schlucht und ein Tal, jeweils aus einer Zeile gebaut" width="800">
+
+[Alle Einstellungen (englisch)](docs/areas.md#large-spaces-in-one-line)
+
 ### Die richtige Größe
 
 Ein Bild hat keinen Maßstab. Aus einer Halle wird deshalb leicht ein kleines Zimmer. Schreib die gewünschte Größe auf, und Theo misst nach, was gebaut wurde.

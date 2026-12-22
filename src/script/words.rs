@@ -219,6 +219,15 @@ impl<'a> Words<'a> {
             .map_err(|e| e.detail("option", k))
     }
     /// Angles and directions.
+    /// A count that may also be zero.
+    pub fn whole(&mut self, k: &str, default: usize, max: usize) -> Result<usize> {
+        self.pop(k)
+            .map_or(Ok(default), |s| match s {
+                "0" => Ok(0),
+                _ => count(s, max),
+            })
+            .map_err(|e| e.detail("option", k))
+    }
     pub fn vector(&mut self, k: &str, default: Vec3) -> Result<Vec3> {
         self.pop(k).map_or(Ok(default), |s| Unit::Metre.xyz(s))
     }

@@ -114,8 +114,8 @@ fn is_ground(job: &Job, model: usize) -> bool {
 
 /// The value three quarters of the way up. A few rays end at a column or
 /// leave through a door, neither of them decides the size of the room.
-fn typical(mut hits: Vec<f64>, rays: usize) -> Option<f64> {
-    if hits.len() * 2 < rays.max(1) {
+fn typical(mut hits: Vec<f64>, least: usize) -> Option<f64> {
+    if hits.len() < least.max(1) {
         return None;
     }
     hits.sort_by(f64::total_cmp);
@@ -285,20 +285,26 @@ impl<'a> Survey<'a> {
         };
         let cast = |p: Vec3, dir: Vec3| self.probe.cast(p, dir).map(|h| h.distance);
         // Step aside only as far as nothing is in the way.
-        let beside = |p: Vec3, dir: Vec3, reach: f64| {
-            [-0.4, -0.2, 0., 0.2, 0.4].into_iter().filter_map(move |k| {
+        let beside = |p: Vec3, dir: Vec3, reach: f64, steps: &'static [f64]| {
+            steps.iter().filter_map(move |k| {
                 let step: f64 = k * reach;
                 let q = p + dir * step;
                 (step == 0. || cast(p, dir * step.signum()).is_none_or(|d| d > step.abs() + 0.05))
                     .then_some(q)
             })
         };
-        let spread: Vec<_> = beside(start, f.right, f.half[0])
-            .flat_map(|p| beside(p, f.ahead, f.half[1]).collect::<Vec<_>>())
+        const FEW: &[f64] = &[-0.4, -0.2, 0., 0.2, 0.4];
+        // Uneven steps do not fall into the rhythm of a row of windows.
+        const MANY: &[f64] = &[
+            -0.43, -0.37, -0.29, -0.2, -0.13, -0.04, 0., 0.06, 0.14, 0.22, 0.31, 0.4,
+        ];
+        let spread: Vec<_> = beside(start, f.right, f.half[0], FEW)
+            .flat_map(|p| beside(p, f.ahead, f.half[1], FEW).collect::<Vec<_>>())
             .collect();
         let along = |dir: Vec3, from: &[Vec3]| {
             let hits: Vec<_> = from.iter().filter_map(|p| cast(*p, dir)).collect();
-            typical(hits, from.len())
+            // A row of tall windows leaves about half of a wall.
+            typical(hits, from.len().div_ceil(3))
         };
         let floor = along(-Vec3::Z, &spread).map_or(f.at.z, |d| start.z - d);
         let roof = along(Vec3::Z, &spread).map(|d| start.z + d);
@@ -318,7 +324,7 @@ impl<'a> Survey<'a> {
             for z in [0.25, 0.5, 0.8] {
                 let mut p = start;
                 p.z = floor + z * tall;
-                from.extend(beside(p, side, half));
+                from.extend(beside(p, side, half, MANY));
             }
             // Measure from the centre of the plan, not from the free place.
             let [x, y] = f.local(start);

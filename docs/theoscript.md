@@ -146,6 +146,7 @@ All shape commands except `part` accept `scale=1 rot=0,0,0 at=0,0,0` in that ord
 | `roof A LENGTH SPAN RISE` | Tiles along X, rising toward +Y. Options `cols rows trim gable`. |
 | `root A P P ...` · `branch A P P ...` | First material for the core. Options `ribs grain fibres moss twist sides steps flute forks floor flatten reach around`. Branches omit additional ribs by default. |
 | `fern A HEIGHT` · `ivy A P P ...` | Options `stem fronds pairs` for fern, `stem leaves size` for ivy. |
+| `cavern A W,D,H` · `gorge A W,D,H` · `ridge A W,D,H` | Rock around a free space, with materials `shell/floor/stones`. The settings are those of [`cave` and `canyon`](areas.md#large-spaces-in-one-line). `ridge` is a ring of mountains with `band` for its width, `sink` below the ground and `rough`. `cells=1..16` faces per panel edge. |
 | `leaf M START END WIDTH normal=0,0,1` · `boulder A RADII` | Folded leaf or rock. Rock accepts `wear sides layers`. |
 | `brook M P P ...` · `fall M P P ...` | Fourth component is **full width**. Brook runs along the ground. Fall spans X. Options `steps across depth waves foamlines foamwidth foam flecks broken`. Add `bank edge stones radius rocks impact` on brooks or `streams splash` on falls. Use water materials explicitly for refraction. |
 | `bell M R H` | Hollow bell with mouth at Z=0, crown above. Options `sides trim thickness motifs clapper crack waist filigree`. Crack is a seam angle in degrees. Try `waist=.15 filigree=Bronze` for curvature and leaf veins. |

@@ -1,0 +1,5 @@
+# A hall for a crowd: 24 m wide, 60 m deep, 18 m high inside.
+world Hall seed=1907
+plan room 24,60,18 eye=1.7
+hall 24,60,18 columns=8 windows=tall
+lighting golden_morning shaft=false

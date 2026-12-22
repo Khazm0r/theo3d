@@ -4,6 +4,8 @@ This file follows the command line and file formats. Earlier measurements and de
 
 ## Unreleased
 
+* TheoScript builds large spaces in the size you name with `hall`, `cave`, `canyon` and `landscape`. New shapes `cavern`, `gorge` and `ridge` make the rock and can be used in your own models. [Large spaces in one line](docs/areas.md#large-spaces-in-one-line)
+* `plan room` measures walls with a row of windows more reliably. Up to now it could call them open.
 * `--review --concept PICTURE` and `theo concept A B -o SHEET.png` put a PNG, JPEG or WebP concept beside the result, with outlines, a light map and a short list of differences. [Compare with a concept](docs/concept.md)
 * `python tools/theo.py godot AREA.ths --godot EXE -o NEW` takes a picture of an area in an empty Godot 4 project and compares it as well.
 * The receipt of `--godot-stage` names the picture `size`.

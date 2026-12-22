@@ -162,7 +162,7 @@ impl Builder<'_> {
             .push((pos, (r.x * r.y).sqrt() * scale, r.z * scale));
         self.outcrop(mat, r, O, n, noise, layers)
     }
-    fn outcrop(
+    pub(super) fn outcrop(
         &mut self,
         mat: &str,
         r: Vec3,

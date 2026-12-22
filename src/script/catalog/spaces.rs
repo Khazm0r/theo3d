@@ -1,0 +1,664 @@
+//! Large spaces with a given free size: hall, cave, canyon and landscape.
+//! Dimensions are in metres, the entrance lies towards -Y.
+use super::*;
+use theo_geom::Vec3;
+
+const MATERIALS: &str =
+    "mat ThRock 8d8478 detail=stone frequency=1.2 contrast=.52 bump=.2 rough=.86 smooth=0
+mat ThCliff a4775b detail=stone frequency=.8 contrast=.5 bump=.2 rough=.88 smooth=0
+mat ThMount 837d70 detail=stone frequency=.3 contrast=.46 bump=.2 rough=.9 smooth=0 moss=.34
+mat ThSoil 75675a detail=stone frequency=1.9 contrast=.4 bump=.09 rough=.95 smooth=30
+mat ThSand a88b68 detail=stone frequency=1.9 contrast=.35 bump=.09 rough=.95 smooth=30
+mat ThWall b3a48c detail=stone frequency=1.1 contrast=.34 bump=.08 rough=.86
+mat ThFloor 9c8f7c detail=stone frequency=1.3 contrast=.42 bump=.1 rough=.6
+mat ThTrim cdbd9e detail=stone frequency=1.7 contrast=.3 bump=.08 rough=.8";
+
+/// The place of a space in the world.
+struct Site {
+    id: String,
+    at: Vec3,
+    yaw: f64,
+}
+impl Site {
+    fn parse(w: &mut Words<'_>, id: &str) -> Result<Self> {
+        let id = ident(w.pop("id").unwrap_or(id))?;
+        if id.len() > 40 {
+            return Err(error("use an id of at most 40 characters"));
+        }
+        Ok(Self {
+            id: id.to_owned(),
+            at: w.position("at", Vec3::ZERO)?,
+            yaw: w.opt("yaw", 0.)?,
+        })
+    }
+    fn turn(&self, x: f64, y: f64) -> [f64; 2] {
+        let (s, c) = libm::sincos(self.yaw.to_radians());
+        [x * c - y * s, x * s + y * c].map(neat)
+    }
+    fn point(&self, x: f64, y: f64, z: f64) -> String {
+        let [a, b] = self.turn(x, y);
+        show([self.at.x + a, self.at.y + b, self.at.z + z])
+    }
+    fn put(&self, part: &str, x: f64, y: f64, yaw: f64) -> String {
+        let p = self.point(x, y, 0.);
+        format!("put {}{part} {p} yaw={}\n", self.id, neat(self.yaw + yaw))
+    }
+    /// `n` copies along the depth.
+    fn row(&self, part: &str, n: usize, x: f64, y: f64, step: f64, yaw: f64) -> String {
+        if n == 1 {
+            return self.put(part, x, y, yaw);
+        }
+        let [a, b] = self.turn(0., step);
+        format!(
+            "row {}{part} {n} {} {} yaw={}\n",
+            self.id,
+            self.point(x, y, 0.),
+            show([a, b, 0.]),
+            neat(self.yaw + yaw)
+        )
+    }
+}
+fn neat(x: f64) -> f64 {
+    (x * 1e6).round() / 1e6 + 0.
+}
+fn show(p: [f64; 3]) -> String {
+    p.map(|x| neat(x).to_string()).join(",")
+}
+/// A box between two corners.
+fn block(mat: &str, a: [f64; 3], b: [f64; 3]) -> String {
+    let mid = std::array::from_fn(|i| 0.5 * (a[i] + b[i]));
+    let size = std::array::from_fn(|i| b[i] - a[i]);
+    format!("  box {mat} {} {}\n", show(mid), show(size))
+}
+fn choice<'a>(w: &mut Words<'a>, key: &str, all: &[&'a str]) -> Result<&'a str> {
+    let name = w.pop(key).unwrap_or(all[0]);
+    if !all.contains(&name) {
+        return Err(error(format!("use {key}={}", all.join(", "))).detail("option", key));
+    }
+    Ok(name)
+}
+fn within(size: Vec3, lo: [f64; 3], hi: [f64; 3]) -> Result<[f64; 3]> {
+    let p = size.to_array();
+    if (0..3).any(|i| !(lo[i]..=hi[i]).contains(&p[i])) {
+        return Err(error(format!(
+            "use a width, depth and height from {} to {} m",
+            show(lo),
+            show(hi)
+        )));
+    }
+    Ok(p)
+}
+
+/// An opening in a wall: width, lower and upper edge.
+#[derive(Clone, Copy)]
+struct Gap {
+    width: f64,
+    sill: f64,
+    top: f64,
+}
+/// Wall along X from 0 to `length`. The room lies towards -Y of its face.
+struct Wall<'a> {
+    length: f64,
+    height: f64,
+    thick: f64,
+    arch: &'a str,
+    glass: bool,
+    stones: usize,
+}
+impl Wall<'_> {
+    /// The solid parts and the arch, which needs no collision of its own.
+    fn build(&self, gap: Option<Gap>) -> [String; 2] {
+        let (l, h, t) = (self.length, self.height, self.thick);
+        let Some(g) = gap else {
+            return [block("ThWall", [0., 0., 0.], [l, t, h]), String::new()];
+        };
+        let [a, b] = [0.5 * (l - g.width), 0.5 * (l + g.width)];
+        let mut s = String::new();
+        if g.sill > 0. {
+            s += &block("ThWall", [a, 0., 0.], [b, t, g.sill]);
+        }
+        s += &block("ThWall", [0., 0., 0.], [a, t, h]);
+        s += &block("ThWall", [b, 0., 0.], [l, t, h]);
+        s += &block("ThWall", [a, 0., g.top], [b, t, h]);
+        let glass = if self.glass { " glass=ThGlass" } else { "" };
+        if self.arch == "flat" {
+            if self.glass {
+                s += &block("ThGlass", [a, 0.55 * t, g.sill], [b, 0.62 * t, g.top]);
+            }
+            return [s, String::new()];
+        }
+        // The spandrel ends where the lintel starts.
+        let rim = 0.078 * g.width;
+        let (rise, point) = match self.arch {
+            "round" => (0.5 * g.width - rim, 0.),
+            _ => (0.8 * g.width, 0.65),
+        };
+        let shaft = g.top - g.sill - rise - 1.5 * rim;
+        let arch = format!(
+            "  arcade ThTrim/ThWall 1 {} {} rise={} depth={} rim={} point={point} pier={} stones={} sides=9 trim=ThTrim{glass} at={}\n",
+            neat(g.width),
+            neat(shaft),
+            neat(rise),
+            neat(t),
+            neat(rim),
+            neat(0.12 * g.width),
+            self.stones,
+            show([a, 0.5 * t, g.sill]),
+        );
+        [s, arch]
+    }
+    /// The arch needs this height above the lower edge.
+    fn needs(&self, width: f64) -> f64 {
+        width
+            * match self.arch {
+                "flat" => 0.2,
+                "round" => 0.9,
+                _ => 1.3,
+            }
+    }
+}
+
+impl Area {
+    fn rocks(&mut self) -> Result<()> {
+        if self.made.insert("rock materials".into()) {
+            for line in MATERIALS.lines() {
+                if !self.overrides.contains(head(head(line).1).0) {
+                    self.emit(line)?;
+                }
+            }
+        }
+        Ok(())
+    }
+    /// Stand at the entrance unless the script has its own camera. The near
+    /// target keeps the second review picture inside the space.
+    fn stand(&mut self, site: &Site, eye: [f64; 3], to: [f64; 3], fov: f64) -> Result<()> {
+        if self.camera {
+            return Ok(());
+        }
+        self.camera = true;
+        let [a, b] = [eye, to].map(|[x, y, z]| site.point(x, y, z));
+        self.emit(&format!("camera {a} {b} fov={fov}"))
+    }
+    /// Several spaces share six lamps, `lighting` needs up to two lights.
+    fn spare_lamps(&self) -> usize {
+        6_usize.saturating_sub(self.lamps).min(3)
+    }
+    /// A few lamps along the depth. The renderer allows eight in total.
+    fn lamps(&mut self, n: usize, site: &Site, size: [f64; 3], z: f64, color: &str) -> Result<()> {
+        self.lamps += n;
+        let [w, d, h] = size;
+        let step = d / n.max(1) as f64;
+        let reach = w.max(step).max(h);
+        for i in 0..n {
+            let p = site.point(0., -0.5 * d + (i as f64 + 0.5) * step, z);
+            self.emit(&format!(
+                "light {{\"at\":[{p}],\"power\":{},\"radius\":{},\"range\":{},\"color\":\"{color}\"}}",
+                neat(0.42 * reach * reach),
+                neat((0.02 * reach).clamp(0.1, 1.5)),
+                neat(2.2 * reach)
+            ))?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn hall(&mut self, w: &mut Words<'_>) -> Result<()> {
+        let size = w.point()?;
+        let all = within(size, [3., 3., 2.4], [200., 600., 100.])?;
+        let [width, depth, height] = all;
+        let site = Site::parse(w, "ThHall")?;
+        let columns = w.whole("columns", 0, 40)?;
+        let windows = choice(w, "windows", &["tall", "high", "none"])?;
+        let arch = choice(w, "arch", &["round", "pointed", "flat"])?;
+        let roof = choice(w, "roof", &["beams", "vault", "flat", "open"])?;
+        let doors = w.whole("doors", 1, 2)?;
+        let lamps = w.whole(
+            "lamps",
+            if roof == "open" {
+                0
+            } else {
+                self.spare_lamps()
+            },
+            4,
+        )?;
+        let glass = w.flag("glass")?;
+        self.rocks()?;
+        let q = self.quality;
+        let id = &site.id;
+        let bays = if columns > 0 {
+            columns + 1
+        } else {
+            pick_bays(depth, width, height)
+        };
+        let bay = depth / bays as f64;
+        if bay < 1. {
+            return Err(error("use fewer columns, they need a metre between them")
+                .detail("option", "columns"));
+        }
+        let thick = (0.03 * width).clamp(0.35, 1.4);
+        // A vault rests on lower walls. Its crown reaches the full height.
+        let rise = if roof == "vault" {
+            (0.34 * width).min(0.45 * height)
+        } else {
+            0.
+        };
+        let spring = height - rise;
+        let half = [0.5 * width, 0.5 * depth];
+        let wall = Wall {
+            length: bay,
+            height: spring,
+            thick,
+            arch,
+            glass,
+            stones: q.pick(3, 6, 9),
+        };
+        let pilaster = (0.05 * bay).clamp(0.08, 0.6);
+        let bulge = 0.5 * pilaster.min(0.02 * width);
+
+        // Side walls: one bay, used on both sides.
+        let gap = match windows {
+            "none" => None,
+            kind => {
+                let [sill, top] = match kind {
+                    "tall" => [(0.16 * spring).clamp(0.9, 2.4), 0.86 * spring],
+                    _ => [0.56 * spring, 0.9 * spring],
+                };
+                let mut width = 0.44 * bay;
+                let room = 0.85 * (top - sill);
+                if wall.needs(width) > room {
+                    width *= room / wall.needs(width);
+                }
+                (width >= 0.3).then_some(Gap { width, sill, top })
+            }
+        };
+        let [solid, arch] = wall.build(gap);
+        let mut s = format!("model {id}Bay colliders=9\n{solid}");
+        for x in [[0., pilaster], [bay - pilaster, bay]] {
+            s += &block("ThTrim", [x[0], -bulge, 0.], [x[1], 0.02, spring]);
+        }
+        let band = (0.022 * spring).clamp(0.06, 0.5);
+        s += &block(
+            "ThTrim",
+            [0., -1.4 * bulge, spring - band],
+            [bay, 0.02, spring],
+        );
+        s += &block("ThTrim", [0., -1.3 * bulge, 0.], [bay, 0.02, 1.3 * band]);
+        s += "end\n";
+        let mut parts = vec!["Bay"];
+        if !arch.is_empty() {
+            s += &format!("model {id}Window\n{arch}end\n");
+            parts.push("Window");
+        }
+        for part in parts {
+            s += &site.row(part, bays, half[0], half[1], -bay, -90.);
+            s += &site.row(part, bays, -half[0], -half[1], bay, 90.);
+        }
+
+        // Both ends cover the side walls and rise to the ceiling.
+        let door = {
+            let mut width = (0.2 * width).clamp(1.3, 5.);
+            let top = (1.6 * width)
+                .min(0.62 * spring)
+                .max(2.2_f64.min(0.9 * spring));
+            if wall.needs(width) > 0.7 * top {
+                width *= 0.7 * top / wall.needs(width);
+            }
+            Gap {
+                width,
+                sill: 0.,
+                top,
+            }
+        };
+        let end = Wall {
+            length: width + 2. * thick,
+            height,
+            ..wall
+        };
+        let mut ends = |name: &str, gap, places: &[f64]| {
+            let [solid, arch] = end.build(gap);
+            s += &format!("model {id}{name} colliders=5\n{solid}end\n");
+            let mut parts = vec![name];
+            if !arch.is_empty() {
+                s += &format!("model {id}Portal\n{arch}end\n");
+                parts.push("Portal");
+            }
+            for &side in places {
+                let x = side * (half[0] + thick);
+                let yaw = if side < 0. { 0. } else { 180. };
+                for part in &parts {
+                    s += &site.put(part, x, -side * half[1], yaw);
+                }
+            }
+        };
+        match doors {
+            0 => ends("End", None, &[-1., 1.]),
+            1 => {
+                ends("Door", Some(door), &[1.]);
+                ends("End", None, &[-1.]);
+            }
+            _ => ends("Door", Some(door), &[1., -1.]),
+        }
+
+        // One solid floor below the slabs keeps walking simple.
+        let paved = q != Quality::Blockout;
+        let deep = 0.12;
+        s += &format!(
+            "model {id} colliders=1 at={} yaw={}\n",
+            site.point(0., 0., 0.),
+            neat(site.yaw)
+        );
+        let top = if paved { -0.015 } else { 0. };
+        s += &block(
+            "ThSlate",
+            [-half[0] - thick, -half[1] - thick, -0.6],
+            [half[0] + thick, half[1] + thick, top],
+        );
+        s += "end\n";
+        if paved {
+            let stone = (width / 14.).clamp(0.5, 3.);
+            let nx = ((width / stone).round() as usize).clamp(2, 20);
+            let ny = ((bay / stone).round() as usize).clamp(1, 12);
+            s += &format!(
+                "model {id}Paving\n  paving ThFloor/ThFloor/ThWall {nx} {ny} {} joint=.012 chip=.012 wear=.25 at={}\nend\n",
+                show([width / nx as f64, bay / ny as f64, deep]),
+                show([-half[0], 0., 0.])
+            );
+            s += &site.row("Paving", bays, 0., -half[1], bay, 0.);
+        }
+
+        // Columns in two rows on the bay lines.
+        let aisle = 0.29 * width;
+        if columns > 0 {
+            let top = if roof == "vault" {
+                spring + rise * (1. - (aisle / half[0]).powi(2)).sqrt()
+            } else {
+                height
+            };
+            let r = (0.045 * top)
+                .min(0.14 * bay)
+                .clamp(0.12, 0.035 * width.max(8.));
+            let beam = (1.5 * r).min(0.1 * top);
+            let shaft = top - beam;
+            let n = q.pick(10, 18, 32);
+            let profile = [
+                [0.05, 0.],
+                [1.45, 0.],
+                [1.45, 0.35],
+                [1.2, 0.5],
+                [1.25, 0.75],
+                [1., 1.],
+            ]
+            .map(|[a, z]| [a * r, z * r]);
+            let head = [
+                [0.86, 1.6],
+                [1., 1.45],
+                [0.9, 1.3],
+                [1.35, 0.45],
+                [1.5, 0.4],
+                [1.5, 0.],
+                [0.05, 0.],
+            ]
+            .map(|[a, z]| [a * r, shaft - z * r]);
+            let line: Vec<_> = profile
+                .iter()
+                .chain(&head)
+                .map(|[a, z]| format!("{},{}", neat(*a), neat(*z)))
+                .collect();
+            s += &format!(
+                "model {id}Column colliders=1\n  lathe ThTrim 0,0,0 {} sides={n}\nend\n",
+                line.join(" ")
+            );
+            for x in [-aisle, aisle] {
+                s += &site.row("Column", columns, x, -half[1] + bay, bay, 0.);
+            }
+            // The beam joins the columns below the ceiling.
+            s += &format!("model {id}Beam colliders=1\n");
+            s += &block("ThWall", [-r, 0., shaft], [r, bay, top]);
+            s += "end\n";
+            for x in [-aisle, aisle] {
+                s += &site.row("Beam", bays, x, -half[1], bay, 0.);
+            }
+        }
+
+        let cover = (0.02 * width).clamp(0.2, 1.);
+        let out = half[0] + thick;
+        match roof {
+            "open" => {}
+            "vault" => {
+                s += &format!("model {id}Roof colliders=16\n");
+                let n = q.pick(8, 14, 20);
+                let at = |i: usize, k: f64, y: f64| {
+                    let (a, b) = libm::sincos(std::f64::consts::PI * i as f64 / n as f64);
+                    show([-(half[0] + k) * b, y, spring + (rise + k) * a])
+                };
+                for i in 0..n {
+                    let ring = |y: f64| {
+                        [
+                            at(i, 0., y),
+                            at(i, thick, y),
+                            at(i + 1, thick, y),
+                            at(i + 1, 0., y),
+                        ]
+                        .join("|")
+                    };
+                    s += &format!("  loft ThWall {} {}\n", ring(0.), ring(bay));
+                }
+                let r = (0.012 * width).clamp(0.06, 0.5);
+                let line: Vec<_> = (0..=n)
+                    .map(|i| format!("{},{}", at(i, 0., 0.), neat(r)))
+                    .collect();
+                s += &format!("  tube ThTrim {} sides=7 steps=2\nend\n", line.join(" "));
+                s += &site.row("Roof", bays, 0., -half[1], bay, 0.);
+            }
+            kind => {
+                s += &format!("model {id}Roof colliders=2\n");
+                let mat = if kind == "beams" {
+                    "ThTimber"
+                } else {
+                    "ThWall"
+                };
+                s += &block(mat, [-out, 0., height], [out, bay, height + cover]);
+                if kind == "beams" {
+                    let b = (0.018 * width).clamp(0.06, 0.5).min(0.03 * height);
+                    s += &block(
+                        "ThBark",
+                        [-half[0], -b, height - 2.4 * b],
+                        [half[0], b, height],
+                    );
+                }
+                s += "end\n";
+                s += &site.row("Roof", bays, 0., -half[1], bay, 0.);
+            }
+        }
+        self.emit(&s)?;
+        self.lamps(lamps, &site, all, 0.62 * height, "ffdcb0")?;
+        let y = -half[1] + (0.04 * depth).min(1.5);
+        let ahead = (0.45 * depth).min(0.5 * width);
+        let level = 1.7_f64.min(0.6 * height);
+        self.stand(
+            &site,
+            [0., y, level],
+            [0., y + ahead, level + ahead * 0.16],
+            72.,
+        )
+    }
+
+    pub(super) fn cave(&mut self, w: &mut Words<'_>) -> Result<()> {
+        let size = w.point()?;
+        let all = within(size, [4., 4., 2.5], [300., 300., 120.])?;
+        let [width, depth, height] = all;
+        let site = Site::parse(w, "ThCave")?;
+        let lamps = w.whole("lamps", self.spare_lamps(), 4)?;
+        let mut more = String::new();
+        for k in ["mouth", "clear", "passage"] {
+            if let Some(v) = w.pop(k) {
+                more += &format!(" {k}={}", w.unit.len(v)?);
+            }
+        }
+        for k in ["rough", "openings", "pillars", "drops", "stones"] {
+            if let Some(v) = w.pop(k) {
+                more += &format!(" {k}={v}");
+            }
+        }
+        self.rocks()?;
+        let cells = self.quality.pick(3, 7, 10);
+        self.emit(&format!(
+            "model {} colliders=256 at={} yaw={}
+  cavern ThRock/ThSoil/ThRock {}{more} cells={cells}
+end",
+            site.id,
+            site.point(0., 0., 0.),
+            neat(site.yaw),
+            show(all)
+        ))?;
+        self.lamps(lamps, &site, all, 0.55 * height, "ffd9ad")?;
+        let y = -0.42 * depth;
+        let ahead = width.min(0.5 * depth);
+        self.stand(
+            &site,
+            [0., y, 1.7],
+            [0., y + ahead, 1.7 + (0.12 * ahead).min(0.3 * height)],
+            72.,
+        )
+    }
+
+    pub(super) fn canyon(&mut self, w: &mut Words<'_>) -> Result<()> {
+        let size = w.point()?;
+        let all = within(size, [3., 10., 3.], [400., 2000., 400.])?;
+        let [width, depth, height] = all;
+        let site = Site::parse(w, "ThCanyon")?;
+        let mut more = String::new();
+        if let Some(v) = w.pop("sway") {
+            more += &format!(" sway={}", w.unit.len(v)?);
+        }
+        for k in ["bends", "rough", "slope", "ledges", "stones"] {
+            if let Some(v) = w.pop(k) {
+                more += &format!(" {k}={v}");
+            }
+        }
+        self.rocks()?;
+        let cells = self.quality.pick(3, 7, 10);
+        self.emit(&format!(
+            "model {} colliders=256 at={} yaw={}
+  gorge ThCliff/ThSand/ThCliff {}{more} cells={cells}
+end",
+            site.id,
+            site.point(0., 0., 0.),
+            neat(site.yaw),
+            show(all)
+        ))?;
+        let y = -0.47 * depth;
+        let ahead = (0.5 * width).min(0.2 * depth);
+        let up = (0.4 * height / (2. * width)).min(0.35);
+        self.stand(&site, [0., y, 1.7], [0., y + ahead, 1.7 + up * ahead], 70.)
+    }
+
+    pub(super) fn landscape(&mut self, w: &mut Words<'_>) -> Result<()> {
+        let [width, depth] = w.unit.list(w.next("width,depth")?)?;
+        if [width, depth].iter().any(|v| !(40.0..=2000.).contains(v)) {
+            return Err(error("use a width and depth of 40 to 2000 m"));
+        }
+        let small = width.min(depth);
+        let relief = w.limited_len("relief", (0.035 * small).min(14.), 0., 60.)?;
+        let edge = choice(w, "edge", &["mountains", "hills", "open"])?;
+        let tall = w.limited_len(
+            "height",
+            if edge == "hills" { 0.12 } else { 0.32 } * small,
+            1.,
+            800.,
+        )?;
+        let cover = choice(w, "cover", &["fir", "oak", "none"])?;
+        let density = w.limited("density", 1., 0., 3.)?;
+        let clearing = w.limited_len("clearing", (0.12 * small).min(24.), 0., 0.5 * small)?;
+        self.rocks()?;
+        let q = self.quality;
+        // Even numbers of square tiles keep the middle at 0,0. They continue
+        // below the edge.
+        let margin = if edge == "open" { 0. } else { 0.25 * tall };
+        let [gx, gy] = [width, depth].map(|v| v + 2. * margin);
+        let [mut tile, mut nx, mut ny] = [f64::INFINITY; 3];
+        let mut spare = f64::INFINITY;
+        for n in 1..=3 {
+            let t = gx.min(gy) / (2 * n) as f64;
+            let [a, b] = [gx, gy].map(|v| (v / 2. / t - 1e-9).ceil().max(1.));
+            let waste = a * b * 4. * t * t / (gx * gy) + 0.02 * f64::from(n - 1);
+            if t <= 250. && a * b <= 16. && waste < spare {
+                [tile, nx, ny] = [t, a, b];
+                spare = waste;
+            }
+        }
+        if !tile.is_finite() {
+            // Long strips and very large areas.
+            tile = (gx.max(gy) / 16.).max(gx.min(gy) / 2.).min(250.);
+            [nx, ny] = [gx, gy].map(|v| (v / 2. / tile - 1e-9).ceil().max(1.));
+        }
+        let tiles = 4. * nx * ny;
+        // Share one budget of cells between the tiles.
+        let cells = ((q.pick(9000., 60_000., 150_000.) / 2. / tiles).sqrt() as usize).clamp(8, 96);
+        let relief = relief.min(tile);
+        self.emit(&format!(
+            "ground first={},{} grid={},{} size={} cells={cells} base=2 relief={} plaza={} collision=true",
+            -nx, -ny, 2. * nx, 2. * ny, neat(tile), neat(relief), neat(clearing)
+        ))?;
+        if edge != "open" {
+            let rough = if edge == "hills" { 0.25 } else { 0.6 };
+            let band = if edge == "hills" { 3. } else { 1.7 } * tall;
+            let mat = if edge == "hills" { "ThMoss" } else { "ThMount" };
+            self.emit(&format!(
+                "model ThEdge at=0,0,0 colliders=160
+  ridge {mat} {} rough={rough} band={} sink={} cells={}
+end",
+                show([width, depth, tall]),
+                neat(band),
+                neat(0.5 * relief + 0.5),
+                q.pick(2, 4, 7)
+            ))?;
+        }
+        let area = width * depth * density;
+        let [x, y] = [0.45 * width, 0.45 * depth];
+        let lane = (0.03 * width).clamp(2.5, 12.);
+        let zone = format!(
+            "{} exclude={},{},{},{} snap=true yaw=0,360",
+            [-x, -y, x, y].map(|v| neat(v).to_string()).join(","),
+            neat(-lane),
+            neat(-y - 1.),
+            neat(lane),
+            neat(y + 1.)
+        );
+        let amount = |per: f64, max: f64| (area / per).round().min(max) as usize;
+        let trees = amount(if cover == "oak" { 420. } else { 170. }, 1200.);
+        // Hundreds of copies do without the finest twigs.
+        let fine = self.quality;
+        if fine == Quality::Hero {
+            self.quality = Quality::Standard;
+        }
+        if cover != "none" && trees > 1 {
+            self.piece("ThTree", cover, " variants=2")?;
+            self.emit(&format!(
+                "scatter ThTree {trees} {zone} scale=.6,1.35 spacing={}",
+                if cover == "oak" { 6 } else { 3 }
+            ))?;
+        }
+        let rocks = amount(700., 500.);
+        if rocks > 1 {
+            self.piece("ThBoulder", "river_rock", " variants=2 colliders=1")?;
+            self.emit(&format!("scatter ThBoulder {rocks} {zone} scale=.6,2.6"))?;
+        }
+        self.quality = fine;
+        let site = Site {
+            id: String::new(),
+            at: Vec3::ZERO,
+            yaw: 0.,
+        };
+        let eye = 0.5 * relief + 3.;
+        self.stand(
+            &site,
+            [0., -0.44 * depth, eye],
+            [0., -0.24 * depth, eye + 0.01 * depth],
+            60.,
+        )
+    }
+}
+fn pick_bays(depth: f64, width: f64, height: f64) -> usize {
+    let size = (0.3 * width.min(1.6 * height)).clamp(2., 9.);
+    ((depth / size).round() as usize).clamp(1, 60)
+}

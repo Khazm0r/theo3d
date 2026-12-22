@@ -211,7 +211,7 @@ pub(crate) fn run(self_check: bool, devices: bool) -> Result<(Value, u8)> {
         "profiles":["sweep","loft","lathe"],
         "detail":["stone","bark","oxide","ripples","fabric","current","root","moss","foliage"],
         "sampling":["halton","stratified"],"transport":["sky","indirect","guide","mist","gobo","sheen","scatter","caustics"],
-        "script_features":{"anima":"0.16","actor_moves":["walk","idle","frost","duel"],"actor_godot":true,"variants":16,"nature":["forks","around","layers","bank","rocks","impact","streams","splash","wet","wear","moss"],"bake_auto":true,"draft":true,"review":1,"brief":1,"hints":["gap","unattached","through"],"library":1,"plan":["room","area"],"concept":1,"focus":true,"unpack":true,"godot_stage":1,"quality":["hero","standard","blockout"],"shaft":true,"bounce_guides":4,"sky_exit":true},
+        "script_features":{"anima":"0.16","actor_moves":["walk","idle","frost","duel"],"actor_godot":true,"variants":16,"nature":["forks","around","layers","bank","rocks","impact","streams","splash","wet","wear","moss"],"bake_auto":true,"draft":true,"review":1,"brief":1,"hints":["gap","unattached","through"],"library":1,"plan":["room","area"],"spaces":["hall","cave","canyon","landscape"],"concept":1,"focus":true,"unpack":true,"godot_stage":1,"quality":["hero","standard","blockout"],"shaft":true,"bounce_guides":4,"sky_exit":true},
           "contracts":{"info":1,"agent":1,"asset":1,"recipe":1,"world":1,"script":1,"areas":1,"library":1,"brief":1},
         "formats":["glb","gltf","obj","stl","png"],
         "passes":["beauty","normal","mask","depth","albedo","id"],

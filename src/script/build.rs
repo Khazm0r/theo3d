@@ -4,6 +4,7 @@ mod craft;
 mod forms;
 mod garden;
 mod masonry;
+mod rock;
 use super::{error, words::*};
 use crate::{Diagnostic, Result};
 use serde_json::{Value, json};
@@ -126,7 +127,7 @@ impl Body {
         self.sequence += 1;
         self.unit += 1;
         self.nature = match cmd {
-            "boulder" | "spray" => Nature::Stone,
+            "boulder" | "spray" | "cavern" | "gorge" | "ridge" => Nature::Stone,
             "root" | "branch" | "fir" | "crown" | "fern" | "ivy" | "brook" | "fall" | "leaf"
             | "rope" | "cloth" | "banner" | "robe" => Nature::Soft,
             _ => Nature::Built,
@@ -184,6 +185,7 @@ impl Body {
                 "bell" | "rope" | "banner" | "lantern" | "leaf" | "spray" | "cloth" | "robe" => {
                     b.craft(cmd, &mut args)?
                 }
+                "cavern" | "gorge" | "ridge" => b.rock(cmd, &mut args)?,
                 _ => b.form(cmd, &mut args)?,
             }
             args.finish()?;

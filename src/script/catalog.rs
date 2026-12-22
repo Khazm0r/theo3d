@@ -2,6 +2,7 @@
 //! compiler. No imports, script-side paths, network or platform detection.
 mod pieces;
 mod places;
+mod spaces;
 
 use super::{Diagnostic, Result, compile::ASSETS, error, words::*};
 use std::borrow::Cow;
@@ -58,6 +59,7 @@ struct Area {
     palette: bool,
     overrides: BTreeSet<String>,
     camera: bool,
+    lamps: usize,
     season: String,
     unit: Unit,
     inside: bool,
@@ -81,6 +83,10 @@ fn shorthand(c: &str) -> bool {
             | "river"
             | "decorate"
             | "lighting"
+            | "hall"
+            | "cave"
+            | "canyon"
+            | "landscape"
     )
 }
 
@@ -195,7 +201,8 @@ impl Area {
             }
             return self.emit(raw);
         }
-        if !matches!(cmd, "prefab" | "landmark") && !self.made.insert(cmd.into()) {
+        let several = matches!(cmd, "prefab" | "landmark" | "hall" | "cave" | "canyon");
+        if !several && !self.made.insert(cmd.into()) {
             return Err(error(format!("duplicate {cmd} block")));
         }
         let mut w = Words::parse(tail, self.unit)?;
@@ -246,6 +253,10 @@ impl Area {
             "settlement" => self.settlement(w)?,
             "river" => self.river(w)?,
             "decorate" => self.decorate(w)?,
+            "hall" => self.hall(w)?,
+            "cave" => self.cave(w)?,
+            "canyon" => self.canyon(w)?,
+            "landscape" => self.landscape(w)?,
             _ => unreachable!(),
         }
         Ok(())

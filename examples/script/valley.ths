@@ -1,0 +1,6 @@
+# Open ground of 300 by 300 m below mountains, with a path along Y.
+world Valley seed=5
+quality standard
+plan area 300,300
+landscape 300,300 relief=9
+lighting golden_morning shaft=false

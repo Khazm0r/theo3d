@@ -62,6 +62,10 @@ fn capability_report_and_area_help_agree() {
         "lighting",
         "river",
         "decorate",
+        "hall",
+        "cave",
+        "canyon",
+        "landscape",
         "--unpack",
         "--review",
         "--godot-stage",
@@ -420,4 +424,113 @@ fn every_listed_catalog_name_can_be_placed() {
     }
     let v = run(&["script", "-", "--check"], &src, true);
     assert!(v["instances"].as_u64().unwrap() >= kinds.len() as u64);
+}
+
+const SPACES: [(&str, &str); 4] = [
+    ("room 24,60,18", "hall 24,60,18 columns=8 windows=tall"),
+    ("room 30,45,12", "cave 30,45,12 rough=.6 openings=2"),
+    ("area 20,200", "canyon 20,200,40 bends=3"),
+    ("area 300,200", "landscape 300,200"),
+];
+
+#[test]
+fn large_spaces_have_the_planned_size() {
+    for (plan, line) in SPACES {
+        let size = plan.split_once(' ').unwrap().1;
+        for seed in [1, 2] {
+            let src = format!("world A seed={seed}\nquality blockout\nplan {plan}\n{line}");
+            let v = run(&["script", "-", "--check"], &src, true);
+            for issue in v["plan"]["issues"].as_array().unwrap() {
+                let why = issue["why"].as_str().unwrap();
+                assert!(matches!(why, "empty" | "crowded"), "{line}: {issue}");
+            }
+            for (i, goal) in size.split(',').enumerate() {
+                let goal: f64 = goal.parse().unwrap();
+                let built = v["plan"]["built"][i].as_f64().unwrap();
+                // Relief leads away from the room, bands stand out a little.
+                let range = 0.97 * goal..1.25 * goal;
+                assert!(range.contains(&built), "{line}: {built} instead of {goal}");
+            }
+        }
+    }
+}
+
+#[test]
+fn large_spaces_follow_units_and_stay_editable() {
+    let head = "world A seed=5\nquality blockout\n";
+    for (m, cm) in [
+        (
+            "hall 9,20,6 roof=vault at=1,2",
+            "hall 900,2000,600 roof=vault at=100,200",
+        ),
+        (
+            "cave 14,18,6 mouth=3 openings=4 pillars=3",
+            "cave 1400,1800,600 mouth=300 openings=4 pillars=3",
+        ),
+        ("canyon 8,60,15 sway=4", "canyon 800,6000,1500 sway=400"),
+        ("landscape 90,60 relief=4", "landscape 9000,6000 relief=400"),
+    ] {
+        let expand = |text: &str| raw(&["script", "-", "--expand"], text, true);
+        let a = expand(&format!("{head}{m}"));
+        assert_eq!(a, expand(&format!("{head}unit cm\n{cm}")), "{m}");
+        let plain = raw(&["script", "-", "--unpack"], &format!("{head}{m}"), true);
+        assert_eq!(a, expand(&plain), "{m}");
+    }
+}
+
+#[test]
+fn large_spaces_combine_and_explain_mistakes() {
+    let head = "world A\nquality blockout\n";
+    let all = "hall 9,20,6
+hall 9,20,6 id=East at=40,0 yaw=90
+cave 14,18,6 at=0,60
+canyon 8,60,15 at=0,-80
+lighting overcast";
+    let v = run(&["script", "-", "--check"], &format!("{head}{all}"), true);
+    assert!(v["models"].as_u64().unwrap() > 15);
+    for (line, word) in [
+        ("hall 1,20,6", "width"),
+        ("hall 9,20", "3 comma"),
+        ("hall 9,20,6 columns=30", "fewer columns"),
+        ("hall 9,20,6 roof=dome", "roof=beams"),
+        ("cave 4,200,6", "narrow side"),
+        ("cave 9,9,6 openings=5", "1..4"),
+        ("canyon 8,60,15 colour=red", "colour"),
+        ("landscape 10,10", "40 to 2000"),
+    ] {
+        let v = run(&["script", "-", "--check"], &format!("{head}{line}"), false);
+        assert_eq!(v["line"], 3, "{line}: {v}");
+        assert!(v.to_string().contains(word), "{line}: {v}");
+    }
+}
+
+#[test]
+fn doorways_have_no_hidden_threshold() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("hall");
+    let src = "world A\nquality blockout\nhall 12,20,8 doors=2";
+    let args = ["script", "-", "--godot-only", "-o", out.to_str().unwrap()];
+    run(&args, src, true);
+    let scene = std::fs::read_to_string(out.join("world.tscn")).unwrap();
+    // Five kinds of model with collision, and none of them is the arch.
+    assert!(scene.contains("BoxShape3D"));
+    let plain = raw(&["script", "-", "--unpack"], src, true);
+    let door = plain.split("model ThHallDoor").nth(1).unwrap();
+    let door = door.split("end").next().unwrap();
+    assert!(!door.contains("arcade"));
+    for row in door
+        .lines()
+        .filter(|s| s.contains(" box ") || s.starts_with("  box"))
+    {
+        let words: Vec<_> = row.split_whitespace().collect();
+        let n = |s: &str| {
+            s.split(',')
+                .map(|v| v.parse().unwrap())
+                .collect::<Vec<f64>>()
+        };
+        let (p, d) = (n(words[2]), n(words[3]));
+        let middle = 6.36;
+        let covers = (p[0] - middle).abs() < 0.5 * d[0];
+        assert!(!covers || p[2] - 0.5 * d[2] > 2., "{row}");
+    }
 }

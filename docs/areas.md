@@ -86,7 +86,33 @@ lighting golden_morning
 | `lighting golden_morning` | Also `overcast` or `blue_hour`. Optional `size=1280,720 samples=32 exposure=0 sun=2.5 mist=.006 shaft=true`. Add your own `camera EYE TARGET fov=42` for framing. These settings are native to Theo. |
 | `prefab Post lamp at=0,0,0` | Named model, same options as `model`, including `variants`, `seed`, `lod`, `colliders`, `atlas` and `bake`. Here the placement `scale` is a multiplier. Omit `at` to reuse with `put`, `row`, `trail` or `scatter`. |
 
-Use each environmental command at most once. `prefab` and named `landmark` are repeatable. Keep unrelated names outside the `Th` prefix. The default palette uses `ThStone`, `ThCut`, `ThSlate`, `ThPaver`, `ThTile`, `ThPatina`, `ThGilt`, `ThTimber`, `ThBark`, `ThRidge`, `ThFir`, `ThPine`, `ThSnow`, `ThMoss`, `ThGlass`, `ThEmber`, `ThDye`, `ThWater`, `ThLeaf`, `ThSun` and `ThRust`. Define a custom `mat` or `material` before the first geometry shorthand to replace a default. In the stage export `ThWater` with transmission opts into the current shader.
+Use each environmental command at most once. `prefab`, `hall`, `cave`, `canyon` and named `landmark` are repeatable. Keep unrelated names outside the `Th` prefix. The default palette uses `ThStone`, `ThCut`, `ThSlate`, `ThPaver`, `ThTile`, `ThPatina`, `ThGilt`, `ThTimber`, `ThBark`, `ThRidge`, `ThFir`, `ThPine`, `ThSnow`, `ThMoss`, `ThGlass`, `ThEmber`, `ThDye`, `ThWater`, `ThLeaf`, `ThSun` and `ThRust`. Define a custom `mat` or `material` before the first geometry shorthand to replace a default. In the stage export `ThWater` with transmission opts into the current shader.
+
+## Large spaces in one line
+
+Four commands build a whole space in the size you name. They fill the gap between a planned size and the first wall, and every other value has a default.
+
+```text
+world Hall seed=1907
+plan room 24,60,18 eye=1.7
+hall 24,60,18 columns=8 windows=tall
+lighting golden_morning shaft=false
+```
+
+![A columned hall, a cave, a canyon and a valley, each built from one line](atelier/spaces.png)
+
+| Line | Settings and effect |
+| --- | --- |
+| `hall W,D,H` | Free size between the walls and up to the ceiling. `columns=8` in **each** of two rows. `windows=tall\|high\|none`, `arch=round\|pointed\|flat`, `roof=beams\|vault\|flat\|open`, `doors=0..2`, `glass=true`, `lamps=0..4`. With a vault, `H` is the crown. |
+| `cave W,D,H` | `rough=0..1`, `openings=0..4` (near, far, right, left), `mouth` and `clear` for their width and height, `passage` for their length, `pillars=0..8`, `drops=0..30` hanging stones, `stones=0..24` at the walls, `lamps=0..4`. |
+| `canyon W,D,H` | `W` is the way at the bottom. `bends=0..12`, `sway` for their width, `slope=0..1.5` how far the walls lean back, `ledges=0..12`, `rough=0..1`, `stones=0..48`. Both ends are open. |
+| `landscape W,D` | Ground with collision for open country. `relief` for hills, `edge=mountains\|hills\|open` with `height`, `cover=fir\|oak\|none`, `density=0..3`, `clearing` for a flat middle. A lane along Y stays free. Once per script, instead of `biome` or `ground`. |
+
+The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon` accept `at=x,y,z yaw=degrees`, and `id=East` for a second one. [The canyon with a cave behind it](../examples/script/gorge.ths) joins two of them. All lengths follow `unit cm`. Without your own `camera` the first space puts one at its entrance at eye height. Several spaces share six lamps by default, since a scene has at most eight lights.
+
+These are starting points, not finished rooms. Another `seed` gives another rock face. Define `ThWall`, `ThTrim`, `ThFloor`, `ThTimber`, `ThRock`, `ThSoil`, `ThCliff`, `ThSand` or `ThMount` with `mat` **before** the line for other surfaces, and add your own models to the space. `--unpack` prints the walls of a hall as ordinary shapes. Rock appears there as one editable shape: `cavern`, `gorge` or `ridge`, see [the TheoScript guide](theoscript.md).
+
+Rock relief only leads away from the free space, so the measured size is the planned one or slightly more. Collision uses boxes. Halls, cave floors and passages are walkable, windows and trees do not stop a player, and boxes along sloping rock may stand up to a few metres in front of the visible surface above head height or in tight bends. Walk the route in your engine. A cave may be 16 times as long and 6 times as high as its narrow side.
 
 ## Keep the parts that fit the reference
 
