@@ -14,10 +14,13 @@ func _initialize() -> void:
     view.msaa_3d = Viewport.MSAA_4X
     view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
     root.add_child(view)
-    view.add_child(scene.instantiate())
-    take(view, args[2])
+    var area := scene.instantiate()
+    view.add_child(area)
+    take(view, area, args[2])
 
-func take(view: SubViewport, file: String) -> void:
+func take(view: SubViewport, area: Node, file: String) -> void:
+    while area.has_method("settled") and not area.settled():
+        await process_frame
     # Shadows, mist and reflections need a few frames to settle.
     for i in 40:
         await process_frame

@@ -667,9 +667,8 @@ impl Builder<'_> {
         let us: Vec<_> = knots(-PI, PI, 40).chain([PI]).collect();
         // A steep foot shows where the open ground ends. It reaches above
         // the ground, which may lie as high as the foot is sunk.
-        let base = (2. * sink + 1.5).min(0.3 * height);
+        let base = (2. * sink + 2.5).min(0.38 * height);
         let step = (0.35 * base / band).min(0.1);
-        let vs = [step, 0.2, 0.41, 0.62, 1.];
         let foot = |a: f64| {
             // The closing edge uses the same angle as the first one.
             let [x, y] = outline(if a == PI { -PI } else { a }, PLAN);
@@ -689,9 +688,11 @@ impl Builder<'_> {
             let cut = relief(p, 0.75 * height, seed) * rough;
             let bank = (t / step).min(1.) * (0.85 + 0.4 * noise(p / 4., seed ^ 29));
             let z = base * bank + (height - base) * rise * peak * (1.1 - 0.7 * cut);
-            [p + Z * (z - sink), p - Z * (sink + 1.)]
+            // Only the foot reaches into the ground. Boxes around the rock
+            // above it then stay over the head of a player at the edge.
+            let below = if t > step { 0.8 * base } else { -1. };
+            [p + Z * (z - sink), p + Z * (below - sink)]
         };
-        self.sheet(skin.shell, [&us, &vs], [n, n], surface, |_, _| false)?;
         let gaps: Vec<_> = us
             .windows(2)
             .map(|s| {
@@ -699,15 +700,32 @@ impl Builder<'_> {
                 Some(d.x.min(d.y))
             })
             .collect();
+        // Both lower rows follow the corners in short pieces.
         for [a, b] in finer(&gaps, n, 40) {
+            let ends = [a as f64, b as f64];
+            let at = |t, u| surface(cell(&us, n, t), u);
+            self.sheet(skin.shell, [&ends, &[0., step]], [b - a, 2], at, |_, _| {
+                false
+            })?;
+            let above = |t, u: f64| at(t, u.max(step + 1e-9));
             self.sheet(
                 skin.shell,
-                [&[a as f64, b as f64], &[0., step]],
-                [b - a, 2],
-                |t, u| surface(cell(&us, n, t), u),
+                [&ends, &[step, 0.2]],
+                [b - a, n],
+                above,
                 |_, _| false,
             )?;
         }
+        self.sheet(
+            skin.shell,
+            [&us, &[0.2, 0.62]],
+            [n, 2 * n],
+            surface,
+            |_, _| false,
+        )?;
+        self.sheet(skin.shell, [&us, &[0.62, 1.]], [n, n], surface, |_, _| {
+            false
+        })?;
         Ok(())
     }
 }

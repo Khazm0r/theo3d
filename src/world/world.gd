@@ -24,6 +24,7 @@ var _models: Array = []
 var _centers := PackedVector3Array()
 var _last := Vector3.INF
 var _tiles: Dictionary = {}
+var _work: Array[int] = []
 
 func _ready() -> void:
     if full_detail and RenderingServer.get_current_rendering_method() == "gl_compatibility":
@@ -55,6 +56,7 @@ func _ready() -> void:
             meshes.append(mesh)
         _models.append(meshes)
     resources.free()
+    _weave()
     for batch in batches:
         var draw := MultiMeshInstance3D.new()
         draw.name = "Batch%d" % draws.size()
@@ -103,11 +105,32 @@ func _finish(mat: BaseMaterial3D) -> void:
     var size := 0.5 * float(f[0]) / CELLS
     mat.uv1_scale = Vector3(size, size / float(f[4]), size)
 
-## Shades from `dark` to white, or a normal map below zero.
-func _tile(number: int, dark: float) -> NoiseTexture2D:
+## Shades from `dark` to white, or a normal map below zero. One even pixel of
+## the average stands in until the pattern is ready.
+func _tile(number: int, dark: float) -> ImageTexture:
     var key := [number, dark]
-    if _tiles.has(key):
-        return _tiles[key]
+    if not _tiles.has(key):
+        var middle := 0.5 + 0.5 * dark
+        var pixel := Image.create(1, 1, false, Image.FORMAT_RGB8)
+        pixel.fill(Color(0.5, 0.5, 1.0) if dark < 0.0 else Color(middle, middle, middle))
+        _tiles[key] = ImageTexture.create_from_image(pixel)
+    return _tiles[key]
+
+## The patterns take seconds, so they are drawn beside the running game.
+func _weave() -> void:
+    var seeds := {}
+    for key in _tiles:
+        if not seeds.has(key[0]):
+            seeds[key[0]] = []
+        seeds[key[0]].append([key[1], _tiles[key]])
+    for number in seeds:
+        _work.append(WorkerThreadPool.add_task(_pattern.bind(number, seeds[number])))
+
+## True as soon as all surfaces show their final pattern.
+func settled() -> bool:
+    return _work.is_empty()
+
+static func _pattern(number: int, tiles: Array) -> void:
     var noise := FastNoiseLite.new()
     noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
     noise.seed = number
@@ -117,22 +140,25 @@ func _tile(number: int, dark: float) -> NoiseTexture2D:
     noise.domain_warp_enabled = true
     noise.domain_warp_amplitude = 0.4 * SIDE / CELLS
     noise.domain_warp_frequency = CELLS / SIDE
-    var tile := NoiseTexture2D.new()
-    tile.width = SIDE
-    tile.height = SIDE
-    tile.seamless = true
-    tile.generate_mipmaps = true
-    if dark < 0.0:
-        tile.as_normal_map = true
-        tile.bump_strength = 10.0
-    else:
-        var shades := Gradient.new()
-        shades.colors = PackedColorArray([Color(dark, dark, dark), Color.WHITE])
-        shades.offsets = PackedFloat32Array([0.12, 0.88])
-        tile.color_ramp = shades
-    tile.noise = noise
-    _tiles[key] = tile
-    return tile
+    var ground := noise.get_seamless_image(SIDE, SIDE)
+    for tile in tiles:
+        var image := ground.duplicate() as Image
+        var dark: float = tile[0]
+        if dark < 0.0:
+            image.bump_map_to_normal_map(10.0)
+        else:
+            # A line through 0.12 -> dark and 0.88 -> white.
+            var slope := (1.0 - dark) / 0.76
+            var contrast := 1.0 - 2.0 * (dark - 0.12 * slope)
+            image.adjust_bcs(slope / contrast, contrast, 1.0)
+            image.convert(Image.FORMAT_RGB8)
+        image.generate_mipmaps()
+        (tile[1] as ImageTexture).set_image.call_deferred(image)
+
+func _exit_tree() -> void:
+    for task in _work:
+        WorkerThreadPool.wait_for_task_completion(task)
+    _work.clear()
 
 func select_local(camera: Vector3) -> void:
     if camera == _last or draws.size() != batches.size():
@@ -158,6 +184,10 @@ func select_local(camera: Vector3) -> void:
         active[i] = level
 
 func _process(_delta: float) -> void:
+    for i in range(_work.size() - 1, -1, -1):
+        if WorkerThreadPool.is_task_completed(_work[i]):
+            WorkerThreadPool.wait_for_task_completion(_work[i])
+            _work.remove_at(i)
     if automatic:
         var camera := get_viewport().get_camera_3d()
         if camera:
