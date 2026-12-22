@@ -125,6 +125,7 @@ library No script filenames or includes. 'use' accepts only mounted names. Use -
 review script FILE.ths -o NEW --review --brief [--focus ID] [--device auto] writes review.short.json, review.json and two views. Read the short report first.
 review hints in every script receipt, also --check: why gap (line misses near, gap is the missing offset in the unit of the model), unattached (ivy off its wall, free is the loose share), through (root cuts through near, at is the middle of the hidden stretch). Advice only.
 review review FOLDER_OR_REVIEW_JSON returns the short form of an existing report. triangles per copy, coarse flagged models, focus_pct in view order. Inspect both PNGs even when issues is empty.
+concept --review --concept PICTURE adds concept.png (concept, built, outlines, light) and concept.issues. theo concept CONCEPT PICTURE -o SHEET.png compares any PNG, JPEG or WebP.
 info info [--check] [--devices] JSON v1 capabilities, limits and in-memory tests. Together they compare an automatic render to the CPU.
 nature Use these TheoScript lines separately. V=x,y,z. P=x,y,z,radius. Water uses full width instead of radius. See examples/script/brook.ths.
 nature mat Rock 807060 detail=stone wet=.02,.4 wear=.55 moss=566639,.3

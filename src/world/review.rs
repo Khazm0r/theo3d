@@ -2,7 +2,7 @@
 //! an intentionally bright sky or dark background out of the exposure check.
 //! A clear report is an invitation to inspect the images, not art approval.
 use super::*;
-use theo_render::{Look, Pass};
+use theo_render::{Look, Pass, Picture};
 
 pub(super) struct Inspection<'a> {
     pub job: &'a Job,
@@ -343,6 +343,7 @@ impl Inspection<'_> {
             .collect::<Vec<_>>();
         let mut views = vec![];
         let mut scaled = None;
+        let mut compared = None;
         let library = &self.scene.catalog.library;
         for (look, name) in self
             .views(&groups, self.focus_bounds()?)?
@@ -353,6 +354,13 @@ impl Inspection<'_> {
             frame.write_png(File::create(dir.join(name))?)?;
             if let Some(survey) = self.survey.filter(|_| name == "world.png") {
                 scaled = Some(survey.draw(dir, library, &groups, &look, &frame)?);
+            }
+            if let Some(concept) = self.script.concept.filter(|_| name == "world.png") {
+                let picture = Picture::from_channels(frame.size(), frame.pixels(), 4)?;
+                let (sheet, mut result) = crate::concept::compare(concept, &picture);
+                sheet.write(dir, "concept.png")?;
+                result["file"] = json!("concept.png");
+                compared = Some(result);
             }
             let ids = library.render(
                 &groups,
@@ -413,6 +421,9 @@ impl Inspection<'_> {
         }
         if let Some(plan) = scaled {
             report["plan"] = plan;
+        }
+        if let Some(concept) = compared {
+            report["concept"] = concept;
         }
         fs::write(
             dir.join("review.json"),

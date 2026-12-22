@@ -18,6 +18,7 @@ mod color;
 mod detail;
 mod error;
 mod optics;
+mod picture;
 pub use detail::{DepositSpec, DetailSpec, FinishPattern, FlowSpec, WeatherSpec};
 pub use optics::{CoatSpec, Transmission};
 mod filter;
@@ -54,6 +55,7 @@ pub use image::{
 };
 pub use material::{Mapping, MaterialSpec};
 use mesh::{Geometry, Trace};
+pub use picture::{MAX_PICTURE_PIXELS, MAX_PICTURE_SIDE, Picture};
 pub use texture::{Pattern, TextureSpec};
 use theo_geom::Vec3;
 use theo_io::Scene;

@@ -1,0 +1,30 @@
+extends SceneTree
+# One picture of an exported stage, independent of the window size.
+# Arguments after "--": width, height, output file.
+
+func _initialize() -> void:
+    var args := OS.get_cmdline_user_args()
+    var scene := load("res://models/area/world.tscn") as PackedScene
+    if not scene or args.size() != 3:
+        quit(3)
+        return
+    var view := SubViewport.new()
+    view.size = Vector2i(int(args[0]), int(args[1]))
+    view.own_world_3d = true
+    view.msaa_3d = Viewport.MSAA_4X
+    view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+    root.add_child(view)
+    view.add_child(scene.instantiate())
+    take(view, args[2])
+
+func take(view: SubViewport, file: String) -> void:
+    # Shadows, mist and reflections need a few frames to settle.
+    for i in 40:
+        await process_frame
+    await RenderingServer.frame_post_draw
+    var image := view.get_texture().get_image()
+    if not image or image.save_png(file) != OK:
+        quit(4)
+        return
+    print("THEO_PICTURE ", RenderingServer.get_video_adapter_name())
+    quit(0)

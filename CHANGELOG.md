@@ -2,6 +2,12 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
+## Unreleased
+
+* `--review --concept PICTURE` and `theo concept A B -o SHEET.png` put a PNG, JPEG or WebP concept beside the result, with outlines, a light map and a short list of differences. [Compare with a concept](docs/concept.md)
+* `python tools/theo.py godot AREA.ths --godot EXE -o NEW` takes a picture of an area in an empty Godot 4 project and compares it as well.
+* The receipt of `--godot-stage` names the picture `size`.
+
 ## 1.3.6
 
 [Patch Notes auf Deutsch](docs/patchnotes-1.3.6.md)

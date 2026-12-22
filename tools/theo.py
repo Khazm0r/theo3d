@@ -6,6 +6,7 @@
     python tools/theo.py library save AREA.ths -o NEW.thlib
     python tools/theo.py script AREA.ths --library KIT.thlib --review --brief -o NEW
     python tools/theo.py review NEW
+    python tools/theo.py godot AREA.ths --godot EXE -o NEW [--concept PICTURE]
     python tools/theo.py batch -o NEW --mode check [--library KIT.thlib] A.ths B.ths
     python tools/theo.py [--cpu-only] path
     python tools/theo.py [--cpu-only] <native Theo command ...>
@@ -290,6 +291,55 @@ def doctor(exe, argv):
     return 0 if result["ok"] else 4
 
 
+def godot(exe, argv):
+    p = argparse.ArgumentParser(description="Take a picture of an area in an empty Godot 4 project and compare it with a concept.")
+    p.add_argument("source", type=Path, help="TheoScript area")
+    p.add_argument("--godot", required=True, help="Godot 4 executable. A window opens for a moment.")
+    p.add_argument("-o", "--out", required=True, type=Path, help="New folder for godot.png and concept.png")
+    p.add_argument("--concept", type=Path, help="Picture to compare with, PNG, JPEG or WebP")
+    p.add_argument("--library", action="append", default=[], help="Load [NAME=]FILE.thlib. Repeatable.")
+    p.add_argument("--renderer", choices=("forward_plus", "mobile", "gl_compatibility"), default="forward_plus")
+    args = p.parse_args(argv)
+    engine = shutil.which(args.godot)
+    if not engine:
+        p.error("--godot needs the path of a Godot 4 executable")
+    if args.concept and not args.concept.is_file():
+        p.error("--concept needs an existing picture")
+    args.out.mkdir()
+    out = args.out.resolve()
+    with tempfile.TemporaryDirectory(prefix="theo_picture_", ignore_cleanup_errors=True) as name:
+        project = Path(name)
+        (project / "models").mkdir()
+        receipt = invoke(exe, "script", args.source, "-o", project / "models/area", "--godot-stage",
+                         *("--library=" + spec for spec in args.library))
+        w, h = receipt["stage"]["size"]
+        size = [max(1, round(n * 1280 / max(w, h))) for n in (w, h)]
+        (project / "project.godot").write_text(
+            'config_version=5\n[application]\nconfig/name="Theo picture"\n[display]\n'
+            'window/size/viewport_width=320\nwindow/size/viewport_height=180\n'
+            f'[rendering]\nrenderer/rendering_method="{args.renderer}"\n', encoding="utf-8")
+        shutil.copyfile(ROOT / "tools/engine/picture.gd", project / "picture.gd")
+        env = dict(os.environ)
+        env.update({k: name for k in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME")})
+        shot = ["--rendering-method", args.renderer, "--script", "res://picture.gd", "--",
+                *map(str, size), str(out / "godot.png")]
+        for step in (["--headless", "--import"], shot):
+            run = sp.run([engine, "--path", name, *step], env=env, stdout=sp.PIPE, stderr=sp.STDOUT, timeout=600)
+            text = run.stdout.decode("utf-8", "replace")
+            if run.returncode or "SCRIPT ERROR" in text:
+                raise RuntimeError("Godot could not take the picture. It needs a screen and a graphics driver.\n" + text[-1500:])
+    if "THEO_PICTURE " not in text or not (out / "godot.png").is_file():
+        raise RuntimeError("Godot wrote no picture.\n" + text[-1500:])
+    result = {"ok": True, "godot": str(out / "godot.png"), "size": size, "renderer": args.renderer,
+              "adapter": text.split("THEO_PICTURE ")[-1].splitlines()[0].strip()}
+    if args.concept:
+        concept = invoke(exe, "concept", args.concept, out / "godot.png", "-o", out / "concept.png")
+        result["concept"] = {k: v for k, v in concept.items() if k not in ("ok", "v")}
+    write_json(out / "godot.json", result)
+    print(encode(result))
+    return 0
+
+
 def batch(exe, argv):
     p = argparse.ArgumentParser(description="Run a finite list of independent TheoScript jobs, preserving input order.")
     p.add_argument("-o", "--out", required=True, type=Path)
@@ -367,6 +417,8 @@ def main(args):
     exe = local(cpu)
     if args[0] == "doctor":
         return doctor(exe, args[1:])
+    if args[0] == "godot":
+        return godot(exe, args[1:])
     if args[0] == "batch":
         return batch(exe, args[1:])
     if args == ["path"]:

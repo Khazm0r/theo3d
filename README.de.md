@@ -97,6 +97,7 @@ Theo vergleicht die Szene mit deinem Plan. Ob der Plan zum Konzeptbild passt, en
 | Fertige Bauteile für Gebiete auswählen | [Katalog und Qualitätsprüfung (englisch)](docs/areas.md) oder `theo spec areas` |
 | Eigene Modelle sammeln und ausgewählte teilen | [Modellbibliotheken](docs/library.md) |
 | Animierte Figuren einsetzen und in Godot abspielen | [Figuren aus Anima (englisch)](docs/theoscript.md#figures-from-anima) |
+| Das Ergebnis mit einem Konzeptbild vergleichen | [Bildvergleich (englisch)](docs/concept.md) |
 | Schwebende Teile und Lücken finden | [Hinweise (englisch)](docs/theoscript.md#hints) |
 | Wasser, Wurzeln, Oberflächen und Licht | [Naturszenen (englisch)](docs/nature.md) |
 | Mit einem fertigen Beispiel beginnen | [Beispielskripte](examples/script) |

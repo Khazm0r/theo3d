@@ -424,7 +424,8 @@ fn targeted_reference_preserves_full_spec_order_without_repeats() {
             "split", "repair", "bevel", "csg", "stats", "stream", "v3", "fn", "plan", "chamfer",
             "image", "camera", "paint", "texture", "light", "agent", "goals", "budget", "jobs",
             "game", "atlas", "generate", "world", "info", "sweep", "loft", "lathe", "sculpt",
-            "brush", "bake", "script", "meshopt", "nature", "areas", "library", "review"
+            "brush", "bake", "script", "meshopt", "nature", "areas", "library", "review",
+            "concept",
         ])
     );
     assert_eq!(

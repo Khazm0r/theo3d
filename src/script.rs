@@ -70,6 +70,9 @@ pub(crate) struct Args {
     /// Reframe the second review around a named model and check its visibility.
     #[arg(long, requires = "review")]
     focus: Option<String>,
+    /// Compare the main view with a PNG, JPEG or WebP concept in concept.png.
+    #[arg(long, requires = "review", value_name = "PICTURE")]
+    concept: Option<PathBuf>,
     /// Override the studio embedded in the script.
     #[arg(long, requires = "images")]
     look: Option<PathBuf>,
@@ -119,6 +122,10 @@ fn execute_expanded(
     prev: Option<&Revision>,
     t: Instant,
 ) -> Result<(Value, Revision)> {
+    // A wrong path should not cost a full build.
+    let concept = (args.concept.as_deref())
+        .map(crate::concept::open)
+        .transpose()?;
     let scene = compile::compile(
         expanded,
         args.interactive,
@@ -159,6 +166,7 @@ fn execute_expanded(
         review: args.review,
         brief: args.brief,
         plan: scene.plan.as_ref(),
+        concept: concept.as_ref(),
         focus: args.focus.as_deref().map(words::ident).transpose()?,
         quality: expanded.quality,
         draft: args.draft,

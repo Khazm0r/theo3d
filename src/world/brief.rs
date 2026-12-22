@@ -81,11 +81,13 @@ pub(crate) fn summarize(r: &Value) -> Result<Value> {
         }
         result["hints"] = hints.clone();
     }
-    if let Some(plan) = r.get("plan") {
-        if !plan.is_object() {
-            return Err(invalid());
+    for key in ["plan", "concept"] {
+        if let Some(part) = r.get(key) {
+            if !part.is_object() {
+                return Err(invalid());
+            }
+            result[key] = part.clone();
         }
-        result["plan"] = plan.clone();
     }
     result["triangles"] = json!(distinct);
     if !coarse.is_empty() {

@@ -343,6 +343,7 @@ pub(crate) struct Prepared<'a> {
     pub review: bool,
     pub brief: bool,
     pub plan: Option<&'a plan::Plan>,
+    pub concept: Option<&'a theo_render::Picture>,
     pub focus: Option<&'a str>,
     pub staged: bool,
     pub quality: &'static str,
@@ -542,10 +543,14 @@ pub(crate) fn execute(
                 // The receipt lists them already.
                 short.as_object_mut().unwrap().remove("hints");
                 short.as_object_mut().unwrap().remove("plan");
+                short.as_object_mut().unwrap().remove("concept");
                 summary["review"] = short;
             }
             if survey.is_some() {
                 summary["plan"] = report["plan"].clone();
+            }
+            if s.concept.is_some() {
+                summary["concept"] = report["concept"].clone();
             }
             stage.finish()?;
             if args.stats {
@@ -579,7 +584,7 @@ pub(crate) fn execute(
                 actors.as_ref(),
             )?;
             if let Some((look, _)) = staging {
-                summary["stage"] = json!({"camera":"TheoCamera","lights":look.lights.len(),"full_detail":true,"lighting":"approximate"});
+                summary["stage"] = json!({"camera":"TheoCamera","lights":look.lights.len(),"size":look.size,"full_detail":true,"lighting":"approximate"});
             }
             let mut names = vec!["world.tscn"];
             if !delta {

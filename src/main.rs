@@ -1,6 +1,8 @@
 //! CLI boundary. All responses to modeling requests are one line of JSON.
 mod agent;
+mod canvas;
 mod compact;
+mod concept;
 mod diagnostic;
 mod document;
 mod game;
@@ -93,6 +95,8 @@ enum Command {
     Library(Box<script::library::Args>),
     /// Read compact diagnostics from an existing review.json or its folder.
     Review { file: PathBuf },
+    /// Put a concept beside a finished picture and name the main differences.
+    Concept(concept::Args),
     /// Losslessly pack or restore a Theo GLB with EXT_meshopt_compression.
     Meshopt(meshopt::Args),
 }
@@ -284,6 +288,7 @@ fn main() -> ExitCode {
         Some(Command::World(args)) => Some(world::run(args)),
         Some(Command::Library(args)) => Some(script::library::run(args)),
         Some(Command::Review { file }) => Some(world::brief::read(file)),
+        Some(Command::Concept(args)) => Some(concept::run(args)),
         Some(Command::Script(args)) if args.interactive => return script::session(args),
         Some(Command::Script(args)) if args.unpack => match script::run(args) {
             Ok((serde_json::Value::String(text), status)) => return emit(&text, status),

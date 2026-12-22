@@ -8,9 +8,11 @@ Für den eigenen Code und die Dokumentation von Theo3D gilt die [MIT-Lizenz](../
 
 Das Paket `theo-render` verwendet `png` für die eigenständige Bildausgabe und eingebettete Texturen. Die Voreinstellung ab 1.2 aktiviert die optionalen Pakete `wgpu`, `bytemuck` und `pollster` für [Vulkan](gpu.md). `cargo build --locked --no-default-features` lässt diesen Pfad weg. Die Mindestversion des Hauptprojekts bleibt Rust 1.85.0.
 
+Für den [Bildvergleich](concept.md) liest `theo-render` JPEG mit `zune-jpeg` und WebP mit `image-webp`. Beide sind reines Rust.
+
 Für den optionalen [GLB-Transport](meshopt.md) verwendet `theo-io` [meshopt-rs 0.1.2](https://github.com/yzsolt/meshopt-rs) unter MIT. Das Cargo-Merkmal `experimental` schaltet den reihenfolgetreuen Index-Codec frei. `crc32fast` steht bereits im Lockfile und ist jetzt eine direkte Abhängigkeit für die Wiederherstellungsprüfung.
 
-Die beiden Rust-Lockfiles enthalten in 1.3.6 129 externe Versionen im Hauptprojekt und 42 im isolierten Messprojekt. Insgesamt sind es 140 verschiedene Paare aus Name und Version. Die Tabelle erfasst auch Build-Abhängigkeiten und zielsystemspezifische Pakete. Die Spalte Rust gibt die in den Paketmetadaten genannte Mindestversion an, sofern vorhanden. Für `x86_64-pc-windows-msvc` stehen 100 externe Versionen in den gefilterten Metadaten des Hauptprojekts.
+Die beiden Rust-Lockfiles enthalten nach 1.3.6 134 externe Versionen im Hauptprojekt und 42 im isolierten Messprojekt. Insgesamt sind es 145 verschiedene Paare aus Name und Version. Die Tabelle erfasst auch Build-Abhängigkeiten und zielsystemspezifische Pakete. Die Spalte Rust gibt die in den Paketmetadaten genannte Mindestversion an, sofern vorhanden. Für `x86_64-pc-windows-msvc` stehen 105 externe Versionen in den gefilterten Metadaten des Hauptprojekts.
 
 | Paket | Version | Bereich | Rust | Lizenzangabe |
 | --- | --- | --- | --- | --- |
@@ -31,6 +33,7 @@ Die beiden Rust-Lockfiles enthalten in 1.3.6 129 externe Versionen im Hauptproje
 | [bumpalo](https://crates.io/crates/bumpalo/3.20.4) | 3.20.4 | Engine | 1.71.1 | `MIT OR Apache-2.0` |
 | [bytemuck](https://crates.io/crates/bytemuck/1.25.2) | 1.25.2 | Engine | – | `Zlib OR Apache-2.0 OR MIT` |
 | [bytemuck_derive](https://crates.io/crates/bytemuck_derive/1.12.1) | 1.12.1 | Engine | 1.71 | `Zlib OR Apache-2.0 OR MIT` |
+| [byteorder-lite](https://crates.io/crates/byteorder-lite/0.1.0) | 0.1.0 | Engine | 1.60 | `Unlicense OR MIT` |
 | [cfg-if](https://crates.io/crates/cfg-if/1.0.5) | 1.0.5 | Engine | 1.32 | `MIT OR Apache-2.0` |
 | [cfg_aliases](https://crates.io/crates/cfg_aliases/0.2.2) | 0.2.2 | Engine | – | `MIT` |
 | [clap](https://crates.io/crates/clap/4.6.10) | 4.6.10 | Engine | 1.85 | `MIT OR Apache-2.0` |
@@ -61,6 +64,7 @@ Die beiden Rust-Lockfiles enthalten in 1.3.6 129 externe Versionen im Hauptproje
 | [hashbrown](https://crates.io/crates/hashbrown/0.17.2) | 0.17.2 | Engine | 1.85.0 | `MIT OR Apache-2.0` |
 | [heck](https://crates.io/crates/heck/0.5.0) | 0.5.0 | Engine | 1.56 | `MIT OR Apache-2.0` |
 | [hexf-parse](https://crates.io/crates/hexf-parse/0.2.1) | 0.2.1 | Engine | – | `CC0-1.0` |
+| [image-webp](https://crates.io/crates/image-webp/0.2.5) | 0.2.5 | Engine | 1.80.1 | `MIT OR Apache-2.0` |
 | [indexmap](https://crates.io/crates/indexmap/2.15.0) | 2.15.0 | Engine | 1.85 | `Apache-2.0 OR MIT` |
 | [itoa](https://crates.io/crates/itoa/1.0.19) | 1.0.19 | beide | 1.68 | `MIT OR Apache-2.0` |
 | [js-sys](https://crates.io/crates/js-sys/0.3.107) | 0.3.107 | Engine | 1.81 | `MIT OR Apache-2.0` |
@@ -91,6 +95,7 @@ Die beiden Rust-Lockfiles enthalten in 1.3.6 129 externe Versionen im Hauptproje
 | [portable-atomic-util](https://crates.io/crates/portable-atomic-util/0.2.8) | 0.2.8 | Engine | 1.36 | `Apache-2.0 OR MIT` |
 | [proc-macro2](https://crates.io/crates/proc-macro2/1.0.107) | 1.0.107 | beide | 1.71 | `MIT OR Apache-2.0` |
 | [profiling](https://crates.io/crates/profiling/1.0.18) | 1.0.18 | Engine | 1.60 | `MIT OR Apache-2.0` |
+| [quick-error](https://crates.io/crates/quick-error/2.0.1) | 2.0.1 | Engine | – | `MIT/Apache-2.0` |
 | [quote](https://crates.io/crates/quote/1.0.47) | 1.0.47 | beide | 1.71 | `MIT OR Apache-2.0` |
 | [raw-window-handle](https://crates.io/crates/raw-window-handle/0.6.2) | 0.6.2 | Engine | 1.64 | `MIT OR Apache-2.0 OR Zlib` |
 | [redox_syscall](https://crates.io/crates/redox_syscall/0.5.18) | 0.5.18 | Engine | – | `MIT` |
@@ -154,6 +159,8 @@ Die beiden Rust-Lockfiles enthalten in 1.3.6 129 externe Versionen im Hauptproje
 | [zerocopy-derive](https://crates.io/crates/zerocopy-derive/0.8.66) | 0.8.66 | Engine | – | `BSD-2-Clause OR Apache-2.0 OR MIT` |
 | [zlib-rs](https://crates.io/crates/zlib-rs/0.6.10) | 0.6.10 | Engine | 1.75 | `Zlib` |
 | [zmij](https://crates.io/crates/zmij/1.0.23) | 1.0.23 | beide | 1.71 | `MIT` |
+| [zune-core](https://crates.io/crates/zune-core/0.5.5) | 0.5.5 | Engine | 1.75.0 | `MIT OR Apache-2.0 OR Zlib` |
+| [zune-jpeg](https://crates.io/crates/zune-jpeg/0.5.17) | 0.5.17 | Engine | 1.77.1 | `MIT OR Apache-2.0 OR Zlib` |
 
 Erneut ermitteln mit
 
