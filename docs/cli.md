@@ -93,6 +93,6 @@ Use `theo sculpt -o studio.html` for a standalone brush editor. JSON v1 parts ac
 * A regular job is limited to 8 MiB of UTF-8, 256 parts and one million vertices and triangles. Extra constraints apply to Boolean operations, v3 graphs and the agent. Each part must pass its own checks. Separate shells in an assembly can overlap.
 * The agent accepts up to 16 controls, 32 goals and seven views. Its time budget is checked between evaluations. The event byte limit bounds the trace, excluding the prompt and final answer.
 * Limit parallel part construction with `THEO_JOBS` from 1 to 32. Rendering uses `--threads` from 1 to 64. One image has at most 8,192 pixels per side, 16,777,216 pixels overall and 268,435,456 primary rays.
-* A world allows at most 128 prototypes, 50,000 placements, 4,096 chunks, 8,192 batches and 8,192 colliders. Stored triangles, expanded triangles, memory and work have separate caps. A particular job can hit a different limit first.
+* A world allows at most 1,024 prototypes, 50,000 placements, 4,096 chunks, 8,192 batches and 8,192 colliders. Stored triangles, expanded triangles, memory and work have separate caps. A particular job can hit a different limit first.
 
 The command line covers static modelling, sculpting, normal baking, procedural materials, geometry checks, CPU and Vulkan rendering and export. Animation, rigging, simulation and editing existing Blender project files fall outside the 1.3 contract.

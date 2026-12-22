@@ -21,6 +21,7 @@ mat ThDesertFloor cfa67c detail=stone frequency=.9 contrast=.2 bump=.015 rough=.
 material ThDesertWood {"color":"6b4027","roughness":0.7,"smooth":34,"detail":{"pattern":"bark","scale":3.2,"contrast":0.4,"bump":0.1,"axis":[1,0,0]}}
 mat ThDesertBrass c98f3d detail=oxide frequency=3 contrast=.3 bump=.04 rough=.34 metal=.85 smooth=30
 mat ThDesertFlame ffb866 glow=1.9,.86,.24 rough=.5"#,
+    hooks: Hooks::NONE,
 };
 
 /// Half the height of a motif along its length, both from -1 to 1.

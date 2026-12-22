@@ -24,6 +24,7 @@ mat ThNordicIron 262423 detail=oxide frequency=3 contrast=.4 bump=.12 rough=.6 m
 mat ThNordicRed 77342a detail=stone frequency=5 contrast=.26 bump=.05 rough=.88 smooth=40
 mat ThNordicBlue 3b5262 detail=stone frequency=5 contrast=.26 bump=.05 rough=.88 smooth=40
 mat ThNordicEmber 6a2405 detail=oxide frequency=9 contrast=.9 bump=.2 rough=.8 glow=.5,.125,.001"#,
+    hooks: Hooks::NONE,
 };
 
 /// A point of a timber: the way along, the height, then half its depth and
@@ -1030,7 +1031,7 @@ impl Kit<'_> {
     }
     /// How far a steep roof reaches over the walls.
     fn nordic_eave(&self) -> f64 {
-        0.035 * self.size[0] + 0.12
+        (0.035 * self.size[0] + 0.12).min(self.overhang)
     }
     /// Overlapping boards on two steep slopes, and both gables.
     fn nordic_roof(&mut self, slope: f64) {

@@ -1,0 +1,306 @@
+//! `building`: rooms that share walls, doorways, stairs and corridors.
+use serde_json::Value;
+use std::{
+    collections::BTreeSet,
+    fs,
+    io::Write,
+    process::{Command, Stdio},
+};
+
+const STYLES: [&str; 11] = [
+    "stone",
+    "castle",
+    "temple",
+    "industrial",
+    "timber",
+    "elven",
+    "dwarven",
+    "desert",
+    "station",
+    "nordic",
+    "underworld",
+];
+
+fn raw(args: &[&str], text: &str, ok: bool) -> String {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_theo"))
+        .args(args)
+        .env("THEO_JOBS", "2")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut pipe = child.stdin.take().unwrap();
+    pipe.write_all(text.as_bytes()).unwrap();
+    drop(pipe);
+    let out = child.wait_with_output().unwrap();
+    let result = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(out.status.success(), ok, "{text}\n{result}");
+    result
+}
+fn script(head: &str, rooms: &str) -> String {
+    format!("world T seed=4\nquality blockout\nbuilding B {head}\n{rooms}\nend\n")
+}
+fn check(text: &str) -> Value {
+    let args = ["script", "-", "--check", "--draft", "-s"];
+    serde_json::from_str(&raw(&args, text, true)).unwrap()
+}
+fn unpack(text: &str) -> String {
+    raw(&["script", "-", "--unpack"], text, true)
+}
+fn fails(rooms: &str) -> Value {
+    let args = ["script", "-", "--check", "--draft"];
+    serde_json::from_str(&raw(&args, &script("", rooms), false)).unwrap()
+}
+fn zone(text: &str, name: &str) -> [f64; 3] {
+    let line = text
+        .lines()
+        .find(|l| l.starts_with(&format!("zone B {name} ")))
+        .expect(name);
+    let v: Vec<f64> = line
+        .split(' ')
+        .nth(3)
+        .unwrap()
+        .split(',')
+        .map(|n| n.parse().unwrap())
+        .collect();
+    [v[0], v[1], v[2]]
+}
+
+/// Exported collision boxes: middle, half size and turn, Z up.
+struct Walls(Vec<([f64; 3], [f64; 3], f64)>);
+impl Walls {
+    fn of(text: &str) -> (Self, String) {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("out");
+        raw(
+            &["script", "-", "-o", out.to_str().unwrap(), "--godot-only"],
+            text,
+            true,
+        );
+        let scene = fs::read_to_string(out.join("world.tscn")).unwrap();
+        let point = |s: &str| {
+            let v: Vec<f64> = s
+                .trim_end_matches(')')
+                .split(',')
+                .map(|n| n.trim().parse().unwrap())
+                .collect();
+            [v[0], v[1], v[2]]
+        };
+        let mut sizes = std::collections::BTreeMap::new();
+        let mut list = vec![];
+        let (mut id, mut at, mut yaw) = (String::new(), [0.; 3], 0.);
+        for l in scene.lines() {
+            if let Some(s) = l.strip_prefix("[sub_resource type=\"BoxShape3D\" id=\"") {
+                id = s.trim_end_matches("\"]").into();
+            } else if let Some(s) = l.strip_prefix("size = Vector3(") {
+                sizes.insert(id.clone(), point(s));
+            } else if let Some(s) = l.strip_prefix("position = Vector3(") {
+                at = point(s);
+            } else if let Some(s) = l.strip_prefix("rotation = Vector3(") {
+                yaw = point(s)[1];
+            } else if let Some(s) = l.strip_prefix("shape = SubResource(\"") {
+                if let Some([x, y, z]) = sizes.get(s.trim_end_matches("\")")) {
+                    let half = [0.5 * x, 0.5 * z, 0.5 * y];
+                    list.push(([at[0], -at[2], at[1]], half, yaw));
+                }
+            }
+        }
+        assert!(!list.is_empty());
+        (Self(list), scene)
+    }
+    /// Whether an upright body of 0.7 m width and 1.8 m height stands free.
+    fn free(&self, [x, y, z]: [f64; 3]) -> bool {
+        self.0.iter().all(|(c, half, yaw)| {
+            let (s, k) = yaw.sin_cos();
+            let (dx, dy) = (x - c[0], y - c[1]);
+            let (u, v) = (dx * k + dy * s, dy * k - dx * s);
+            let gap = |d: f64, h: f64| (d.abs() - h).max(0.);
+            let away = gap(u, half[0]).hypot(gap(v, half[1]));
+            let over = c[2] - half[2] >= z + 1.8 || c[2] + half[2] <= z + 0.15;
+            over || away >= 0.35
+        })
+    }
+}
+
+#[test]
+fn every_style_has_a_free_way_through_side_and_end_walls() {
+    for style in STYLES {
+        let text = script(
+            &format!("style={style}"),
+            "room Mid 8,8,4\nroom East 6,6,4 right=Mid\nroom West 6,6,4 left=Mid\nroom North 6,6,4 behind=Mid gap=2",
+        );
+        let (walls, scene) = Walls::of(&text);
+        for x in -100..=100 {
+            let x = x as f64 * 0.1;
+            assert!(walls.free([x, 0., 0.]), "{style} x={x}");
+        }
+        for y in -48..=100 {
+            let y = y as f64 * 0.1;
+            assert!(walls.free([0., y, 0.]), "{style} y={y}");
+        }
+        // A wall is still a wall beside the doorway.
+        assert!((0..60).any(|i| !walls.free([i as f64 * 0.1, 2.5, 0.])));
+        for name in ["Mid", "East", "West", "North", "entrance"] {
+            assert!(scene.contains(&format!(
+                "[node name=\"{name}\" type=\"Marker3D\" parent=\"Rooms/B\"]"
+            )));
+        }
+    }
+}
+
+#[test]
+fn walls_touch_without_a_gap_and_have_no_window_to_a_neighbour() {
+    for style in STYLES {
+        let rooms = "room A 6,6,4\nroom B 6,6,4 right=A";
+        let text = unpack(&script(&format!("style={style}"), rooms));
+        let far = zone(&text, "B")[0];
+        // Both walls between two rooms of 6 m.
+        let thick = 0.5 * (far - 6.);
+        assert!((0.1..=1.3).contains(&thick), "{style} {thick}");
+        let glass = unpack(&script(&format!("style={style} glass=true"), rooms));
+        let glass = glass
+            .lines()
+            .filter(|l| l.starts_with("put ") && l.contains("Glass"));
+        for l in glass {
+            let x: f64 = l.split([' ', ',']).nth(2).unwrap().parse().unwrap();
+            assert!(!(2.9..far - 2.9).contains(&x), "{style} {l}");
+        }
+    }
+}
+
+#[test]
+fn rooms_of_one_style_share_their_models() {
+    let mut rooms = String::from("room R0 8,8,4");
+    for i in 1..20 {
+        let side = if i % 5 == 0 { "behind" } else { "right" };
+        let of = if i % 5 == 0 { i - 5 } else { i - 1 };
+        rooms += &format!("\nroom R{i} 8,8,4 {side}=R{of}");
+    }
+    for style in ["castle", "station"] {
+        let text = script(&format!("style={style}"), &rooms);
+        let few = check(&script(
+            &format!("style={style}"),
+            "room R0 8,8,4\nroom R1 8,8,4 right=R0",
+        ));
+        let many = check(&text);
+        let models = |v: &Value| v["models"].as_u64().unwrap();
+        assert!(models(&many) < models(&few) + 40, "{style} {many}");
+        assert!(many["colliders"].as_u64().unwrap() < 4000, "{many}");
+        assert_eq!(unpack(&text), unpack(&text));
+    }
+}
+
+#[test]
+fn stairs_lead_through_the_ceiling() {
+    let text = script(
+        "style=castle",
+        "room Hall 9,10,4\nroom Attic 9,10,3 above=Hall\nroom Cellar 8,9,3 under=Hall",
+    );
+    let (walls, scene) = Walls::of(&text);
+    assert_eq!(
+        scene.matches("type=\"ConvexPolygonShape3D\"").count(),
+        2,
+        "one flight each"
+    );
+    let plain = unpack(&text);
+    assert!((zone(&plain, "Attic")[2] - 4.6).abs() < 1e-6);
+    assert!((zone(&plain, "Cellar")[2] + 3.6).abs() < 1e-6);
+    // Free places on every floor.
+    for z in [-3.6, 0., 4.6] {
+        let any =
+            (-35..35).any(|x| (-35..35).any(|y| walls.free([x as f64 * 0.1, y as f64 * 0.1, z])));
+        assert!(any, "{z}");
+    }
+    assert!(plain.contains(" ramp=true"));
+}
+
+#[test]
+fn furniture_and_the_whole_house_turn_together() {
+    let text = "world T\nbuilding B at=10,20,1 yaw=90\nroom A 6,6,3\nroom C 6,4,3 right=A\nend\nmodel Box\nbox Stone 0,0,.5 1,1,1\nend\nput Box 1,2 in=C yaw=10\n";
+    let plain = unpack(text);
+    let [x, y, z] = zone(&plain, "C");
+    assert!((x - 10.).abs() < 1e-4 && y > 26. && z == 1., "{x} {y} {z}");
+    let line = plain.lines().find(|l| l.starts_with("put Box ")).unwrap();
+    let w: Vec<_> = line.split(' ').collect();
+    let p: Vec<f64> = w[2].split(',').map(|v| v.parse().unwrap()).collect();
+    assert!(
+        (p[0] - 8.).abs() < 1e-4 && (p[1] - y - 1.).abs() < 1e-4,
+        "{line}"
+    );
+    assert_eq!(w[3], "yaw=100");
+}
+
+#[test]
+fn faults_name_the_line_and_both_rooms() {
+    for (rooms, line, words) in [
+        (
+            "room A 6,6,3\nroom B 6,6,3 right=A\nroom C 6,6,3 right=A",
+            6,
+            &["B", "C", "overlap"][..],
+        ),
+        (
+            "room A 6,6,3\nroom B 6,6,3 right=A door=none",
+            5,
+            &["B", "A", "no way"],
+        ),
+        ("room A 6,6,3\nroom B 6,6,3 right=Hall", 5, &["Hall"]),
+        ("room A 6,6,3\nroom B 6,6,3", 5, &["B", "right="]),
+        ("room A 6,6,3\nroom A 6,6,3 right=A", 5, &["A"]),
+        ("room entrance 6,6,3", 4, &["entrance"]),
+        (
+            "room A 6,6,3\nroom B 6,6,3 right=A shift=9",
+            5,
+            &["A", "B", "shift"],
+        ),
+        (
+            "room A 6,6,3\nroom B 6,6,3 right=A\nroom C 6,6,3 right=B\nlink A C",
+            7,
+            &["A", "C", "corridor"],
+        ),
+        ("room A 6,6,3\nwindow A", 5, &["room"]),
+        ("room A 6,6,3 style=gothic", 4, &["castle"]),
+    ] {
+        let v = fails(rooms);
+        assert_eq!(v["line"], line, "{rooms}\n{v}");
+        let why = v["message"].as_str().unwrap();
+        for w in words {
+            assert!(why.contains(w), "{rooms}\n{why}");
+        }
+    }
+    let v: Value = serde_json::from_str(&raw(
+        &["script", "-", "--check"],
+        "world T\nbuilding B\nroom A 6,6,3\n",
+        false,
+    ))
+    .unwrap();
+    assert_eq!(v["line"], 2);
+}
+
+#[test]
+fn a_corridor_joins_rooms_that_do_not_touch() {
+    let rooms = "room A 6,6,3\nroom B 6,6,3 right=A gap=8 door=none shift=6\ncorridor A B";
+    let plain = unpack(&script("", rooms));
+    let ways: BTreeSet<_> = plain
+        .lines()
+        .filter(|l| l.starts_with("zone B A-B"))
+        .collect();
+    assert!(!ways.is_empty(), "{plain}");
+    assert!(
+        fails(&rooms.replace("\ncorridor A B", ""))["message"]
+            .as_str()
+            .unwrap()
+            .contains('B')
+    );
+}
+
+#[test]
+fn many_rooms_stay_within_the_lights_of_a_scene() {
+    let mut rooms = String::from("room R0 8,16,4");
+    for i in 1..9 {
+        rooms += &format!("\nroom R{i} 8,16,4 right=R{}", i - 1);
+    }
+    let plain = unpack(&script("style=timber", &rooms)) + "";
+    let lights = plain.lines().filter(|l| l.starts_with("light ")).count();
+    assert!((1..=6).contains(&lights), "{lights}");
+}

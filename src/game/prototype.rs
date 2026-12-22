@@ -45,6 +45,9 @@ pub(crate) struct Prototype {
     pub distances: Vec<f64>,
     #[serde(default)]
     pub colliders: usize,
+    /// Collide as one slope that rises along +Y.
+    #[serde(default)]
+    pub ramp: bool,
     #[serde(default, deserialize_with = "crate::document::provided")]
     pub texture_size: Option<u32>,
     #[serde(default, deserialize_with = "crate::document::provided")]
@@ -75,6 +78,7 @@ pub(crate) struct Model {
     pub bounds: Bounds,
     pub parts: usize,
     pub boxes: Vec<collision::BoxGroup>,
+    pub ramp: bool,
     pub terrain: Option<collision::HeightField>,
     /// Separate solids at full detail, before they are joined by material.
     pub source: std::sync::Arc<theo_io::Scene>,
@@ -481,6 +485,7 @@ impl Catalog {
             bounds,
             parts: source.parts().len(),
             boxes,
+            ramp: proto.ramp,
             terrain,
             source: std::sync::Arc::new(source),
             hints: crate::hints::Memory::default(),

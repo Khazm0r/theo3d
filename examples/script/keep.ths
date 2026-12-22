@@ -1,0 +1,17 @@
+# Six rooms on three floors with one style, a cellar in another.
+world Keep seed=4
+quality standard
+
+building Keep style=castle
+  room Hall 14,24,9
+  room Kitchen 8,8,4 right=Hall
+  room Store 6,6,4 behind=Kitchen
+  room Tower 7,7,5 left=Hall shift=4
+  room Study 7,7,4 above=Tower
+  room Cellar 10,10,4 under=Hall style=dwarven
+  corridor Store Tower
+end
+
+put table 0,-1 in=Kitchen
+put chair right=table gap=.1 yaw=90
+lighting golden_morning shaft=false

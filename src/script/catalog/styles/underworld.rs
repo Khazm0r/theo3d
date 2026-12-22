@@ -22,6 +22,7 @@ mat ThUnderworldIron 3b3735 detail=oxide frequency=3 contrast=.4 bump=.1 rough=.
 mat ThUnderworldEmber 5a1606 detail=oxide frequency=2 contrast=.8 bump=.1 rough=.8 glow=.5,.05,.002
 mat ThUnderworldCore a8420c rough=.7 glow=1.05,.25,.015
 mat ThUnderworldFlame 5fd8a0 glow=.18,1.7,.8 rough=.4"#,
+    hooks: Hooks::NONE,
 };
 
 /// A body stops here before the shards, seen from the edge of the room.

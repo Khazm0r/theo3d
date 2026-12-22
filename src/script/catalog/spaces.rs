@@ -13,14 +13,17 @@ mat ThWall b3a48c detail=stone frequency=1.1 contrast=.34 bump=.08 rough=.86
 mat ThFloor 9c8f7c detail=stone frequency=1.3 contrast=.42 bump=.1 rough=.6
 mat ThTrim cdbd9e detail=stone frequency=1.7 contrast=.3 bump=.08 rough=.8";
 
+/// The renderer allows eight lights and `lighting` needs up to two of them.
+const LAMPS: usize = 6;
+
 /// The place of a space in the world.
 pub(super) struct Site {
     pub id: String,
-    at: Vec3,
+    pub at: Vec3,
     pub yaw: f64,
 }
 impl Site {
-    fn parse(w: &mut Words<'_>, id: &str) -> Result<Self> {
+    pub fn parse(w: &mut Words<'_>, id: &str) -> Result<Self> {
         let id = ident(w.pop("id").unwrap_or(id))?;
         if id.len() > 40 {
             return Err(error("use an id of at most 40 characters"));
@@ -31,7 +34,7 @@ impl Site {
             yaw: w.opt("yaw", 0.)?,
         })
     }
-    fn turn(&self, x: f64, y: f64) -> [f64; 2] {
+    pub fn turn(&self, x: f64, y: f64) -> [f64; 2] {
         let (s, c) = libm::sincos(self.yaw.to_radians());
         [x * c - y * s, x * s + y * c].map(neat)
     }
@@ -77,7 +80,7 @@ fn choice<'a>(w: &mut Words<'a>, key: &str, all: &[&'a str]) -> Result<&'a str> 
     }
     Ok(name)
 }
-fn within(size: Vec3, lo: [f64; 3], hi: [f64; 3]) -> Result<[f64; 3]> {
+pub(super) fn within(size: Vec3, lo: [f64; 3], hi: [f64; 3]) -> Result<[f64; 3]> {
     let p = size.to_array();
     if (0..3).any(|i| !(lo[i]..=hi[i]).contains(&p[i])) {
         return Err(error(format!(
@@ -179,9 +182,14 @@ impl Area {
         let [a, b] = [eye, to].map(|[x, y, z]| site.point(x, y, z));
         self.emit(&format!("camera {a} {b} fov={fov}"))
     }
-    /// Several spaces share six lamps, `lighting` needs up to two lights.
+    /// Lamps that are left for all spaces of a scene. The only place that
+    /// reads the limit.
+    pub(super) fn left_lamps(&self) -> usize {
+        LAMPS.saturating_sub(self.lamps)
+    }
+    /// Several spaces share them.
     pub(super) fn spare_lamps(&self) -> usize {
-        6_usize.saturating_sub(self.lamps).min(3)
+        self.left_lamps().min(3)
     }
     /// A few lamps along the depth. The renderer allows eight in total.
     pub(super) fn lamps(

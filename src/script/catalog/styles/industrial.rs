@@ -21,6 +21,7 @@ mat ThIndustrialDeck 8b9294 detail=oxide frequency=1.1 contrast=.3 bump=.03 roug
 mat ThIndustrialPipe b9bec0 detail=oxide frequency=1.8 contrast=.22 bump=.03 rough=.34 metal=.85
 mat ThIndustrialPaint d6a21f detail=oxide frequency=2.2 contrast=.4 bump=.02 rough=.6
 mat ThIndustrialLight ffe3b0 glow=6,4.4,2.6 rough=.4"#,
+    hooks: Hooks::NONE,
 };
 
 /// Edges on the joints: bricks are 1/3 m long, two courses 2/9 m high.

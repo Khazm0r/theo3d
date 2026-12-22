@@ -109,7 +109,7 @@ For procedural detail, emission and transmission, use the [material settings](pr
 
 ## Limits
 
-Up to 128 prototypes including ground tiles, 50,000 placements, 4,096 occupied chunks, 8,192 batches and 8,192 requested collision shapes. The complete library holds at most 1,000,000 triangles and 160 MiB of packed working payload. The total full-detail count including every placement is limited to 100,000,000 triangles. Preview textures are limited to 32 Mi texels for the selected mesh set. Counts, references and scatter constraints are checked before modeling. Bounds-dependent checks and exact geometry sizes follow as models become available.
+Up to 1,024 prototypes including ground tiles, 50,000 placements, 4,096 occupied chunks, 8,192 batches and 8,192 requested collision shapes. The complete library holds at most 1,000,000 triangles and 160 MiB of packed working payload. The total full-detail count including every placement is limited to 100,000,000 triangles. Preview textures are limited to 32 Mi texels for the selected mesh set. Counts, references and scatter constraints are checked before modeling. Bounds-dependent checks and exact geometry sizes follow as models become available.
 
 ## Optional Godot 4 import
 

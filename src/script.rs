@@ -177,6 +177,7 @@ fn execute_expanded(
         review: args.review,
         brief: args.brief,
         plan: scene.plan.as_ref(),
+        zones: &scene.zones,
         concept: concept.as_ref(),
         focus: args.focus.as_deref().map(words::ident).transpose()?,
         quality: expanded.quality,

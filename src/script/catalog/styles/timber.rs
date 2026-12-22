@@ -21,6 +21,7 @@ material ThTimberBeam {"color":"5a3f29","roughness":0.8,"smooth":30,"detail":{"p
 mat ThTimberStone 8a8375 detail=stone frequency=2 contrast=.5 bump=.2 rough=.92 smooth=20
 mat ThTimberIron 2c2a28 detail=oxide frequency=3 contrast=.4 bump=.1 rough=.55 metal=.7
 mat ThTimberLight ffc466 glow=5,2.3,.5 rough=.4"#,
+    hooks: Hooks::NONE,
 };
 
 /// An upright post with chamfered corners.

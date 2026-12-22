@@ -22,6 +22,7 @@ mat ThCastleIron 2e2c2b detail=oxide frequency=3 contrast=.4 bump=.12 rough=.56 
 mat ThCastleCloth 7d1f22 detail=fabric frequency=7 contrast=.4 bump=.14 rough=.93
 mat ThCastleGold b98a3c detail=fabric frequency=7 contrast=.35 bump=.1 rough=.7 metal=.25
 mat ThCastleFlame ffc466 glow=5,2.1,.42 rough=.4"#,
+    hooks: Hooks::NONE,
 };
 
 impl Kit<'_> {

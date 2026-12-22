@@ -132,7 +132,38 @@ The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon`
 
 `cave` and `canyon` take `style=rock|ice|lava|moss|sandstone|limestone|dune|crystal|abyss`. This changes surfaces and lamp colour only. `dune` is red rock above pale sand, `crystal` has violet stones that glow faintly, `abyss` is dark rock with embers.
 
-Halls of different styles fit into one scene with their own `id`. Each one uses up to 20 of the 128 models a scene may have. Materials are called `Th`, style, part, such as `ThCastleWall`, `ThTempleColumn`, `ThIndustrialBrick`, `ThTimberFloor` or `ThIceRock`. `--unpack` lists them. A `mat` of that name before the first space of that style replaces it. [Four halls side by side](../examples/script/styles.ths).
+Halls of different styles fit into one scene with their own `id`. Each one uses up to 20 of the 1,024 models a scene may have. Materials are called `Th`, style, part, such as `ThCastleWall`, `ThTempleColumn`, `ThIndustrialBrick`, `ThTimberFloor` or `ThIceRock`. `--unpack` lists them. A `mat` of that name before the first space of that style replaces it. [Four halls side by side](../examples/script/styles.ths).
+
+### Rooms that belong together
+
+`building` joins halls to a house. Each line names a room, its free size and the room it stands beside. Theo works out the walls, doorways and stairs.
+
+```text
+world Keep seed=4
+building Keep style=castle
+  room Hall 14,24,9
+  room Kitchen 8,8,4 right=Hall
+  room Store 6,6,4 behind=Kitchen
+  room Tower 7,7,5 left=Hall shift=4
+  room Cellar 10,10,4 under=Hall style=dwarven
+  corridor Store Tower
+end
+put table 0,-1 in=Kitchen
+```
+
+| Line | Settings and effect |
+| --- | --- |
+| `building ID` | `at=x,y,z yaw=degrees` for the whole house. `style`, `windows`, `arch`, `roof`, `glass` and `columns` are defaults for all rooms. |
+| `room NAME W,D,H` | `right`, `left`, `front`, `behind`, `above` or `under=ROOM`. `shift=2` slides it along the wall, `shift=x,y` over or under a room. `gap=3` leaves a distance and bridges it with a passage. `door=none\|open\|WIDTH`. `along=x` turns the length of the hall across. All options of `hall` but `doors` work here too. |
+| `link A B` | Another doorway between two rooms that touch, or stairs between two that lie above each other. `door=`, `shift=`. |
+| `corridor A B` | A way between two rooms that do not touch, straight or with bends. `width=`, `height=`, `style=`, `door=`. |
+| `entrance ROOM [SIDE]` | The way in, by default at the front of the first room. `entrance none` closes the house. |
+
+The first room stands in the middle of `at`. A doorway is 1.4 to 2.4 m wide and lies in the middle of the shared wall. Stairs start where both floors have room for them, with an opening in the ceiling and a rail. A storey is as high as the lower room plus 0.6 m. `in=ROOM` after `put` counts from the middle of a room and turns with the house. Only rooms with the same floor height can touch in a doorway.
+
+Each room keeps the wall of its own style, both stand back to back. Windows are left out where a room lies behind the wall, columns and furniture of the style where a doorway or stairs need the place. If rooms overlap or no way leads to one, the message names both. A vault leaves low side walls, use `roof=beams` there if a doorway does not fit. A cellar below a `landscape` or `ground` lies under its surface, which stays closed. The rooms share the lamps of a scene and equal models, so twenty rooms need about 250 models. Largest rooms get their light first.
+
+A Godot export contains a `Marker3D` for each room below `Rooms/ID`, with its size as metadata, and `entrance`. `python tools/engine/walk.py GODOT EXPORT` sends a real character body of 1.8 m through all doors and stairs and names each room it cannot reach. `start=x,y,z goal=x,y,z` checks other areas. [The whole keep](../examples/script/keep.ths).
 
 ### Your own style
 

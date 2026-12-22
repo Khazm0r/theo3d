@@ -20,6 +20,7 @@ mat ThDwarvenBronze b9803f detail=oxide frequency=2.2 contrast=.4 bump=.06 rough
 mat ThDwarvenIron 303336 detail=oxide frequency=2.6 contrast=.4 bump=.1 rough=.78 metal=.25 smooth=24
 mat ThDwarvenEmber b0521a detail=oxide frequency=7 contrast=.7 bump=.3 rough=.9 smooth=10 glow=.3,.075,.001
 mat ThDwarvenFlame e8902c detail=oxide frequency=9 contrast=.5 bump=.2 rough=.8 smooth=10 glow=1.5,.52,.012"#,
+    hooks: Hooks::NONE,
 };
 
 /// A square of half width `r` with cut corners, at height `z`.

@@ -10,8 +10,9 @@ pub(super) use styles::own::{Own, Styles, builtin, scan};
 
 use super::{Diagnostic, Result, compile::ASSETS, error, words::*};
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+use theo_geom::Vec3;
 
 pub(super) struct Source<'a> {
     pub text: Cow<'a, str>,
@@ -81,6 +82,8 @@ struct Area {
     /// Own styles, and the one the current line uses.
     styles: Styles,
     skin: Option<styles::own::Skin>,
+    /// Rooms of buildings by name: the middle of the floor and the turn.
+    spots: BTreeMap<String, (Vec3, f64)>,
 }
 
 pub(super) fn head(raw: &str) -> (&str, &str) {
@@ -101,6 +104,7 @@ fn shorthand(c: &str) -> bool {
             | "decorate"
             | "lighting"
             | "hall"
+            | "building"
             | "cave"
             | "canyon"
             | "landscape"
@@ -161,7 +165,7 @@ fn style(tail: &str) -> Option<&str> {
 /// The style that furniture takes over from a line, if it sets one.
 fn mood<'a>(cmd: &str, tail: &'a str, own: &Styles) -> Option<&'a str> {
     match cmd {
-        "hall" => Some(style(tail).unwrap_or("stone")),
+        "hall" | "building" => Some(style(tail).unwrap_or("stone")),
         "cave" | "canyon" => style(tail).filter(|s| own.contains_key(*s)),
         _ => None,
     }
@@ -244,6 +248,13 @@ impl Area {
         if let Some(name) = placed(cmd, tail) {
             self.supply(name)?;
         }
+        let inside;
+        let (raw, tail) = if cmd == "put" && tail.contains(" in=") {
+            inside = self.indoors(tail)?;
+            (inside.as_str(), head(&inside).1)
+        } else {
+            (raw, tail)
+        };
         if !shorthand(cmd) {
             if matches!(cmd, "mat" | "material") {
                 self.overrides.insert(head(tail).0.into());
@@ -293,6 +304,43 @@ impl Area {
         self.skin = None;
         done?;
         w.finish()
+    }
+
+    /// `put table 2,1 in=Kitchen` counts from the middle of a room.
+    fn indoors(&self, tail: &str) -> Result<String> {
+        let mut words: Vec<_> = tail.split_ascii_whitespace().collect();
+        let mut take = |key: &str| {
+            let i = words.iter().position(|w| w.starts_with(key))?;
+            Some(words.remove(i)[key.len()..].to_owned())
+        };
+        let room = take("in=").unwrap_or_default();
+        let yaw = take("yaw=").map_or(Ok(0.), |s| num(&s))?;
+        let Some((mid, turn)) = self.spots.get(&room) else {
+            return Err(error(format!(
+                "unknown room {room:.48}, in= names a room of a building above this line"
+            ))
+            .detail("option", "in"));
+        };
+        if words.len() < 2 || words[1].contains('=') {
+            return Err(
+                error("in= needs a position, for example put table 2,1 in=Kitchen")
+                    .detail("option", "in"),
+            );
+        }
+        let p = self.unit.place(words[1])?;
+        let (s, c) = libm::sincos(turn.to_radians());
+        let k = 1. / self.unit.metres();
+        let at = [
+            mid.x + p.x * c - p.y * s,
+            mid.y + p.x * s + p.y * c,
+            mid.z + p.z,
+        ]
+        .map(|v| spaces::neat(v) * k);
+        let at = at.map(|v| spaces::neat(v).to_string()).join(",");
+        let yaw = format!("yaw={}", spaces::neat(yaw + turn));
+        words[1] = &at;
+        words.push(&yaw);
+        Ok(format!("put {}", words.join(" ")))
     }
 
     fn block(&mut self, cmd: &str, w: &mut Words<'_>) -> Result<()> {
@@ -397,7 +445,7 @@ pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
         let (c, t) = head(line);
         match c {
             "camera" => scene.camera = true,
-            "hall" | "cave" | "canyon" => {
+            "hall" | "cave" | "canyon" | "building" => {
                 scene.rooms = true;
                 if scene.mood.is_empty() {
                     scene.mood = mood(c, t, &scene.styles).unwrap_or("").into();
@@ -416,9 +464,36 @@ pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
     }
     // Open repeat blocks. Their end follows the end of the models inside.
     let mut depth = 0usize;
+    // Header and lines of an open building.
+    type House<'a> = (usize, &'a str, Vec<(usize, &'a str)>);
+    let mut house: Option<House<'_>> = None;
     for (i, s) in raw.lines().enumerate() {
         let (cmd, tail) = head(s);
         if skip[i] {
+            continue;
+        }
+        if let Some((start, name, mut lines)) = house.take() {
+            if cmd != "end" {
+                if !cmd.is_empty() {
+                    lines.push((i + 1, s));
+                }
+                house = Some((start, name, lines));
+                continue;
+            }
+            scene.line = start;
+            scene.mood = style(name).unwrap_or("stone").into();
+            scene
+                .metric(|a| {
+                    a.palette()?;
+                    a.building(name, &lines)
+                })
+                .map_err(|e| {
+                    if e.field("line").is_null() {
+                        e.detail("line", start)
+                    } else {
+                        e
+                    }
+                })?;
             continue;
         }
         if scene.inside && shorthand(cmd) {
@@ -427,6 +502,14 @@ pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
         if depth > 0 && shorthand(cmd) && cmd != "prefab" {
             let why = format!("repeat copies placements only, move {cmd} outside");
             return Err(error(why).detail("line", i + 1));
+        }
+        if cmd == "building" {
+            if scene.text.is_empty() {
+                let e = error("the first instruction must be world NAME");
+                return Err(e.detail("line", i + 1));
+            }
+            house = Some((i + 1, tail, vec![]));
+            continue;
         }
         match cmd {
             "model" => scene.inside = true,
@@ -445,6 +528,9 @@ pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
             .is_some_and(|s| shorthand(cmd) && packs.contains_key(s) && !own.contains_key(s));
         scene.line = i + 1;
         scene.line(s).map_err(|e| e.detail("line", i + 1))?;
+    }
+    if let Some((start, ..)) = house {
+        return Err(error("missing end for building").detail("line", start));
     }
     scene.waters()?;
     Ok(Source {

@@ -251,6 +251,9 @@ impl<'a> Words<'a> {
             _ => Err(error(format!("{k} needs true or false"))),
         }
     }
+    pub fn has_key(&self, k: &str) -> bool {
+        self.keys.contains_key(k)
+    }
     pub fn has(&self) -> bool {
         !self.pos.is_empty()
     }

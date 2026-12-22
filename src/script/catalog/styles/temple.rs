@@ -20,6 +20,7 @@ mat ThTempleInlay a07c6b detail=stone frequency=1.1 contrast=.36 bump=.02 rough=
 mat ThTempleCoffer 5d7f8c detail=stone frequency=1.3 contrast=.24 bump=.04 rough=.6 smooth=30
 mat ThTempleGold d3a14a detail=oxide frequency=2.5 contrast=.25 bump=.04 rough=.32 metal=.85
 mat ThTempleFlame ffcf80 glow=5,2.5,.7 rough=.4"#,
+    hooks: Hooks::NONE,
 };
 
 impl Kit<'_> {

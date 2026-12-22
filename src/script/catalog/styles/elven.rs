@@ -22,6 +22,7 @@ mat ThElvenInlay a2b4a3 detail=stone frequency=1.1 contrast=.26 bump=.015 rough=
 mat ThElvenLeaf 7d9469 detail=foliage frequency=3 contrast=.3 bump=.05 rough=.6 smooth=60
 mat ThElvenGold d6c48c detail=oxide frequency=2.5 contrast=.18 bump=.03 rough=.34 metal=.85 smooth=40
 mat ThElvenLight ffe0a0 glow=1.8,1.35,.45 rough=.4"#,
+    hooks: Hooks::NONE,
 };
 
 type Point = [f64; 3];
@@ -1217,7 +1218,10 @@ impl Kit<'_> {
         let (out, eave) = if vault {
             (self.half[0], 0.)
         } else {
-            (self.half[0] + t, 0.02 * self.size[0] + 0.1)
+            (
+                self.half[0] + t,
+                (0.02 * self.size[0] + 0.1).min(self.overhang),
+            )
         };
         let cover = if vault {
             t.min(0.6)

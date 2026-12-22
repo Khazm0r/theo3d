@@ -1,19 +1,65 @@
 //! `style=` changes the character of a space: materials, shapes and defaults.
 //! A hall in another style shares its free size and its bays with the plain
 //! stone hall in `spaces`. Every style draws its own walls, columns and roof.
+//!
+//! # Hooks for connected rooms
+//!
+//! `building` takes the walls, columns and roofs of its rooms from the style.
+//! For everything a single hall does not have a style can add a hook, in the
+//! `hooks` line of its own file:
+//!
+//! ```text
+//! use super::openings::{Drawn, Span};
+//! hooks: Hooks { doorway: Some(|kit, span| kit.castle_doorway(span)), ..Hooks::NONE },
+//!
+//! fn castle_doorway(&mut self, s: &Span) -> Drawn {
+//!     let (wall, trim) = (self.mat("Wall"), self.mat("Trim"));
+//!     let solid = self.wall(&wall, s.length, s.height, [0., s.thick], s.hole, 0.);
+//!     // Without a hole it is a plain wall behind stairs.
+//!     let trim = s.hole.map(|o| self.frame(&trim, o, 0., 0.2, [-0.04, s.thick]));
+//!     Drawn { solid, trim: trim.unwrap_or_default() }
+//! }
+//! ```
+//!
+//! `solid` and `trim` are lines of TheoScript. Every line of `solid` is one box
+//! for collisions, `trim` has none. Materials come from `kit.mat(ROLE)`.
+//!
+//! | Hook      | Called for                        | Local frame                    |
+//! |-----------|-----------------------------------|--------------------------------|
+//! | `doorway` | a piece of wall with one doorway  | X along the wall from 0 to `length`, Y from the face in the room (0) to the back (`thick`), Z from the floor to `height` |
+//! | `facade`  | the outside of one bay, or a part | X along the wall, Y outwards from the outer face (0) |
+//! | `corner`  | an outer corner of the walls      | the walls lie towards -X and -Y |
+//! | `eaves`   | the edge of a roof above one bay  | as `facade`                    |
+//! | `gable`   | an outer end wall, whole length   | as `facade`                    |
+//! | `roof`    | the roof of one bay from above    | X across from the middle, Y along the bay from 0 to `length` |
+//!
+//! `doorway` replaces the plain piece of wall in `openings`, the others draw
+//! nothing by default. Rules for a doorway: keep `hole` free (never lower or
+//! narrower, the room behind has the same one), end exactly at Y = `thick`
+//! where the neighbour goes on, and fill the wall up to `height`. Outside,
+//! `low` is the height below which another room hides the wall, `hole` the
+//! window or entrance of this bay. A window comes from `Kit::window`. A style
+//! that changes it afterwards stores the final one in `self.light`, its own
+//! entrance in `self.gate`. Equal
+//! spans get the same random numbers and share one model.
 use super::spaces::{Site, block, neat, pick_bays, show};
 use super::*;
 mod castle;
 mod desert;
 mod dwarven;
 mod elven;
+mod house;
 mod industrial;
 mod nordic;
+mod openings;
 pub(in crate::script) mod own;
+mod rooms;
 mod station;
+mod stone;
 mod temple;
 mod timber;
 mod underworld;
+use openings::{Hooks, Span};
 
 /// What a style chooses unless the script says otherwise.
 struct Style {
@@ -31,6 +77,8 @@ struct Style {
     /// Colour and relative power of the lamps.
     lamp: (&'static str, f64),
     materials: &'static str,
+    /// What connected rooms need beyond a single hall, see above.
+    hooks: Hooks,
 }
 const STYLES: [Style; 10] = [
     castle::STYLE,
@@ -44,6 +92,9 @@ const STYLES: [Style; 10] = [
     nordic::STYLE,
     underworld::STYLE,
 ];
+/// Collision boxes for the side walls of a single hall.
+const BOXES: usize = 1200;
+const UNKNOWN: &str = "use style=stone, castle, temple, industrial, timber, elven, dwarven, desert, station, nordic or underworld";
 const ROOFS: [&str; 5] = ["beams", "vault", "flat", "pitched", "open"];
 const ARCHES: [&str; 3] = ["round", "pointed", "flat"];
 const WINDOWS: [&str; 3] = ["tall", "high", "none"];
@@ -170,98 +221,24 @@ impl Area {
         size: [f64; 3],
     ) -> Result<()> {
         let Some(style) = STYLES.iter().find(|s| s.name == name) else {
-            return Err(
-                error("use style=stone, castle, temple, industrial, timber, elven, dwarven, desert, station, nordic or underworld")
-                    .detail("option", "style"),
-            );
+            return Err(error(UNKNOWN).detail("option", "style"));
         };
-        let (share, aisles, thick) = self.fit(style);
-        let [width, depth, height] = size;
-        let windows = option(w, "windows", &WINDOWS, style.windows)?;
-        let arch = option(w, "arch", &ARCHES, style.arch)?;
-        let roof = option(w, "roof", &ROOFS, style.roof)?;
+        let mut set = Setup::parse(w, style)?;
+        set.fit = self.fit(style);
         let doors = w.whole("doors", 1, 2)?;
-        let spare = if roof == "open" {
+        let spare = if set.roof == "open" {
             0
         } else {
             self.spare_lamps()
         };
         let lamps = w.whole("lamps", spare, 4)?;
-        let glass = w.flag("glass")?;
-        let rise = if roof == "vault" {
-            (0.34 * width).min(0.45 * height)
-        } else {
-            0.
-        };
-        // Columns come by themselves where people still pass between them.
-        // Above the aisles a vault keeps three quarters of its rise.
-        let room = height - 0.25 * rise >= 2.4;
-        let usual = if room && width >= aisles && height >= 0.2 * width {
-            pick_bays(depth, share / 0.3 * width, share / 0.3 * height).min(41) - 1
-        } else {
-            0
-        };
-        let named = w.pop("columns").map(num).transpose()?;
-        let columns = match named {
-            None => usual,
-            Some(n) if n.fract() == 0. && (0. ..=40.).contains(&n) => n as usize,
-            _ => return Err(error("use columns=0..40").detail("option", "columns")),
-        };
-        let bays = if columns > 0 {
-            columns + 1
-        } else {
-            pick_bays(depth, share / 0.3 * width, share / 0.3 * height)
-        };
-        let bay = depth / bays as f64;
-        if bay < 1. {
-            return Err(error("use fewer columns, they need a metre between them")
-                .detail("option", "columns"));
-        }
+        let mut kit = Kit::new(site, style, self.quality, size, set)?;
         self.dress(style.name, style.prefix, style.materials)?;
-        let [share, lo, hi] = thick;
-        let mut kit = Kit {
-            site,
-            style,
-            q: self.quality,
-            size,
-            half: [0.5 * width, 0.5 * depth],
-            bays,
-            bay,
-            thick: (share * width).clamp(lo, hi),
-            columns,
-            aisle: 0.33 * width,
-            windows,
-            arch,
-            roof,
-            doors,
-            glass,
-            rise,
-            top: height - rise,
-            ceiling: height,
-            hang: vec![],
-            rng: Rng(seed(&site.id, 0x51e5)),
-            models: vec![],
-            text: String::new(),
-        };
-        // Lamps hang in the middle, at the height of their light.
-        let step = depth / lamps.max(1) as f64;
-        if roof != "open" {
-            kit.hang = (0..lamps)
-                .map(|i| -kit.half[1] + (i as f64 + 0.5) * step)
-                .collect();
+        kit.doors = doors;
+        if set.roof != "open" {
+            kit.hang(lamps);
         }
-        match style.name {
-            "castle" => kit.castle(),
-            "temple" => kit.temple(),
-            "industrial" => kit.industrial(),
-            "timber" => kit.timber(),
-            "elven" => kit.elven(),
-            "dwarven" => kit.dwarven(),
-            "desert" => kit.desert(),
-            "station" => kit.station(),
-            "nordic" => kit.nordic(),
-            _ => kit.underworld(),
-        }
+        kit.draw();
         // A hall of a single bay has nothing to put between two bays.
         let placed = kit.text;
         let mut text = String::new();
@@ -271,8 +248,71 @@ impl Area {
             }
         }
         self.emit(&(text + &placed))?;
-        self.lamps(lamps, site, size, LAMP * height, style.lamp.0, style.lamp.1)?;
+        self.lamps(
+            lamps,
+            site,
+            size,
+            LAMP * size[2],
+            style.lamp.0,
+            style.lamp.1,
+        )?;
         self.welcome(site, size)
+    }
+}
+/// The options of a hall or room that its style reads.
+#[derive(Clone, Copy)]
+struct Setup<'a> {
+    windows: &'a str,
+    arch: &'a str,
+    roof: &'a str,
+    columns: Option<usize>,
+    glass: bool,
+    /// Bay length, hall width from which columns come, wall thickness.
+    fit: (f64, f64, [f64; 3]),
+}
+impl<'a> Setup<'a> {
+    fn parse(w: &mut Words<'a>, style: &Style) -> Result<Self> {
+        let windows = option(w, "windows", &WINDOWS, style.windows)?;
+        let arch = option(w, "arch", &ARCHES, style.arch)?;
+        let roof = option(w, "roof", &ROOFS, style.roof)?;
+        let glass = w.flag("glass")?;
+        let columns = match w.pop("columns").map(num).transpose()? {
+            None => None,
+            Some(n) if n.fract() == 0. && (0. ..=40.).contains(&n) => Some(n as usize),
+            _ => return Err(error("use columns=0..40").detail("option", "columns")),
+        };
+        Ok(Self {
+            windows,
+            arch,
+            roof,
+            columns,
+            glass,
+            fit: (style.bay, style.columns, style.thick),
+        })
+    }
+}
+fn vault_rise(roof: &str, width: f64, height: f64) -> f64 {
+    if roof == "vault" {
+        (0.34 * width).min(0.45 * height)
+    } else {
+        0.
+    }
+}
+impl Style {
+    /// Columns of a row and the number of bays.
+    fn grid(&self, [width, depth, height]: [f64; 3], set: &Setup<'_>) -> [usize; 2] {
+        let (share, aisles, _) = set.fit;
+        let bays = pick_bays(depth, share / 0.3 * width, share / 0.3 * height);
+        // Columns come by themselves where people still pass between them.
+        // Above the aisles a vault keeps three quarters of its rise.
+        let room = height - 0.25 * vault_rise(set.roof, width, height) >= 2.4;
+        let usual = if room && width >= aisles && height >= 0.2 * width {
+            bays.min(41) - 1
+        } else {
+            0
+        };
+        let columns = set.columns.unwrap_or(usual);
+        [columns, if columns > 0 { columns + 1 } else { bays }]
     }
 }
 /// Height of the lamps as a share of the room.
@@ -409,6 +449,19 @@ struct Kit<'a> {
     /// Finished models by name, then the lines that place them.
     models: Vec<(String, String)>,
     text: String,
+    /// End walls with a door of the style, if `doors` does not tell.
+    entries: Option<[bool; 2]>,
+    /// The window of a bay.
+    light: Option<Hole>,
+    /// The entrance in an end wall.
+    gate: std::cell::Cell<Option<Hole>>,
+    /// Models that stand between two bays, and those of the end walls.
+    between: Vec<String>,
+    across: Vec<String>,
+    /// Longest overhang of a roof. A neighbour may stand there.
+    overhang: f64,
+    /// Collision boxes for one row of bays.
+    boxes: usize,
 }
 
 /// Four decimals are a tenth of a millimetre.
@@ -502,6 +555,78 @@ fn boards(mat: &str, x: [f64; 2], y: [f64; 2], n: usize, face: f64, back: f64) -
     loft(mat, &rings)
 }
 
+impl<'a> Kit<'a> {
+    fn new(
+        site: &'a Site,
+        style: &'static Style,
+        q: Quality,
+        size: [f64; 3],
+        set: Setup<'a>,
+    ) -> Result<Self> {
+        let [width, depth, height] = size;
+        let [columns, bays] = style.grid(size, &set);
+        let bay = depth / bays as f64;
+        if bay < 1. {
+            return Err(error("use fewer columns, they need a metre between them")
+                .detail("option", "columns"));
+        }
+        let [share, lo, hi] = set.fit.2;
+        let rise = vault_rise(set.roof, width, height);
+        Ok(Self {
+            site,
+            style,
+            q,
+            size,
+            half: [0.5 * width, 0.5 * depth],
+            bays,
+            bay,
+            thick: (share * width).clamp(lo, hi),
+            columns,
+            aisle: 0.33 * width,
+            windows: set.windows,
+            arch: set.arch,
+            roof: set.roof,
+            doors: 0,
+            glass: set.glass,
+            rise,
+            top: height - rise,
+            ceiling: height,
+            hang: vec![],
+            rng: Rng(seed(&site.id, 0x51e5)),
+            models: vec![],
+            text: String::new(),
+            entries: None,
+            light: None,
+            gate: Default::default(),
+            between: vec![],
+            across: vec![],
+            overhang: f64::INFINITY,
+            boxes: BOXES,
+        })
+    }
+    /// Lamps hang in the middle, at the height of their light.
+    fn hang(&mut self, lamps: usize) {
+        let step = self.size[1] / lamps.max(1) as f64;
+        self.hang = (0..lamps)
+            .map(|i| -self.half[1] + (i as f64 + 0.5) * step)
+            .collect();
+    }
+    fn draw(&mut self) {
+        match self.style.name {
+            "stone" => self.stone(),
+            "castle" => self.castle(),
+            "temple" => self.temple(),
+            "industrial" => self.industrial(),
+            "timber" => self.timber(),
+            "elven" => self.elven(),
+            "dwarven" => self.dwarven(),
+            "desert" => self.desert(),
+            "station" => self.station(),
+            "nordic" => self.nordic(),
+            _ => self.underworld(),
+        }
+    }
+}
 impl Kit<'_> {
     /// The material of this style for one role, such as `Wall`.
     fn mat(&self, role: &str) -> String {
@@ -515,8 +640,12 @@ impl Kit<'_> {
         }
         let id = &self.site.id;
         // A long hall repeats its walls often, and a scene has 8192 boxes.
+        // A building shares them between all its rooms.
+        let shared = self.boxes < BOXES;
         let most = match part {
-            "Bay" => (1200 / self.bays.max(1)).clamp(16, 256),
+            "Bay" if shared => (self.boxes / self.bays.max(1)).clamp(10, 24),
+            "End" if shared => 24,
+            "Bay" => (self.boxes / self.bays.max(1)).clamp(16, 256),
             _ => 256,
         };
         let n = body.lines().count().min(most);
@@ -538,6 +667,7 @@ impl Kit<'_> {
     /// One copy at each line between two bays on both side walls.
     fn posts(&mut self, part: &str) {
         let ([x, y], n) = (self.half, self.bays - 1);
+        self.between.push(part.to_owned());
         if n > 0 {
             let b = self.bay;
             self.text += &self.site.row(part, n, x, y - b, -b, -90.);
@@ -558,6 +688,7 @@ impl Kit<'_> {
     }
     /// End walls: `near` is the entrance. X runs over both side walls.
     fn end(&mut self, part: &str, near: bool) {
+        self.across.push(part.to_owned());
         let (x, y) = (self.half[0] + self.thick, self.half[1]);
         self.text += &if near {
             self.site.put(part, x, -y, 180.)
@@ -567,18 +698,19 @@ impl Kit<'_> {
     }
     /// Which end walls have a door: near, then far.
     fn gates(&self) -> [bool; 2] {
-        [self.doors > 0, self.doors > 1]
+        self.entries.unwrap_or([self.doors > 0, self.doors > 1])
     }
     /// A window for one bay, if there is room for it.
-    fn window(&self, width: f64, low: f64, high: f64) -> Option<Hole> {
+    fn window(&mut self, width: f64, low: f64, high: f64) -> Option<Hole> {
         let z = self.top.min(self.size[2]);
         let [sill, top] = match self.windows {
             "none" => return None,
             "high" => [(low + 0.4) * z, high * z],
             _ => [(low * z).clamp(0.9, 2.6).min(0.5 * z), high * z],
         };
-        (width >= 0.12 && top - sill >= 0.3)
-            .then(|| Hole::new(self.arch, 0.5 * self.bay, width, sill, top))
+        self.light = (width >= 0.12 && top - sill >= 0.3)
+            .then(|| Hole::new(self.arch, 0.5 * self.bay, width, sill, top));
+        self.light
     }
     /// The entrance. People of 1.8 m pass below its shoulders.
     fn door(&self, share: f64, lo: f64, hi: f64, tall: f64) -> Hole {
@@ -592,6 +724,7 @@ impl Kit<'_> {
             hole = hole.passable();
             hole.half = (0.5 * width.min(4. * hole.rise)).max(0.6);
         }
+        self.gate.set(Some(hole));
         hole
     }
     /// A wall from x 0 to `l` and y `front` to `back`, around an opening that
@@ -899,7 +1032,7 @@ impl Kit<'_> {
         let ridge = top + rise;
         self.ceiling = ridge;
         let cover = (0.01 * width).clamp(0.08, 0.3);
-        let eave = 0.03 * width + 0.15;
+        let eave = (0.03 * width + 0.15).min(self.overhang);
         let mut s = String::new();
         for side in [-1., 1.] {
             let ring = |y: f64| {

@@ -22,6 +22,7 @@ mat ThStationAccent c4501c detail=oxide frequency=1.6 contrast=.18 bump=.01 roug
 mat ThStationScreen 0b2a38 glow=.012,.075,.11 rough=.3
 mat ThStationSoft 71899a glow=.1,.17,.22 rough=.6
 mat ThStationLight dcecff glow=1.6,2.05,2.4 rough=.4"#,
+    hooks: Hooks::NONE,
 };
 
 type Flat = [f64; 2];

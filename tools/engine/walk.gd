@@ -1,0 +1,247 @@
+extends SceneTree
+# Walk through an exported area with a real CharacterBody3D, 1.8 m tall and
+# 0.7 m wide. First a flood fill finds the floor that a person can reach from
+# the start, then the body walks to every goal under gravity.
+# Goals are the rooms of a building (markers below "Rooms"), the start is its
+# entrance. Arguments after "--" for other areas, in metres as in TheoScript:
+#   start=x,y,z goal=x,y,z [goal=...] cell=0.25
+
+const RADIUS := 0.35
+const HEIGHT := 1.8
+const SPEED := 3.0
+const STEP := 1.0 / 60.0
+const LIMIT := 1200000
+
+var cell := 0.25
+var space: PhysicsDirectSpaceState3D
+var body: CharacterBody3D
+var capsule := CapsuleShape3D.new()
+var nodes: Array[Vector3] = []
+var parent := PackedInt32Array()
+var depth := PackedInt32Array()
+var spots: Array[Vector2i] = []
+var seen := {}
+var origin := Vector3.ZERO
+# Places where the body got stuck. Another way may lead around them.
+var blocked := {}
+var metres := 0.0
+var missed := 0
+
+func theo(text: String) -> Vector3:
+    var p := text.split_floats(",")
+    return Vector3(p[0], p[2] if p.size() > 2 else 0.0, -p[1])
+
+func _initialize() -> void:
+    var scene := load("res://models/area/world.tscn") as PackedScene
+    if not scene:
+        quit(3)
+        return
+    var area := scene.instantiate()
+    # Nothing is drawn here.
+    area.set_script(null)
+    root.add_child(area)
+    run.call_deferred(area)
+
+func run(area: Node) -> void:
+    for i in 3:
+        await physics_frame
+    space = root.world_3d.direct_space_state
+    capsule.radius = RADIUS + 0.01
+    capsule.height = HEIGHT
+    var start = null
+    # Name, middle of the floor and half the size of each goal.
+    var goals := []
+    for arg in OS.get_cmdline_user_args():
+        var pair := arg.split("=")
+        match pair[0]:
+            "start": start = theo(pair[1])
+            "goal": goals.append([pair[1], theo(pair[1]), Vector3(0.6, 0, 0.6), 0.0])
+            "cell": cell = float(pair[1])
+    if goals.is_empty() and area.has_node("Rooms"):
+        for building in area.get_node("Rooms").get_children():
+            for room in building.get_children():
+                if room.name == "entrance":
+                    if start == null:
+                        start = room.global_position
+                    continue
+                var size: Vector3 = room.get_meta("size")
+                goals.append([String(room.name), room.global_position, size * 0.5, room.global_rotation.y])
+    if goals.is_empty():
+        finish(["no rooms and no goal="], 0)
+        return
+    if start == null:
+        start = goals[0][1]
+    var begin = ground(start + Vector3.UP * 1.0, 3.0)
+    if begin == null or not fits(begin):
+        # Beside furniture or a column, for example.
+        begin = null
+        for i in 200:
+            var angle := i * 2.4
+            var p: Vector3 = start + Vector3(cos(angle), 0, sin(angle)) * 0.05 * i
+            var q = ground(p + Vector3.UP * 1.0, 3.0)
+            if q != null and fits(q):
+                begin = q
+                break
+    if begin == null:
+        finish(["no room to stand at the start"], 0)
+        return
+    origin = begin
+    flood(begin, Vector2i.ZERO)
+    var failed := []
+    body = CharacterBody3D.new()
+    var hull := CollisionShape3D.new()
+    var shape := CapsuleShape3D.new()
+    shape.radius = RADIUS
+    shape.height = HEIGHT
+    hull.shape = shape
+    hull.position.y = HEIGHT * 0.5
+    body.add_child(hull)
+    body.position = nodes[0] + Vector3.UP * 0.05
+    root.add_child(body)
+    await physics_frame
+    var at := 0
+    var reached := 0
+    for goal in goals:
+        var stuck = null
+        var done := false
+        for attempt in 25:
+            var best := nearest(goal)
+            if best < 0:
+                break
+            stuck = await walk(path(at, best))
+            if stuck == null:
+                at = best
+                done = true
+                break
+            blocked[key(spots[missed].x, nodes[missed].y, spots[missed].y)] = true
+            # Go on from the last free place before it.
+            var last := parent[missed] if parent[missed] >= 0 else missed
+            for i in nodes.size():
+                if nodes[i].distance_squared_to(body.position) < nodes[last].distance_squared_to(body.position) and i != missed:
+                    last = i
+            var from := nodes[last]
+            flood(from, spots[last])
+            at = 0
+        if done:
+            reached += 1
+        elif stuck != null:
+            var p: Vector3 = stuck
+            failed.append("stuck on the way to %s at %.2f,%.2f,%.2f" % [goal[0], p.x, -p.z, p.y])
+        else:
+            failed.append("no way to %s" % goal[0])
+    finish(failed, reached)
+
+func nearest(goal: Array) -> int:
+    var best := -1
+    var near := INF
+    for i in nodes.size():
+        var local: Vector3 = (nodes[i] - goal[1]).rotated(Vector3.UP, -goal[3])
+        if absf(local.x) > goal[2].x or absf(local.z) > goal[2].z or absf(local.y) > 0.5:
+            continue
+        var d := local.length_squared()
+        if d < near:
+            near = d
+            best = i
+    return best
+
+func finish(failed: Array, reached: int) -> void:
+    print("THEO_WALK ", JSON.stringify({"failed": failed, "reached": reached,
+        "cells": nodes.size(), "metres": snappedf(metres, 0.1)}))
+    quit(1 if failed else 0)
+
+# A ray can slip through the seam of two floors that only touch, so there are two.
+func ground(from: Vector3, deep: float):
+    var best = null
+    for off in [Vector3.ZERO, Vector3(0.017, 0, 0.011)]:
+        var a: Vector3 = from + off
+        var ray := PhysicsRayQueryParameters3D.create(a, a + Vector3.DOWN * deep)
+        if body:
+            ray.exclude = [body.get_rid()]
+        var hit := space.intersect_ray(ray)
+        if hit and (best == null or hit.position.y > best.y):
+            best = Vector3(from.x, hit.position.y, from.z)
+    return best
+
+func fits(foot: Vector3) -> bool:
+    var query := PhysicsShapeQueryParameters3D.new()
+    query.shape = capsule
+    if body:
+        query.exclude = [body.get_rid()]
+    # On a slope a round foot floats a little above the ground below it.
+    query.transform.origin = foot + Vector3.UP * (HEIGHT * 0.5 + 0.12)
+    return space.intersect_shape(query, 1).is_empty()
+
+func key(x: int, y: float, z: int) -> Vector3i:
+    return Vector3i(x, roundi(y / 0.8), z)
+
+func flood(begin: Vector3, spot: Vector2i) -> void:
+    nodes = [begin]
+    parent = PackedInt32Array([-1])
+    depth = PackedInt32Array([0])
+    spots = [spot]
+    seen = blocked.duplicate()
+    seen[key(spot.x, begin.y, spot.y)] = true
+    var i := 0
+    while i < nodes.size() and nodes.size() < LIMIT:
+        var p := nodes[i]
+        for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+            var s: Vector2i = spots[i] + d
+            if seen.has(key(s.x, p.y, s.y)):
+                continue
+            var q = ground(Vector3(origin.x + s.x * cell, p.y + 0.6, origin.z + s.y * cell), 1.2)
+            if q == null or absf(q.y - p.y) > cell + 0.03 or seen.has(key(s.x, q.y, s.y)):
+                continue
+            # A slope passes through the middle of both, the edge of a step does not.
+            var mid = ground((p + q) * 0.5 + Vector3.UP * 0.6, 1.2)
+            if mid == null or absf(mid.y - (p.y + q.y) * 0.5) > 0.06 or not fits(q):
+                continue
+            seen[key(s.x, q.y, s.y)] = true
+            nodes.append(q)
+            parent.append(i)
+            depth.append(depth[i] + 1)
+            spots.append(s)
+        i += 1
+
+# Along the tree of the flood fill, over the last common place.
+func path(a: int, b: int) -> Array[int]:
+    var up: Array[int] = []
+    var down: Array[int] = []
+    while a != b:
+        if depth[a] >= depth[b]:
+            up.append(a)
+            a = parent[a]
+        else:
+            down.append(b)
+            b = parent[b]
+    up.append(a)
+    down.reverse()
+    up.append_array(down)
+    return up
+
+# Null, or the place where the body got stuck.
+func walk(way: Array[int]):
+    var steps := 0
+    for i in way:
+        var target := nodes[i]
+        var tries := 0
+        while true:
+            var gap := target - body.position
+            var high := gap.y
+            gap.y = 0.0
+            if gap.length() < 0.06 and absf(high) < 0.5:
+                break
+            tries += 1
+            if tries > 150 or body.position.y < target.y - 2.0:
+                missed = i
+                return body.position
+            # move_and_slide takes the time of a physics frame.
+            var flat := gap.limit_length(SPEED * STEP) / STEP
+            var fall := body.velocity.y - 9.8 * STEP if not body.is_on_floor() else -0.5
+            body.velocity = Vector3(flat.x, fall, flat.z)
+            var before := body.position
+            body.move_and_slide()
+            metres += (body.position - before).length()
+            steps += 1
+            if steps % 2000 == 0:
+                await physics_frame
+    return null

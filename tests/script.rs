@@ -780,9 +780,9 @@ fn variant_capacity_remains_bounded_and_draft_rejects_bad_atlases() {
         script
     };
     let args = ["script", "-", "--check"];
-    assert_eq!(one(&args, &source(128), true)["models"], 128);
+    assert_eq!(one(&args, &source(1024), true)["models"], 1024);
     assert!(
-        one(&args, &source(129), false)
+        one(&args, &source(1025), false)
             .to_string()
             .contains("prototypes")
     );

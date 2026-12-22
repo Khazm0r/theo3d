@@ -27,6 +27,21 @@ impl BoxGroup {
             .as_dvec3();
         (c, size)
     }
+    /// The slope that rises along +Y through the same bounds, around the
+    /// centre of `shape`.
+    pub fn ramp(&self, id: &str) -> String {
+        let h = self.shape().1 * 0.5;
+        let list: Vec<_> = [-1., 1.]
+            .into_iter()
+            .flat_map(|x| [[x, -1., -1.], [x, 1., -1.], [x, 1., 1.]])
+            .flat_map(|[x, y, z]| [x * h.x, z * h.z, -y * h.y])
+            .map(|v| v.to_string())
+            .collect();
+        format!(
+            "[sub_resource type=\"ConvexPolygonShape3D\" id=\"{id}\"]\npoints = PackedVector3Array({})",
+            list.join(", ")
+        )
+    }
 }
 pub(crate) fn groups(
     scene: &Scene,

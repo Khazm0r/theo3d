@@ -19,6 +19,7 @@ use distribution::{Layout, Placement};
 pub(super) struct Compiled {
     pub animation: Option<Value>,
     pub plan: Option<crate::world::plan::Plan>,
+    pub zones: Vec<crate::world::Zone>,
     pub name: String,
     pub world: String,
     pub keys: Vec<String>,
@@ -166,6 +167,7 @@ fn to_seed(v: &str) -> Result<u32> {
 struct State {
     animation: super::anima::Animation,
     plan: Option<crate::world::plan::Plan>,
+    zones: Vec<crate::world::Zone>,
     draft: bool,
     unit: Unit,
     name: String,
@@ -214,6 +216,13 @@ fn options(w: &mut Words<'_>) -> Result<Value> {
     let mut prop = json!({});
     if let Some(n) = w.pop("colliders") {
         prop["colliders"] = json!(count(n, 256)?);
+    }
+    // One slope over the whole model instead of boxes, for stairs.
+    if w.flag("ramp")? {
+        if prop.get("colliders").is_none() {
+            return Err(error("ramp=true needs colliders=1").detail("option", "ramp"));
+        }
+        prop["ramp"] = json!(true);
     }
     if let Some(n) = w.pop("atlas") {
         let side = count(n, 2048)?;
@@ -824,6 +833,27 @@ impl State {
                 }
                 self.plan = Some(super::plan::room(&mut w, line)?);
             }
+            // Rooms of a building for games and checks.
+            "zone" => {
+                let zone = crate::world::Zone {
+                    group: w.name()?.to_owned(),
+                    name: w.name()?.to_owned(),
+                    at: w.place()?,
+                    size: w.point()?,
+                    yaw: w.opt("yaw", 0.)?,
+                };
+                if self
+                    .zones
+                    .iter()
+                    .any(|z| z.group == zone.group && z.name == zone.name)
+                {
+                    return Err(error(format!(
+                        "duplicate zone {} {}",
+                        zone.group, zone.name
+                    )));
+                }
+                self.zones.push(zone);
+            }
             "gauge" => {
                 let plan = self.plan.as_mut();
                 let plan = plan.ok_or_else(|| error("put gauge below the plan line"))?;
@@ -960,6 +990,7 @@ pub(super) fn compile(
     Ok(Compiled {
         animation: scene.animation.lower()?,
         plan: scene.plan,
+        zones: scene.zones,
         name: scene.name,
         world,
         keys,

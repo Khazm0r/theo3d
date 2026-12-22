@@ -47,7 +47,7 @@ fn api_version_and_install_check_do_not_need_a_checkout() {
     assert_eq!(info["v"], 1);
     assert_eq!(info["kind"], "info");
     assert_eq!(info["limits"]["world"]["instances"], 50_000);
-    assert_eq!(info["limits"]["world"]["prototypes"], 128);
+    assert_eq!(info["limits"]["world"]["prototypes"], 1024);
     assert_eq!(info["limits"]["image"]["caustic_photons"], 16_777_216);
     assert!(
         info["transport"]
@@ -119,7 +119,7 @@ fn world_jobs_reject_positional_nested_records_nulls_and_excess_before_generatio
         ),
         (
             "prototypes",
-            json!(vec![json!({"id":"a","program":"b"}); 129]),
+            json!(vec![json!({"id":"a","program":"b"}); 1025]),
         ),
         (
             "scatter",

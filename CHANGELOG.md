@@ -7,6 +7,7 @@ This file follows the command line and file formats. Earlier measurements and de
 * `style Frost from=castle` defines an own style for halls, caves and furniture with `palette=`, `tint=`, defaults and single materials by role. Collections (`.thlib`) carry styles, `library sheet` draws one and `library list` without a file names the built-in ones. Collections also accept models with `cavern`, `gorge` and `ridge`. [Your own style](docs/areas.md#your-own-style)
 * Water in one line: `lake`, `pond`, `sea`, `canal`, `basin` and `river … course=x,y|x,y`. Each digs its own bed, and in Godot the game export gets moving water with depth, current, foam, spray and `water_at(point)`. [Water in one line](docs/areas.md#water-in-one-line)
 * `ground ... cover=meadow` and eleven more covers bring blended soils, grass, flowers and loose stones, `path` lays ways of earth, gravel, cobbles, slabs or planks, and rooms take `floor=straw`. Godot gets matching shaders and grass with wind. [Grounds with soils and grass](docs/world.md#grounds-with-soils-and-grass)
+* `building` ... `end` joins halls to a house: `room Kitchen 8,8,4 right=Hall`, also `above` and `under` with stairs, `corridor`, `link` and `entrance`. Walls, doorways and stairs come by themselves, equal parts are shared, and a scene may have 1,024 models instead of 128. `put table 2,1 in=Kitchen` places things in a room. `tools/engine/walk.py` walks through the Godot export. [Rooms that belong together](docs/areas.md#rooms-that-belong-together)
 
 ## 1.3.7
 

@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import tempfile
 
-def run(godot, folder, probe, files, marker):
+def run(godot, folder, probe, files, marker, options=()):
     with tempfile.TemporaryDirectory(prefix="theo_import_") as name:
         project = Path(name)
         (project / "project.godot").write_text(
@@ -22,7 +22,7 @@ def run(godot, folder, probe, files, marker):
         shutil.copyfile(Path(__file__).with_name(probe), project / "check.gd")
         env = os.environ.copy()
         env.update({k: name for k in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME")})
-        for i, args in enumerate([["--import"], ["--script", "res://check.gd"]]):
+        for i, args in enumerate([["--import"], ["--script", "res://check.gd", *(["--", *options] if options else [])]]):
             result = subprocess.run([godot, "--headless", "--path", name, "--log-file", str(project / f"run{i}.log"), *args],
                                     env=env, text=True, encoding="utf-8", errors="replace", timeout=180, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             text = result.stdout

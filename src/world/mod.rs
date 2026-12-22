@@ -62,6 +62,16 @@ pub(crate) struct Args {
     pub(crate) stats: bool,
 }
 
+/// A named place in a scene, such as a room. Its position is the middle of
+/// the floor.
+pub(crate) struct Zone {
+    pub group: String,
+    pub name: String,
+    pub at: Vec3,
+    pub size: Vec3,
+    pub yaw: f64,
+}
+
 fn fail(field: &str, why: &str) -> Diagnostic {
     Diagnostic::new("world", json!({"field":field}), why)
 }
@@ -355,6 +365,7 @@ pub(crate) struct Prepared<'a> {
     pub review: bool,
     pub brief: bool,
     pub plan: Option<&'a plan::Plan>,
+    pub zones: &'a [Zone],
     pub concept: Option<&'a theo_render::Picture>,
     pub focus: Option<&'a str>,
     pub staged: bool,
@@ -612,7 +623,7 @@ pub(crate) fn execute(
                 &batches,
                 !delta,
                 staging,
-                (actors.as_ref(), ground.as_ref()),
+                (actors.as_ref(), ground.as_ref(), s.zones),
             )?;
             if let Some((look, _)) = staging {
                 summary["stage"] = json!({"camera":"TheoCamera","lights":look.lights.len(),"size":look.size,"full_detail":true,"lighting":"approximate"});
@@ -681,6 +692,7 @@ pub(crate) fn execute(
         .transpose()?;
     let godot = if args.godot {
         let actors = report.as_ref().and_then(godot::Actors::from_report);
+        let zones = prepared.as_ref().map_or(&[][..], |p| p.zones);
         godot::save(
             dir,
             &job,
@@ -688,7 +700,7 @@ pub(crate) fn execute(
             &batches,
             true,
             None,
-            (actors.as_ref(), ground.as_ref()),
+            (actors.as_ref(), ground.as_ref(), zones),
         )?;
         Some("world.tscn")
     } else {

@@ -13,9 +13,10 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
 pub(super) const MAX_INSTANCES: usize = 50_000;
+// A building of twenty rooms in one style has about 250 models.
 // A 256-part group can expand into several fragments. Keep the aggregate
 // triangle, placement, memory, source and work budgets independent of this cap.
-pub(crate) const MAX_PROTOTYPES: usize = 128;
+pub(crate) const MAX_PROTOTYPES: usize = 1024;
 pub(super) const MAX_COLLIDERS: usize = 8192;
 
 #[derive(Debug, Deserialize)]

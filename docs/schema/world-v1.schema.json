@@ -84,6 +84,9 @@
             "minimum": 0,
             "maximum": 256
           },
+          "ramp": {
+            "type": "boolean"
+          },
           "keep": {
             "type": "array",
             "items": {
@@ -154,7 +157,7 @@
         }
       },
       "minItems": 0,
-      "maxItems": 128
+      "maxItems": 1024
     },
     "place": {
       "type": "array",

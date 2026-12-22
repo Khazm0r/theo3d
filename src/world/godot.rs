@@ -3,7 +3,7 @@
 mod ground;
 mod studio;
 mod water;
-use super::{Batch, Bounds, Job, Model, Path, Result, Value, fs, json, point};
+use super::{Batch, Bounds, Job, Model, Path, Result, Value, Zone, fs, json, point};
 use crate::game::collision::{godot_size, godot_vec};
 use std::fmt::Write as _;
 
@@ -87,6 +87,41 @@ fn finishes(job: &Job, models: &[Model]) -> Option<String> {
     (!all.is_empty()).then(|| json!(all).to_string())
 }
 
+/// Rooms as markers, grouped by building. `size` is width, height and depth.
+fn places(scene: &mut String, zones: &[Zone]) {
+    if zones.is_empty() {
+        return;
+    }
+    scene.push_str("\n[node name=\"Rooms\" type=\"Node3D\" parent=\".\"]\n");
+    let mut group = "";
+    for z in zones {
+        if group != z.group {
+            group = &z.group;
+            writeln!(
+                scene,
+                "\n[node name=\"{group}\" type=\"Node3D\" parent=\"Rooms\"]"
+            )
+            .unwrap();
+        }
+        writeln!(
+            scene,
+            "\n[node name=\"{}\" type=\"Marker3D\" parent=\"Rooms/{group}\"]\nposition = {}\nrotation = Vector3(0, {}, 0)\nmetadata/size = {}",
+            z.name,
+            godot_vec(z.at),
+            z.yaw.to_radians(),
+            godot_size(z.size)
+        )
+        .unwrap();
+    }
+}
+
+/// Further contents of a scene: figures, the ground and rooms.
+type Extras<'a> = (
+    Option<&'a Actors>,
+    Option<&'a super::ground::Ground>,
+    &'a [Zone],
+);
+
 pub(super) fn save(
     dir: &Path,
     job: &Job,
@@ -94,7 +129,7 @@ pub(super) fn save(
     batches: &[Batch],
     write_script: bool,
     staged: Option<(&theo_render::Look, Bounds)>,
-    (actors, dressed): (Option<&Actors>, Option<&super::ground::Ground>),
+    (actors, dressed, zones): Extras<'_>,
 ) -> Result<Vec<&'static str>> {
     let soils = ground::Soils::new(job, dressed);
     if let Some(s) = &soils {
@@ -146,6 +181,10 @@ pub(super) fn save(
     live.resources(&mut scene, staged.map(|(look, _)| look));
     for (i, m) in models.iter().enumerate() {
         for (j, b) in m.boxes.iter().enumerate() {
+            if m.ramp {
+                writeln!(scene, "\n{}", b.ramp(&format!("B{i}_{j}"))).unwrap();
+                continue;
+            }
             writeln!(
                 scene,
                 "\n[sub_resource type=\"BoxShape3D\" id=\"B{i}_{j}\"]\nsize = {}",
@@ -239,6 +278,7 @@ shape = SubResource("{id}")"#,
     if let Some(actors) = actors {
         actors.node(&mut scene);
     }
+    places(&mut scene, zones);
     fs::write(dir.join("world.tscn"), scene)?;
     if write_script {
         fs::write(dir.join("world.gd"), include_str!("world.gd"))?;
