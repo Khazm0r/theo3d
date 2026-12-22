@@ -704,7 +704,7 @@ impl Kit<'_> {
             };
             let mat = mats[(self.rng.unit() * mats.len() as f64) as usize % mats.len()];
             let levels = [low, low, low + bevel, high - bevel, high, high];
-            let ring = |x: [f64; 6], front: f64, cut: bool| -> Vec<[f64; 3]> {
+            let ring_at = |x: [f64; 6], levels: [f64; 6], front: f64, cut: bool| -> Vec<[f64; 3]> {
                 let y = c.relief + 0.02;
                 let deep = 0.9 * c.relief;
                 let front = if cut {
@@ -715,9 +715,14 @@ impl Kit<'_> {
                 };
                 (0..6).map(|i| [x[i], front[i], levels[i]]).collect()
             };
+            let ring = |x: [f64; 6], front: f64, cut: bool| ring_at(x, levels, front, cut);
             // An opening cuts the course into two pieces with slanted ends.
             let cut = hole.map(|(o, off)| {
-                let half = levels.map(|z| o.reach(z.max(o.sill - off + 1e-6), off));
+                let half = if o.rise == 0. {
+                    [o.half + off; 6]
+                } else {
+                    levels.map(|z| o.reach(z.max(o.sill - off + 1e-6), off))
+                };
                 (
                     o.mid,
                     half,
@@ -730,6 +735,24 @@ impl Kit<'_> {
                     ([0.; 6], half.map(|a| mid - a)),
                     (half.map(|a| mid + a), [l; 6]),
                 ];
+            }
+            // One long stone closes the course above a flat opening.
+            if let Some((o, off)) = hole.filter(|(o, off)| {
+                let top = o.top() + off;
+                o.rise == 0. && low < top && high - top > 4. * bevel
+            }) {
+                let (a, top) = (o.half + off, o.top() + off);
+                let levels = [top, top, top + bevel, high - bevel, high, high];
+                let [p, q] = [o.mid - a, o.mid + a];
+                s += &loft(
+                    mat,
+                    &[
+                        ring_at([p; 6], levels, 0., true),
+                        ring_at([p + bevel; 6], levels, 0., false),
+                        ring_at([q - bevel; 6], levels, 0., false),
+                        ring_at([q; 6], levels, 0., true),
+                    ],
+                );
             }
             for (a, b) in pieces {
                 let inner = a.iter().copied().fold(f64::NEG_INFINITY, f64::max);

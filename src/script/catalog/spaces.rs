@@ -197,11 +197,13 @@ impl Area {
         let [w, d, h] = size;
         let step = d / n.max(1) as f64;
         let reach = w.max(step).max(h);
+        // The floor below a low lamp must not turn white in a wide room.
+        let strong = reach.min(4. * z);
         for i in 0..n {
             let p = site.point(0., -0.5 * d + (i as f64 + 0.5) * step, z);
             self.emit(&format!(
                 "light {{\"at\":[{p}],\"power\":{},\"radius\":{},\"range\":{},\"color\":\"{color}\"}}",
-                neat(0.42 * gain * reach * reach),
+                neat(0.42 * gain * strong * strong),
                 neat((0.02 * reach).clamp(0.1, 1.5)),
                 neat(2.2 * reach)
             ))?;
