@@ -280,7 +280,10 @@ impl Kit<'_> {
                     self.cap(&beam_mat, top + 0.04, top + 0.24);
                 }
             }
-            "vault" => self.vault(&[&wall], &trim),
+            "vault" => {
+                self.vault(&[&wall], &trim);
+                self.seam(&wall);
+            }
             "flat" => self.lid(&wall),
             _ => self.battlements(&wall, &trim),
         }

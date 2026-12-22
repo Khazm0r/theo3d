@@ -849,6 +849,27 @@ impl Kit<'_> {
         self.model("Rib", false, &loft(rib, &rings));
         self.lines("Rib", 0., 0.);
     }
+    /// The stones of an end wall may stand a little behind the end of a vault.
+    /// This strip inside both keeps the sky out of the seam.
+    fn seam(&mut self, mat: &str) {
+        let n = self.q.pick(8, 14, 20);
+        let [half, _] = self.half;
+        let (mid, y) = (half + self.thick, [-0.04, 0.5 * self.thick]);
+        let at = |i: usize, k: f64| {
+            let (a, b) = libm::sincos(std::f64::consts::PI * i as f64 / n as f64);
+            [mid - (half + k) * b, self.top + (self.rise + k) * a]
+        };
+        let k = [0.02, 0.6 * self.thick.min(0.6)];
+        let rings: Vec<_> = (0..=n)
+            .map(|i| {
+                let [[a, b], [c, d]] = k.map(|k| at(i, k));
+                vec![[a, y[0], b], [c, y[0], d], [c, y[1], d], [a, y[1], b]]
+            })
+            .collect();
+        self.model("Seam", false, &loft(mat, &rings));
+        self.end("Seam", true);
+        self.end("Seam", false);
+    }
     /// Two slopes above the walls, on rafters and purlins, with both gables.
     /// Returns the rise from the walls to the ridge.
     fn pitched(&mut self, shell: &str, wood: &str, gable: &str, tie: f64) -> f64 {

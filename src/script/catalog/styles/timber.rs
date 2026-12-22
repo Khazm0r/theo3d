@@ -387,7 +387,10 @@ impl Kit<'_> {
                 self.bays("Roof", 0., 0.);
                 self.cap(&wall, top + 0.02, top + 0.11);
             }
-            "vault" => self.vault(&[&floor, &plank], &beam_mat),
+            "vault" => {
+                self.vault(&[&floor, &plank], &beam_mat);
+                self.seam(&wall);
+            }
             "flat" => self.lid(&wall),
             "open" => self.coping(&beam_mat, 0.03 * height, 0.06),
             _ => {}
