@@ -38,9 +38,9 @@ enum Action {
         #[arg(long)]
         library: Vec<String>,
     },
-    /// Find models without loading their meshes. Add --details for params and material names.
+    /// Find models and styles without loading their meshes. Add --details for params and material names.
+    /// Without a file it lists the built-in styles with their defaults and roles.
     List {
-        #[arg(required = true)]
         files: Vec<String>,
         #[arg(long)]
         find: Option<String>,
@@ -57,6 +57,21 @@ enum Action {
         files: Vec<String>,
         #[arg(long, value_delimiter = ',')]
         only: Vec<String>,
+    },
+    /// Render one style: hall, furniture, cave and every material.
+    Sheet {
+        /// A built-in style, a .ths file or a .thlib file.
+        source: String,
+        /// Which one, if the file has several.
+        style: Option<String>,
+        /// New PNG file.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[arg(long,default_value="auto",value_parser=["cpu","gpu","auto"])]
+        device: String,
+        /// Fewer are faster without a graphics card.
+        #[arg(long,default_value_t=16,value_parser=clap::value_parser!(u32).range(1..=128))]
+        samples: u32,
     },
     /// Combine packs or save a subset. Prefix duplicate names using NAME=FILE.thlib.
     Merge {
@@ -83,12 +98,27 @@ impl Library {
             script::execute(&args, &Library::default(), &probe, Path::new(""), None)
                 .map_err(|e| e.detail("entry", name.as_str()))?;
         }
+        for (name, own) in &self.styles {
+            sheet::check(own).map_err(|e| e.detail("entry", name.as_str()))?;
+        }
         Ok(())
     }
 
     fn write(&self, out: &Path) -> Result<Value> {
-        let mut data = format!("{HEADER}\n");
+        // Files without styles stay readable for every Theo since 1.3.5.
+        let mut data = if self.styles.is_empty() {
+            format!("{HEADER}\n")
+        } else {
+            format!("{STYLED} # Styles need Theo3D 1.4 or newer\n")
+        };
         let mut ids = BTreeSet::new();
+        for (name, own) in &self.styles {
+            let id = name.replace(':', "-");
+            if !ids.insert(id.clone()) {
+                return Err(error(format!("prefix would create two styles named {id}")));
+            }
+            own.write(&id, &mut data)?;
+        }
         for (name, entry) in &self.entries {
             let id = name.replace(':', "_");
             if !ids.insert(id.clone()) {
@@ -108,7 +138,11 @@ impl Library {
         tmp.write_all(data.as_bytes())?;
         tmp.as_file().sync_all()?;
         tmp.persist_noclobber(out).map_err(|e| e.error)?;
-        Ok(json!({"ok":true,"v":1,"models":ids.len(),"bytes":data.len()}))
+        let mut value = json!({"ok":true,"v":1,"models":self.entries.len(),"bytes":data.len()});
+        if !self.styles.is_empty() {
+            value["styles"] = json!(self.styles.len());
+        }
+        Ok(value)
     }
 }
 
@@ -121,9 +155,10 @@ struct Collection {
 
 fn collect(file: &Path, packs: &Library) -> Result<Collection> {
     let text = crate::read_source(None, Some(file))?;
-    let original = catalog::expand(&text)?;
+    let original = catalog::expand(&text, &packs.styles)?;
+    let styles = original.styles.clone();
     let mut imported = BTreeSet::new();
-    for line in original.text.trim_start_matches('\u{feff}').lines() {
+    for line in text.trim_start_matches('\u{feff}').lines() {
         let (cmd, tail) = head(line);
         if cmd == "use" {
             let (key, args) = head(tail);
@@ -135,6 +170,23 @@ fn collect(file: &Path, packs: &Library) -> Result<Collection> {
         }
     }
     let expanded = packs.expand(original)?;
+    // A file with nothing but styles is no scene that could be built.
+    let built = expanded.text.lines().map(head);
+    if !styles.is_empty()
+        && !built
+            .into_iter()
+            .any(|(c, _)| matches!(c, "model" | "asset"))
+    {
+        return Ok(Collection {
+            models: Library {
+                styles,
+                ..Library::default()
+            },
+            imported,
+            source: expanded.text.into_owned(),
+            source_bytes: text.len(),
+        });
+    }
     let opts = script::Args {
         check: true,
         interactive: true,
@@ -144,7 +196,10 @@ fn collect(file: &Path, packs: &Library) -> Result<Collection> {
     };
     let (_, revision) =
         script::execute_expanded(&opts, &text, &expanded, Path::new(""), None, Instant::now())?;
-    let models = Library::parse(&expanded.text, Some(&revision.templates))?;
+    let mut models = Library::parse(&expanded.text, Some(&revision.templates))?;
+    for (name, own) in styles {
+        models.insert_style(name, own, false)?;
+    }
     Ok(Collection {
         models,
         imported,
@@ -195,8 +250,13 @@ fn split(file: &Path, out: &Path, paths: &[String]) -> Result<Value> {
     // Verify the exact data being handed to a teammate, including serialization.
     let restored = Library::file(&path, 1)?
         .0
-        .expand(catalog::expand(&short)?)?;
-    let a = compile::compile(&catalog::expand(&source)?, false, None, false)?;
+        .expand(catalog::expand(&short, &Styles::new())?)?;
+    let a = compile::compile(
+        &catalog::expand(&source, &Styles::new())?,
+        false,
+        None,
+        false,
+    )?;
     let b = compile::compile(&restored, false, None, false)?;
     if a.world != b.world || a.studio != b.studio {
         return Err(error("library extraction changed the world or studio"));
@@ -221,6 +281,9 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
             offset,
             limit,
         } => {
+            if files.is_empty() {
+                return Ok((sheet::builtin(find.as_deref().unwrap_or(""), *details)?, 0));
+            }
             let library = Library::load(files)?;
             let needle = find.as_deref().unwrap_or("").to_ascii_lowercase();
             let matches = library
@@ -239,14 +302,25 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
                     row
                 }else{json!(name)});
             }
-            json!({"ok":true,"v":1,"total":total,"models":rows})
+            let mut value = json!({"ok":true,"v":1,"total":total,"models":rows});
+            if !library.styles.is_empty() {
+                value["styles"] = sheet::rows(library.styles.iter(), &needle, *details)?;
+            }
+            value
         }
         Action::Check { files, only } => {
             let mut library = Library::load(files)?;
             library.select(only)?;
             library.check()?;
-            json!({"ok":true,"v":1,"checked":library.entries.len()})
+            json!({"ok":true,"v":1,"checked":library.entries.len() + library.styles.len()})
         }
+        Action::Sheet {
+            source,
+            style,
+            out,
+            device,
+            samples,
+        } => sheet::run(source, style.as_deref(), out, device, *samples)?,
         Action::Merge { files, out, only } => {
             let mut library = Library::load(files)?;
             library.select(only)?;
@@ -278,14 +352,23 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
                 added
                     .entries
                     .retain(|name, _| !collected.imported.contains(name));
+                added
+                    .styles
+                    .retain(|name, _| !collected.imported.contains(name));
             }
             added.select(only)?;
-            let count = added.entries.len();
+            let count = added.entries.len() + added.styles.len();
             for (name, entry) in added.entries {
                 if *replace {
                     target.entries.remove(&name);
                 }
                 target.insert(name, entry, true)?;
+            }
+            for (name, own) in added.styles {
+                if *replace {
+                    target.styles.remove(&name);
+                }
+                target.insert_style(name, own, true)?;
             }
             // Validate the isolated recipes too: no camera, other model, or
             // surrounding scene is available when a teammate imports them.

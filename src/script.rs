@@ -88,6 +88,17 @@ pub(crate) struct Args {
     stats: bool,
 }
 
+impl Args {
+    /// One preview picture on a device.
+    fn picture(device: &str) -> Self {
+        Self {
+            preview: true,
+            device: Some(device.to_owned()),
+            ..Self::default()
+        }
+    }
+}
+
 pub(crate) const OLD_RUNTIME: &str =
     "this Anima runtime cannot write figures for Godot, use a newer anima.mjs";
 pub(crate) fn error(why: impl Into<String>) -> Diagnostic {
@@ -110,7 +121,7 @@ fn execute(
     if args.draft && !args.preview && !args.review && !args.check {
         return Err(error("--draft requires --check, --review or --preview"));
     }
-    let expanded = libs.expand(catalog::expand(script)?)?;
+    let expanded = libs.expand(catalog::expand(script, &libs.styles)?)?;
     execute_expanded(args, script, &expanded, dest, prev, t)
 }
 

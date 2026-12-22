@@ -2,11 +2,13 @@
 //! never filenames. Interactive sessions keep one immutable snapshot.
 mod command;
 mod entry;
+mod sheet;
 pub(crate) use command::{Args, run};
 pub(super) use entry::{parameter, substitute};
 
 use super::{
-    catalog::{Source, head},
+    catalog::Own,
+    catalog::{Source, Styles, head},
     compile::Templates,
     error,
     words::*,
@@ -17,14 +19,18 @@ use serde_json::{Value, json};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::Arc;
 
 const HEADER: &str = "theolib 1";
+/// Only for files with styles, so that an older Theo names this line.
+const STYLED: &str = "theolib 2";
 const MAX_ENTRIES: usize = 1024;
 const MAX_LIBRARIES: usize = 32;
 
 #[derive(Default, Clone)]
 pub(super) struct Library {
     entries: BTreeMap<String, Entry>,
+    pub(super) styles: Styles,
 }
 
 fn at(mut e: Diagnostic, line: usize) -> Diagnostic {
@@ -34,7 +40,26 @@ fn at(mut e: Diagnostic, line: usize) -> Diagnostic {
     e
 }
 impl Library {
+    fn insert_style(&mut self, name: String, own: Arc<Own>, allow_same: bool) -> Result<()> {
+        if let Some(old) = self.styles.get(&name) {
+            if allow_same && *old == own {
+                return Ok(());
+            }
+        } else if !self.entries.contains_key(&name) {
+            if self.entries.len() + self.styles.len() >= MAX_ENTRIES {
+                return Err(Diagnostic::limit("library_models", MAX_ENTRIES));
+            }
+            self.styles.insert(name, own);
+            return Ok(());
+        }
+        let why = format!("conflicting style {name}, use a namespace like kit=FILE.thlib");
+        Err(error(why).detail("style", name))
+    }
     fn insert(&mut self, name: String, entry: Entry, allow_same: bool) -> Result<()> {
+        if self.styles.contains_key(&name) {
+            let why = format!("{name} is a style and a model, rename one of them");
+            return Err(error(why).detail("model", name));
+        }
         if let Some(old) = self.entries.get(&name) {
             if allow_same && *old == entry {
                 return Ok(());
@@ -44,7 +69,7 @@ impl Library {
             ))
             .detail("model", name));
         }
-        if self.entries.len() >= MAX_ENTRIES {
+        if self.entries.len() + self.styles.len() >= MAX_ENTRIES {
             return Err(Diagnostic::limit("library_models", MAX_ENTRIES));
         }
         self.entries.insert(name, entry);
@@ -60,7 +85,20 @@ impl Library {
         let mut library = Library::default();
         let mut active: Option<(String, Entry, usize)> = None;
         let mut last_line = 1;
-        for (index, raw) in text.trim_start_matches('\u{feff}').lines().enumerate() {
+        let text = text.trim_start_matches('\u{feff}');
+        // A captured scene brings its styles along separately.
+        let blocks = if capture.is_none() {
+            super::catalog::scan(text)?
+        } else {
+            vec![]
+        };
+        let mut blocks = blocks.iter().peekable();
+        let mut styled = false;
+        let mut skip = 0;
+        for (index, raw) in text.lines().enumerate() {
+            if index < skip {
+                continue;
+            }
             let line = raw.split('#').next().unwrap_or("").trim();
             if line.is_empty() {
                 continue;
@@ -71,10 +109,27 @@ impl Library {
                 return Err(Diagnostic::limit("line_bytes", 131072).detail("line", last_line));
             }
             if !found_header {
-                if line != HEADER {
-                    return Err(error("expected theolib 1").detail("line", last_line));
+                styled = line == STYLED;
+                if line != HEADER && !styled {
+                    return Err(
+                        error("expected theolib 1, or theolib 2 for a file with styles")
+                            .detail("line", last_line),
+                    );
                 }
                 found_header = true;
+                continue;
+            }
+            if let Some(block) = blocks.next_if(|b| b.first == index) {
+                if !styled {
+                    return Err(
+                        error("styles need theolib 2 in the first line").detail("line", last_line)
+                    );
+                }
+                let (name, own) = block.read()?;
+                library
+                    .insert_style(name, Arc::new(own), false)
+                    .map_err(|e| at(e, last_line))?;
+                skip = block.last + 1;
                 continue;
             }
             if let Some((_, entry, _)) = &mut active {
@@ -118,7 +173,7 @@ impl Library {
                 }
             } else {
                 return Err(
-                    error("only model and asset definitions belong in a library")
+                    error("only model, asset and style definitions belong in a library")
                         .detail("line", last_line),
                 );
             }
@@ -128,8 +183,13 @@ impl Library {
                 .detail("line", start)
                 .detail("model", name));
         }
-        if library.entries.is_empty() {
-            return Err(error("expected at least one model or asset").detail("line", last_line));
+        if styled && library.styles.is_empty() {
+            return Err(error("a file without styles starts with theolib 1").detail("line", 1));
+        }
+        if library.entries.is_empty() && library.styles.is_empty() {
+            return Err(
+                error("expected at least one model, asset or style").detail("line", last_line)
+            );
         }
         Ok(library)
     }
@@ -164,6 +224,10 @@ impl Library {
             }
             for (name, entry) in lib.entries {
                 self.insert(format!("{alias}{name}"), entry, true)
+                    .map_err(|e| e.detail("library", n + 1))?;
+            }
+            for (name, own) in lib.styles {
+                self.insert_style(format!("{alias}{name}"), own, true)
                     .map_err(|e| e.detail("library", n + 1))?;
             }
         }
@@ -230,6 +294,7 @@ impl Library {
             origins,
             linked: true,
             quality: source.quality,
+            styles: source.styles,
         })
     }
 
@@ -239,13 +304,14 @@ impl Library {
         }
         let mut wanted = BTreeSet::new();
         for name in only {
-            if !self.entries.contains_key(name) {
+            if !self.entries.contains_key(name) && !self.styles.contains_key(name) {
                 return Err(error(format!("no such model {:.97}", name)));
             }
             wanted.insert(name.as_str());
         }
         self.entries
             .retain(|name, _| wanted.contains(name.as_str()));
+        self.styles.retain(|name, _| wanted.contains(name.as_str()));
         Ok(())
     }
 }
@@ -257,6 +323,7 @@ pub(super) fn probe() -> Result<()> {
     )?;
     let source = lib.expand(super::catalog::expand(
         "world Probe\nuse Test p.radius=.4 at=0,0,0",
+        &lib.styles,
     )?)?;
     let _ = super::compile::compile(&source, false, None, false)?;
     Ok(())

@@ -2,6 +2,10 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
+## Unreleased
+
+* `style Frost from=castle` defines an own style for halls, caves and furniture with `palette=`, `tint=`, defaults and single materials by role. Collections (`.thlib`) carry styles, `library sheet` draws one and `library list` without a file names the built-in ones. Collections also accept models with `cavern`, `gorge` and `ridge`. [Your own style](docs/areas.md#your-own-style)
+
 ## 1.3.7
 
 [Patch Notes auf Deutsch](docs/patchnotes-1.3.7.md)

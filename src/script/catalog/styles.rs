@@ -9,6 +9,7 @@ mod dwarven;
 mod elven;
 mod industrial;
 mod nordic;
+pub(in crate::script) mod own;
 mod station;
 mod temple;
 mod timber;
@@ -122,7 +123,10 @@ fn option<'a>(w: &mut Words<'a>, key: &str, all: &[&str], usual: &'a str) -> Res
 
 impl Area {
     /// The materials of a style, except for those the script defines itself.
-    fn dress(&mut self, key: &str, materials: &str) -> Result<()> {
+    fn dress(&mut self, key: &str, prefix: &str, materials: &str) -> Result<()> {
+        if self.dyed(prefix, materials)? {
+            return Ok(());
+        }
         if self.made.insert(format!("{key} materials")) {
             for line in materials.lines() {
                 if !self.overrides.contains(head(head(line).1).0) {
@@ -144,7 +148,7 @@ impl Area {
         let name = w.pop("style").unwrap_or("rock");
         if name == "rock" {
             self.rocks()?;
-            return Ok((rock.to_owned(), lamp));
+            return Ok((self.plain_rock(rock)?, lamp));
         }
         let Some(s) = STRATA.iter().find(|s| s.name.to_ascii_lowercase() == name) else {
             return Err(error(
@@ -152,7 +156,7 @@ impl Area {
             )
             .detail("option", "style"));
         };
-        self.dress(s.name, s.materials)?;
+        self.dress(s.name, &format!("Th{}", s.name), s.materials)?;
         let mats = ["Rock", "Floor", "Stone"].map(|k| format!("Th{}{k}", s.name));
         Ok((mats.join("/"), s.lamp))
     }
@@ -171,6 +175,7 @@ impl Area {
                     .detail("option", "style"),
             );
         };
+        let (share, aisles, thick) = self.fit(style);
         let [width, depth, height] = size;
         let windows = option(w, "windows", &WINDOWS, style.windows)?;
         let arch = option(w, "arch", &ARCHES, style.arch)?;
@@ -191,8 +196,8 @@ impl Area {
         // Columns come by themselves where people still pass between them.
         // Above the aisles a vault keeps three quarters of its rise.
         let room = height - 0.25 * rise >= 2.4;
-        let usual = if room && width >= style.columns && height >= 0.2 * width {
-            pick_bays(depth, style.bay / 0.3 * width, style.bay / 0.3 * height).min(41) - 1
+        let usual = if room && width >= aisles && height >= 0.2 * width {
+            pick_bays(depth, share / 0.3 * width, share / 0.3 * height).min(41) - 1
         } else {
             0
         };
@@ -205,15 +210,15 @@ impl Area {
         let bays = if columns > 0 {
             columns + 1
         } else {
-            pick_bays(depth, style.bay / 0.3 * width, style.bay / 0.3 * height)
+            pick_bays(depth, share / 0.3 * width, share / 0.3 * height)
         };
         let bay = depth / bays as f64;
         if bay < 1. {
             return Err(error("use fewer columns, they need a metre between them")
                 .detail("option", "columns"));
         }
-        self.dress(style.name, style.materials)?;
-        let [share, lo, hi] = style.thick;
+        self.dress(style.name, style.prefix, style.materials)?;
+        let [share, lo, hi] = thick;
         let mut kit = Kit {
             site,
             style,

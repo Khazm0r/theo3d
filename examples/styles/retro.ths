@@ -1,0 +1,19 @@
+# A space station as imagined long ago: walnut, cream and orange light.
+world Retro seed=1907
+style Retro from=station arch=round lamp=ffe8cc,.8 aisles=30
+  mat Panel 7b4a2b detail=bark frequency=3 contrast=.4 bump=.03 rough=.42
+  mat Shade ead9b8 metal=0
+  mat Frame 3a2418
+  mat Floor 7d3f22 detail=fabric frequency=10 contrast=.2 bump=.1 rough=.95 metal=0
+  mat Metal d8a24a
+  mat Accent e88a1a
+  mat Soft ff9a3c
+  mat Wood ead9b8
+  mat Board 7b4a2b detail=bark frequency=4
+  mat Cloth d9661f
+end
+hall 14,24,6 style=Retro
+put table -3,-4
+put chair -3,-5 yaw=180
+put shelf 4,2 yaw=-90
+lighting overcast

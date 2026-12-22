@@ -134,6 +134,47 @@ The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon`
 
 Halls of different styles fit into one scene with their own `id`. Each one uses up to 20 of the 128 models a scene may have. Materials are called `Th`, style, part, such as `ThCastleWall`, `ThTempleColumn`, `ThIndustrialBrick`, `ThTimberFloor` or `ThIceRock`. `--unpack` lists them. A `mat` of that name before the first space of that style replaces it. [Four halls side by side](../examples/script/styles.ths).
 
+### Your own style
+
+One `style` line turns a built-in style into your own. Halls, caves, canyons and furniture then share its colours. The shapes stay those of `from=`.
+
+```text
+world Frosthall seed=1907
+style Frost from=castle rock=ice roof=vault windows=high lamp=eaf2ff
+  mat Wall 9fb2bd rough=.7
+  mat Cloth 2c4a66
+end
+hall 14,24,9 style=Frost
+cave 14,18,7 style=Frost at=40,0
+put table 0,0
+```
+
+![Three own styles: jade and black lacquer, a palace below the sea, a walnut station](atelier/own-styles.png)
+
+A style without `mat` lines needs no `end`. It may stand anywhere in the script, and a scene may have several. Names have up to 24 letters, digits or `-`.
+
+| Option | Effect |
+| --- | --- |
+| `from=castle` | Any style of halls or caves, `stone` if left out. `rock=ice` adds the look of caves to a style of halls. |
+| `palette=WALLS,WOOD,CLOTH,METAL` | One to four colours `RRGGBB` for everything of that kind. Trim stays lighter than the walls and a dark floor darker. |
+| `tint=5fb3ad,.45` | Moves every colour towards one hue, by 0..1 (.6). Brightness stays. |
+| `shade=.6` | Makes every surface darker or, above 1, lighter. |
+| `arch=` `roof=` `windows=` `columns=` `glass=` | Defaults for the `hall` line, which still wins. |
+| `aisles=14` `bay=.3` `wall=.9` | Columns appear from this width of the hall on. Length of a bay as a share of the width. Thickness of the walls. |
+| `lamp=eaf2ff,1.2` | Colour of lamps and flames, then their power beside the built-in one. The colour alone makes a room neither brighter nor darker. A pale colour is enough. |
+
+A `mat` line inside a style names a role instead of a material and changes only what it says. `mat Wall 9fb2bd` keeps the stone, `mat Floor rough=.2` keeps the colour. Another `detail=` or `texture=` replaces the old one, and `material Wall {...}` replaces everything. `Wood` also covers `Board`, its twin with level grain. Things with a shade of `Wood`, `Cloth` or `Metal` of their own, such as a blanket, follow it. `theo library list --find castle --details` names all roles with their colours. In a style of halls `Floor` and `Stone` belong to the hall. Write `CaveFloor`, `CaveStone` or `GoodCloth` for one group only. Tint and palette do not touch roles you set yourself.
+
+In the scene the materials are called `Frost_Wall`, `Frost_GoodWood` or `Frost_CaveRock`, so `Frost` and `castle` can stand side by side.
+
+One command shows a style with a hall, furniture, a cave and every material. It takes a built-in name, a `.ths` or a `.thlib` file. Without a graphics card `--samples 4` is faster:
+
+```sh
+python tools/theo.py library sheet examples/styles/jade.ths -o jade.png
+```
+
+To share styles, save them into a [collection](library.md#eigene-stile-teilen). Three examples: [jade](../examples/styles/jade.ths) in one line, [reef](../examples/styles/reef.ths) and [retro](../examples/styles/retro.ths).
+
 ### Change and check
 
 These are starting points, not finished rooms. Another `seed` gives another rock face. Define `ThWall`, `ThTrim`, `ThFloor`, `ThTimber`, `ThRock`, `ThSoil`, `ThCliff`, `ThSand` or `ThMount` with `mat` **before** the line for other surfaces, and add your own models to the space. `--unpack` prints the walls of a hall as ordinary shapes. Rock appears there as one editable shape: `cavern`, `gorge` or `ridge`, see [the TheoScript guide](theoscript.md).

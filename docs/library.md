@@ -98,6 +98,21 @@ python tools/theo.py review Probe01
 
 `source_bytes` und `scene_bytes` vergleichen die Länge der beiden Szenendateien ohne die separate Bibliothek. `smaller` ist ein Bytevergleich. Sehr kurze Kataloganweisungen wie beim [Glockenhof](../examples/script/court.ths) bleiben oft günstiger. Nutze dort `split` nur, wenn du die Bauteile einzeln brauchst.
 
+## Eigene Stile teilen
+
+Eine Sammlung kann neben Modellen auch [eigene Stile](areas.md#your-own-style) enthalten. So bekommt jede Welt ihren Stil, und ihr tauscht ihn als Datei aus.
+
+```sh
+python tools/theo.py library save examples/styles/jade.ths --only Jade -o Stile01.thlib
+python tools/theo.py library list examples/library/styles.thlib
+python tools/theo.py library sheet examples/library/styles.thlib Retro -o Retro.png
+python tools/theo.py script Welt.ths --library kit=examples/library/styles.thlib --check
+```
+
+In der Szene genügt `hall 14,24,9 style=kit:Retro`. Mit `use kit:Retro as=Nacht shade=.4` entsteht daraus ein eigener, abgewandelter Stil `Nacht`. Dort gelten alle Optionen der `style`-Zeile. `check`, `merge`, `--base`, `--replace` und `--only` behandeln Stile wie Modelle. `merge kit=...` nennt sie `kit-Retro`. `split` legt die Stile der Szene zu den Modellen, die Szene selbst braucht sie danach nicht mehr. `library list` ohne Datei zeigt die eingebauten Stile mit Vorgaben und Rollen.
+
+Eine Datei mit Stilen beginnt mit `theolib 2`. Theo vor 1.4 lehnt sie mit `expected theolib 1` in Zeile 1 ab, und dort steht der Grund. Dateien ohne Stile bleiben bei `theolib 1` und sind weiter mit älteren Fassungen lesbar.
+
 ## Kurze Prüfberichte lesen
 
 `--review --brief` erzeugt zusätzlich zu `world.png`, `angle.png` und `review.json` die Datei `review.short.json`. `python tools/theo.py review ORDNER` liefert dieselbe Kurzform auch aus einem vorhandenen vollständigen Bericht, ohne erneut zu rendern. Dateiname und Standardeingabe `-` funktionieren ebenfalls. Für mehrere Szenen unterstützt `batch --mode review` sowohl `--brief` als auch wiederholtes `--library`.
@@ -130,7 +145,7 @@ Zum Nachmessen der Werkstatt nutze die drei Befehle unter „Ein ganzes Gebiet n
 
 ## Format und Grenzen
 
-Eine `.thlib` beginnt mit `theolib 1`. Die Datei enthält ausschließlich Modell- und Assetdefinitionen, keine verschachtelten Importe. Bei Modellen sind Parameter und lokale Materialien vor der ersten Form erlaubt. Eine Szene kann nur auf explizit bereitgestellte Namen zugreifen. Halte pro Aufruf insgesamt höchstens 32 Bibliotheken mit zusammen 8 MiB und 1.024 unterschiedlichen Einträgen bereit. Pro Modell sind bis zu 32 Parameter und 16 Varianten möglich. Für die gebaute Szene gilt weiterhin die Obergrenze von 128 Prototypen einschließlich Varianten und aufgeteilter Modelle.
+Eine `.thlib` beginnt mit `theolib 1`, mit eigenen Stilen `theolib 2`. Die Datei enthält ausschließlich Definitionen von Modellen, Assets und Stilen, keine verschachtelten Importe. Bei Modellen sind Parameter und lokale Materialien vor der ersten Form erlaubt. Eine Szene kann nur auf explizit bereitgestellte Namen zugreifen. Halte pro Aufruf insgesamt höchstens 32 Bibliotheken mit zusammen 8 MiB und 1.024 unterschiedlichen Einträgen bereit. Pro Modell sind bis zu 32 Parameter und 16 Varianten möglich. Für die gebaute Szene gilt weiterhin die Obergrenze von 128 Prototypen einschließlich Varianten und aufgeteilter Modelle.
 
 ## Auftrag für Codex oder Claude
 

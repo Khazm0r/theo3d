@@ -189,6 +189,10 @@ impl<'a> Words<'a> {
     pub fn pop(&mut self, k: &str) -> Option<&'a str> {
         self.keys.remove(k)
     }
+    /// Preset an option the line does not name.
+    pub fn usual(&mut self, k: &'a str, v: &'a str) {
+        self.keys.entry(k).or_insert(v);
+    }
     pub fn opt(&mut self, k: &str, otherwise: f64) -> Result<f64> {
         self.pop(k).map_or(Ok(otherwise), num)
     }

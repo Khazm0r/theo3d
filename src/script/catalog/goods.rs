@@ -1,6 +1,7 @@
 //! Furniture and everyday things. Each one takes the character of the hall it
 //! stands in, or of `prefab ID table style=dwarven`.
 use super::spaces::{block, neat, show};
+use super::styles::own::Group;
 use super::styles::{beam, cylinder, lathe, loft, plate};
 use super::*;
 mod outside;
@@ -354,6 +355,37 @@ const LOOKS: [Look; 11] = [
     },
 ];
 
+/// Roles of a look and the lines of its materials, for own styles.
+pub(super) fn look(style: &str) -> Vec<(String, String)> {
+    let look = LOOKS.iter().find(|l| l.style == style).unwrap_or(&LOOKS[0]);
+    let all = look.materials.iter();
+    all.map(|(role, s)| (role.to_string(), declare(role, s)))
+        .collect()
+}
+/// Further materials that single things bring along.
+pub(super) fn extras(style: &str) -> Vec<(String, String)> {
+    let look = LOOKS.iter().find(|l| l.style == style).unwrap_or(&LOOKS[0]);
+    let mut all = std::collections::BTreeMap::new();
+    for thing in &THINGS {
+        let mut g = Good::new(look, thing, Quality::Hero);
+        (thing.make)(&mut g);
+        for (name, s) in g.own {
+            let role = name.strip_prefix(look.prefix).unwrap_or(&name).to_owned();
+            let line = declare(&role, &s);
+            all.insert(role, line);
+        }
+    }
+    all.into_iter().collect()
+}
+fn declare(name: &str, settings: &str) -> String {
+    let cmd = if settings.starts_with('{') {
+        "material"
+    } else {
+        "mat"
+    };
+    format!("{cmd} {name} {settings}")
+}
+
 /// A thing under construction. The makers append lines of TheoScript.
 struct Good {
     /// Name of the style, `stone` for plain country furniture.
@@ -367,6 +399,17 @@ struct Good {
     own: Vec<(String, String)>,
 }
 impl Good {
+    fn new(look: &Look, thing: &Thing, q: Quality) -> Self {
+        Self {
+            style: look.style,
+            prefix: look.prefix,
+            q,
+            size: thing.size,
+            rng: Rng(seed(thing.name, 0x600d)),
+            text: String::new(),
+            own: vec![],
+        }
+    }
     /// `Wood`, `Board`, `Frame`, `Metal`, `Cloth` or `Glow` of this style.
     fn mat(&self, role: &str) -> String {
         format!("{}{role}", self.prefix)
@@ -403,19 +446,12 @@ impl Area {
         } else {
             &self.mood
         });
+        let style = self.base(style);
         let Some(look) = LOOKS.iter().find(|l| l.style == style) else {
             let all: Vec<_> = LOOKS.iter().map(|l| l.style).collect();
             return Err(error(format!("use style={}", all.join(", "))).detail("option", "style"));
         };
-        let mut g = Good {
-            style: look.style,
-            prefix: look.prefix,
-            q: self.quality,
-            size: thing.size,
-            rng: Rng(seed(thing.name, 0x600d)),
-            text: String::new(),
-            own: vec![],
-        };
+        let mut g = Good::new(look, thing, self.quality);
         (thing.make)(&mut g);
         let mut all: Vec<_> = look
             .materials
@@ -425,13 +461,11 @@ impl Area {
         all.append(&mut g.own);
         for (mat, settings) in all {
             let used = g.text.split([' ', '/', '\n', '=']).any(|w| w == mat);
+            if used && self.dye(Group::Good, look.prefix, &mat, &declare(&mat, &settings))? {
+                continue;
+            }
             if used && !self.overrides.contains(&mat) && self.made.insert(format!("{mat} good")) {
-                let cmd = if settings.starts_with('{') {
-                    "material"
-                } else {
-                    "mat"
-                };
-                self.emit(&format!("{cmd} {mat} {settings}"))?;
+                self.emit(&declare(&mat, &settings))?;
             }
         }
         let boxes = if options

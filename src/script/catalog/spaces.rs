@@ -3,7 +3,7 @@
 use super::*;
 use theo_geom::Vec3;
 
-const MATERIALS: &str =
+pub(super) const MATERIALS: &str =
     "mat ThRock 8d8478 detail=stone frequency=1.2 contrast=.52 bump=.2 rough=.86 smooth=32
 mat ThCliff a4775b detail=stone frequency=.8 contrast=.5 bump=.2 rough=.88 smooth=32
 mat ThMount 837d70 detail=stone frequency=.3 contrast=.46 bump=.2 rough=.9 smooth=32 moss=.34
@@ -194,6 +194,7 @@ impl Area {
         gain: f64,
     ) -> Result<()> {
         self.lamps += n;
+        let (color, gain) = self.lamp(color, gain);
         let [w, d, h] = size;
         let step = d / n.max(1) as f64;
         let reach = w.max(step).max(h);
@@ -252,7 +253,7 @@ impl Area {
             return Err(error("use fewer columns, they need a metre between them")
                 .detail("option", "columns"));
         }
-        let thick = (0.03 * width).clamp(0.35, 1.4);
+        let thick = self.thick((0.03 * width).clamp(0.35, 1.4));
         // A vault rests on lower walls. Its crown reaches the full height.
         let rise = if roof == "vault" {
             (0.34 * width).min(0.45 * height)

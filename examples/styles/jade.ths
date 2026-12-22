@@ -1,0 +1,8 @@
+# A style in one line: jade, black lacquer and gold.
+world Jade seed=1907
+style Jade from=temple palette=3f7d68,3a1d16,231c20,d9b25a lamp=ffe9c4
+hall 16,28,9 style=Jade
+row bench 4 -3,-8,0 0,4,0 yaw=90
+row bench 4 3,-8,0 0,4,0 yaw=-90
+put table 0,6
+lighting overcast

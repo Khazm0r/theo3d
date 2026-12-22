@@ -5,16 +5,20 @@ mod pieces;
 mod places;
 mod spaces;
 mod styles;
+pub(super) use styles::own::{Own, Styles, builtin, scan};
 
 use super::{Diagnostic, Result, compile::ASSETS, error, words::*};
 use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 pub(super) struct Source<'a> {
     pub text: Cow<'a, str>,
     pub(super) origins: Vec<u32>,
     pub linked: bool,
     pub quality: &'static str,
+    /// Own styles this script defines or takes from a library.
+    pub styles: Styles,
 }
 
 impl Source<'_> {
@@ -68,6 +72,9 @@ struct Area {
     named: BTreeSet<String>,
     /// Style of the latest hall, for furniture. Before it, that of the first.
     mood: String,
+    /// Own styles, and the one the current line uses.
+    styles: Styles,
+    skin: Option<styles::own::Skin>,
 }
 
 pub(super) fn head(raw: &str) -> (&str, &str) {
@@ -91,6 +98,7 @@ fn shorthand(c: &str) -> bool {
             | "cave"
             | "canyon"
             | "landscape"
+            | "style"
     )
 }
 
@@ -134,11 +142,18 @@ pub(super) fn listed(name: &str) -> bool {
     pieces::PREFABS.contains(&name) || goods::find(name).is_some() || ASSETS.contains(&name)
 }
 
-/// The style named in a `hall` line.
-fn mood(tail: &str) -> &str {
+/// The style named in a line for a space or thing.
+fn style(tail: &str) -> Option<&str> {
     tail.split_ascii_whitespace()
         .find_map(|s| s.strip_prefix("style="))
-        .unwrap_or("stone")
+}
+/// The style that furniture takes over from a line, if it sets one.
+fn mood<'a>(cmd: &str, tail: &'a str, own: &Styles) -> Option<&'a str> {
+    match cmd {
+        "hall" => Some(style(tail).unwrap_or("stone")),
+        "cave" | "canyon" => style(tail).filter(|s| own.contains_key(*s)),
+        _ => None,
+    }
 }
 
 impl Area {
@@ -166,7 +181,12 @@ impl Area {
         if self.inside || !listed(name) || !self.named.insert(name.to_owned()) {
             return Ok(());
         }
-        self.metric(|s| {
+        if goods::find(name).is_some() {
+            let mood = self.mood.clone();
+            let own = self.chosen(&mood)?;
+            self.wear(&mood, own, "put")?;
+        }
+        let done = self.metric(|s| {
             if let Some(thing) = goods::find(name) {
                 s.good(name, thing, None, "")
             } else if pieces::PREFABS.contains(&name) {
@@ -175,10 +195,14 @@ impl Area {
             } else {
                 s.emit(&format!("asset {name} {name}"))
             }
-        })
+        });
+        self.skin = None;
+        done
     }
 
     fn emit(&mut self, text: &str) -> Result<()> {
+        let own = self.renamed(text);
+        let text = own.as_deref().unwrap_or(text);
         if self.text.len() + text.len() + 1 > crate::MAX_BYTES {
             return Err(Diagnostic::limit("expanded_script_bytes", crate::MAX_BYTES));
         }
@@ -215,14 +239,26 @@ impl Area {
             }
             return self.emit(raw);
         }
-        if cmd == "hall" {
-            self.mood = mood(tail).into();
+        if let Some(name) = mood(cmd, tail, &self.styles) {
+            self.mood = name.into();
         }
+        let name = match cmd {
+            "hall" | "cave" | "canyon" => style(tail).unwrap_or(""),
+            "prefab" if goods::find(head(head(tail).1).0).is_some() => {
+                style(tail).unwrap_or(&self.mood)
+            }
+            _ => "",
+        }
+        .to_owned();
+        let own = self.chosen(&name)?;
         let several = matches!(cmd, "prefab" | "landmark" | "hall" | "cave" | "canyon");
         if !several && !self.made.insert(cmd.into()) {
             return Err(error(format!("duplicate {cmd} block")));
         }
         let mut w = Words::parse(tail, self.unit)?;
+        if let Some(own) = &own {
+            own.fill(cmd, &mut w);
+        }
         if cmd == "quality" {
             if self.palette || self.made.len() > 1 {
                 return Err(error("put quality before the first area command"));
@@ -234,7 +270,13 @@ impl Area {
             self.metric(|s| s.lighting(&mut w))?;
             return w.finish();
         }
-        self.metric(|s| s.block(cmd, &mut w))?;
+        let done = self.metric(|s| {
+            s.palette()?;
+            s.wear(&name, own.clone(), cmd)?;
+            s.block(cmd, &mut w)
+        });
+        self.skin = None;
+        done?;
         w.finish()
     }
 
@@ -288,28 +330,61 @@ impl Area {
     }
 }
 
-pub(super) fn expand(text: &str) -> Result<Source<'_>> {
+pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
     let raw = text.trim_start_matches('\u{feff}');
     let named = declared(raw);
     if !raw.lines().map(head).any(|(cmd, tail)| {
-        shorthand(cmd) || placed(cmd, tail).is_some_and(|s| listed(s) && !named.contains(s))
+        shorthand(cmd)
+            || placed(cmd, tail).is_some_and(|s| listed(s) && !named.contains(s))
+            || cmd == "use" && packs.contains_key(head(tail).0)
     }) {
         return Ok(Source {
             text: Cow::Borrowed(text),
             origins: vec![],
             linked: false,
             quality: "custom",
+            styles: Styles::new(),
         });
     }
     let mut scene = Area {
         named,
         ..Area::default()
     };
+    // Styles count for the whole script, wherever they stand.
+    let mut skip = vec![false; raw.lines().count()];
+    let mut own = Styles::new();
+    for block in scan(raw)? {
+        let (name, style) = block.read()?;
+        let at = block.first + 1;
+        if own.insert(name.clone(), Arc::new(style)).is_some() {
+            return Err(error(format!("duplicate style {name}")).detail("line", at));
+        }
+        skip[block.first..=block.last].fill(true);
+        skip[block.first] = false;
+    }
+    let mut linked = false;
+    for (i, line) in raw.lines().enumerate() {
+        let (cmd, tail) = head(line);
+        let (key, args) = head(tail);
+        if let Some(style) = packs.get(key).filter(|_| cmd == "use") {
+            let (name, new) = styles::own::import(key, args, style)
+                .map_err(|e| e.detail("line", i + 1).detail("entry", key))?;
+            if own.insert(name.clone(), Arc::new(new)).is_some() {
+                let why = format!("duplicate style {name}, rename one with as=NAME");
+                return Err(error(why).detail("line", i + 1));
+            }
+            linked = true;
+        }
+    }
+    scene.styles = packs.clone();
+    scene.styles.extend(own.clone());
     for line in raw.lines() {
         let (c, t) = head(line);
         match c {
             "camera" => scene.camera = true,
-            "hall" if scene.mood.is_empty() => scene.mood = mood(t).into(),
+            "hall" | "cave" | "canyon" if scene.mood.is_empty() => {
+                scene.mood = mood(c, t, &scene.styles).unwrap_or("").into();
+            }
             "biome" => {
                 scene.season = t
                     .split_ascii_whitespace()
@@ -324,7 +399,10 @@ pub(super) fn expand(text: &str) -> Result<Source<'_>> {
     // Open repeat blocks. Their end follows the end of the models inside.
     let mut depth = 0usize;
     for (i, s) in raw.lines().enumerate() {
-        let (cmd, _) = head(s);
+        let (cmd, tail) = head(s);
+        if skip[i] {
+            continue;
+        }
         if scene.inside && shorthand(cmd) {
             return Err(error("area commands belong outside model blocks").detail("line", i + 1));
         }
@@ -339,13 +417,22 @@ pub(super) fn expand(text: &str) -> Result<Source<'_>> {
             "end" => scene.inside = false,
             _ => {}
         }
+        if !scene.inside
+            && !scene.text.is_empty()
+            && (cmd == "style" || cmd == "use" && packs.contains_key(head(tail).0))
+        {
+            continue;
+        }
+        linked |= style(tail)
+            .is_some_and(|s| shorthand(cmd) && packs.contains_key(s) && !own.contains_key(s));
         scene.line = i + 1;
         scene.line(s).map_err(|e| e.detail("line", i + 1))?;
     }
     Ok(Source {
         text: Cow::Owned(scene.text),
         origins: scene.origins,
-        linked: false,
+        linked,
         quality: scene.quality.name(),
+        styles: own,
     })
 }

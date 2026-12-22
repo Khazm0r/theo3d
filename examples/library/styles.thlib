@@ -1,0 +1,25 @@
+theolib 2 # Styles need Theo3D 1.4 or newer
+style Jade from=temple palette=3f7d68,3a1d16,231c20,d9b25a lamp=ffe9c4
+style Reef from=elven rock=limestone tint=5fb3ad,.45 lamp=eafff8
+  mat Cloth 1f6f86
+  mat Column e58a78 contrast=.3 bump=.09
+  mat Floor 2f8f95 rough=.16
+  mat Gold f4e6da rough=.2 metal=.35
+  mat Inlay f0cdb6
+  mat Leaf d8567a
+  mat Rock 3f8c8c moss=e08a78,.35
+  mat Trim f3d9c8
+  mat Wood e3b9a4
+end
+style Retro from=station arch=round aisles=30 lamp=ffe8cc,.8
+  mat Accent e88a1a
+  mat Board 7b4a2b detail=bark frequency=4
+  mat Cloth d9661f
+  mat Floor 7d3f22 detail=fabric frequency=10 contrast=.2 bump=.1 rough=.95 metal=0
+  mat Frame 3a2418
+  mat Metal d8a24a
+  mat Panel 7b4a2b detail=bark frequency=3 contrast=.4 bump=.03 rough=.42
+  mat Shade ead9b8 metal=0
+  mat Soft ff9a3c
+  mat Wood ead9b8
+end

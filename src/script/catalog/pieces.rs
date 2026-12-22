@@ -2,7 +2,7 @@
 //! Dimensions are in metres. Copy the output of --unpack to change any part.
 use super::*;
 
-const MATERIALS: &str = r#"mat ThStone b79d81 786554 texture=stone scale=1.6,1.3 detail=stone frequency=4.2 contrast=.58 bump=.22 wear=.6 moss=.17
+pub(super) const MATERIALS: &str = r#"mat ThStone b79d81 786554 texture=stone scale=1.6,1.3 detail=stone frequency=4.2 contrast=.58 bump=.22 wear=.6 moss=.17
 mat ThCut dcc59d a58b6a texture=stone scale=1.8,1.6 detail=stone frequency=4.6 contrast=.48 bump=.16 wear=.33
 mat ThSlate 766556 484037 texture=stone detail=stone frequency=4.9 contrast=.63 bump=.28 wet=.03,.36 wear=.52 moss=.24
 mat ThPaver b7a794 807465 texture=stone detail=stone frequency=2.7 rough=.48 contrast=.54 variation=.38 bump=.19 smooth=28 wear=.63 moss=.095

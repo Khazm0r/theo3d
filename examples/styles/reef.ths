@@ -1,0 +1,18 @@
+# A palace below the sea and the grotto beside it share one style.
+world Reef seed=1907
+style Reef from=elven rock=limestone tint=5fb3ad,.45 lamp=eafff8
+  mat Column e58a78 contrast=.3 bump=.09
+  mat Trim f3d9c8
+  mat Leaf d8567a
+  mat Gold f4e6da rough=.2 metal=.35
+  mat Floor 2f8f95 rough=.16
+  mat Inlay f0cdb6
+  mat Wood e3b9a4
+  mat Cloth 1f6f86
+  mat Rock 3f8c8c moss=e08a78,.35
+end
+hall 16,28,9 style=Reef
+cave 16,20,8 style=Reef at=40,0
+row table 3 -4,-6,0 0,4,0 yaw=90
+put chest 4,-4 yaw=-60
+lighting overcast

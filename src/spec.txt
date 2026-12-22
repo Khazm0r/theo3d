@@ -149,6 +149,7 @@ areas lighting golden_morning|overcast|blue_hour [size=1280,720 samples=32 expos
 areas Large spaces by free inner size. hall W,D,H [columns=8 per row] [windows=tall|high|none] [arch=round|pointed|flat] [roof=beams|vault|flat|open] [doors=1] [lamps=3]
 areas hall style=stone|castle|temple|industrial|timber|elven|dwarven|desert|station|nordic|underworld sets materials, shapes and defaults, options still win. Extra roof=pitched, columns by themselves in wide halls (columns=0 off). Materials e.g. ThCastleWall.
 areas cave or canyon style=rock|ice|lava|moss|sandstone|limestone|dune|crystal|abyss changes materials only.
+areas Own style: style Frost from=castle [rock=ice palette=WALLS,WOOD,CLOTH,METAL tint=HEX,.6 shade=1 lamp=HEX roof=vault] / mat Wall 9fb2bd rough=.7 / end, then hall W,D,H style=Frost. No mat, no end. Roles: library list. Picture: library sheet FILE -o F.png. From a .thlib: style=kit:Frost.
 areas cave W,D,H [rough=.5 openings=0..4 mouth=4 pillars=0 drops=20 lamps=3] / canyon W,D,H [bends=2 slope=.22 ledges=4]. All three take at=V yaw=0 id=East.
 areas landscape W,D [relief=9] [edge=mountains|hills|open] [cover=fir|oak|none] [density=1]. Brings its ground, instead of biome. Check with plan room or plan area.
 areas prefab ID KIND [at=V scale=1 yaw=0] [variants=2] [bake=auto atlas=512] / put ID V. Usual model options, dimensionless scale. Supports row, trail, scatter, move.

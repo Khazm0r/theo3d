@@ -275,7 +275,7 @@ fn recipe(kind: &str, w: &mut Words<'_>) -> Result<Value> {
         }
     })
 }
-fn basic_material(w: &mut Words<'_>) -> Result<Value> {
+pub(super) fn basic_material(w: &mut Words<'_>) -> Result<Value> {
     let color = w.next("RRGGBB")?;
     let mut v = json!({"color":color,"roughness":w.limited("rough",0.75,0.,1.)?,"metal":w.limited("metal",0.,0.,1.)?,
         "smooth":w.limited("smooth",40.,0.,180.)?});
