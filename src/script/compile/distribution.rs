@@ -1,15 +1,21 @@
+use super::relation::{Relation, spin, tidy};
 use super::{
-    BTreeMap, Diagnostic, Result, Rng, Unit, Value, Vec3, Words, error, json, point, seed, to_seed,
+    BTreeMap, Diagnostic, Result, Rng, Unit, Value, Vec3, Words, count, error, json, point, seed,
+    to_seed,
 };
 type Names = BTreeMap<String, Vec<String>>;
 
+#[derive(Clone)]
 pub(super) struct Placement {
-    id: String,
-    at: Vec3,
-    yaw: f64,
-    scale: f64,
-    snap: bool,
+    pub id: String,
+    pub at: Vec3,
+    pub yaw: f64,
+    pub scale: f64,
+    pub snap: bool,
     spacing: f64,
+    /// The member of a family, once it is drawn.
+    pub variant: Option<String>,
+    pub relation: Option<Relation>,
 }
 impl Placement {
     pub fn new(id: &str, at: Vec3, w: &mut Words<'_>) -> Result<Self> {
@@ -20,12 +26,27 @@ impl Placement {
             scale: w.size("scale", 1.)?,
             snap: w.flag("snap")?,
             spacing: w.limited_len("spacing", 0., 0., 65536.)?,
+            variant: None,
+            relation: None,
         })
     }
+    pub fn check(&self) -> Result<()> {
+        if self.at.abs().max_element() > 1_000_000.
+            || self.yaw.abs() > 360_000.
+            || !(0.001..=1000.).contains(&self.scale)
+        {
+            return Err(error("placement, rotation or scale out of bounds"));
+        }
+        Ok(())
+    }
 }
+/// A shuffle bag: the random numbers, what is left and the last draw.
+type Bag = (Rng, Vec<usize>, usize);
 #[derive(Default)]
 pub(super) struct Layout {
-    members: Vec<Placement>,
+    pub members: Vec<Placement>,
+    bags: BTreeMap<String, Bag>,
+    assigned: usize,
     clear: Vec<[f64; 4]>,
     work: usize,
     counts: BTreeMap<String, u32>,
@@ -53,7 +74,7 @@ fn interval(s: &str, unit: Unit) -> Result<[f64; 2]> {
     Ok([a, b])
 }
 impl Layout {
-    fn spend(&mut self, n: usize) -> Result<()> {
+    pub fn spend(&mut self, n: usize) -> Result<()> {
         self.work += n;
         if self.work > 25_000_000 {
             return Err(Diagnostic::limit("placement_work", 25_000_000));
@@ -64,12 +85,7 @@ impl Layout {
         if self.members.len() >= 50000 {
             return Err(Diagnostic::limit("instances", 50000));
         }
-        if p.at.abs().max_element() > 1_000_000.
-            || p.yaw.abs() > 360_000.
-            || !(0.001..=1000.).contains(&p.scale)
-        {
-            return Err(error("placement, rotation or scale out of bounds"));
-        }
+        p.check()?;
         self.members.push(p);
         Ok(())
     }
@@ -95,7 +111,55 @@ impl Layout {
                         id: p.id.clone(),
                         at: start + by * (i as f64),
                         yaw: p.yaw + rot * (i as f64),
-                        ..p
+                        ..p.clone()
+                    })?;
+                }
+                Ok(())
+            }
+            "grid" => {
+                let (nx, ny) = w
+                    .next("a grid like 4,3")?
+                    .split_once(',')
+                    .ok_or_else(|| error("expected two counts like 4,3"))?;
+                let [nx, ny] = [count(nx, 50000)?, count(ny, 50000)?];
+                let mut start = w.place()?;
+                let [dx, dy] = w.unit.list(w.next("a step x,y")?)?;
+                if w.flag("center")? {
+                    start.x -= dx * (nx - 1) as f64 / 2.;
+                    start.y -= dy * (ny - 1) as f64 / 2.;
+                }
+                let p = Placement::new(id, start, w)?;
+                for i in 0..nx * ny {
+                    let step = Vec3::new(dx * (i % nx) as f64, dy * (i / nx) as f64, 0.);
+                    self.put(Placement {
+                        at: tidy(start + step),
+                        ..p.clone()
+                    })?;
+                }
+                Ok(())
+            }
+            "ring" => {
+                let n = w.length(50000)?;
+                let center = w.place()?;
+                let radius = Vec3::new(w.dim()?, 0., 0.);
+                let from = w.opt("from", 0.)?;
+                let arc = w.limited("arc", 360., -360., 360.)?;
+                let p = Placement::new(id, center, w)?;
+                for i in 0..n {
+                    // Only an open arc has two ends. One copy sits halfway.
+                    let share = if arc.abs() == 360. {
+                        i as f64 / n as f64
+                    } else if n == 1 {
+                        0.5
+                    } else {
+                        i as f64 / (n - 1) as f64
+                    };
+                    let angle = from + arc * share;
+                    self.put(Placement {
+                        at: tidy(center + spin(angle, radius)),
+                        // The front of a model is -Y. It faces the middle.
+                        yaw: angle - 90. + p.yaw,
+                        ..p.clone()
                     })?;
                 }
                 Ok(())
@@ -172,6 +236,8 @@ impl Layout {
                 scale: rng.between(lo, hi),
                 snap,
                 spacing,
+                variant: None,
+                relation: None,
             })?;
         }
         Ok(())
@@ -241,6 +307,8 @@ impl Layout {
                 scale: rng.between(lo, hi),
                 snap,
                 spacing,
+                variant: None,
+                relation: None,
             })?;
             accepted += 1;
             if accepted == n {
@@ -251,16 +319,15 @@ impl Layout {
             .detail("placed", accepted)
             .detail("wanted", n))
     }
-    pub fn expand(self, names: &Names, families: &Names, sd: u32) -> Result<Vec<Value>> {
-        // Per-name shuffle bags keep all variants in use and preserve the
-        // assignment when a camera, an unrelated model or a placement moves.
-        let mut bags = BTreeMap::<&str, (Rng, Vec<usize>, usize)>::new();
-        let mut output = vec![];
-        for p in self.members {
-            let id = if let Some((key, family)) = families.get_key_value(&p.id) {
-                let (rng, bag, last) = bags
-                    .entry(key)
-                    .or_insert_with(|| (Rng(seed(key, sd)), vec![], usize::MAX));
+    /// Per-name shuffle bags keep all variants in use and preserve the
+    /// assignment when a camera, an unrelated model or a placement moves.
+    pub fn assign(&mut self, families: &Names, sd: u32) {
+        for p in &mut self.members[self.assigned..] {
+            if let Some(family) = families.get(&p.id) {
+                let (rng, bag, last) = self
+                    .bags
+                    .entry(p.id.clone())
+                    .or_insert_with(|| (Rng(seed(&p.id, sd)), vec![], usize::MAX));
                 if bag.is_empty() {
                     bag.extend(0..family.len());
                     for i in (1..bag.len()).rev() {
@@ -273,10 +340,16 @@ impl Layout {
                     }
                 }
                 *last = bag.pop().unwrap();
-                &family[*last]
-            } else {
-                &p.id
-            };
+                p.variant = Some(family[*last].clone());
+            }
+        }
+        self.assigned = self.members.len();
+    }
+    pub fn expand(mut self, names: &Names, families: &Names, sd: u32) -> Result<Vec<Value>> {
+        self.assign(families, sd);
+        let mut output = vec![];
+        for p in self.members {
+            let id = p.variant.as_ref().unwrap_or(&p.id);
             let aliases = names
                 .get(id)
                 .ok_or_else(|| error(format!("unknown model {}", p.id)))?;

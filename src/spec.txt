@@ -104,6 +104,8 @@ script script AREA.ths (-o NEW_DIR [--meshopt | --godot | --godot-only] [--previ
 script --draft skips bake=auto for --check or --preview. Recheck without --draft before export. --godot-only writes just three files and excludes --preview.
 script UTF-8, # comments, one instruction per line. First line world ID seed=42. Metres, Z up, degrees. V=x,y,z. P=x,y,z,radius.
 script asset Fir pine height=5 tiers=5 / put Fir V / row Fir N V V / trail Fir N V V ... jitter=.2 / scatter Fir N x0,y0,x1,y1 spacing=2
+script grid Fir 4,3 V STEPX,STEPY center=true / ring Stool 6 CENTER RADIUS from=0 arc=360 yaw=0, fronts (-Y) face the middle / repeat 3 by=2,0 turn=30 about=0,0 / put lines / end copies the group, nesting allowed.
+script put Jug on=Table shift=.2,0 / put Crate right=Crate gap=.1 needs no position. Sides right +X, left -X, front -Y, behind +Y, on, under along the axes of the last copy, Crate:2 for the 2nd. Inherits yaw, uses real sizes.
 script mat Slate 807769 rough=.82 / model Gate at=0,0,0 / arcade Slate 3 2 1.4 tracery=true / end. Separate lines at each " / ".
 script More shapes: box MAT V V, tube MAT P P ..., root MAT P P ..., stairs MAT N width tread bend=30 rail=left, fern MAT height.
 script Shorter: unit cm on line 2 reads all lengths below as centimetres except JSON, e.g. box Slate 0,0,65 18,18,130. put Fir 2,1 has z=0. put lamp 2,1 or row rock 3 0,0 2,0 needs no definition.

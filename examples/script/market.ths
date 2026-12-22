@@ -1,0 +1,42 @@
+# A small market: no coordinates calculated by hand.
+world Market seed=12
+camera 10,-9.5,6 .4,-.4,.7 fov=38
+studio size=960,540 samples=48 exposure=.15
+light from=-4,-3,6 power=5 color=ffdfaf angle=2
+model Floor at=0,0
+  box Stone 0,0,-.1 14,12,.2
+end
+model Table
+  cylinder Bark 0,0,.72 .6 .06 sides=32
+  cylinder Iron 0,0,.36 .05 .72
+  cylinder Iron 0,0,.02 .3 .04 sides=24
+end
+model Stool
+  cylinder Linen 0,0,.44 .18 .06 sides=24
+  cylinder Iron 0,0,.21 .03 .42
+  cylinder Iron 0,0,.01 .14 .02 sides=24
+end
+model Crate
+  box Bark 0,0,.2 .8,.6,.4
+  box Bronze 0,-.31,.2 .8,.02,.08
+end
+model Jug
+  lathe Copper 0,0,0 .01,0 .07,0 .11,.12 .05,.24 .07,.3 .01,.3
+end
+# Six tables, each with four stools and a jug.
+repeat 2 by=0,3.2
+  repeat 3 by=3.2,0
+    put Table -5,-3
+    ring Stool 4 -5,-3 .95 from=45
+    put Jug on=Table shift=.15,.1
+  end
+end
+# Crates side by side, the next layer rests on the first two.
+put Crate 3.9,-1.2 yaw=90
+put Crate right=Crate gap=.05
+put Crate right=Crate gap=.05
+put Crate on=Crate:1 shift=.425,0
+put Crate on=Crate:2 shift=.425,0
+put Jug on=Crate
+# Lamps around the whole place.
+ring lamp 8 0,0 5.4 from=22.5

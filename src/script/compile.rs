@@ -11,6 +11,7 @@ use std::sync::Arc;
 use theo_geom::Vec3;
 mod distribution;
 mod lighting;
+mod relation;
 use distribution::{Layout, Placement};
 
 pub(super) struct Compiled {
@@ -26,7 +27,7 @@ pub(super) struct Compiled {
 // Cache the lowering separately from tessellation. Moving an object or
 // changing the camera does not require regenerating all procedural geometry.
 #[derive(Clone, Default)]
-pub(super) struct Templates(BTreeMap<String, Arc<Template>>);
+pub(super) struct Templates(BTreeMap<String, Arc<Template>>, relation::Outlines);
 
 impl Templates {
     pub(super) fn palette(&self, id: &str, variants: usize) -> BTreeMap<String, Value> {
@@ -180,6 +181,7 @@ struct State {
     custom_materials: BTreeSet<String>,
     layout: Layout,
     current: Option<Group>,
+    repeats: Vec<relation::Repeat>,
     prototype_bytes: usize,
     shape_bytes: usize,
 }
@@ -568,6 +570,11 @@ impl State {
                 w.finish()?;
                 return self.material(name, value);
             }
+            if cmd == "repeat" {
+                return Err(error(
+                    "repeat belongs outside model blocks, use repeat=N by=V on a shape",
+                ));
+            }
             let group = self.current.as_mut().unwrap();
             if cmd == "param" {
                 if !group.input.lines.is_empty() {
@@ -592,6 +599,35 @@ impl State {
         }
         if self.name.is_empty() && cmd != "world" {
             return Err(error("the first instruction must be world NAME"));
+        }
+        if cmd == "end" && tail.is_empty() {
+            let block = self.repeats.pop();
+            let block = block.ok_or_else(|| error("end without model or repeat"))?;
+            return self.copies(&block);
+        }
+        // Said once in a block these would look as if they were repeated.
+        if !self.repeats.is_empty()
+            && matches!(
+                cmd,
+                "camera"
+                    | "studio"
+                    | "light"
+                    | "shaft"
+                    | "bounce"
+                    | "ground"
+                    | "clear"
+                    | "plan"
+                    | "gauge"
+                    | "actor"
+                    | "walk"
+                    | "cast"
+                    | "duel"
+                    | "anima"
+            )
+        {
+            return Err(error(format!(
+                "repeat copies placements only, move {cmd} outside"
+            )));
         }
         match cmd {
             // Applies to the lines below. Generated blocks switch to metres
@@ -791,15 +827,10 @@ impl State {
                 let plan = plan.ok_or_else(|| error("put gauge below the plan line"))?;
                 super::plan::gauge(plan, &mut w, line)?;
             }
-            "put" | "row" | "trail" | "scatter" | "move" | "clear" => {
-                if cmd != "clear" {
-                    let id = w.clone().name()?;
-                    if !self.aliases.contains_key(id) {
-                        return Err(error(format!("define model {id} before using it")));
-                    }
-                }
-                self.layout.command(cmd, &mut w, self.seed)?;
+            "put" | "row" | "grid" | "ring" | "trail" | "scatter" | "move" | "clear" => {
+                self.place(cmd, &mut w)?;
             }
+            "repeat" => self.repeat(&mut w, line)?,
             _ => {
                 return Err(error(format!(
                     "unknown instruction {:.48}. Use theo spec script",
@@ -876,6 +907,9 @@ pub(super) fn compile(
     }
     if let Some(g) = scene.current {
         return Err(error("missing end for model").detail("line", g.line));
+    }
+    if let Some(r) = scene.repeats.last() {
+        return Err(error("missing end for repeat").detail("line", r.line));
     }
     if scene.name.is_empty() {
         return Err(error("expected world NAME").detail("line", 1));

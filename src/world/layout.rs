@@ -155,6 +155,12 @@ impl Ground {
         })
     }
 }
+/// Terrain height below a position, exactly as `snap` adds it.
+pub(crate) fn height(ground: &serde_json::Value, seed: u32, at: [f32; 3]) -> Result<f64> {
+    let ground: Ground = crate::generate::parse_job(&ground.to_string())?;
+    ground.check()?;
+    ground.height(seed, at)
+}
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Instance {
     pub model: usize,

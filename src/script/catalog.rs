@@ -92,7 +92,7 @@ fn shorthand(c: &str) -> bool {
 
 /// The model named by a placement line, if any.
 fn placed<'a>(cmd: &str, tail: &'a str) -> Option<&'a str> {
-    matches!(cmd, "put" | "row" | "trail" | "scatter").then(|| head(tail).0)
+    matches!(cmd, "put" | "row" | "grid" | "ring" | "trail" | "scatter").then(|| head(tail).0)
 }
 
 /// Names declared anywhere in the script. They always win over the catalog.
@@ -295,16 +295,23 @@ pub(super) fn expand(text: &str) -> Result<Source<'_>> {
             _ => {}
         }
     }
+    // Open repeat blocks. Their end follows the end of the models inside.
+    let mut depth = 0usize;
     for (i, s) in raw.lines().enumerate() {
         let (cmd, _) = head(s);
         if scene.inside && shorthand(cmd) {
             return Err(error("area commands belong outside model blocks").detail("line", i + 1));
         }
-        if cmd == "model" {
-            scene.inside = true;
+        if depth > 0 && shorthand(cmd) && cmd != "prefab" {
+            let why = format!("repeat copies placements only, move {cmd} outside");
+            return Err(error(why).detail("line", i + 1));
         }
-        if cmd == "end" {
-            scene.inside = false;
+        match cmd {
+            "model" => scene.inside = true,
+            "repeat" if !scene.inside => depth += 1,
+            "end" if !scene.inside => depth = depth.saturating_sub(1),
+            "end" => scene.inside = false,
+            _ => {}
         }
         scene.line = i + 1;
         scene.line(s).map_err(|e| e.detail("line", i + 1))?;

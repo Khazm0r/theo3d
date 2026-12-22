@@ -236,9 +236,14 @@ impl<'a> Words<'a> {
         self.pop(k).map_or(Ok(default), |s| unit.place(s))
     }
     pub fn flag(&mut self, k: &str) -> Result<bool> {
+        Ok(self.switch(k)?.unwrap_or(false))
+    }
+    /// A flag that also tells whether it was given.
+    pub fn switch(&mut self, k: &str) -> Result<Option<bool>> {
         match self.pop(k) {
-            None | Some("false" | "0") => Ok(false),
-            Some("true" | "1") => Ok(true),
+            None => Ok(None),
+            Some("false" | "0") => Ok(Some(false)),
+            Some("true" | "1") => Ok(Some(true)),
             _ => Err(error(format!("{k} needs true or false"))),
         }
     }
