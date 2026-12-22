@@ -45,17 +45,22 @@ pub(super) struct Repeat {
     about: Vec3,
 }
 
-/// Quarter turns stay exact.
-pub(super) fn spin(degrees: f64, p: Vec3) -> Vec3 {
+/// Sine and cosine. Quarter turns stay exact.
+fn angle(degrees: f64) -> (f64, f64) {
     let d = degrees.rem_euclid(360.);
-    let (s, c) = match d {
+    match d {
         0. => (0., 1.),
         90. => (1., 0.),
         180. => (0., -1.),
         270. => (-1., 0.),
         _ => libm::sincos(d.to_radians()),
-    };
+    }
+}
+fn rotate((s, c): (f64, f64), p: Vec3) -> Vec3 {
     Vec3::new(c * p.x - s * p.y, s * p.x + c * p.y, p.z)
+}
+pub(super) fn spin(degrees: f64, p: Vec3) -> Vec3 {
+    rotate(angle(degrees), p)
 }
 /// Nanometres are enough and keep the written positions short.
 pub(super) fn tidy(p: Vec3) -> Vec3 {
@@ -64,6 +69,7 @@ pub(super) fn tidy(p: Vec3) -> Vec3 {
 
 /// The true extent of a model for any yaw: height and convex outline in XY.
 pub(super) struct Outline {
+    triangles: usize,
     z: [f64; 2],
     hull: Vec<[f64; 2]>,
 }
@@ -71,6 +77,7 @@ impl Outline {
     fn new(scenes: &[theo_io::Scene]) -> Self {
         let mut z = [f64::INFINITY, f64::NEG_INFINITY];
         let mut points = vec![];
+        let triangles = scenes.iter().map(|s| s.size().triangles).sum();
         for part in scenes.iter().flat_map(theo_io::Scene::parts) {
             for p in &part.solid.mesh().vertices {
                 z = [z[0].min(p.z), z[1].max(p.z)];
@@ -96,13 +103,14 @@ impl Outline {
                 points.reverse();
             }
         }
-        Self { z, hull }
+        Self { triangles, z, hull }
     }
     fn extent(&self, yaw: f64, scale: f64) -> [Vec3; 2] {
         let mut lo = Vec3::splat(f64::INFINITY);
         let mut hi = -lo;
+        let turn = angle(yaw);
         for &[x, y] in &self.hull {
-            let p = spin(yaw, Vec3::new(x, y, 0.));
+            let p = rotate(turn, Vec3::new(x, y, 0.));
             lo = lo.min(p);
             hi = hi.max(p);
         }
@@ -136,11 +144,15 @@ impl State {
             Some((_, outline)) => outline,
             None => {
                 let mut scenes = vec![];
+                // All measured models share the budget of the finished world.
+                let known = self.templates.1.values();
+                let mut used = known.map(|(_, o)| o.triangles).sum::<usize>();
                 for (name, data) in names.iter().zip(&sources) {
-                    let scene = crate::game::prototype::solid(data.get()).map_err(|e| {
+                    let scene = crate::game::prototype::solid(data.get(), used).map_err(|e| {
                         let e = e.detail("prototype", name.clone());
                         self.locations.explain(e, false)
                     })?;
+                    used += scene.size().triangles;
                     scenes.push(scene);
                 }
                 Arc::new(Outline::new(&scenes))
@@ -157,8 +169,12 @@ impl State {
         let Relation { to, side, gap, yaw } = p.relation.expect("related copy");
         let (own, scale) = (p.yaw - yaw, p.scale);
         let size = self.layout.members[to].scale;
-        let [a, b] = self.outline(to)?.extent(0., size);
-        let [c, d] = self.outline(index)?.extent(own, scale);
+        let (base, copy) = (self.outline(to)?, self.outline(index)?);
+        // A point costs much less than one step of `scatter`.
+        self.layout
+            .spend(1 + (base.hull.len() + copy.hull.len()) / 8)?;
+        let [a, b] = base.extent(0., size);
+        let [c, d] = copy.extent(own, scale);
         let mut at = ((a + b) - (c + d)) * 0.5;
         if !side.upright() {
             at.z = a.z - c.z;
@@ -232,7 +248,10 @@ impl State {
             Some((name, n)) => (ident(name)?, Some(count(n, 50000)?)),
             None => (ident(target)?, None),
         };
-        self.known(name)?;
+        // `put` defines a catalog model, a target has to stand there already.
+        if !crate::script::catalog::listed(name) {
+            self.known(name)?;
+        }
         let to = self.layout.find(name, number)?.ok_or_else(|| {
             error(match number {
                 Some(n) if n > 1 => format!("missing {name} placement {n}"),
@@ -287,7 +306,7 @@ impl State {
         let Repeat { first, count, .. } = *block;
         let end = self.layout.members.len();
         if first == end {
-            return Err(error("repeat has no placement").detail("line", block.line));
+            return Err(error("repeat has no placement"));
         }
         self.layout.assign(&self.families, self.seed);
         for i in 1..count {

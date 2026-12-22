@@ -603,7 +603,14 @@ impl State {
         if cmd == "end" && tail.is_empty() {
             let block = self.repeats.pop();
             let block = block.ok_or_else(|| error("end without model or repeat"))?;
-            return self.copies(&block);
+            return self.copies(&block).map_err(|e| {
+                // The block is the cause, not its last line.
+                if e.field("line").is_null() {
+                    e.detail("line", block.line)
+                } else {
+                    e
+                }
+            });
         }
         // Said once in a block these would look as if they were repeated.
         if !self.repeats.is_empty()

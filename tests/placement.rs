@@ -507,6 +507,18 @@ fn mistakes_are_explained_at_their_line() {
         ("grid Crate 3 0,0 1,1", 12, "two counts"),
         ("ring Crate 3 0,0", 12, "positive number"),
         ("ring Crate 3 0,0 2 arc=400", 12, "-360..360"),
+        ("put Crate on=oak", 12, "place oak before using on=oak"),
+        // The block is at fault, not its last line.
+        (
+            "repeat 3 by=900000,0\nput Crate 0,0\nend",
+            12,
+            "out of bounds",
+        ),
+        (
+            "repeat 2 by=600000,0\nrepeat 2 by=600000,0\nput Crate 0,0\nend\nend",
+            12,
+            "out of bounds",
+        ),
     ] {
         let v = fails(&format!("{MODELS}{code}"));
         assert_eq!(v["line"], line, "{code}: {v}");
@@ -520,4 +532,40 @@ fn mistakes_are_explained_at_their_line() {
     // Limits hold for blocks inside blocks.
     let many = "repeat 300 by=1,0\nrepeat 300 by=0,1\nput Crate 0,0\nend\nend";
     assert_eq!(fails(&format!("{MODELS}{many}"))["max"], 50000);
+}
+
+fn drums(count: usize) -> String {
+    let drum = |i| {
+        let shape = json!({"cylinder":{"radius":1,"height":1,"segments":2048}});
+        let part = json!({"shape":shape,"ops":[{"rotate":[0,0,i]}]});
+        format!("part Stone {part}\n")
+    };
+    (0..count).map(drum).collect()
+}
+
+#[test]
+fn measured_models_share_the_triangles_of_a_world() {
+    // Either one is allowed, both together are more than a world may store.
+    // An expansion builds nothing, only the measuring itself can notice this.
+    let src = format!(
+        "world Full\nmodel Few\n{}end\nmodel Many\n{}end\nput Few 0,0\nput Many on=Few",
+        drums(2),
+        drums(121)
+    );
+    let v = raw(&["script", "-", "--expand"], &src, false);
+    let v: Value = serde_json::from_str(&v).unwrap();
+    assert_eq!((&v["err"], &v["model"]), (&json!("budget"), &json!("Many")));
+    assert_eq!(v["max"], 1_000_000 - 2 * 8192);
+}
+
+#[test]
+fn repeated_variants_count_as_placement_work() {
+    // Two variants alternate, so every other copy of three is measured anew.
+    let src = format!(
+        "world Work\nmodel A variants=2\n{}end\nput A 0,0\nrepeat 16000 by=0,.001 turn=.01\nput A 0,0 yaw=7\nput A on=A\nput A on=A\nend",
+        drums(4)
+    );
+    let v = fails(&src);
+    assert_eq!(v["resource"], "placement_work", "{v}");
+    assert_eq!(v["line"], 9, "{v}");
 }

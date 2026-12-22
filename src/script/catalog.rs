@@ -126,7 +126,8 @@ fn declared(raw: &str) -> BTreeSet<String> {
     names
 }
 
-fn listed(name: &str) -> bool {
+/// Models of the catalog, defined on their first use.
+pub(super) fn listed(name: &str) -> bool {
     pieces::PREFABS.contains(&name) || ASSETS.contains(&name)
 }
 
