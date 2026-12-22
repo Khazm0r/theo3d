@@ -88,16 +88,22 @@ pub(crate) fn solid(text: &str, used: usize) -> Result<theo_io::Scene> {
         return Err(Diagnostic::limit("world_triangles", STORED));
     }
     let proto: Prototype = crate::generate::parse_job(text)?;
-    if let Some(recipe) = &proto.recipe {
-        return recipe.generate()?.scene();
+    let scene = if let Some(recipe) = &proto.recipe {
+        recipe.generate()?.scene()?
+    } else {
+        let text = proto
+            .program
+            .as_deref()
+            .or_else(|| proto.model.as_deref().map(|m| m.get()))
+            .ok_or_else(|| super::invalid("prototypes", "choose a recipe, model or program"))?;
+        // Parts that a cut removes later do not count towards the world.
+        let built = crate::build_with_limit(text, Some(STORED), None)?.0;
+        built.scene.ok_or(theo_io::ExportError::EmptyResult)?
+    };
+    if scene.size().triangles > left {
+        return Err(Diagnostic::limit("world_triangles", STORED));
     }
-    let text = proto
-        .program
-        .as_deref()
-        .or_else(|| proto.model.as_deref().map(|m| m.get()))
-        .ok_or_else(|| super::invalid("prototypes", "choose a recipe, model or program"))?;
-    let built = crate::build_with_limit(text, Some(left), None)?.0;
-    Ok(built.scene.ok_or(theo_io::ExportError::EmptyResult)?)
+    Ok(scene)
 }
 #[derive(Default)]
 pub(crate) struct Catalog {

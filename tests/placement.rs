@@ -546,16 +546,35 @@ fn drums(count: usize) -> String {
 #[test]
 fn measured_models_share_the_triangles_of_a_world() {
     // Either one is allowed, both together are more than a world may store.
-    // An expansion builds nothing, only the measuring itself can notice this.
+    // The finished world would notice this at the second definition, `Few`.
     let src = format!(
-        "world Full\nmodel Few\n{}end\nmodel Many\n{}end\nput Few 0,0\nput Many on=Few",
-        drums(2),
-        drums(121)
+        "world Full\nmodel Many\n{}end\nmodel Few\n{}end\nput Few 0,0\nput Many on=Few",
+        drums(121),
+        drums(2)
     );
     let v = raw(&["script", "-", "--expand"], &src, false);
     let v: Value = serde_json::from_str(&v).unwrap();
-    assert_eq!((&v["err"], &v["model"]), (&json!("budget"), &json!("Many")));
-    assert_eq!(v["max"], 1_000_000 - 2 * 8192);
+    assert_eq!(v["resource"], "world_triangles", "{v}");
+    assert_eq!(v["model"], "Many", "{v}");
+    assert_eq!(v["max"], 1_000_000);
+}
+
+#[test]
+fn a_cut_model_counts_with_what_is_left_of_it() {
+    // The two balls need more triangles than remain beside `Row`.
+    let src = "world Cut\nprogram Lens i1 5;i1 5@x1.9;&\nmodel Row\nico Stone 0,0,1 1,1,1 level=5 repeat=48 by=3,0,0\nend\nput Row 0,0\nput Lens right=Row gap=.1";
+    let v: Value = serde_json::from_str(&raw(&["script", "-", "--check"], src, true)).unwrap();
+    assert!(v["triangles"].as_u64().unwrap() > 983_040, "{v}");
+}
+
+#[test]
+fn copies_beside_a_very_round_model_stay_cheap() {
+    // The target is measured once, however many corners its outline has.
+    let src = format!(
+        "world Round\nmodel Disc\n{}end\nmodel Chip variants=2\nbox Stone 0,0,.1 .1,.1,.2\nend\nput Disc 0,0\nrepeat 20000 by=.00001,0\nput Chip on=Disc\nend",
+        drums(4)
+    );
+    raw(&["script", "-", "--check"], &src, true);
 }
 
 #[test]

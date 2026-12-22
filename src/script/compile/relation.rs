@@ -72,6 +72,8 @@ pub(super) struct Outline {
     triangles: usize,
     z: [f64; 2],
     hull: Vec<[f64; 2]>,
+    /// Corners without a turn, as every target is measured.
+    still: [Vec3; 2],
 }
 impl Outline {
     fn new(scenes: &[theo_io::Scene]) -> Self {
@@ -103,7 +105,14 @@ impl Outline {
                 points.reverse();
             }
         }
-        Self { triangles, z, hull }
+        let mut outline = Self {
+            triangles,
+            z,
+            hull,
+            still: [Vec3::ZERO; 2],
+        };
+        outline.still = outline.extent(0., 1.);
+        outline
     }
     fn extent(&self, yaw: f64, scale: f64) -> [Vec3; 2] {
         let mut lo = Vec3::splat(f64::INFINITY);
@@ -171,9 +180,8 @@ impl State {
         let size = self.layout.members[to].scale;
         let (base, copy) = (self.outline(to)?, self.outline(index)?);
         // A point costs much less than one step of `scatter`.
-        self.layout
-            .spend(1 + (base.hull.len() + copy.hull.len()) / 8)?;
-        let [a, b] = base.extent(0., size);
+        self.layout.spend(1 + copy.hull.len() / 8)?;
+        let [a, b] = base.still.map(|p| p * size);
         let [c, d] = copy.extent(own, scale);
         let mut at = ((a + b) - (c + d)) * 0.5;
         if !side.upright() {
