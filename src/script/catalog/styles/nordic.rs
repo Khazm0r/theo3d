@@ -14,21 +14,94 @@ pub(super) const STYLE: Style = Style {
     columns: 16.,
     thick: [0.03, 0.3, 1.2],
     lamp: ("ffcb98", 1.7),
-    materials: r#"mat ThNordicWall 664d36 detail=bark frequency=6 contrast=.34 bump=.13 rough=.78 smooth=40
+    materials: r#"mat ThNordicWall 74573a detail=bark frequency=6 contrast=.34 bump=.13 rough=.78 smooth=40
 mat ThNordicPost 3e2c20 detail=bark frequency=6.5 contrast=.36 bump=.13 rough=.68 smooth=40
-material ThNordicPlank {"color":"604c39","roughness":0.7,"smooth":30,"detail":{"pattern":"bark","scale":6,"contrast":0.32,"bump":0.09,"axis":[1,0,0],"seed":4}}
-material ThNordicRoof {"color":"69503a","roughness":0.8,"smooth":30,"detail":{"pattern":"bark","scale":5.5,"contrast":0.34,"bump":0.11,"axis":[0,1,0],"seed":9}}
+material ThNordicPlank {"color":"a8947a","roughness":0.7,"smooth":30,"detail":{"pattern":"bark","scale":6,"contrast":0.32,"bump":0.09,"axis":[1,0,0],"seed":4}}
+material ThNordicRoof {"color":"46362a","roughness":0.8,"smooth":30,"detail":{"pattern":"bark","scale":5.5,"contrast":0.34,"bump":0.11,"axis":[0,1,0],"seed":9}}
 mat ThNordicCarve b28a58 detail=bark frequency=7 contrast=.24 bump=.07 rough=.6 smooth=44
 mat ThNordicStone 6f6b63 detail=stone frequency=1.7 contrast=.3 bump=.16 rough=.86 smooth=24
 mat ThNordicIron 262423 detail=oxide frequency=3 contrast=.4 bump=.12 rough=.6 metal=.5 smooth=40
 mat ThNordicRed 77342a detail=stone frequency=5 contrast=.26 bump=.05 rough=.88 smooth=40
 mat ThNordicBlue 3b5262 detail=stone frequency=5 contrast=.26 bump=.05 rough=.88 smooth=40
-mat ThNordicEmber 8a2c10 detail=oxide frequency=9 contrast=.9 bump=.2 rough=.8 glow=.34,.045,.002"#,
+mat ThNordicEmber 6a2405 detail=oxide frequency=9 contrast=.9 bump=.2 rough=.8 glow=.5,.125,.001"#,
 };
 
 /// A point of a timber: the way along, the height, then half its depth and
 /// half its width there.
 type Spine = Vec<[f64; 4]>;
+
+/// Groups of shields: place and size as shares of the radius, then the paint.
+const SHIELDS: [[([f64; 3], usize); 3]; 2] = [
+    [([-1.1, 0., 1.], 0), ([1.1, 0., 1.], 1), ([0., 1.9, 1.], 2)],
+    [
+        ([-1.22, -0.3, 0.72], 4),
+        ([1.22, -0.3, 0.72], 4),
+        ([0., 1.38, 1.25], 3),
+    ],
+];
+/// Weavings: how many teeth, then every band with its lower end as a share of
+/// the length and the height of the teeth there.
+type Bands = &'static [(&'static str, f64, f64)];
+const WEAVINGS: [(usize, Bands); 3] = [
+    // Zigzag borders around a row of small diamonds.
+    (
+        8,
+        &[
+            ("Red", 0.07, 0.),
+            ("Carve", 0.085, 0.),
+            ("Blue", 0.17, 1.),
+            ("Carve", 0.195, 1.),
+            ("Red", 0.37, 1.),
+            ("Carve", 0.385, 1.),
+            ("Blue", 0.475, 1.),
+            ("Carve", 0.525, -1.),
+            ("Blue", 0.615, -1.),
+            ("Carve", 0.63, -1.),
+            ("Red", 0.805, -1.),
+            ("Carve", 0.83, -1.),
+            ("Blue", 0.915, 0.),
+            ("Carve", 0.93, 0.),
+            ("Red", 0.985, 1.),
+        ],
+    ),
+    // Two rows of large diamonds on blue.
+    (
+        3,
+        &[
+            ("Red", 0.05, 0.),
+            ("Carve", 0.065, 0.),
+            ("Blue", 0.19, -6.),
+            ("Carve", 0.215, -6.),
+            ("Red", 0.405, 6.),
+            ("Carve", 0.43, 6.),
+            ("Blue", 0.62, -6.),
+            ("Carve", 0.645, -6.),
+            ("Red", 0.835, 6.),
+            ("Carve", 0.86, 6.),
+            ("Blue", 0.965, 0.),
+            ("Carve", 0.98, 0.),
+            ("Red", 1., 0.),
+        ],
+    ),
+    // Chevrons.
+    (
+        2,
+        &[
+            ("Red", 0.13, 5.),
+            ("Carve", 0.15, 5.),
+            ("Blue", 0.25, 5.),
+            ("Carve", 0.31, 5.),
+            ("Red", 0.44, 5.),
+            ("Carve", 0.46, 5.),
+            ("Blue", 0.56, 5.),
+            ("Carve", 0.62, 5.),
+            ("Red", 0.75, 5.),
+            ("Carve", 0.77, 5.),
+            ("Blue", 0.87, 5.),
+            ("Carve", 0.92, 5.),
+        ],
+    ),
+];
 
 /// Rounded corners through every point of a coarse line.
 fn smooth(line: &[[f64; 4]], n: usize) -> Spine {
@@ -196,8 +269,8 @@ impl Kit<'_> {
     pub(super) fn nordic(&mut self) {
         let [width, depth, height] = self.size;
         let (bay, t, half) = (self.bay, self.thick, self.half);
-        let [wall, post, plank, carve, stone] =
-            ["Wall", "Post", "Plank", "Carve", "Stone"].map(|r| self.mat(r));
+        let [wall, post, plank, roof, carve, stone] =
+            ["Wall", "Post", "Plank", "Roof", "Carve", "Stone"].map(|r| self.mat(r));
         let fine = self.q != Quality::Blockout;
         let deep = (0.03 * width).clamp(0.14, 0.9).min(0.08 * height);
         // The wood of a steep roof, or beams below round poles.
@@ -234,13 +307,18 @@ impl Kit<'_> {
         let foot = (0.035 * height).clamp(0.14, 0.4);
         let band = (0.05 * height).clamp(0.14, 0.9);
         let hole = self.window(0.4 * bay, 0.2, 0.77);
-        let body = self.wall(&wall, bay, top, [relief, t], hole, 0.);
-        self.model("Bay", true, &body);
-        self.sides("Bay");
+        let mut body = self.wall(&wall, bay, top, [relief, t], hole, 0.);
         let rim = (0.05 * bay).min(0.03 * height).clamp(0.05, 0.4);
         // Shields and weavings share the wall between bench and rail.
+        let crown = self.crown(0.);
+        let r = (0.04 * crown)
+            .min(0.1 * bay)
+            .clamp(0.12, 0.034 * width.max(8.));
+        // What stands free between the walls, or between the columns.
+        let row = if self.columns > 0 { self.aisle } else { 0. };
         let seat = (0.04 * width).min(0.62);
-        let bench = fine && seat >= 0.28;
+        // Benches leave a way behind the columns.
+        let bench = fine && seat >= 0.28 && half[0] - seat - row - 1.5 * r >= 0.9;
         let low = if bench { 1. } else { (0.3 * free).min(1.2) };
         let high = hole.map_or(0.66 * free, |o| o.sill - 1.6 * rim);
         if fine {
@@ -248,13 +326,13 @@ impl Kit<'_> {
             let cut = hole.map(|h| (h, 0.5 * rim));
             let mut s =
                 self.nordic_staves(&mats, [0., bay], &|_| [0.5 * foot, top], cut, stave, relief);
-            s += &log(&post, [0., bay], [0., foot], 0.7 * p);
+            body += &log(&post, [0., bay], [0., foot], 0.7 * p);
             if high > low {
-                s += &log(&post, [0., bay], [high - 0.1 * p, high + 0.7 * p], 0.5 * p);
+                body += &log(&post, [0., bay], [high - 0.1 * p, high + 0.7 * p], 0.5 * p);
             }
             s += &self.nordic_plate([0., bay], [free - band, free], 0.55 * p);
             if let Some(o) = hole {
-                s += &self.frame(&carve, o, -0.01, rim, [-0.35 * p, t + 0.03]);
+                s += &self.frame(&carve, o, -0.02, rim + 0.01, [-0.35 * p, t + 0.03]);
                 s += &block(
                     &carve,
                     [o.mid - o.half - 1.5 * rim, -0.55 * p, o.sill - 0.8 * rim],
@@ -264,7 +342,9 @@ impl Kit<'_> {
             }
             if bench {
                 let x = [1.02 * p, bay - 1.02 * p];
-                s += &self.nordic_bench(x, seat);
+                let [solid, trim] = self.nordic_bench(x, seat);
+                body += &solid;
+                s += &trim;
             }
             if self.roof == "pitched" {
                 s += &self.nordic_rafters(&post, ridge, slope);
@@ -272,6 +352,8 @@ impl Kit<'_> {
             self.model("Staves", false, &s);
             self.sides("Staves");
         }
+        self.model("Bay", true, &body);
+        self.sides("Bay");
         if let Some(h) = hole.filter(|_| self.glass) {
             let body = self.pane(h, 0.5 * t);
             self.model("Glass", false, &body);
@@ -335,22 +417,39 @@ impl Kit<'_> {
             self.model("Paving", false, &s);
             self.bays("Paving", 0., 0.);
         }
-        if fine {
-            self.nordic_wall_pieces(p, [low, high]);
-        }
-        if fine && width >= 5. && depth >= 7. {
-            let body = self.nordic_hearth();
-            self.model("Hearth", false, &body);
-            let skip = usize::from(self.bays > 3) + usize::from(self.bays > 8);
-            let n = self.bays - 2 * skip;
-            let y = skip as f64 * bay - half[1];
-            self.text += &self.site.row("Hearth", n, 0., y, bay, 0.);
+        // Fires stay off the way from door to door and leave room to walk
+        // around them, behind the entrance and before the high seat as well.
+        let fire = (0.036 * width).clamp(0.24, 1.1);
+        let x = if self.doors > 1 {
+            (0.85 + fire).max(0.5 * lane)
+        } else {
+            0.
+        };
+        let side = if self.columns > 0 {
+            row - 1.5 * r
+        } else {
+            half[0] - (1.5 * p).max(if bench { seat + 0.02 } else { 0. })
+        };
+        let fits = x + fire <= lane && side - x - fire >= if x > 0. { 0.9 } else { 1.2 };
+        let far = match self.nordic_dais() {
+            Some([deep, tread, ..]) => deep + tread + 0.9,
+            None if self.doors > 1 => 3.,
+            None => 0.9,
+        };
+        let fires: Vec<_> = (0..self.bays)
+            .map(|i| i as f64 * bay)
+            .filter(|y| fits && y + 0.14 * bay >= 3. && y + 0.86 * bay <= depth - far)
+            .collect();
+        if fine && !fires.is_empty() {
+            let body = self.nordic_hearth(fire);
+            self.nordic_solid("Hearth", 1, &body);
+            let y = fires[0] - half[1];
+            let rows = if x > 0. { vec![-x, x] } else { vec![0.] };
+            for x in rows {
+                self.text += &self.site.row("Hearth", fires.len(), x, y, bay, 0.);
+            }
         }
 
-        let crown = self.crown(0.);
-        let r = (0.04 * crown)
-            .min(0.1 * bay)
-            .clamp(0.12, 0.034 * width.max(8.));
         let lie = 2.2 * r;
         if self.columns > 0 {
             let body = self.nordic_pole([0.; 3], r, crown - lie, crown, [0., TAU]);
@@ -386,21 +485,28 @@ impl Kit<'_> {
             "vault" => self.nordic_hull(),
             "flat" => {
                 let (out, cover) = (half[0] + t, (0.02 * width).clamp(0.2, 1.));
-                let n = (bay / (1.2 * stave)).round().clamp(2., 24.) as usize;
                 let back = height + cover;
-                let s = if fine {
-                    boards(&plank, [-out, out], [0., bay], n, height, back)
-                } else {
-                    block(&plank, [-out, 0., height], [out, bay, back])
-                };
-                self.model("Roof", true, &s);
+                let n = (2. * out / (1.2 * stave)).round().clamp(4., 80.) as usize;
+                let n = if fine { n } else { 1 };
+                // Every second board lies a little higher.
+                let s: String = (0..n)
+                    .map(|i| {
+                        let x = [i, i + 1].map(|k| 2. * out * k as f64 / n as f64 - out);
+                        let z = height + 0.05 * stave * (i % 2) as f64;
+                        block(&roof, [x[0], 0., z], [x[1], bay, back])
+                    })
+                    .collect();
+                self.nordic_solid("Roof", 1, &s);
                 self.bays("Roof", 0., 0.);
-                self.cap(&plank, height, back);
+                self.cap(&roof, height, back);
             }
             _ => self.nordic_stakes(stave),
         }
-        if self.doors < 2 && width >= 5. && depth >= 8. {
-            self.nordic_seat();
+        if let Some(place) = self.nordic_dais() {
+            self.nordic_seat(place);
+        }
+        if fine {
+            self.nordic_wall_pieces(p, [low, high]);
         }
         let body = self.nordic_wheel();
         self.fixtures(&body);
@@ -563,12 +669,18 @@ impl Kit<'_> {
         }
         s
     }
-    /// A bench along the wall with a light edge.
-    fn nordic_bench(&self, x: [f64; 2], seat: f64) -> String {
+    /// A closed bench along the wall in two solid blocks, then its light edge
+    /// and uprights.
+    fn nordic_bench(&self, x: [f64; 2], seat: f64) -> [String; 2] {
         let [plank, post, carve] = ["Plank", "Post", "Carve"].map(|r| self.mat(r));
         let z = 0.46;
-        let mut s = block(&plank, [x[0], -seat, z - 0.07], [x[1], 0.02, z]);
-        s += &block(
+        let solid = block(&plank, [x[0], -seat, z - 0.07], [x[1], 0.02, z])
+            + &block(
+                &post,
+                [x[0] + 0.04, 0.09 - seat, 0.],
+                [x[1] - 0.04, 0.02, z - 0.06],
+            );
+        let mut trim = block(
             &carve,
             [x[0] - 0.006, -seat - 0.018, z - 0.1],
             [x[1] + 0.006, -seat + 0.02, z - 0.012],
@@ -576,13 +688,13 @@ impl Kit<'_> {
         let n = ((x[1] - x[0]) / 1.5).round().clamp(1., 8.) as usize;
         for i in 0..=n {
             let c = x[0] + 0.12 + (x[1] - x[0] - 0.24) * i as f64 / n as f64;
-            s += &block(
+            trim += &block(
                 &post,
-                [c - 0.05, 0.05 - seat, 0.],
-                [c + 0.05, 0.02, z - 0.06],
+                [c - 0.05, 0.04 - seat, 0.],
+                [c + 0.05, 0.12 - seat, z - 0.06],
             );
         }
-        s
+        [solid, trim]
     }
     /// Common rafters and purlins of one side, seen from its wall.
     fn nordic_rafters(&self, mat: &str, ridge: f64, slope: f64) -> String {
@@ -637,14 +749,24 @@ impl Kit<'_> {
             [0.04 * r, h],
         ]);
         let mut s = lathe(&post, at, &line, sides);
-        let line = [
-            [0.04 * r, 0.],
-            [1.6 * r, 0.],
-            [1.54 * r, 0.4 * base],
-            [1.3 * r, 0.6 * base],
-            [0.04 * r, 0.6 * base],
-        ];
-        s += &lathe(&stone, at, &line, 8);
+        // A square stone, so that its box blocks no floor that looks free.
+        let ring = |z: f64, a: f64| {
+            let b = 0.8 * a;
+            [
+                [a, b],
+                [b, a],
+                [-b, a],
+                [-a, b],
+                [-a, -b],
+                [-b, -a],
+                [b, -a],
+                [a, -b],
+            ]
+            .map(|[x, y]| [at[0] + x, at[1] + y, at[2] + z])
+            .to_vec()
+        };
+        let foot = [(0., 1.5), (0.42, 1.5), (0.6, 1.3)].map(|(z, a)| ring(z * base, a * r));
+        s += &loft(&stone, &foot);
         if self.q == Quality::Blockout {
             return s;
         }
@@ -987,7 +1109,7 @@ impl Kit<'_> {
         for i in 0..n {
             // The lower edge of each plank lies over the one below.
             let left = 2 * i < n;
-            let sink = [if left { 0. } else { lap }, if left { lap } else { 0. }];
+            let sink = [if left { -lap } else { 0. }, if left { 0. } else { -lap }];
             let at = |j: usize, k: f64, y: f64| {
                 let (a, b) = libm::sincos(PI * (i + j) as f64 / n as f64);
                 [-(half + k) * b, y, spring + (rise + k) * a]
@@ -1007,7 +1129,7 @@ impl Kit<'_> {
     }
     /// A ceiling of round poles on the beams.
     fn nordic_poles(&mut self, z: f64) -> String {
-        let [roof, plank] = ["Roof", "Plank"].map(|r| self.mat(r));
+        let roof = self.mat("Roof");
         let (out, bay) = (self.half[0] + self.thick, self.bay);
         let width = (0.02 * self.size[0]).clamp(0.16, 0.7);
         let n = (2. * out / width).round() as usize;
@@ -1015,7 +1137,6 @@ impl Kit<'_> {
         let group = n.div_ceil(80);
         let mut s = String::new();
         for i in (0..n).step_by(group) {
-            let mat = if self.rng.unit() < 0.7 { &roof } else { &plank };
             let lift = 0.1 * step * self.rng.unit();
             let mut rings = vec![];
             let end = (i + group).min(n);
@@ -1035,7 +1156,7 @@ impl Kit<'_> {
                     ]);
                 }
             }
-            s += &loft(mat, &rings);
+            s += &loft(&roof, &rings);
         }
         s
     }
@@ -1087,7 +1208,8 @@ impl Kit<'_> {
         let l = self.end_length();
         // Pieces inside the room end in the staves of the side walls.
         let inner = [t - 0.5 * relief, l - t + 0.5 * relief];
-        let high = self.ends_top();
+        // Below a vault they end inside its planks.
+        let high = self.ends_top() + if self.roof == "vault" { 0.1 } else { 0. };
         let free = high.min(height);
         let gable = self.roof == "pitched";
         // The upper edge of the wall below a gable or a level roof.
@@ -1106,8 +1228,7 @@ impl Kit<'_> {
                 continue;
             }
             let o = open.then_some(gate);
-            let body = self.wall(&wall, l, high, [relief, t], o, 0.);
-            self.model(part, true, &body);
+            let mut body = self.wall(&wall, l, high, [relief, t], o, 0.);
             let rim = (0.34 * gate.half)
                 .clamp(0.14, 0.7)
                 .min(0.36 * (0.5 * width - gate.half));
@@ -1125,7 +1246,7 @@ impl Kit<'_> {
                     None => vec![inner],
                 };
                 for x in spans {
-                    s += &log(&post, x, [0., foot], 0.7 * p);
+                    body += &log(&post, x, [0., foot], 0.7 * p);
                 }
                 if o.is_none_or(|o| o.top() + 1.1 * rim < free - band) {
                     s += &self.nordic_plate(inner, [free - band, free], 0.55 * p);
@@ -1139,25 +1260,43 @@ impl Kit<'_> {
                         let line = [[0.02, 0.], [r, 0.], [0.94 * r, 1.], [0.02, 1.]]
                             .map(|[r, f]| [r, f * (edge(x) - 0.05)]);
                         s += &lathe(&post, [x, 0., 0.], &line, self.q.pick(8, 14, 24));
+                        // Its core is solid.
+                        let a = 0.62 * r;
+                        body += &block(&post, [x - a, -a, 0.], [x + a, a, edge(x) - 0.06]);
                     }
                 }
                 // A closed end carries a weaving between shields.
                 if !open {
                     let span = width / n as f64;
-                    let (z, tall) = (free - 1.6 * band, 0.44 * free);
-                    let wide = (0.7 * (span - 2. * p)).min(0.8 * tall);
+                    let z = free - 1.6 * band;
+                    // It hangs above the high seat.
+                    let tall = match self.nordic_dais() {
+                        Some([_, _, k, tall]) => z - (0.18 + tall + 0.9 * k + 0.12 * free),
+                        None => 0.44 * free,
+                    }
+                    .min(0.44 * free);
+                    let wide = (0.7 * (span - 2. * p)).min(1.1 * tall);
                     if wide > 0.5 {
-                        s += &self.nordic_weaving([0.5 * l, -0.35 * p, z], wide, tall);
+                        s += &self.nordic_weaving([0.5 * l, -0.35 * p, z], wide, tall, 0);
                     }
                     let r = (0.066 * free).min(0.2 * (span - 2. * p));
                     if r > 0.16 {
                         for x in [-span, span] {
-                            s += &self.nordic_shields([0.5 * l + x, 0.36 * free], r, 3);
+                            s += &self.nordic_shields([0.5 * l + x, 0.36 * free], r, 3, 0);
                         }
                     }
                 }
             }
             if let Some(o) = o {
+                // The core of the jambs is solid, the frame bends around the way.
+                for side in [-1., 1.] {
+                    let x = [o.half + 0.02, o.half + rim - 0.04].map(|x| o.mid + side * x);
+                    body += &block(
+                        &post,
+                        [x[0].min(x[1]), -0.75 * p - 0.01, 0.],
+                        [x[0].max(x[1]), relief + 0.02, o.spring - 0.01],
+                    );
+                }
                 s += &self.nordic_portal(o, rim, p, edge(0.5 * l - o.half).min(free - band));
             }
             if gable && fine {
@@ -1181,6 +1320,7 @@ impl Kit<'_> {
                     s += &self.nordic_head(at, [-side, 0.], 5. * k);
                 }
             }
+            self.model(part, true, &body);
             self.model(faced, false, &s);
             for (near, _) in [true, false].into_iter().zip(gates).filter(|g| g.1 == open) {
                 self.end(part, near);
@@ -1208,19 +1348,22 @@ impl Kit<'_> {
                 [front - 0.05 * rim - 0.01, t + 0.08],
             );
         }
-        // One run of ribbons for each straight or curved side.
+        // One run of ribbons up each side to the peak, so that they do not break
+        // where the arch begins. A level lintel has its own.
         let off = 0.5 * rim;
         let arch = o.curve(24, off);
-        let mut runs = vec![];
         let a = o.half + off;
-        for x in [o.mid - a, o.mid + a] {
-            runs.push(vec![[x, 0.05], [x, o.spring]]);
-        }
-        if o.rise > 0. {
+        let mut runs = if o.rise > 0. {
             let mid = arch.len() / 2;
-            runs.push(arch[..=mid].to_vec());
-            runs.push(arch[mid..].to_vec());
+            let rest = arch[mid..].iter().rev().copied().collect();
+            vec![arch[..=mid].to_vec(), rest]
         } else {
+            [-a, a].map(|x| vec![[o.mid + x, o.spring]]).to_vec()
+        };
+        for run in &mut runs {
+            run.insert(0, [run[0][0], 0.05]);
+        }
+        if o.rise <= 0. {
             runs.push(arch);
         }
         for run in runs {
@@ -1248,14 +1391,16 @@ impl Kit<'_> {
                     0.,
                     [1.2 * k, 0.8 * k],
                 );
-                let y = front - 0.6 * k + side * 0.5 * k;
+                // Joined where they cross, with their backs in the staves.
+                let y = -0.5 * k + side * 0.1 * k;
                 s += &timber(&carve, [o.mid - side * a, y, 0.], [side, 0.], &line, 0.5);
                 s += &self.nordic_head([o.mid + side * end, y, up], [side, 0.], size);
             }
         }
         s
     }
-    /// Shields in one bay, a weaving in the next.
+    /// Groups of shields and weavings that alternate along the hall. Opposite
+    /// walls begin with different ones.
     fn nordic_wall_pieces(&mut self, p: f64, [low, high]: [f64; 2]) {
         let (bay, h) = (self.bay, self.size[2]);
         let clear = bay - 2.6 * p;
@@ -1269,48 +1414,64 @@ impl Kit<'_> {
         }
         let mid = 0.5 * bay;
         // Two and one above them, or a row where the wall is low.
-        let s = if clear >= 4.3 * r && room >= 4.6 * r {
-            self.nordic_shields(
-                [mid, low + 1.1 * r + (0.3 * (room - 4. * r)).min(1.5 * r)],
-                r,
-                3,
-            )
+        let (n, up) = if clear >= 4.3 * r && room >= 4.6 * r {
+            (3, 1.1 * r + (0.3 * (room - 4. * r)).min(1.5 * r))
         } else {
             let n = (clear / (2.3 * r)).floor().clamp(1., 2.) as usize;
-            self.nordic_shields([mid, low + r + (0.4 * (room - 2. * r)).min(2. * r)], r, n)
+            (n, r + (0.4 * (room - 2. * r)).min(2. * r))
         };
-        self.model("Shield", false, &s);
         let tall = (0.84 * room).min(2. * clear);
+        let wide = (0.62 * clear).min(0.8 * tall);
         let weave = tall >= 0.9 && clear >= 0.7;
-        if weave {
-            let wide = (0.62 * clear).min(0.8 * tall);
-            let z = (high - 0.05 * room).min(low + 0.4 + 1.1 * tall);
-            let s = self.nordic_weaving([mid, -0.35 * p, z], wide, tall);
-            self.model("Weaving", false, &s);
-        }
-        let [x, y] = self.half;
-        let step = if weave { 2 } else { 1 };
-        for (part, first) in [("Shield", 0), ("Weaving", 1)] {
-            if first >= step || first >= self.bays {
+        let order = if weave {
+            [
+                ("Shield", 0),
+                ("Weaving", 1),
+                ("Shield2", 1),
+                ("Weaving2", 2),
+            ]
+        } else {
+            [("Shield", 0), ("Shield2", 1), ("Shield", 0), ("Shield2", 1)]
+        };
+        // As many different ones as a hall has models left beside its lamp.
+        let spare = 19_usize.saturating_sub(self.models.len()).clamp(2, 4);
+        let order = [0, 1, 2, 3].map(|i| order[if i < spare { i } else { i - 2 }]);
+        let mut done = vec![];
+        for (part, kind) in order.into_iter().take(self.bays) {
+            if done.contains(&part) {
                 continue;
             }
-            // Opposite walls show the same piece.
-            let n = (self.bays - first).div_ceil(step);
-            let (a, b) = (first as f64 * bay, step as f64 * bay);
-            self.text += &self.site.row(part, n, x, y - a, -b, -90.);
-            self.text += &self.site.row(part, n, -x, y - a - bay, -b, 90.);
+            done.push(part);
+            if part.starts_with("Shield") {
+                let s = self.nordic_shields([mid, low + up], r, n, kind);
+                self.nordic_solid(part, n, &s);
+            } else {
+                let z = (high - 0.05 * room).min(low + 0.4 + 1.1 * tall);
+                let s = self.nordic_weaving([mid, -0.35 * p, z], wide, tall, kind);
+                self.model(part, false, &s);
+            }
+        }
+        let [x, y] = self.half;
+        for i in 0..self.bays.min(4) {
+            let n = (self.bays - i).div_ceil(4);
+            let (a, b) = (i as f64 * bay, 4. * bay);
+            let other = if self.bays < 4 { i } else { (i + 2) % 4 };
+            self.text += &self.site.row(order[i].0, n, x, y - a, -b, -90.);
+            self.text += &self.site.row(order[other].0, n, -x, y - a - bay, -b, 90.);
         }
     }
-    /// One to three shields, the third one above the others.
-    fn nordic_shields(&self, [x, z]: [f64; 2], r: f64, n: usize) -> String {
-        let at = if n == 1 {
-            vec![[0., 0.]]
-        } else {
-            vec![[-1.1, 0.], [1.1, 0.], [0., 1.9]]
-        };
+    /// One or two shields of a group side by side, or all three.
+    fn nordic_shields(&self, [x, z]: [f64; 2], r: f64, n: usize, group: usize) -> String {
         let mut s = String::new();
-        for (i, [u, v]) in at.into_iter().take(n).enumerate() {
-            s += &self.nordic_shield([x + u * r, -0.1 * r, z + v * r], r, i);
+        for (i, ([u, v, k], paint)) in SHIELDS[group].into_iter().take(n).enumerate() {
+            let [u, v, k, paint] = match n {
+                1 => [0., 0., 1., 3. * group as f64],
+                2 => [2.2 * i as f64 - 1.1, 0., 1., (i + 3 * group) as f64],
+                _ => [u, v, k, paint as f64],
+            };
+            // Its back touches the staves.
+            let at = [x + u * r, -0.02 * r, z + v * r];
+            s += &self.nordic_shield(at, k * r, paint as usize);
         }
         s
     }
@@ -1346,20 +1507,21 @@ impl Kit<'_> {
         };
         // Quarters, or a plain field with one ring.
         let mut s = String::new();
-        if kind == 1 {
+        let paint = match kind {
+            0 => [&blue, &carve],
+            1 => [&red, &carve],
+            2 => [&red, &blue],
+            3 => [&blue, &carve],
+            _ => [&carve, &red],
+        };
+        if kind % 2 == 1 {
             for i in 0..4 {
                 let a = FRAC_PI_2 * i as f64;
-                let mat = [&red, &carve][i % 2];
-                s += &slice(mat, [0.12, 0.97], [a, a + FRAC_PI_2], 0.);
+                s += &slice(paint[i % 2], [0.12, 0.97], [a, a + FRAC_PI_2], 0.);
             }
         } else {
-            let mats = if kind == 0 {
-                [&blue, &carve]
-            } else {
-                [&red, &blue]
-            };
-            s += &slice(mats[0], [0.12, 0.97], [0., TAU], 0.);
-            s += &slice(mats[1], [0.54, 0.7], [0., TAU], 0.014);
+            s += &slice(paint[0], [0.12, 0.97], [0., TAU], 0.);
+            s += &slice(paint[1], [0.54, 0.7], [0., TAU], 0.014);
         }
         s += &slice(&carve, [0.92, 1.03], [0., TAU], 0.035);
         s += &slice(&iron, [0.12, 0.3], [0., TAU], 0.015);
@@ -1371,31 +1533,14 @@ impl Kit<'_> {
         )
     }
     /// Cloth in woven bands with zigzag borders, hanging from a pole at `at`.
-    fn nordic_weaving(&self, at: [f64; 3], wide: f64, tall: f64) -> String {
-        let [red, blue, carve] = ["Red", "Blue", "Carve"].map(|r| self.mat(r));
+    fn nordic_weaving(&self, at: [f64; 3], wide: f64, tall: f64, pattern: usize) -> String {
+        let carve = self.mat("Carve");
         let [x, y, z] = at;
-        let teeth = 8;
-        let k = self.q.pick(1, 1, 3);
+        let (teeth, bands) = WEAVINGS[pattern];
+        // Fine enough for the folds, however few teeth there are.
+        let k = 8_usize.div_ceil(teeth) * self.q.pick(1, 1, 3);
         let steps = 2 * teeth * k;
         let thin = (0.005 * tall).max(0.012);
-        // Each band ends at a share of the length, straight or in teeth.
-        let bands = [
-            (&red, 0.07, 0.),
-            (&carve, 0.085, 0.),
-            (&blue, 0.17, 1.),
-            (&carve, 0.195, 1.),
-            (&red, 0.37, 1.),
-            (&carve, 0.385, 1.),
-            (&blue, 0.475, 1.),
-            (&carve, 0.525, -1.),
-            (&blue, 0.615, -1.),
-            (&carve, 0.63, -1.),
-            (&red, 0.805, -1.),
-            (&carve, 0.83, -1.),
-            (&blue, 0.915, 0.),
-            (&carve, 0.93, 0.),
-            (&red, 0.985, 1.),
-        ];
         let edge = |i: usize, (f, tooth): (f64, f64)| {
             let u = (i % (2 * k)) as f64 / k as f64;
             let zig = if u > 1. { 2. - u } else { u };
@@ -1403,7 +1548,7 @@ impl Kit<'_> {
         };
         let mut s = String::new();
         let mut above = (0., 0.);
-        for (mat, f, tooth) in bands {
+        for &(role, f, tooth) in bands {
             let rings: Vec<_> = (0..=steps)
                 .map(|i| {
                     let u = i as f64 / steps as f64;
@@ -1421,7 +1566,7 @@ impl Kit<'_> {
                     ]
                 })
                 .collect();
-            s += &loft(mat, &rings);
+            s += &loft(&self.mat(role), &rings);
             above = (f, tooth);
         }
         let r = 0.022 * wide + 0.008;
@@ -1438,11 +1583,10 @@ impl Kit<'_> {
         }
         s
     }
-    /// Embers and charred logs between low stones, flat enough to step over.
-    fn nordic_hearth(&mut self) -> String {
+    /// Embers and charred logs between low stones.
+    fn nordic_hearth(&mut self, half: f64) -> String {
         let [stone, post, ember] = ["Stone", "Post", "Ember"].map(|r| self.mat(r));
-        let (bay, width) = (self.bay, self.size[0]);
-        let half = (0.036 * width).clamp(0.24, 1.1);
+        let bay = self.bay;
         let y = [0.14 * bay, 0.86 * bay];
         let mut s = String::new();
         let edge = (0.34 * half).min(0.26);
@@ -1510,15 +1654,24 @@ impl Kit<'_> {
         }
         s
     }
-    /// A high seat between carved posts on two low steps at the far end.
-    fn nordic_seat(&mut self) {
+    /// Depth of the platform at a closed end, how far its lower step reaches
+    /// out, and the size of the seat on it.
+    fn nordic_dais(&self) -> Option<[f64; 4]> {
         let [width, depth, height] = self.size;
+        let deep = (0.1 * depth).clamp(1.1, 7.);
+        let k = (0.06 * width).clamp(0.36, 1.7).min(0.17 * height);
+        // A narrower step would stop people on their way up.
+        let tread = (0.12 * deep).clamp(0.26, 0.4);
+        (self.doors < 2 && width >= 5. && depth >= 8.)
+            .then(|| [deep, tread, k, (0.42 * height).min(4.4 * k)])
+    }
+    /// A high seat between carved posts on two low steps at the far end.
+    fn nordic_seat(&mut self, [deep, tread, k, tall]: [f64; 4]) {
         let [post, plank, carve] = ["Post", "Plank", "Carve"].map(|r| self.mat(r));
-        let deep = (0.1 * depth).clamp(1., 7.);
-        let wide = 0.19 * width;
+        let wide = 0.19 * self.size[0];
         let back = self.half[1];
         let mut s = String::new();
-        for (i, k) in [(0.12 * deep).min(0.4), 0.].into_iter().enumerate() {
+        for (i, k) in [tread, 0.].into_iter().enumerate() {
             let z = 0.09 * i as f64;
             s += &block(
                 &plank,
@@ -1531,10 +1684,8 @@ impl Kit<'_> {
                 [wide + k + 0.015, back - deep - k + 0.05, z + 0.082],
             );
         }
-        let k = (0.06 * width).clamp(0.36, 1.7).min(0.17 * height);
-        let y = back - 0.3 * deep;
+        let y = back - (0.3 * deep).min(0.7 * k);
         let z = 0.18;
-        let tall = (0.42 * height).min(4.4 * k);
         let sit = (0.62 * k).min(0.5);
         // The seat with its arms, then a high back.
         s += &block(&post, [-k, y - 0.9 * k, z - 0.01], [k, y, z + sit]);
@@ -1581,7 +1732,8 @@ impl Kit<'_> {
             let at = [x * wide, y - 0.3 * deep, z - 0.01];
             s += &self.nordic_fire(at, 0.42 * k, 1.25 * k);
         }
-        self.nordic_solid("Dais", 8, &s);
+        // One box for each part, or both steps would join to a single high one.
+        self.model("Dais", true, &s);
         self.text += &self.site.put("Dais", 0., 0., 0.);
     }
     /// An iron bowl of embers on a stem.
