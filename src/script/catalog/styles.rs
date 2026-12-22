@@ -502,7 +502,12 @@ impl Kit<'_> {
             return false;
         }
         let id = &self.site.id;
-        let n = body.lines().count().min(256);
+        // A long hall repeats its walls often, and a scene has 8192 boxes.
+        let most = match part {
+            "Bay" => (1200 / self.bays.max(1)).clamp(16, 256),
+            _ => 256,
+        };
+        let n = body.lines().count().min(most);
         let boxes = if solid {
             format!(" colliders={n}")
         } else {

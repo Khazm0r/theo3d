@@ -92,9 +92,15 @@ fn pieces(line: &[Section], heights: &[f64]) -> Vec<Vec<Section>> {
         let i = rest.iter().position(|s| s[0][2] >= z - 1e-6);
         let i = i.unwrap_or(rest.len() - 1).max(1);
         let [a, b] = [rest[i - 1], rest[i]];
-        let f = ((z - a[0][2]) / (b[0][2] - a[0][2])).clamp(0., 1.);
+        // A cut close to a row goes through that row, or a face gets too thin.
+        let f = match ((z - a[0][2]) / (b[0][2] - a[0][2])).clamp(0., 1.) {
+            f if f < 0.06 && i > 1 => 0.,
+            f if f > 0.94 && i + 1 < rest.len() => 1.,
+            f => f,
+        };
         let mid: Section = std::array::from_fn(|k| go(a[k], f, go(b[k], -1., a[k])));
-        let low = rest[..i].iter().copied().chain([mid]).collect();
+        let mut low = rest[..i - usize::from(f == 0. && i > 1)].to_vec();
+        low.push(mid);
         let high = rest[i + usize::from(f > 1. - 1e-6)..].iter().copied();
         rest = [mid].into_iter().chain(high).collect();
         all.push(low);
