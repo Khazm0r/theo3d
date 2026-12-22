@@ -165,6 +165,31 @@ Each room keeps the wall of its own style, both stand back to back. Windows are 
 
 A Godot export contains a `Marker3D` for each room below `Rooms/ID`, with its size as metadata, and `entrance`. `python tools/engine/walk.py GODOT EXPORT` sends a real character body of 1.8 m through all doors and stairs and names each room it cannot reach. `start=x,y,z goal=x,y,z` checks other areas. [The whole keep](../examples/script/keep.ths).
 
+### Castles and country houses from outside
+
+Rooms of a `building` in `castle` or `stone` are finished outside as well. There is nothing to switch on.
+
+```text
+world Castle seed=4
+building Castle style=castle at=0,0,.15
+  room Hall 12,18,8
+  room Kitchen 7,8,4 right=Hall
+  room Tower 6,6,12 left=Hall shift=4
+end
+```
+
+| Style | Outside |
+| --- | --- |
+| `castle` | Ashlar in courses, dressed corners, buttresses, lancets, cross slits in walls without windows, battlements on corbels, slate roofs behind them and a gabled porch with torches. A room that stands higher than its neighbours becomes a tower with turrets on its corners. |
+| `stone` | Field stone with pale corners and window frames, sash bars, shutters, flower boxes, tiled gable roofs with an attic window and chimneys, and a wooden porch. |
+
+* Roofs follow the neighbours: a roof beside a higher room leans against its wall, equal rooms meet in hips, and a room below another one has none. `roof=open` leaves the room open, in a castle between battlements.
+* Height makes the silhouette. Give one room of a castle at least 3 m more than the rest. Rooms of a country house look right between 2.6 and 3.6 m.
+* On a `landscape` or `ground` raise the building a little, `at=0,0,.15`, or grass shows on the floor. The foot of the walls reaches 35 cm below the floor.
+* Rocks of a `landscape` do not know the building. Walk it with `walk.py` and take another `seed` if one blocks a doorway.
+* Materials start with `ThCastle` and `ThHouse`, such as `ThCastleSlate`, `ThCastleAshlar`, `ThHouseTile`, `ThHouseShutter` and `ThHouseStone`. A `mat` before the building replaces one.
+* In standard quality a room brings 25,000 to 40,000 triangles in `stone` and about 100,000 in `castle`, with its inside. Use `quality blockout` while you plan.
+
 ### Your own style
 
 One `style` line turns a built-in style into your own. Halls, caves, canyons and furniture then share its colours. The shapes stay those of `from=`.
@@ -208,7 +233,7 @@ To share styles, save them into a [collection](library.md#eigene-stile-teilen). 
 
 ### Change and check
 
-These are starting points, not finished rooms. Another `seed` gives another rock face. Define `ThWall`, `ThTrim`, `ThFloor`, `ThTimber`, `ThRock`, `ThSoil`, `ThCliff`, `ThSand` or `ThMount` with `mat` **before** the line for other surfaces, and add your own models to the space. `--unpack` prints the walls of a hall as ordinary shapes. Rock appears there as one editable shape: `cavern`, `gorge` or `ridge`, see [the TheoScript guide](theoscript.md).
+These are starting points, not finished rooms. Another `seed` gives another rock face. Define `ThWall`, `ThTrim`, `ThFloor`, `ThTimber` (ceiling of a stone hall, `ThHouseBoard` in a building), `ThRock`, `ThSoil`, `ThCliff`, `ThSand` or `ThMount` with `mat` **before** the line for other surfaces, and add your own models to the space. `--unpack` prints the walls of a hall as ordinary shapes. Rock appears there as one editable shape: `cavern`, `gorge` or `ridge`, see [the TheoScript guide](theoscript.md).
 
 Rock relief only leads away from the free space, so the measured size is the planned one or slightly more. Collision uses boxes. Halls, cave floors and passages are walkable. Columns, benches, desks and fires stop a player, steps can be climbed. Windows, trees, roofs and small trim do not stop a player. Boxes along slanting rock stand in front of the visible surface, usually less than a metre at foot height, more in very large caves, above head height and in tight bends. Mountains and hills begin with a steep foot at the named edge, and a player stops there. Walk the route in your engine. A cave may be 16 times as long and 6 times as high as its narrow side.
 

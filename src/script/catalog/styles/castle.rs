@@ -1,6 +1,7 @@
 //! Rough blocks, lancets in deep splays, round piers below pointed arches and
 //! an oak ceiling. Without a roof the walls end in battlements.
 use super::*;
+mod outside;
 
 pub(super) const STYLE: Style = Style {
     name: "castle",
@@ -12,17 +13,27 @@ pub(super) const STYLE: Style = Style {
     columns: 12.,
     thick: [0.055, 0.55, 2.4],
     lamp: ("ffc48c", 1.7),
-    materials: r#"mat ThCastleWall 8c8375 detail=stone frequency=1.6 contrast=.4 bump=.2 rough=.92 smooth=20
-mat ThCastleStone 7f7567 detail=stone frequency=2.1 contrast=.44 bump=.24 rough=.93 smooth=20
-mat ThCastleTrim a3988a detail=stone frequency=2.4 contrast=.42 bump=.16 rough=.88 smooth=34
-mat ThCastleFloor 6c645a detail=stone frequency=1.5 contrast=.5 bump=.16 rough=.78 smooth=24
-material ThCastleBeam {"color":"4c3423","roughness":0.84,"smooth":30,"detail":{"pattern":"bark","scale":3.4,"contrast":0.55,"bump":0.2,"axis":[1,0,0]}}
-material ThCastlePlank {"color":"5d4029","roughness":0.86,"smooth":30,"detail":{"pattern":"bark","scale":3.8,"contrast":0.55,"bump":0.18,"axis":[0,1,0]}}
-mat ThCastleIron 2e2c2b detail=oxide frequency=3 contrast=.4 bump=.12 rough=.56 metal=.7
-mat ThCastleCloth 7d1f22 detail=fabric frequency=7 contrast=.4 bump=.14 rough=.93
-mat ThCastleGold b98a3c detail=fabric frequency=7 contrast=.35 bump=.1 rough=.7 metal=.25
+    materials: r#"mat ThCastleWall 8c8375 detail=hewn age=.5
+mat ThCastleStone 7f7567 detail=hewn age=.5 bump=.5
+mat ThCastleTrim a3988a detail=hewn bump=.4 edges=.4
+mat ThCastleFloor 6c645a detail=hewn bump=.4 dirt=.5
+mat ThCastleBeam 6b4a31 detail=wood age=.3
+mat ThCastlePlank 7a563a detail=wood age=.3
+mat ThCastleIron 5a5753 detail=metal rust=.3
+mat ThCastleCloth 7d1f22 detail=weave
+mat ThCastleGold b98a3c detail=weave metal=.25 rough=.7
+mat ThCastleAshlar a59d8c detail=hewn age=.35 cracks=0
+mat ThCastleRubble 8b8272 detail=hewn age=.35 cracks=0
+mat ThCastleDressed c2b8a4 detail=hewn bump=.4 edges=.3 dirt=.3
+mat ThCastleSlate 4a5059 detail=blocks frequency=2.6 tint=2b2f35 age=.25 cracks=0
 mat ThCastleFlame ffc466 glow=5,2.1,.42 rough=.4"#,
-    hooks: Hooks::NONE,
+    hooks: Hooks {
+        doorway: Some(|k, s| k.castle_doorway(s)),
+        facade: Some(|k, s| k.castle_facade(s)),
+        corner: Some(|k, s| k.castle_corner(s)),
+        whole: Some(|k, s| k.castle_whole(s)),
+        ..Hooks::NONE
+    },
 };
 
 impl Kit<'_> {

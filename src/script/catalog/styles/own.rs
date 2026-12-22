@@ -251,9 +251,9 @@ fn kind(role: &str, v: &Value) -> usize {
     ];
     if role == "Gold" || v["metal"].as_f64().unwrap_or(0.) >= 0.45 {
         3
-    } else if accent.iter().any(|a| role.ends_with(a)) || pattern == "fabric" {
+    } else if accent.iter().any(|a| role.ends_with(a)) || matches!(pattern, "fabric" | "weave") {
         2
-    } else if pattern == "bark" && role != "Column" {
+    } else if matches!(pattern, "bark" | "wood" | "planks") && role != "Column" {
         1
     } else {
         0
@@ -370,8 +370,10 @@ fn table(group: Group, hall: &str, rock: &str) -> Vec<(String, String)> {
             let mut all = match STYLES.iter().find(|s| s.name == hall) {
                 Some(s) => lines(s.materials, s.prefix),
                 None => {
-                    let mut all = shared(spaces::MATERIALS, &["Wall", "Floor", "Trim"]);
-                    all.extend(shared(pieces::MATERIALS, &["Slate", "Timber", "Bark"]));
+                    let names = ["Wall", "Floor", "Trim", "HouseBoard", "HouseBeam"];
+                    let mut all = shared(spaces::MATERIALS, &names);
+                    all.extend(shared(pieces::MATERIALS, &["Slate"]));
+                    all.extend(lines(stone::STYLE.materials, stone::STYLE.prefix));
                     all
                 }
             };

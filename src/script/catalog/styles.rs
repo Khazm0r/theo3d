@@ -32,6 +32,7 @@
 //! | `eaves`   | the edge of a roof above one bay  | as `facade`                    |
 //! | `gable`   | an outer end wall, whole length   | as `facade`                    |
 //! | `roof`    | the roof of one bay from above    | X across from the middle, Y along the bay from 0 to `length` |
+//! | `whole`   | the outside of a room, once       | the hall: X across and Y along from the middle |
 //!
 //! `doorway` replaces the plain piece of wall in `openings`, the others draw
 //! nothing by default. Rules for a doorway: keep `hole` free (never lower or
@@ -40,7 +41,7 @@
 //! `low` is the height below which another room hides the wall, `hole` the
 //! window or entrance of this bay. A window comes from `Kit::window`. A style
 //! that changes it afterwards stores the final one in `self.light`, its own
-//! entrance in `self.gate`. Equal
+//! entrance in `self.gate`. `self.place` tells what stands around the room. Equal
 //! spans get the same random numbers and share one model.
 use super::spaces::{Site, block, neat, pick_bays, show};
 use super::*;
@@ -50,6 +51,7 @@ mod dwarven;
 mod elven;
 mod house;
 mod industrial;
+mod masonry;
 mod nordic;
 mod openings;
 pub(in crate::script) mod own;
@@ -455,6 +457,8 @@ struct Kit<'a> {
     light: Option<Hole>,
     /// The entrance in an end wall.
     gate: std::cell::Cell<Option<Hole>>,
+    /// What stands around a room of a building.
+    place: openings::Place,
     /// Models that stand between two bays, and those of the end walls.
     between: Vec<String>,
     across: Vec<String>,
@@ -598,6 +602,7 @@ impl<'a> Kit<'a> {
             entries: None,
             light: None,
             gate: Default::default(),
+            place: Default::default(),
             between: vec![],
             across: vec![],
             overhang: f64::INFINITY,

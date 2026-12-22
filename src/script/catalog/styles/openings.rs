@@ -27,6 +27,24 @@ pub(super) struct Span {
     /// The other side lies outdoors.
     pub outside: bool,
 }
+/// Where a room stands. Hooks for the outside find it in `kit.place`.
+#[derive(Clone, Default)]
+pub(super) struct Place {
+    /// Height of the floor above that of the first room.
+    pub z: f64,
+    /// Another room lies below, or above.
+    pub raised: bool,
+    pub covered: bool,
+    /// Part of a corridor.
+    pub passage: bool,
+    /// End walls, near and far.
+    pub caps: [bool; 2],
+    /// Rooms behind each wall: near, right, far, left. Their range along it as
+    /// in a span, then their free height above this floor.
+    pub near: [Vec<([f64; 2], f64)>; 4],
+    /// Outlines of the rooms above, x0, x1, y0, y1 from the middle.
+    pub above: Vec<[f64; 4]>,
+}
 pub(super) type Draw = fn(&mut Kit<'_>, &Span) -> Drawn;
 #[derive(Clone, Copy)]
 pub(super) struct Hooks {
@@ -36,6 +54,7 @@ pub(super) struct Hooks {
     pub eaves: Option<Draw>,
     pub gable: Option<Draw>,
     pub roof: Option<Draw>,
+    pub whole: Option<Draw>,
 }
 impl Hooks {
     pub const NONE: Self = Self {
@@ -45,6 +64,7 @@ impl Hooks {
         eaves: None,
         gable: None,
         roof: None,
+        whole: None,
     };
 }
 
@@ -56,6 +76,8 @@ pub(super) struct Plain {
     pub trim: String,
     pub floor: String,
     pub ceiling: String,
+    /// Beams below a storey, and rails.
+    pub joist: String,
     /// Height, length and depth of the joints of its stones or boards.
     courses: [f64; 3],
 }
@@ -63,7 +85,10 @@ pub(super) struct Plain {
 impl Kit<'_> {
     pub(super) fn plain(&self) -> Plain {
         let (names, courses) = match self.style.name {
-            "stone" => (["Wall", "Trim", "Trim", "Floor", "Timber"], [0., 0., 0.]),
+            "stone" => (
+                ["Wall", "Trim", "Trim", "Floor", "HouseBoard"],
+                [0., 0., 0.],
+            ),
             "castle" => (
                 ["Wall", "Stone", "Trim", "Floor", "Plank"],
                 [0.38, 0.84, 0.045],
@@ -100,7 +125,13 @@ impl Kit<'_> {
             ),
         };
         let [wall, base, trim, floor, ceiling] = names.map(|r| self.mat(r));
+        let joist = match self.style.name {
+            "stone" => self.mat("HouseBeam"),
+            "castle" => self.mat("Beam"),
+            _ => trim.clone(),
+        };
         Plain {
+            joist,
             wall,
             base,
             trim,

@@ -397,7 +397,9 @@ fn wood(g: &mut Good, role: &str, base: &str, axis: &str, shade: f64) -> String 
     let look = LOOKS.iter().find(|l| l.style == g.style).unwrap();
     let text = look.materials.iter().find(|m| m.0 == base).unwrap().1;
     let mut text = text.replace("[0,0,1]", axis);
-    if let Some(i) = text.find("\"color\":\"").map(|i| i + 9) {
+    // The newer pattern finds the grain by itself and starts with the colour.
+    let first = text.contains("detail=wood").then_some(0);
+    if let Some(i) = first.or(text.find("\"color\":\"").map(|i| i + 9)) {
         let old = u32::from_str_radix(&text[i..i + 6], 16).unwrap_or(0);
         let part = |k: u32| ((old >> k & 255) as f64 * shade).min(255.) as u32;
         let new = format!("{:02x}{:02x}{:02x}", part(16), part(8), part(0));
@@ -420,6 +422,9 @@ fn smooth(g: &mut Good, role: &str, base: &str) -> String {
 }
 /// Cloth with a fine weave.
 fn cloth(g: &mut Good, role: &str, color: &str) -> String {
+    if matches!(g.style, "stone" | "castle") {
+        return g.own(role, &format!("{color} detail=weave smooth=62"));
+    }
     g.own(
         role,
         &format!("{color} detail=fabric frequency=42 contrast=.26 bump=.16 rough=.93 smooth=62"),
@@ -1143,15 +1148,49 @@ fn rung(q: Quality, mat: &str, a: Point, b: Point, r: f64) -> String {
     };
     turned_along(mat, a, d, rows, q.pick(4, 6, 10))
 }
-/// Four leaning legs with rungs between them. `head` and `foot` lie on +X +Y.
-fn staked(g: &Good, mat: &str, head: Point, foot: Point, r: f64, rungs: Option<f64>) -> String {
-    let q = g.q;
-    let rows = [
-        [0., 1.7 * r, 1.7 * r],
-        [0.6, 2. * r, 2. * r],
-        [1., 1.4 * r, 1.4 * r],
+/// Detail for simple pieces that cost little even at their best.
+fn rich(q: Quality) -> Quality {
+    match q {
+        Quality::Standard => Quality::Hero,
+        q => q,
+    }
+}
+/// Four leaning legs from the lathe with rungs between them. `head` and `foot`
+/// lie on +X +Y.
+fn staked(
+    q: Quality,
+    mat: &str,
+    [head, foot]: [Point; 2],
+    r: f64,
+    rungs: Option<f64>,
+    sides: usize,
+) -> String {
+    // Rings and hollows, as shares of the way up and of `r`.
+    let turned = [
+        [0., 1.2],
+        [0.025, 1.45],
+        [0.075, 1.6],
+        [0.1, 1.15],
+        [0.125, 1.6],
+        [0.15, 1.6],
+        [0.175, 1.15],
+        [0.3, 1.6],
+        [0.46, 2.2],
+        [0.58, 2.3],
+        [0.66, 1.75],
+        [0.685, 2.25],
+        [0.72, 2.25],
+        [0.745, 1.65],
+        [0.78, 2.],
+        [1., 1.6],
     ];
-    let cut = q.pick(Cut::Square, Cut::Soft(0.55 * r), Cut::Soft(0.55 * r));
+    let plain = [[0., 1.7], [0.6, 2.], [1., 1.4]];
+    let (rows, cut): (&[Flat], _) = if q == Quality::Blockout {
+        (&plain, Cut::Square)
+    } else {
+        (&turned, Cut::Round(sides))
+    };
+    let rows: Vec<_> = rows.iter().map(|[t, w]| [*t, w * r, w * r]).collect();
     let side = |p: Point, x: f64, y: f64| [x * p[0], y * p[1], p[2]];
     let mut s = String::new();
     for x in [-1., 1.] {
@@ -1162,9 +1201,9 @@ fn staked(g: &Good, mat: &str, head: Point, foot: Point, r: f64, rungs: Option<f
     if let Some(t) = rungs {
         let p = go(foot, t, less(head, foot));
         for x in [-1., 1.] {
-            s += &rung(q, mat, side(p, x, -1.), side(p, x, 1.), 0.55 * r);
+            s += &rung(q, mat, side(p, x, -1.), side(p, x, 1.), 0.6 * r);
         }
-        s += &rung(q, mat, [-p[0], 0., p[2]], [p[0], 0., p[2]], 0.6 * r);
+        s += &rung(q, mat, [-p[0], 0., p[2]], [p[0], 0., p[2]], 0.65 * r);
     }
     s
 }
@@ -1181,9 +1220,10 @@ fn heart(a: f64, r: f64) -> f64 {
 }
 fn stone_long(g: &mut Good, kind: &str) -> String {
     let [w, d, h] = g.size;
-    let q = g.q;
+    let q = rich(g.q);
     let bench = kind == "Bench";
-    let [upright, board] = roles(g, ["Wood", "Board"]);
+    let board = g.mat("Board");
+    let upright = smooth(g, &format!("{kind}Turned"), "Wood");
     let cross = wood(g, &format!("{kind}Cross"), "Wood", "[0,1,0]", 0.86);
     let other = wood(g, &format!("{kind}Board"), "Board", "[1,0,0]", 0.84);
     let [a, b] = [0.5 * w, 0.5 * d];
@@ -1227,11 +1267,35 @@ fn stone_long(g: &mut Good, kind: &str) -> String {
         ([x, 0.27, under + 0.02], [x + 0.17, 0.385, 0.], 0.036)
     };
     let rungs = (q != Quality::Blockout).then_some(if bench { 0.4 } else { 0.27 });
-    s + &staked(g, &upright, head, foot, r, rungs)
+    s += &staked(q, &upright, [head, foot], r, rungs, 14);
+    if q != Quality::Blockout {
+        // The heads of the legs come through the top, held by wedges.
+        let frame = g.mat("Frame");
+        let y = head[1] - if bench { 0.02 } else { 0.03 };
+        for x in [-head[0], head[0]] {
+            for y in [-y, y] {
+                let at = [x, y, h - 0.012];
+                s += &turned_along(
+                    &upright,
+                    at,
+                    [0., 0., 1.],
+                    &[[0., 0.85 * r], [0.0145, 0.85 * r], [0.017, 0.7 * r]],
+                    14,
+                );
+                s += &block(
+                    &frame,
+                    [x - 0.7 * r, y - 0.0025, h],
+                    [x + 0.7 * r, y + 0.0025, h + 0.006],
+                );
+            }
+        }
+    }
+    s
 }
 fn stone_chair(g: &mut Good) -> String {
     let q = g.q;
     let [upright, frame] = roles(g, ["Wood", "Frame"]);
+    let turned = smooth(g, "ChairTurned", "Wood");
     let cross = wood(g, "ChairCross", "Wood", "[0,1,0]", 0.86);
     let seat = mirrored(&[[0.2, -0.275], [0.25, -0.22], [0.215, 0.13], [0.18, 0.165]]);
     let mut s = panel(&cross, &seat, [0.41, 0.45], 0.008, &|x, y, z| [x, y, z]);
@@ -1241,12 +1305,12 @@ fn stone_chair(g: &mut Good) -> String {
     }
     let shift = " at=0,-0.045,0\n";
     let legs = staked(
-        g,
-        &upright,
-        [0.14, 0.13, 0.39],
-        [0.215, 0.21, 0.],
+        q,
+        &turned,
+        [[0.14, 0.13, 0.39], [0.215, 0.21, 0.]],
         0.021,
-        None,
+        Some(0.36),
+        8,
     );
     s += &legs.replace('\n', shift);
     // The back stands in the seat, where a peg holds it from below.
@@ -1649,7 +1713,7 @@ fn irons(q: Quality, mat: &str, [w, d]: Flat, z: Flat, long: f64) -> String {
 }
 fn castle_long(g: &mut Good, kind: &str) -> String {
     let [w, d, h] = g.size;
-    let q = g.q;
+    let q = rich(g.q);
     let fine = q != Quality::Blockout;
     let bench = kind == "Bench";
     let [upright, board, frame, iron] = roles(g, ["Wood", "Board", "Frame", "Metal"]);
@@ -1861,7 +1925,7 @@ fn castle_chair(g: &mut Good) -> String {
             .collect();
         s += &loft(&red, &pad);
         s += &block(&frame, [-0.19, y + 0.01, 0.53], [0.19, y + 0.022, 0.94]);
-        if q == Quality::Hero {
+        {
             for i in 0..16 {
                 let a = TAU * (i as f64 + 0.5) / 16.;
                 let (sin, cos) = libm::sincos(a);

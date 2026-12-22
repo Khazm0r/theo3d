@@ -325,12 +325,9 @@ fn jug_stone(g: &mut Good) -> String {
     let q = g.q;
     let clay = g.own(
         "JugClay",
-        "8f5f40 detail=stone frequency=22 contrast=.26 bump=.05 rough=.86 smooth=40",
+        "8f5f40 detail=plaster frequency=9 rough=.86 smooth=40",
     );
-    let glaze = g.own(
-        "JugGlaze",
-        "cfc2a0 detail=stone frequency=18 contrast=.34 bump=.02 rough=.24 smooth=50",
-    );
+    let glaze = g.own("JugGlaze", "cfc2a0 detail=plain rough=.24 smooth=50");
     let line = smooth(
         &[
             [0.05, 0.],
@@ -387,12 +384,9 @@ fn jug_castle(g: &mut Good) -> String {
     let q = g.q;
     let glaze = g.own(
         "JugGlaze",
-        "5f5a22 detail=stone frequency=20 contrast=.55 bump=.03 rough=.26 smooth=50",
+        "6f6a2c detail=plain contrast=.4 rough=.26 smooth=50",
     );
-    let slip = g.own(
-        "JugSlip",
-        "c9a35c detail=stone frequency=24 contrast=.3 bump=.03 rough=.34 smooth=50",
-    );
+    let slip = g.own("JugSlip", "c9a35c detail=plain rough=.34 smooth=50");
     let line = smooth(
         &[
             [0.058, 0.],

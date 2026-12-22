@@ -9,9 +9,11 @@ mat ThCliff a4775b detail=stone frequency=.8 contrast=.5 bump=.2 rough=.88 smoot
 mat ThMount 837d70 detail=stone frequency=.3 contrast=.46 bump=.2 rough=.9 smooth=32 moss=.34
 mat ThSoil 75675a detail=stone frequency=1.9 contrast=.4 bump=.09 rough=.95 smooth=30
 mat ThSand a88b68 detail=stone frequency=1.9 contrast=.35 bump=.09 rough=.95 smooth=30
-mat ThWall b3a48c detail=stone frequency=1.1 contrast=.34 bump=.08 rough=.86
-mat ThFloor 9c8f7c detail=stone frequency=1.3 contrast=.42 bump=.1 rough=.6
-mat ThTrim cdbd9e detail=stone frequency=1.7 contrast=.3 bump=.08 rough=.8";
+mat ThWall b3a48c detail=hewn frequency=1.5 contrast=.26 bump=.5
+mat ThFloor 9c8f7c detail=hewn frequency=1.5 bump=.35 rough=.6
+mat ThTrim cdbd9e detail=hewn bump=.35
+mat ThHouseBoard 8f6844 detail=wood
+mat ThHouseBeam 63452e detail=wood age=.2";
 
 /// Lamps in a scene of single halls, caves and canyons.
 const LAMPS: usize = 6;
@@ -499,8 +501,16 @@ impl Area {
             }
             kind => {
                 s += &format!("model {id}Roof colliders=2\n");
+                // A scene may name its own wood.
+                let own = |usual, old| {
+                    if self.overrides.contains(old) {
+                        old
+                    } else {
+                        usual
+                    }
+                };
                 let mat = if kind == "beams" {
-                    "ThTimber"
+                    own("ThHouseBoard", "ThTimber")
                 } else {
                     "ThWall"
                 };
@@ -508,7 +518,7 @@ impl Area {
                 if kind == "beams" {
                     let b = (0.018 * width).clamp(0.06, 0.5).min(0.03 * height);
                     s += &block(
-                        "ThBark",
+                        own("ThHouseBeam", "ThBark"),
                         [-half[0], -b, height - 2.4 * b],
                         [half[0], b, height],
                     );

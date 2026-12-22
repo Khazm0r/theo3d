@@ -2,7 +2,7 @@
 //! hall of its own. Here its parts are sorted: walls beside another room come
 //! from a drawing without windows, the pieces around doorways and stairs are
 //! replaced, and equal models are shared by all rooms.
-use super::openings::{Draw, Plain};
+use super::openings::{Draw, Place, Plain};
 use super::rooms::{GAP, Plan, Rect, Room, STOREY, Stairs};
 use super::*;
 use std::collections::BTreeMap;
@@ -192,6 +192,11 @@ fn around(r: Rect, holes: &[Rect]) -> Vec<Rect> {
             .collect();
     }
     list
+}
+/// The same for plain numbers.
+pub(super) fn around_all(r: [f64; 4], holes: &[[f64; 4]]) -> Vec<[f64; 4]> {
+    let holes: Vec<_> = holes.iter().map(|h| Rect(*h)).collect();
+    around(Rect(r), &holes).into_iter().map(|r| r.0).collect()
 }
 fn slabs(mat: &str, rects: &[Rect], z: [f64; 2]) -> String {
     rects
@@ -450,9 +455,8 @@ impl Area {
         let r = &plan.rooms[index];
         if r.style.name == "stone" {
             self.rocks()?;
-        } else {
-            self.dress(r.style.name, r.style.prefix, r.style.materials)?;
         }
+        self.dress(r.style.name, r.style.prefix, r.style.materials)?;
         let spot = Spot {
             site,
             at: r.at,
@@ -634,6 +638,23 @@ impl Area {
 
         // The hooks draw with a fresh kit of the same measures.
         let mut kit = main.kit;
+        kit.place = Place {
+            z: r.at[2],
+            raised: r.raised,
+            covered: r.covered,
+            passage: r.passage,
+            caps: r.caps,
+            near: near.clone(),
+            above: plan
+                .rooms
+                .iter()
+                .filter(|o| {
+                    let gap = o.at[2] - r.at[2] - r.size[2];
+                    (0. ..2.).contains(&gap) && r.outer().hits(o.outer())
+                })
+                .map(|o| r.within_rect(o.outer()).0)
+                .collect(),
+        };
         let plain = kit.plain();
         // Some styles raise their walls behind a beam or a frieze.
         let tall = |names: &[&str], least: f64| {
@@ -718,7 +739,7 @@ impl Area {
                         around(Rect([-kit.half[0], kit.half[0], y - b, y + b]), &wells)
                     })
                     .collect();
-                let body = slabs(&plain.trim, &joists, [h - 2.2 * b, h]);
+                let body = slabs(&plain.joist, &joists, [h - 2.2 * b, h]);
                 let id = shelf.share(&format!("{prefix}Joists"), "", &body, &mut models);
                 lines += &spot.put(&id, [0.; 2], 0., 0.);
             }
@@ -997,6 +1018,14 @@ impl Area {
                 set(kit, draw, "RoofOut", &span, [0., y], 0., 0.);
             }
         }
+        if let Some(draw) = hooks.whole {
+            let span = Span {
+                length: 2. * kit.half[1],
+                height: heights[0].max(heights[1]),
+                ..base
+            };
+            set(kit, draw, "Outside", &span, [0.; 2], 0., 0.);
+        }
     }
 
     /// Steps with a smooth ramp for collisions, and a rail around the opening.
@@ -1078,10 +1107,10 @@ impl Area {
             let mut body = String::new();
             for i in 0..=n as usize {
                 let x = long * i as f64 / n;
-                body += &block(&p.trim, [x - 0.04, -0.04, -0.015], [x + 0.04, 0.04, 0.98]);
+                body += &block(&p.joist, [x - 0.04, -0.04, -0.015], [x + 0.04, 0.04, 0.98]);
             }
             for (z, k) in [(0.12, 0.02), (0.4, 0.02), (0.68, 0.02), (0.98, 0.05)] {
-                body += &block(&p.trim, [-0.04, -k, z - 0.02], [long + 0.04, k, z + 0.05]);
+                body += &block(&p.joist, [-0.04, -k, z - 0.02], [long + 0.04, k, z + 0.05]);
             }
             let id = shelf.share(&format!("{prefix}Rail"), " colliders=1", &body, &mut models);
             let yaw = if (p1[0] - p0[0]).abs() > 0.01 {
@@ -1201,6 +1230,7 @@ pub(super) mod tests {
             eaves: Some(edge),
             gable: Some(end),
             roof: Some(cover),
+            whole: None,
         },
         ..STYLES[0]
     };

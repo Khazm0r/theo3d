@@ -1,6 +1,7 @@
 //! The plain stone hall as rooms of a building. A single hall in this style
 //! comes from `spaces`.
 use super::*;
+mod outside;
 
 pub(super) const STYLE: Style = Style {
     name: "stone",
@@ -12,9 +13,24 @@ pub(super) const STYLE: Style = Style {
     columns: f64::INFINITY,
     thick: [0.03, 0.35, 1.4],
     lamp: ("ffdcb0", 1.),
-    // They belong to all plain spaces.
-    materials: "",
-    hooks: Hooks::NONE,
+    // The other materials belong to all plain spaces.
+    materials: r#"mat ThHouseStone b29c7c detail=hewn frequency=1.8 dirt=.3
+mat ThHousePale cdbb9a detail=hewn frequency=1.8 dirt=.3
+mat ThHouseDark 8d7a63 detail=hewn frequency=1.8 dirt=.3
+mat ThHouseTile a4573a detail=blocks frequency=2.6 tint=6b3222 age=.25 cracks=0
+mat ThHouseShutter 56725f detail=wood contrast=.3 edges=.4 dirt=.2
+mat ThHouseSash e9e0cc detail=plain edges=.2 dirt=.2
+mat ThHouseIron 6a6662 detail=metal rust=.3
+mat ThHouseLeaf 5b7a37 detail=stone frequency=6 contrast=.4 bump=.1 rough=.8
+mat ThHouseBloom c9503f detail=stone frequency=6 contrast=.2 rough=.7
+mat ThHouseGlow ffcf7d glow=4,2.1,.6 rough=.4"#,
+    hooks: Hooks {
+        doorway: Some(|k, s| k.stone_doorway(s)),
+        facade: Some(|k, s| k.stone_facade(s)),
+        corner: Some(|k, s| k.stone_corner(s)),
+        whole: Some(|k, s| k.stone_whole(s)),
+        ..Hooks::NONE
+    },
 };
 
 impl Kit<'_> {
@@ -22,7 +38,7 @@ impl Kit<'_> {
         let [width, _, height] = self.size;
         let (bay, t) = (self.bay, self.thick);
         let [wall, trim, floor, timber, bark, slate] =
-            ["Wall", "Trim", "Floor", "Timber", "Bark", "Slate"].map(|r| self.mat(r));
+            ["Wall", "Trim", "Floor", "HouseBoard", "HouseBeam", "Slate"].map(|r| self.mat(r));
         if self.roof == "pitched" {
             self.pitched(&timber, &bark, &wall, 0.);
         }

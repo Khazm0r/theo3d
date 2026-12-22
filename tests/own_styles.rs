@@ -123,8 +123,8 @@ fn a_role_keeps_what_the_line_does_not_say() {
     let wall = material(&text, "Frost_Wall");
     assert_eq!(wall["color"], "9fb2bd");
     assert_eq!(wall["roughness"], 0.7);
-    assert_eq!(wall["detail"]["pattern"], "stone");
-    assert_eq!(wall["detail"]["scale"], 1.6);
+    assert_eq!(wall["detail"]["pattern"], "hewn");
+    assert_eq!(wall["detail"]["scale"], 3.);
     assert_eq!(material(&text, "Frost_Trim")["color"], "a3988a");
     assert_eq!(material(&text, "Frost_CaveRock")["color"], "8fb4c4");
     // Fire has the colour of the lamps.

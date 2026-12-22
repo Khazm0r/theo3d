@@ -6424,7 +6424,39 @@ fn band(mat: &str, r: &dyn Fn(f64) -> f64, z: Flat, [deep, out]: Flat, sides: us
     ];
     lathe(mat, [0.; 3], &line, sides)
 }
-/// The classic barrel: stone with plain hoops, castle with straps and rivets,
+/// Apples heaped in an open barrel, none above `h`.
+fn apples(g: &mut Good, r: f64, h: f64) -> String {
+    let red = g.own(
+        "BarrelApple",
+        "b3281f detail=stone frequency=7 contrast=.4 bump=.01 rough=.34 smooth=70",
+    );
+    let green = g.own(
+        "BarrelPear",
+        "a9a03a detail=stone frequency=7 contrast=.3 bump=.01 rough=.4 smooth=70",
+    );
+    let size = 0.046;
+    let mut s = String::new();
+    // Rings from the staves to the middle, which is the highest.
+    for (k, share) in [1., 0.62, 0.24].into_iter().enumerate() {
+        let out = share * (r - size);
+        let n = ((TAU * out / (1.96 * size)) as usize).max(3);
+        for i in 0..n {
+            let a = TAU * (i as f64 + 0.5 * k as f64) / n as f64;
+            let (sin, cos) = libm::sincos(a);
+            let z = h - 0.112 + 0.024 * k as f64 + g.rng.between(-0.006, 0.006);
+            let b = size * g.rng.between(0.94, 1.06);
+            let mat = if g.rng.unit() < 0.2 { &green } else { &red };
+            s += &format!(
+                "  orb {mat} {} {} sides={}\n",
+                show([out * cos, out * sin, z]),
+                show([b, b, 0.9 * b]),
+                g.q.pick(5, 7, 12)
+            );
+        }
+    }
+    s
+}
+/// The classic barrel: stone with withies and apples, castle with straps and rivets,
 /// nordic with withies and a carved belt.
 fn cask(g: &mut Good) -> String {
     let h = g.size[2];
@@ -6456,8 +6488,16 @@ fn cask(g: &mut Good) -> String {
     }
     let fine = g.q == Quality::Hero;
     let n = g.q.pick(12, 14, 18);
-    let aged = tone(g, "BarrelAged", "Wood", 0.8, 2);
-    let pale = tone(g, "BarrelPale", "Wood", 1.14, 2);
+    // An open barrel of pale wood below withies, or a dark one full of wine.
+    let open = g.style == "stone";
+    let k = if open { 1.32 } else { 1. };
+    let wood = if open {
+        tone(g, "BarrelStave", "Wood", k, 2)
+    } else {
+        wood
+    };
+    let aged = tone(g, "BarrelAged", "Wood", 0.8 * k, 2);
+    let pale = tone(g, "BarrelPale", "Wood", 1.14 * k, 2);
     let mut s = staves(
         &[&wood, &aged, &wood, &pale],
         &line,
@@ -6468,12 +6508,24 @@ fn cask(g: &mut Good) -> String {
     );
     // Nobody looks through the joints.
     let dark = tone(g, "BarrelDark", "Wood", 0.4, 2);
-    s += &cylinder(&dark, [0., 0., 0.5 * h], ends - 0.024, h - 0.14, 10, "");
+    let high = h - if open { 0.2 } else { 0.14 };
+    s += &cylinder(
+        &dark,
+        [0., 0., 0.07 + 0.5 * high],
+        ends - 0.024,
+        high,
+        10,
+        "",
+    );
     let sides = if fine { 2 * n } else { n };
     let deep = 0.33 * (1. - libm::cos(PI / n as f64)) + 0.003;
     let top = h - 0.055;
     let lid = tone(g, "BarrelLid", "Board", 0.86, 0);
     for z in [[0.05, 0.075], [top - 0.022, top]] {
+        if open && z[1] == top {
+            s += &apples(g, r(top) - 0.03, h);
+            continue;
+        }
         let r = r(z[1]) - 0.022;
         s += &round_boards(&[&board, &lid], r, z, 5, 0.005, g.q.pick(1, 3, 5));
     }
@@ -6534,19 +6586,37 @@ fn cask(g: &mut Good) -> String {
             };
             let mut bands = rows.to_vec();
             bands.extend(rows.iter().rev().map(|[a, b]| [h - b, h - a]));
+            let withy = if castle {
+                metal.clone()
+            } else {
+                g.own("BarrelWithy", "c29a62 detail=wood smooth=40")
+            };
             for z in &bands {
                 let z = z.map(|z| z.clamp(0.004, h - 0.004));
+                if !castle {
+                    // Three rods lie side by side.
+                    let [a, b] = [z[0] - 0.006, z[1] + 0.006].map(|z| z.clamp(0.002, h - 0.002));
+                    let mut line = vec![[r(a) - deep, a]];
+                    for i in 0..3 {
+                        let at = |t: f64| a + (b - a) * (i as f64 + t) / 3.;
+                        let bump = |t: f64, out: f64| [r(at(t)) + out, at(t)];
+                        line.extend([bump(0.08, 0.004), bump(0.5, 0.013), bump(0.92, 0.004)]);
+                    }
+                    line.push([r(b) - deep, b]);
+                    s += &lathe(&withy, [0.; 3], &line, sides);
+                    continue;
+                }
                 s += &band(&metal, &r, z, [deep, out], sides);
             }
             // The ends of every hoop lie over each other below rivets.
-            for (i, [a, b]) in bands.iter().enumerate() {
+            for [a, b] in &bands {
                 let z = 0.5 * (a + b);
                 let turns: Vec<f64> = if castle {
                     (0..g.q.pick(0, 4, 8))
                         .map(|k| 45. + 360. * f64::from(k) / g.q.pick(1., 4., 8.))
                         .collect()
                 } else {
-                    vec![-110. + 140. * (i % 2) as f64]
+                    vec![]
                 };
                 for a in turns {
                     let k = if castle { 0.013 } else { 0.007 };
@@ -7833,7 +7903,8 @@ fn braced(g: &mut Good) -> String {
     for x in [-0.24, 0.2] {
         s += &block(&light, [x, -0.3, h - 0.06], [x + 0.04, 0.3, h - 0.033]);
     }
-    let c = r - 0.002 - w;
+    // The lid reaches below the upper beams on every side.
+    let c = 0.3095;
     s + &rows(
         g,
         &[&light, &boards[1][0]],
