@@ -4,7 +4,7 @@ Check `check.library` and `check.brief`. Use [the model library](docs/library.md
 
 For an update summary use [the patch notes](docs/patchnotes-1.3.6.md) and [the changelog](CHANGELOG.md#136). Explain `plan` and the seven-line example, how the user can make it their own, and the difference between source token savings and actual build time.
 
-Read [AGENTS.md](AGENTS.md) before building an area. Use `python tools/theo.py doctor` in this checkout, then `python tools/theo.py spec areas`. For a different computer compare the two `doctor.json` files. Use the same named executable throughout.
+Read [AGENTS.md](AGENTS.md) before building an area. Use `python tools/theo.py doctor` in this checkout or unpacked download (there it needs no Rust), then `python tools/theo.py spec areas`. For a different computer compare the two `doctor.json` files. Use the same named executable throughout.
 
 Use the supplied concept and the user's own silhouettes. Keep a small editable TheoScript source. Read `review.short.json` and inspect both images from `--review --brief`, address the findings, then export without `--draft`. `--godot-stage` provides a separate lit inspection scene. Keep `--godot-only` for the game.
 
