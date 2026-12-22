@@ -121,6 +121,9 @@ The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon`
 | `temple` | Marble with niches and urns, fluted columns, entablature, coffers, a low dais at the far end unless `doors=2` | `arch=round roof=beams windows=none` |
 | `industrial` | Brick and concrete, steel columns, wide windows in small panes, trusses below folded sheets, pipes and a duct, a sliding gate | `arch=flat roof=beams windows=tall` |
 | `timber` | Boards on a stone sill, posts with curved braces, plank floor, king post trusses | `arch=flat roof=pitched windows=tall` |
+| `elven` | Slender trunks that part into curved ribs like tree crowns, windows with branches between braided stems, leaf capitals, vines, a floor of leaf-shaped slabs, lamps like seed pods | `arch=pointed roof=vault windows=tall` |
+| `dwarven` | Chamfered piers with stepped capitals, riveted bronze and ember panels, corbelled fire niches, a stepped ceiling, a runner of nested diamonds, a great hearth at a closed end | `arch=flat roof=beams windows=none` |
+| `nordic` | Dark staves between round posts with carved ribbons, ribs like those of a ship, beast heads, shields and weavings, benches, embers along the middle, a high seat at a closed end | `arch=round roof=pitched windows=high` |
 
 `roof=beams` is the usual ceiling of the style and lies above the named height, `roof=pitched` is for these four styles only and rises further. The four styles bring two rows of columns from a width of 9 m (`temple`), 11 m (`timber`), 12 m (`castle`) or 18 m (`industrial`), if the room is at least a fifth as high as wide. `columns=0` leaves them out. `quality blockout` keeps the masses without joints and small parts. The outside is plain.
 
