@@ -1,5 +1,12 @@
 # Theo3D 1.3.5
 
+**Lokale Fassung mit Modellbibliothek.** Mit [dieser Anleitung](docs/library.md) könnt ihr eigene Modelle sammeln, gezielt weitergeben und in anderen Gebieten einsetzen. Ein [Beispiel](examples/library/terrace.ths) für den Einstieg mit einem Himmelsmodell und zwei Varianten einer Leuchte liegt bei. Bei `python tools/theo.py info --check` müssen `check.library` und `check.brief` beide `true` sein. Ältere Fassungen mit derselben Versionsnummer kennen diese Befehle noch nicht.
+
+```sh
+python tools/theo.py library list examples/library/sun.thlib --details
+python tools/theo.py script examples/library/terrace.ths --library sun=examples/library/sun.thlib -o terrassenprobe --review --brief --focus Dial
+```
+
 **[Patch Notes für 1.3.5](docs/patchnotes-1.3.5.md) · [Auftrag für Codex oder Claude](docs/patchnotes-1.3.5.md#auftrag-für-deinen-agenten) · [Glockenhof](examples/script/court.ths)**
 
 **Mit Codex oder Claude starten** · Der [Abgleich für zwei Rechner](docs/abgleich.md) enthält den kopierbaren Auftrag und die Kontrolle mit `python tools/theo.py doctor -o Abgleich01`. Die [Gebietsbausteine](docs/areas.md) und der [Glockenhof in sieben Zeilen](examples/script/court.ths) zeigen den Weg vom Konzept über zwei Ansichten zur Godot-Szene.

@@ -176,14 +176,14 @@ pub(super) fn banks(
                 if rocks.len() >= 64 {
                     return Err(error("up to 64 local rock guides"));
                 }
-                let [x, y, z, r] = number_list(raw)?;
+                let [x, y, z, r] = w.unit.list(raw)?;
                 rocks.push((v(x, y, z), positive(r)?, r));
             }
         }
     }
     if let Some(palette) = w.pop("bank") {
         let count = w.n("stones", 12, 96)?;
-        let radius = w.size("radius", 0.31)?;
+        let radius = w.size_len("radius", 0.31)?;
         let edge = w.pop("edge").unwrap_or("both");
         if !matches!(edge, "left" | "right" | "both") {
             return Err(error("edge must be left, right or both"));

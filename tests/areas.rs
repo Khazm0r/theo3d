@@ -345,3 +345,79 @@ fn tiny_foam_near_the_end_of_a_long_channel_keeps_its_glb_volume() {
         true,
     );
 }
+
+fn export(dir: &Path, name: &str, text: &str) -> Vec<Vec<u8>> {
+    let path = dir.join(name);
+    run(&["script", "-", "-o", path.to_str().unwrap()], text, true);
+    ["world.glb", "source.json", "placements.bin"]
+        .map(|f| fs::read(path.join(f)).unwrap())
+        .to_vec()
+}
+
+#[test]
+fn catalog_models_need_no_declaration() {
+    let dir = tempfile::tempdir().unwrap();
+    let long = "world A seed=5
+quality blockout
+prefab lamp lamp
+put lamp 2.5,1.2,0
+row lamp 3 0,0,0 0,2,0
+asset rock rock
+scatter rock 4 4,4,9,9 spacing=1
+prefab oak oak
+put oak -5,3,0 yaw=20";
+    let short = "world A seed=5
+quality blockout
+put lamp 2.5,1.2
+row lamp 3 0,0 0,2
+scatter rock 4 4,4,9,9 spacing=1
+put oak -5,3 yaw=20";
+    let cm = "world A seed=5
+quality blockout
+unit cm
+put lamp 250,120
+row lamp 3 0,0 0,200
+scatter rock 4 400,400,900,900 spacing=100
+put oak -500,300 yaw=20";
+    let a = export(dir.path(), "a", long);
+    assert!(a == export(dir.path(), "b", short));
+    assert!(a == export(dir.path(), "c", cm));
+    let plain = raw(&["script", "-", "--unpack"], cm, true);
+    assert!(a == export(dir.path(), "d", &plain));
+}
+
+#[test]
+fn own_names_win_over_the_catalog() {
+    let own = "world A\nmodel lamp\nbox Moss 0,0,1 1,1,2\nend\nput lamp 0,0,0";
+    let v = run(&["script", "-", "--check"], own, true);
+    assert_eq!(v["triangles"], 12);
+    // A later declaration is still a missing one here, never a silent mix.
+    let late = "world A\nput lamp 0,0,0\nmodel lamp\nbox Moss 0,0,1 1,1,2\nend";
+    let v = run(&["script", "-", "--check"], late, false);
+    assert_eq!(v["line"], 2);
+    let v = run(&["script", "-", "--check"], "world A\nput lampe 0,0", false);
+    assert_eq!(v["line"], 2);
+}
+
+#[test]
+fn every_listed_catalog_name_can_be_placed() {
+    let spec = raw(&["spec", "areas"], "", true);
+    let list = spec
+        .lines()
+        .find_map(|s| s.strip_prefix("areas KIND "))
+        .unwrap();
+    let mut kinds: Vec<_> = list
+        .split('.')
+        .next()
+        .unwrap()
+        .split_ascii_whitespace()
+        .collect();
+    assert_eq!(kinds.len(), 17);
+    kinds.extend("pine grass rock house wall window corner tower roof".split(' '));
+    let mut src = "world A\nquality blockout\n".to_owned();
+    for (i, k) in kinds.iter().enumerate() {
+        src.push_str(&format!("put {k} {},0\n", i * 20));
+    }
+    let v = run(&["script", "-", "--check"], &src, true);
+    assert!(v["instances"].as_u64().unwrap() >= kinds.len() as u64);
+}

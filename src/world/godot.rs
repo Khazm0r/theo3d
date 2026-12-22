@@ -1,9 +1,62 @@
 //! The scene embeds the compact numerical data. No JSON or binary file
 //! inclusion rules are required when the Godot project itself is exported.
 mod studio;
-use super::{Batch, Bounds, Job, Model, Path, Result, fs, json, point};
+use super::{Batch, Bounds, Job, Model, Path, Result, Value, fs, json, point};
 use crate::game::collision::{godot_size, godot_vec};
 use std::fmt::Write as _;
+
+/// Figures from Anima. They live in their own file and keep all their clips.
+pub(super) struct Actors {
+    clip: String,
+    repeat: bool,
+    rest: String,
+    arrivals: Vec<(String, [f64; 3])>,
+}
+impl Actors {
+    pub fn from_report(report: &Value) -> Option<Self> {
+        let clip = |v: &Value| v["clip"].as_str().map(str::to_owned);
+        let actor = &report["actor"];
+        if actor.is_object() {
+            let to = [0, 1, 2].map(|i| actor["to"][i].as_f64().unwrap_or(0.));
+            return Some(Self {
+                clip: clip(actor)?,
+                repeat: actor["repeat"] == true,
+                rest: actor["rest"].as_str().unwrap_or("").to_owned(),
+                arrivals: vec![(actor["id"].as_str()?.to_owned(), to)],
+            });
+        }
+        Some(Self {
+            clip: clip(&report["duel"])?,
+            repeat: false,
+            rest: String::new(),
+            arrivals: Vec::new(),
+        })
+    }
+
+    // Names were checked as identifiers by the script. JSON quoting matches TSCN.
+    fn node(&self, scene: &mut String) {
+        let arrivals: Vec<_> = self
+            .arrivals
+            .iter()
+            .map(|(id, [x, y, z])| format!("{}: Vector3({x}, {z}, {})", json!(id), -y))
+            .collect();
+        writeln!(
+            scene,
+            r#"
+[node name="Actors" parent="." instance=ExtResource("3_actors")]
+script = ExtResource("4_actors")
+clip = &{}
+repeat = {}
+rest = &{}
+arrivals = {{{}}}"#,
+            json!(self.clip),
+            self.repeat,
+            json!(self.rest),
+            arrivals.join(", ")
+        )
+        .unwrap();
+    }
+}
 
 pub(super) fn save(
     dir: &Path,
@@ -12,14 +65,22 @@ pub(super) fn save(
     batches: &[Batch],
     write_script: bool,
     staged: Option<(&theo_render::Look, Bounds)>,
+    actors: Option<&Actors>,
 ) -> Result<()> {
+    if actors.is_some() {
+        if !dir.join("actors.glb").is_file() {
+            return Err(crate::script::error(crate::script::OLD_RUNTIME));
+        }
+        fs::write(dir.join("actors.gd"), include_str!("actors.gd"))?;
+    }
     let shapes: usize = models
         .iter()
         .map(|m| m.boxes.len() + usize::from(m.terrain.is_some()))
         .sum();
     let mut scene = String::new();
     let water = staged.is_some() && studio::water(job);
-    let extra = usize::from(staged.is_some()) + 2 * usize::from(water);
+    let extra =
+        usize::from(staged.is_some()) + 2 * usize::from(water) + 2 * usize::from(actors.is_some());
     writeln!(
         scene,
         "[gd_scene load_steps={} format=3]\n",
@@ -32,6 +93,12 @@ pub(super) fn save(
 [ext_resource type="PackedScene" path="library.glb" id="2_mesh"]"#
     )
     .unwrap();
+    if actors.is_some() {
+        scene.push_str(
+            "[ext_resource type=\"PackedScene\" path=\"actors.glb\" id=\"3_actors\"]\n\
+             [ext_resource type=\"Script\" path=\"actors.gd\" id=\"4_actors\"]\n",
+        );
+    }
     if let Some((look, _)) = staged {
         studio::resources(&mut scene, look, water);
     }
@@ -115,6 +182,9 @@ shape = SubResource("{id}")"#,
                 add(format!("H{i}"), h.center, h.step);
             }
         }
+    }
+    if let Some(actors) = actors {
+        actors.node(&mut scene);
     }
     fs::write(dir.join("world.tscn"), scene)?;
     if write_script {

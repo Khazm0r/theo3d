@@ -14,7 +14,7 @@ Vorlage   = name= (Form | $vorlage) {Teilung} [Fase] {Transformation}
 Teilung   = /A B
 Fase      = %A B Breite
 Abschluss = (+ | & | -) [Fase]
-Muster    = !N [Verschiebung | Drehung] | ~Achsen
+Muster    = !N [Verschiebung | Drehung] | !N^ [Drehung] Verschiebung | ~Achsen
 ```
 
 `#` beginnt einen Kommentar bis zum Zeilenende. Leerzeilen und leere Anweisungen sind erlaubt. Parameter sind positionsabhängig. Nur hintere Parameter dürfen wegfallen. Dezimalpunkt und Exponenten sind erlaubt, etwa `.25`, `-2.5e-3`. Für Zähler nur Dezimalziffern verwenden. Zahlen untereinander durch ASCII-Leerraum trennen. Zwischen Befehlszeichen und erster Zahl ist kein Abstand nötig.
@@ -80,6 +80,8 @@ Bei `empty` und `touching` sind Messungen möglich. Für den Export braucht Theo
 | `!5@x2` | Fünf Kopien insgesamt, mit Schritt 2 m entlang X |
 | `!4ry15` | Vier Kopien bei 0, 15, 30, 45 Grad um Y |
 | `!3r10 0 45` | Winkel der Kopie i sind i·(10,0,45) in XYZ-Reihenfolge |
+| `!12^ry30@z5` | Zwölf Kopien auf einem Kreis um Y mit Radius 5 m. Die erste sitzt bei Z=5, jede weitere 30 Grad weiter. Alle behalten ihre Ausrichtung, wie die Gondeln eines Riesenrads. |
+| `!8^@x5` | Acht aufrechte Kopien, gleichmäßig auf einem ganzen Kreis um Z |
 | `~x` | Behalte die Ausgangslage und ergänze die Spiegelung an X=0. `*x-1` spiegelt dagegen den vorhandenen Körper. |
 | `~xy` | Erst die X-Kopie, dann beide an Y=0 spiegeln. Vier Teile. Jede Achse pro Gruppe höchstens einmal. |
 | `!3@x2!2@y4` | Drei Kopien entlang X, dann die gesamte Reihe entlang Y wiederholen. Sechs Teile. |

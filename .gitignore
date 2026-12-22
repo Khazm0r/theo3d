@@ -32,3 +32,8 @@ Thumbs.db
 /probe.png
 /evening/
 /mill/
+
+# Personal model libraries and draft collections stay local.
+/libraries/
+*.thlib
+!/examples/library/*.thlib

@@ -103,6 +103,19 @@ def check_batch(tmp, exe):
     r = READ(run / "0001")
     meta = json.loads((run / "batch.json").read_text(encoding="utf-8"))
     assert meta["attention"] == int(bool(r["issues"]))
+    pack = tmp / "props.thlib"
+    sample = tmp / "compact.ths"
+    pack.write_text("theolib 1\nasset Tree pine height=3\n", encoding="utf-8")
+    sample.write_text("world Gate\nuse pack:Tree at=0,0,0\ncamera 0,-6,2 0,0,1.3\n"
+                      "studio {\"size\":[96,72],\"samples\":1}\n", encoding="utf-8")
+    dest = tmp / "short"
+    args = ["-o", str(dest), "--mode", "review", "--brief", "--library", "pack=" + str(pack), str(sample)]
+    with redirect_stdout(StringIO()):
+        assert API["batch"](exe, args) == 0
+    summary = json.loads((dest / "0001/review.short.json").read_bytes())
+    assert summary["issues"] == READ(dest / "0001")["issues"]
+    assert summary["triangles"]["Tree"] > 0
+    assert "rgb_grid" not in json.dumps(summary)
 
 
 if __name__ == "__main__":

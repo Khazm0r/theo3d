@@ -3,13 +3,14 @@
 mod pieces;
 mod places;
 
-use super::{Diagnostic, Result, error, words::*};
+use super::{Diagnostic, Result, compile::ASSETS, error, words::*};
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 pub(super) struct Source<'a> {
     pub text: Cow<'a, str>,
-    origins: Vec<u32>,
+    pub(super) origins: Vec<u32>,
+    pub linked: bool,
     pub quality: &'static str,
 }
 
@@ -58,9 +59,12 @@ struct Area {
     overrides: BTreeSet<String>,
     camera: bool,
     season: String,
+    unit: Unit,
+    inside: bool,
+    named: BTreeSet<String>,
 }
 
-fn head(raw: &str) -> (&str, &str) {
+pub(super) fn head(raw: &str) -> (&str, &str) {
     let line = raw.split('#').next().unwrap_or("").trim();
     line.split_once(char::is_whitespace)
         .map_or((line, ""), |(c, t)| (c, t.trim()))
@@ -80,7 +84,80 @@ fn shorthand(c: &str) -> bool {
     )
 }
 
+/// The model named by a placement line, if any.
+fn placed<'a>(cmd: &str, tail: &'a str) -> Option<&'a str> {
+    matches!(cmd, "put" | "row" | "trail" | "scatter").then(|| head(tail).0)
+}
+
+/// Names declared anywhere in the script. They always win over the catalog.
+fn declared(raw: &str) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for line in raw.lines() {
+        let (cmd, tail) = head(line);
+        match cmd {
+            "model" | "asset" | "prefab" | "proto" | "program" => {
+                names.insert(head(tail).0.to_owned());
+            }
+            // A library model keeps its own name unless `as=` renames it.
+            "use" => {
+                let (key, args) = head(tail);
+                let id = args
+                    .split_ascii_whitespace()
+                    .find_map(|s| s.strip_prefix("as="));
+                let id = id.or(key.rsplit(':').next()).unwrap_or(key);
+                names.insert(id.to_owned());
+            }
+            "landmark" => {
+                let id = tail
+                    .split_ascii_whitespace()
+                    .find_map(|s| s.strip_prefix("id="));
+                names.insert(id.unwrap_or("ThLandmark").to_owned());
+            }
+            _ => {}
+        }
+    }
+    names
+}
+
+fn listed(name: &str) -> bool {
+    pieces::PREFABS.contains(&name) || ASSETS.contains(&name)
+}
+
 impl Area {
+    /// The catalog is written in metres, whatever unit the script uses.
+    fn metric(&mut self, make: impl FnOnce(&mut Self) -> Result<()>) -> Result<()> {
+        if self.unit == Unit::Metre {
+            return make(self);
+        }
+        self.emit("unit m")?;
+        make(self)?;
+        self.emit("unit cm")
+    }
+
+    fn palette(&mut self) -> Result<()> {
+        if !self.palette {
+            self.materials()?;
+            self.palette = true;
+        }
+        Ok(())
+    }
+
+    /// `put lamp 2,1` defines the catalog model on its first use. Where both
+    /// catalogs share a name the detailed prefab is chosen.
+    fn supply(&mut self, name: &str) -> Result<()> {
+        if self.inside || !listed(name) || !self.named.insert(name.to_owned()) {
+            return Ok(());
+        }
+        self.metric(|s| {
+            if pieces::PREFABS.contains(&name) {
+                s.palette()?;
+                s.piece(name, name, "")
+            } else {
+                s.emit(&format!("asset {name} {name}"))
+            }
+        })
+    }
+
     fn emit(&mut self, text: &str) -> Result<()> {
         if self.text.len() + text.len() + 1 > crate::MAX_BYTES {
             return Err(Diagnostic::limit("expanded_script_bytes", crate::MAX_BYTES));
@@ -106,6 +183,12 @@ impl Area {
         if self.text.is_empty() && cmd != "world" {
             return Err(error("the first instruction must be world NAME"));
         }
+        if cmd == "unit" && !self.inside {
+            self.unit = Unit::parse(tail)?;
+        }
+        if let Some(name) = placed(cmd, tail) {
+            self.supply(name)?;
+        }
         if !shorthand(cmd) {
             if matches!(cmd, "mat" | "material") && !self.palette {
                 self.overrides.insert(head(tail).0.into());
@@ -115,7 +198,7 @@ impl Area {
         if !matches!(cmd, "prefab" | "landmark") && !self.made.insert(cmd.into()) {
             return Err(error(format!("duplicate {cmd} block")));
         }
-        let mut w = Words::parse(tail)?;
+        let mut w = Words::parse(tail, self.unit)?;
         if cmd == "quality" {
             if self.palette || self.made.len() > 1 {
                 return Err(error("put quality before the first area command"));
@@ -124,13 +207,15 @@ impl Area {
             return w.finish();
         }
         if cmd == "lighting" {
-            self.lighting(&mut w)?;
+            self.metric(|s| s.lighting(&mut w))?;
             return w.finish();
         }
-        if !self.palette {
-            self.materials()?;
-            self.palette = true;
-        }
+        self.metric(|s| s.block(cmd, &mut w))?;
+        w.finish()
+    }
+
+    fn block(&mut self, cmd: &str, w: &mut Words<'_>) -> Result<()> {
+        self.palette()?;
         match cmd {
             "prefab" => {
                 let name = w.name()?;
@@ -149,33 +234,41 @@ impl Area {
                     "lod",
                     "colliders",
                 ] {
-                    if let Some(v) = w.pop(k) {
-                        options.push_str(&format!(" {k}={v}"));
-                    }
+                    let Some(v) = w.pop(k) else { continue };
+                    // Lengths go into a metric block.
+                    let v = w.unit.metric(k, v)?;
+                    options.push_str(&format!(" {k}={v}"));
                 }
                 self.piece(name, kind, &options)?;
             }
-            "biome" => self.biome(&mut w)?,
-            "landmark" => self.landmark(&mut w)?,
-            "settlement" => self.settlement(&mut w)?,
-            "river" => self.river(&mut w)?,
-            "decorate" => self.decorate(&mut w)?,
+            "biome" => self.biome(w)?,
+            "landmark" => self.landmark(w)?,
+            "settlement" => self.settlement(w)?,
+            "river" => self.river(w)?,
+            "decorate" => self.decorate(w)?,
             _ => unreachable!(),
         }
-        w.finish()
+        Ok(())
     }
 }
 
 pub(super) fn expand(text: &str) -> Result<Source<'_>> {
     let raw = text.trim_start_matches('\u{feff}');
-    if !raw.lines().any(|s| shorthand(head(s).0)) {
+    let named = declared(raw);
+    if !raw.lines().map(head).any(|(cmd, tail)| {
+        shorthand(cmd) || placed(cmd, tail).is_some_and(|s| listed(s) && !named.contains(s))
+    }) {
         return Ok(Source {
             text: Cow::Borrowed(text),
             origins: vec![],
+            linked: false,
             quality: "custom",
         });
     }
-    let mut scene = Area::default();
+    let mut scene = Area {
+        named,
+        ..Area::default()
+    };
     for line in raw.lines() {
         let (c, t) = head(line);
         match c {
@@ -191,17 +284,16 @@ pub(super) fn expand(text: &str) -> Result<Source<'_>> {
             _ => {}
         }
     }
-    let mut inside = false;
     for (i, s) in raw.lines().enumerate() {
         let (cmd, _) = head(s);
-        if inside && shorthand(cmd) {
+        if scene.inside && shorthand(cmd) {
             return Err(error("area commands belong outside model blocks").detail("line", i + 1));
         }
         if cmd == "model" {
-            inside = true;
+            scene.inside = true;
         }
         if cmd == "end" {
-            inside = false;
+            scene.inside = false;
         }
         scene.line = i + 1;
         scene.line(s).map_err(|e| e.detail("line", i + 1))?;
@@ -209,6 +301,7 @@ pub(super) fn expand(text: &str) -> Result<Source<'_>> {
     Ok(Source {
         text: Cow::Owned(scene.text),
         origins: scene.origins,
+        linked: false,
         quality: scene.quality.name(),
     })
 }

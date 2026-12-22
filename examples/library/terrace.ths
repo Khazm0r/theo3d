@@ -1,0 +1,11 @@
+world Terrace seed=346
+use sun:Meridian as=Dial at=0,3,0 scale=1.45
+use sun:Beacon as=West p.height=1.3 p.radius=.157 color.Enamel=397c89
+use sun:Beacon as=East p.height=2.15 p.radius=.15 color.Enamel=942f35
+row West 5 -2.55,-5,0 0,2.5,0
+row East 5 2.55,-5,0 0,2.5,0
+model Terrace at=0,0,0
+  paving Stone/Stone/Bronze 12 16 1,1,.21 at=-6,-8,0 wear=.26
+end
+camera 0,-11,2.4 0,1.9,1.48 fov=45
+lighting blue_hour size=1280,720 samples=64 exposure=.79 shaft=false

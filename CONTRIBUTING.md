@@ -37,7 +37,7 @@ python -B tools/measure/check_world.py target/release/theo -o out/worlds --node 
 
 The guide test checks fixed command arguments against the source documentation and runs them in new temporary folders. It renders previews and may take a few minutes on slower CPUs. The schema check uses Ajv 8 and the GLB checks use the Khronos validator. Both are pinned under `tools/validate`. See the [CI workflow](.github/workflows/ci.yml) for the other checks.
 
-For real engine imports, supply `--godot PATH_TO_GODOT_4` to the generator, surface or world check. The surface and world checks also accept `--blender PATH_TO_BLENDER`. The scene and probe run in separate projects. Use your own clean directories. Do not rely on an open editor session as a test environment.
+For real engine imports, supply `--godot PATH_TO_GODOT_4` to the generator, surface or world check. The surface and world checks also accept `--blender PATH_TO_BLENDER`. The scene and probe run in separate projects. Use your own clean directories. Do not rely on an open editor session as a test environment. `python tools/engine/actors.py GODOT_EXE FOLDER` checks a Godot export with figures from Anima.
 
 ## Hardware checks and paired measurements
 

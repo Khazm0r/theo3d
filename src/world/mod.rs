@@ -1,6 +1,8 @@
 //! A scene is a library plus placements. Do not copy tessellated models
 //! into the per-object array, even for static snapshot exports.
+pub(crate) mod brief;
 mod godot;
+mod hints;
 mod layout;
 mod reuse;
 mod review;
@@ -277,12 +279,60 @@ fn describe(m: &Model, id: &str, count: usize) -> Value {
     json!({"id":id,"count":count,"parts":m.parts,"bounds":[m.bounds.min.to_array(),m.bounds.max.to_array()],"levels":levels,"boxes":boxes,"heightmap":terrain})
 }
 
+// Sample the same placements for preflight, review and full compilation.
+// GLB uses (X,Z,-Y). Keep collision heights independent of the displayed LOD.
+fn navigation(duel: &Value, job: &Job, models: &[Model], batches: &[Batch]) -> Result<Value> {
+    let avoid = duel["avoid"].as_array();
+    let mut matched = BTreeSet::new();
+    let mut obstacles = Vec::new();
+    let mut surfaces = Vec::new();
+    let mut cells = 0;
+    for batch in batches {
+        let m = &models[batch.model];
+        let id = &job.prototypes[batch.model].id;
+        if m.terrain.is_none() && avoid.is_some_and(|ids| !ids.iter().any(|v| v == id.as_str())) {
+            continue;
+        }
+        matched.insert(id.as_str());
+        for item in &batch.items {
+            if let Some(h) = &m.terrain {
+                if duel["terrain"] == true {
+                    cells += h.heights.len();
+                    if cells > 400_000 {
+                        return Err(Diagnostic::limit("navigation_samples", 400_000));
+                    }
+                    let c = item.transform(h.center);
+                    surfaces.push(
+                        json!({"center":[c.x,c.z,-c.y],"yaw":item.yaw,"scale":item.scale,
+                        "step":h.step,"side":h.side,"heights":h.heights}),
+                    );
+                }
+                continue;
+            }
+            let b = item.bounds(m.bounds)?;
+            obstacles.push(
+                json!({"id":id,"min":[b.min.x,b.min.z,-b.max.y],"max":[b.max.x,b.max.z,-b.min.y]}),
+            );
+        }
+    }
+    if avoid.is_some_and(|ids| ids.iter().any(|id| !matched.contains(id.as_str().unwrap()))) {
+        return Err(fail("avoid", "unknown or unplaced obstacle model")
+            .detail("line", duel["line"].clone()));
+    }
+    if duel["terrain"] == true && surfaces.is_empty() {
+        return Err(fail("terrain", "terrain=1 needs a placed heightfield")
+            .detail("line", duel["line"].clone()));
+    }
+    Ok(json!({"obstacles":obstacles,"surfaces":surfaces}))
+}
+
 pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
     let (value, _) = execute(args, None, None)?;
     Ok((value, 0))
 }
 
 pub(crate) struct Prepared<'a> {
+    pub animation: Option<&'a crate::script::anima::Binding>,
     pub source: &'a str,
     pub world: &'a str,
     pub studio: Option<&'a str>,
@@ -290,12 +340,14 @@ pub(crate) struct Prepared<'a> {
     pub cache: bool,
     pub only: bool,
     pub review: bool,
+    pub brief: bool,
     pub focus: Option<&'a str>,
     pub staged: bool,
     pub quality: &'static str,
     pub draft: bool,
     pub delta: bool,
     pub check: bool,
+    pub origins: &'a [crate::script::compile::Located],
 }
 
 pub(crate) fn execute(
@@ -417,6 +469,24 @@ pub(crate) fn execute(
         summary["time_us"] = json!({"plan":planned.as_micros(),"models":(built-planned).as_micros(),
             "partition":(chunked-built).as_micros()});
     }
+    if let Some(s) = &prepared {
+        let begin = Instant::now();
+        hints::inspect(s.origins, models, &batches).add(&mut summary);
+        if args.stats {
+            summary["time_us"]["hints"] = json!(begin.elapsed().as_micros());
+        }
+    }
+    let animation = prepared.as_ref().and_then(|p| p.animation);
+    let nav = animation
+        .and_then(|a| a.duel())
+        .map(|d| navigation(d, &job, models, &batches))
+        .transpose()?
+        .unwrap_or_default();
+    if let Some(binding) =
+        animation.filter(|_| check || prepared.as_ref().is_some_and(|p| p.review))
+    {
+        summary["anima"] = binding.run(None, &nav, true, false)?;
+    }
     let Some(stage) = stage else {
         return Ok((summary, scene));
     };
@@ -438,10 +508,22 @@ pub(crate) fn execute(
                 look: studio.as_ref().expect("review studio"),
                 studio_text: studio_text.unwrap_or(""),
                 script: s,
+                hints: summary.get("hints"),
             };
             let report = inspection.write(dir)?;
             summary["review"] = json!({"file":"review.json","status":report["status"],"issues":report["issues"],
                 "views":["world.png","angle.png"],"renderer":report["views"][0]["renderer"]["device"]});
+            if s.brief {
+                let mut short = brief::summarize(&report)?;
+                fs::write(
+                    dir.join("review.short.json"),
+                    serde_json::to_vec(&short).unwrap(),
+                )?;
+                short["file"] = json!("review.short.json");
+                // The receipt lists them already.
+                short.as_object_mut().unwrap().remove("hints");
+                summary["review"] = short;
+            }
             stage.finish()?;
             if args.stats {
                 summary["time_us"]["review"] = json!((start.elapsed() - chunked).as_micros());
@@ -460,17 +542,36 @@ pub(crate) fn execute(
                 .as_ref()
                 .filter(|_| s.staged)
                 .map(|look| (look, bounds));
-            godot::save(dir, &job, models, &batches, !delta, staging)?;
+            let report = animation
+                .map(|a| a.run(Some(dir), &nav, false, true))
+                .transpose()?;
+            let actors = report.as_ref().and_then(godot::Actors::from_report);
+            godot::save(
+                dir,
+                &job,
+                models,
+                &batches,
+                !delta,
+                staging,
+                actors.as_ref(),
+            )?;
             if let Some((look, _)) = staging {
                 summary["stage"] = json!({"camera":"TheoCamera","lights":look.lights.len(),"full_detail":true,"lighting":"approximate"});
             }
-            summary["files"] = if !delta {
-                json!(["world.tscn", "world.gd", "library.glb"])
-            } else if same {
-                json!(["world.tscn"])
-            } else {
-                json!(["world.tscn", "library.glb"])
-            };
+            let mut names = vec!["world.tscn"];
+            if !delta {
+                names.push("world.gd");
+            }
+            if !same {
+                names.push("library.glb");
+            }
+            if actors.is_some() {
+                names.extend(["actors.glb", "actors.gd"]);
+            }
+            summary["files"] = json!(names);
+            if let Some(report) = report {
+                summary["anima"] = report;
+            }
             stage.finish()?;
             if args.stats {
                 summary["time_us"]["write"] = json!((start.elapsed() - chunked).as_micros());
@@ -515,8 +616,12 @@ pub(crate) fn execute(
     let mut resources = files.prototypes(catalog)?;
     resources["file"] = json!("library.glb");
     resources["file_bytes"] = json!(fs::metadata(lib)?.len());
+    let report = animation
+        .map(|a| a.run(Some(dir), &nav, true, args.godot))
+        .transpose()?;
     let godot = if args.godot {
-        godot::save(dir, &job, models, &batches, true, None)?;
+        let actors = report.as_ref().and_then(godot::Actors::from_report);
+        godot::save(dir, &job, models, &batches, true, None, actors.as_ref())?;
         Some("world.tscn")
     } else {
         None
@@ -543,6 +648,16 @@ pub(crate) fn execute(
         "godot":godot,"placements":{"file":"placements.bin","stride":20,"format":"little-endian float32 x y z yaw_degrees scale"}});
     if files.meshopt {
         answer["compression"] = json!("EXT_meshopt_compression");
+    }
+    if let Some(report) = report {
+        if report["actor"].is_object() || report["duel"].is_object() {
+            answer["full"]["file_bytes"] = json!(fs::metadata(dir.join("world.glb"))?.len());
+            answer["full"]["environment"] = json!("environment.glb");
+            answer["full"]["statistics_scope"] =
+                json!("static environment; actors reported separately in anima");
+        }
+        summary["anima"] = report.clone();
+        answer["anima"] = report;
     }
     let mut manifest = answer.clone();
     manifest["prototypes"] = Value::Array(

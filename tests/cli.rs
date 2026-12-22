@@ -424,7 +424,7 @@ fn targeted_reference_preserves_full_spec_order_without_repeats() {
             "split", "repair", "bevel", "csg", "stats", "stream", "v3", "fn", "plan", "chamfer",
             "image", "camera", "paint", "texture", "light", "agent", "goals", "budget", "jobs",
             "game", "atlas", "generate", "world", "info", "sweep", "loft", "lathe", "sculpt",
-            "brush", "bake", "script", "meshopt", "nature", "areas"
+            "brush", "bake", "script", "meshopt", "nature", "areas", "library", "review"
         ])
     );
     assert_eq!(
@@ -478,6 +478,47 @@ fn nested_patterns_copy_prior_transforms_in_mixed_radix_order() {
     assert_eq!(r["parts"][3]["bounds"][0], json!([-0.5, 1.5, -0.5]));
     let r = cli(&["b@x2~x!2@x5", "-s"], 0);
     assert_eq!(r["parts"][3]["bounds"][0], json!([2.5, -0.5, -0.5]));
+}
+
+#[test]
+fn upright_circles_move_copies_without_turning_them() {
+    // Exact quarter turns. The first copy sits at the offset.
+    let r = cli(&["g:b1 2 3@z-1!4^ry90@z5", "-s"], 0);
+    let p = r["parts"].as_array().unwrap();
+    assert_eq!(p.len(), 4);
+    assert_eq!(p[3]["id"], "g_3");
+    for (part, [x, z]) in p.iter().zip([[0., 5.], [5., 0.], [0., -5.], [-5., 0.]]) {
+        let low = json!([x - 0.5, -1.0, z - 2.5]);
+        let high = json!([x + 0.5, 1.0, z + 0.5]);
+        assert_eq!(part["bounds"], json!([low, high]));
+        assert_eq!(part["volume"], p[0]["volume"]);
+    }
+    // The same places as a turned ring, but the copies face one way.
+    let ring = cli(&["b1 2 3@x5!4", "-s"], 0);
+    let upright = cli(&["b1 2 3!4^@x5", "-s"], 0);
+    assert_eq!(ring["parts"][0]["bounds"], upright["parts"][0]["bounds"]);
+    assert_eq!(ring["parts"][1]["bounds"][0], json!([-1., 4.5, -1.5]));
+    assert_eq!(upright["parts"][1]["bounds"][0], json!([-0.5, 4., -1.5]));
+    // Units, spaces and further patterns behave as they do elsewhere.
+    let metric = cli(&["b1 2 3!4^ry90@z5!2@y4", "-s"], 0);
+    assert_eq!(metric["parts"][4]["bounds"][0], json!([-0.5, 3., 3.5]));
+    for s in [
+        "m;b1 2 3 ! 4 ^ ry90 @z5 !2@y4",
+        "g=b1 2 3;$g!4^ry90@z5!2@y4",
+    ] {
+        assert_eq!(cli(&[s, "-s"], 0)["parts"], metric["parts"], "{s}");
+    }
+    for s in [
+        "b!4^",
+        "b!4^ry90",
+        "b!4^*2",
+        "b!4^@x5r90",
+        "b^ry90@z5",
+        "b!4ry90@z5",
+    ] {
+        assert_eq!(cli(&[s], 2)["err"], "syntax", "{s}");
+    }
+    assert_eq!(cli(&["b!16^@x5!17"], 2)["err"], "limit");
 }
 
 #[test]

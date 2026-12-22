@@ -2,6 +2,19 @@
 
 21. Dezember 2026 · [Änderungen auf Englisch](../CHANGELOG.md#135) · [Beispiele](../examples/script) · [Abgleich zweier PCs](abgleich.md)
 
+## Lokaler Zusatz für 1.3.5 · Bibliotheken und Kurzberichte
+
+Diese Fassung hat die `source_id` `e6b3a94253b888b4`. Bei `python tools/theo.py info --check` müssen `check.library` und `check.brief` gesetzt sein. Verwendet für den Austausch denselben Quellstand. Die ursprüngliche GitHub-Fassung 1.3.5 hat dieselbe Versionsnummer.
+
+- **Eigene Modelle sammeln.** Nach der Prüfung übernimmt `library save` ausgewählte Modelle mit Materialien, Varianten, Parametern und Seed. `--base` erweitert eine vorhandene Sammlung in einer neuen Datei. Ein Agent kann dadurch aus jedem bestätigten Entwurf weitere Bauteile übernehmen.
+- **Gezielt austauschen.** `library list` findet Modelle, `library check` prüft sie und `library merge --only` erstellt eine eigene Datei mit ausgewählten Einträgen. Importe erhalten auf Wunsch eigene Namen. `library split` zerlegt ein Gebiet in Aufbau und Modelle und prüft beim Wiedereinlesen die Welt und das Licht.
+- **Wiederverwenden.** Im [Terrassenbeispiel](../examples/library/terrace.ths) variiert `use sun:Beacon as=West p.height=1.3 p.radius=.157 color.Enamel=397c89` Höhe, Radius und Farbe der [gespeicherten Leuchte](../examples/library/sun.thlib). Die Geometrie muss der Agent nur einmal entwerfen.
+- **Weniger Berichtstext.** `--review --brief` liefert Hinweise pro Bild und nennt auffällige Modelle. `review ORDNER` kürzt einen bestehenden Bericht ohne neuen Renderlauf. Beide Bilder und der vollständige Bericht bleiben erhalten. Auch Stapelverarbeitung und der optionale MCP-Adapter unterstützen die Erweiterung.
+
+Beim Testgebiet Sonnenwarte sank der Szenentext mit vorhandener Bibliothek von 1.235 auf 287 Tokens, der Prüfbericht von 3.022 auf 73. Das sind Dateiinhalte mit `o200k_base`. Die erste Modellierung, Bilder und weitere Agentennachrichten kommen dazu. Für die eingebaute Glockenhof-Vorlage bleiben die sieben Zeilen kürzer. [Anleitung, Messwerte und Auftrag für Agenten](library.md).
+
+## Öffentliche Basis 1.3.5
+
 **TheoScript ist jetzt Teil der öffentlichen Version.** In 1.3.0 konnte Theo bereits Szenen aus Weltdateien aufbauen und auf CPU oder Vulkan rendern. Mit 1.3.5 kann ein Agent ein Gebiet in einer kurzen, editierbaren `.ths`-Datei beschreiben. Theo baut daraus Geometrie, Materialien und Platzierungen. Codex oder Claude legen anhand deines Konzepts fest, welche Formen und Details die Szene braucht.
 
 ## Sieben Zeilen für den Glockenhof
@@ -81,4 +94,4 @@ python tools/theo.py script examples/script/court.ths -o Licht01 --godot-stage
 
 ## Auftrag für deinen Agenten
 
-> Lies `AGENTS.md` und `docs/patchnotes-1.3.5.md`. Erkläre mir auf Deutsch, was seit 1.3.0 möglich ist. Zeige am Beispiel des Glockenhofs, wie TheoScript Eingabetokens spart, wie du ein Bauteil einzeln änderst und was ich für Godot erhalte. Prüfe meine Version und die Referenz mit dem Projektstarter. Sag mir, ob etwas fehlt. Wenn ich dir mein eigenes Konzept gebe, plane zuerst Kamera, Laufwege, Maßstab und drei markante Formen. Nutze einen festen Seed und `quality hero`. Passe die Vorlagen an und modelliere fehlende Nahdetails. Öffne beide Prüfbilder ohne `--draft`, vergleiche sie mit meinem Konzept und korrigiere sichtbare Abweichungen. Sag mir, falls du die Bilder nicht selbst ansehen kannst.
+> Lies `AGENTS.md`, `docs/library.md` und `docs/patchnotes-1.3.5.md`. Prüfe, ob die Bibliotheksfassung vorhanden ist. Suche in meinen freigegebenen Sammlungen nach passenden Teilen und verwende zuerst den Kurzbericht. Ergänze nach meiner Freigabe neue Modelle in einer separaten lokalen Fassung. Erkläre mir auf Deutsch, was seit 1.3.0 möglich ist. Zeige am Beispiel des Glockenhofs, wie TheoScript Eingabetokens spart, wie du ein Bauteil einzeln änderst und was ich für Godot erhalte. Prüfe meine Version und die Referenz mit dem Projektstarter. Sag mir, ob etwas fehlt. Wenn ich dir mein eigenes Konzept gebe, plane zuerst Kamera, Laufwege, Maßstab und drei markante Formen. Nutze einen festen Seed und `quality hero`. Passe die Vorlagen an und modelliere fehlende Nahdetails. Öffne beide Prüfbilder ohne `--draft`, vergleiche sie mit meinem Konzept und korrigiere sichtbare Abweichungen. Sag mir, falls du die Bilder nicht selbst ansehen kannst.

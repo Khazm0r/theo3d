@@ -74,10 +74,10 @@ impl Builder<'_> {
         let n = w.length(64)?;
         let span = w.dim()?;
         let shaft = w.dim()?;
-        let rise = w.size("rise", span * if bridge { 0.4 } else { 0.78 })?;
-        let depth = w.size("depth", span * if bridge { 0.68 } else { 0.18 })?;
-        let pier = w.limited("pier", 0.17 * span, 0.04 * span, 0.55 * span)?;
-        let joint = w.limited("rim", span * 0.078, 0.01 * span, 0.2 * span)?;
+        let rise = w.size_len("rise", span * if bridge { 0.4 } else { 0.78 })?;
+        let depth = w.size_len("depth", span * if bridge { 0.68 } else { 0.18 })?;
+        let pier = w.limited_len("pier", 0.17 * span, 0.04 * span, 0.55 * span)?;
+        let joint = w.limited_len("rim", span * 0.078, 0.01 * span, 0.2 * span)?;
         let point = w.limited("point", if bridge { 0. } else { 0.65 }, 0., 2.)?;
         let steps = w.n("stones", 8, 30)?.max(2);
         let trim = w.pop("trim").unwrap_or(mat.split('/').next().unwrap());

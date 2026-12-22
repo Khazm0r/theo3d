@@ -2,6 +2,8 @@
 
 ## 1.3.5
 
+For the local library edition see [token counts and reproduction steps](library.md#messwerte). The measurements below describe the earlier public source. The local reference in `1.3.5/doctor.json` matches the library edition.
+
 [Patch notes in German](patchnotes-1.3.5.md) · [Raw counts, file sizes and checksums](../benchmarks/v135-pc/theoscript.json)
 
 The same 1.3.5 executable built each area from its checked-in shorthand and again from the output of `script FILE --unpack`. Each pair produced byte-identical `world.glb`, `view.glb`, `library.glb`, `placements.bin` and `studio.json` on the test PC. The newly generated sources contain the same scene expressed in different forms. Their file sizes naturally differ.

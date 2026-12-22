@@ -1,5 +1,5 @@
 use super::{
-    build::{Body, point},
+    build::{Body, Nature, Origin, point},
     error,
     words::*,
 };
@@ -14,6 +14,7 @@ mod lighting;
 use distribution::{Layout, Placement};
 
 pub(super) struct Compiled {
+    pub animation: Option<Value>,
     pub name: String,
     pub world: String,
     pub keys: Vec<String>,
@@ -26,6 +27,22 @@ pub(super) struct Compiled {
 #[derive(Clone, Default)]
 pub(super) struct Templates(BTreeMap<String, Arc<Template>>);
 
+impl Templates {
+    pub(super) fn palette(&self, id: &str, variants: usize) -> BTreeMap<String, Value> {
+        let mut result = BTreeMap::new();
+        for name in variant_names(id, variants) {
+            if let Some(t) = self.0.get(&name) {
+                for (key, material) in &t.materials {
+                    let mut value = material.clone();
+                    value.as_object_mut().unwrap().remove("name");
+                    result.insert(key.clone(), value);
+                }
+            }
+        }
+        result
+    }
+}
+
 struct Template {
     input: GroupInput,
     materials: BTreeMap<String, Value>,
@@ -35,18 +52,45 @@ struct Template {
 struct Fragment {
     name: String,
     data: Arc<RawValue>,
-    offsets: Vec<usize>,
+    /// Lines are relative to the model header.
+    offsets: Vec<Origin>,
 }
 
 #[derive(Clone, PartialEq)]
 struct GroupInput {
     seed: u32,
+    unit: Unit,
     options: Value,
     lines: Vec<(usize, String)>,
 }
+/// Where a compiled prototype comes from, in prototype order.
+pub(crate) struct Located {
+    pub id: String,
+    pub line: usize,
+    /// Metres per length unit of its shapes.
+    pub unit: f64,
+    pub parts: Vec<Origin>,
+    /// Further parts of the previous prototype, split off above 256.
+    pub continued: bool,
+    /// Of a generated asset. The parts of a model have their own.
+    pub nature: Nature,
+}
+impl Located {
+    /// Generated assets have no part of their own in the script.
+    fn whole(id: &str, line: usize, nature: Nature) -> Self {
+        Self {
+            id: id.to_owned(),
+            line,
+            unit: 1.,
+            parts: vec![],
+            continued: false,
+            nature,
+        }
+    }
+}
 #[derive(Default)]
-pub(super) struct Locations {
-    models: Vec<(String, usize, Vec<usize>)>,
+pub(crate) struct Locations {
+    pub models: Vec<Located>,
     studio: BTreeMap<String, usize>,
 }
 impl Locations {
@@ -63,17 +107,17 @@ impl Locations {
             .map(|n| n as usize)
             .or(from_path)
             .or_else(|| {
-                self.models.iter().position(|(id, _, _)| {
-                    Some(id.as_str()) == proto.as_str().or(err.field("id").as_str())
+                self.models.iter().position(|m| {
+                    Some(m.id.as_str()) == proto.as_str().or(err.field("id").as_str())
                 })
             });
-        if let Some((id, line, parts)) = index.and_then(|i| self.models.get(i)) {
+        if let Some(model) = index.and_then(|i| self.models.get(i)) {
             let source = err
                 .field("part")
                 .as_u64()
-                .and_then(|p| parts.get(p as usize))
-                .unwrap_or(line);
-            err.detail("model", id.clone()).detail("line", *source)
+                .and_then(|p| model.parts.get(p as usize))
+                .map_or(model.line, |o| o.line);
+            err.detail("model", model.id.clone()).detail("line", source)
         } else if embedded {
             let path = err
                 .field("path")
@@ -116,7 +160,9 @@ fn to_seed(v: &str) -> Result<u32> {
 
 #[derive(Default)]
 struct State {
+    animation: super::anima::Animation,
     draft: bool,
+    unit: Unit,
     name: String,
     seed: u32,
     job: Value,
@@ -133,13 +179,17 @@ struct State {
     layout: Layout,
     current: Option<Group>,
     prototype_bytes: usize,
+    shape_bytes: usize,
 }
 struct Group {
+    params: BTreeMap<String, String>,
+    outer: Option<Palette>,
     variants: usize,
     id: String,
     line: usize,
     input: GroupInput,
 }
+type Palette = (BTreeMap<String, Value>, BTreeSet<String>);
 fn variant_names(id: &str, n: usize) -> Vec<String> {
     (0..n)
         .map(|i| {
@@ -179,6 +229,7 @@ fn options(w: &mut Words<'_>) -> Result<Value> {
         Some("0" | "false") | None => {}
         _ => return Err(error("use bake=auto, true or false")),
     }
+    let unit = w.unit;
     if let Some(spec) = w.pop("lod") {
         let mut caps = vec![];
         let mut distances = vec![];
@@ -187,28 +238,31 @@ fn options(w: &mut Words<'_>) -> Result<Value> {
                 .split_once('@')
                 .ok_or_else(|| error("use lod=800@10,480@20"))?;
             caps.push(count(n, 1_000_000)?);
-            distances.push(positive(num(d)?)?);
+            distances.push(positive(unit.len(d)?)?);
         }
         prop["lod"] = json!(caps);
         prop["distances"] = json!(distances);
     }
     Ok(prop)
 }
+pub(super) const ASSETS: [&str; 11] = [
+    "pine", "oak", "grass", "rock", "house", "wall", "window", "gate", "corner", "tower", "roof",
+];
 fn recipe(kind: &str, w: &mut Words<'_>) -> Result<Value> {
     Ok(match kind {
         "pine" => {
-            json!({"pine":{"height":w.size("height",6.)?,"tiers":w.n("tiers",6,9)?,"snow":w.flag("snow")?}})
+            json!({"pine":{"height":w.size_len("height",6.)?,"tiers":w.n("tiers",6,9)?,"snow":w.flag("snow")?}})
         }
         "oak" => {
-            json!({"oak":{"height":w.size("height",5.)?,"branches":w.n("branches",8,14)?,"autumn":w.flag("autumn")?}})
+            json!({"oak":{"height":w.size_len("height",5.)?,"branches":w.n("branches",8,14)?,"autumn":w.flag("autumn")?}})
         }
         "grass" => {
-            json!({"grass":{"height":w.size("height",0.45)?,"blades":w.n("blades",18,96)?,"flowers":w.flag("flowers")?}})
+            json!({"grass":{"height":w.size_len("height",0.45)?,"blades":w.n("blades",18,96)?,"flowers":w.flag("flowers")?}})
         }
-        "rock" => json!({"rock":{"size":w.size("size",1.4)?,"moss":w.flag("moss")?}}),
+        "rock" => json!({"rock":{"size":w.size_len("size",1.4)?,"moss":w.flag("moss")?}}),
         "house" | "wall" | "window" | "gate" | "corner" | "tower" | "roof" => {
-            let span = w.size("span", 4.)?;
-            json!({"building":{"module":kind,"span":span,"height":w.size("height",span*0.8)?,"thickness":w.size("thickness",span*0.1)?}})
+            let span = w.size_len("span", 4.)?;
+            json!({"building":{"module":kind,"span":span,"height":w.size_len("height",span*0.8)?,"thickness":w.size_len("thickness",span*0.1)?}})
         }
         _ => {
             return Err(error(
@@ -237,7 +291,7 @@ fn basic_material(w: &mut Words<'_>) -> Result<Value> {
             v["detail"] = json!({"pattern":"stone"});
         }
         if let Some(s) = wet {
-            let [level, fade] = number_list::<2>(s)?;
+            let [level, fade] = w.unit.list(s)?;
             v["detail"]["weather"] = json!({"waterline":level,"fade":fade});
         }
         if let Some(s) = wear {
@@ -275,39 +329,27 @@ impl State {
         }
         Ok(())
     }
-    fn register(
-        &mut self,
-        id: &str,
-        mut proto: Value,
-        line: usize,
-        parts: Vec<usize>,
-    ) -> Result<()> {
-        proto["id"] = json!(id);
+    fn register(&mut self, mut proto: Value, from: Located) -> Result<()> {
+        proto["id"] = json!(from.id);
         let data = to_raw_value(&proto).map_err(|e| error(e.to_string()))?;
-        self.push(id, Arc::from(data), line, parts)
+        self.push(Arc::from(data), from)
     }
-    fn push(
-        &mut self,
-        id: &str,
-        data: Arc<RawValue>,
-        line: usize,
-        parts: Vec<usize>,
-    ) -> Result<()> {
+    fn push(&mut self, data: Arc<RawValue>, from: Located) -> Result<()> {
         if self.prototypes.len() >= crate::world::MAX_PROTOTYPES {
             return Err(Diagnostic::limit(
                 "prototypes",
                 crate::world::MAX_PROTOTYPES,
             ));
         }
-        if self.locations.models.iter().any(|(n, _, _)| n == id) {
-            return Err(error(format!("duplicate model {id}")));
+        if self.locations.models.iter().any(|m| m.id == from.id) {
+            return Err(error(format!("duplicate model {}", from.id)));
         }
         self.prototype_bytes += data.get().len();
         if self.prototype_bytes > crate::MAX_BYTES {
             return Err(Diagnostic::limit("expanded_bytes", crate::MAX_BYTES));
         }
         self.prototypes.push(data);
-        self.locations.models.push((id.to_owned(), line, parts));
+        self.locations.models.push(from);
         Ok(())
     }
     fn close(&mut self) -> Result<()> {
@@ -320,17 +362,24 @@ impl State {
             line,
             input,
             variants,
+            outer,
+            ..
         } = group;
         if variants == 1 {
-            return self.lower(id, line, input);
+            self.lower(id, line, input)?;
+        } else {
+            let names = variant_names(&id, variants);
+            for (k, name) in names.iter().enumerate() {
+                let mut varying = input.clone();
+                varying.seed = variation(input.seed, k);
+                self.lower(name.clone(), line, varying)?;
+            }
+            self.families.insert(id, names);
         }
-        let names = variant_names(&id, variants);
-        for (k, name) in names.iter().enumerate() {
-            let mut varying = input.clone();
-            varying.seed = variation(input.seed, k);
-            self.lower(name.clone(), line, varying)?;
+        if let Some((materials, custom)) = outer {
+            self.materials = materials;
+            self.custom_materials = custom;
         }
-        self.families.insert(id, names);
         Ok(())
     }
     fn lower(&mut self, id: String, line: usize, input: GroupInput) -> Result<()> {
@@ -342,11 +391,20 @@ impl State {
         }) {
             let mut names = vec![];
             for f in &template.fragments {
+                let parts = f.offsets.iter().map(|o| Origin {
+                    line: o.line + line,
+                    ..*o
+                });
                 self.push(
-                    &f.name,
                     f.data.clone(),
-                    line,
-                    f.offsets.iter().map(|offset| offset + line).collect(),
+                    Located {
+                        id: f.name.clone(),
+                        line,
+                        unit: input.unit.metres(),
+                        parts: parts.collect(),
+                        continued: !names.is_empty(),
+                        nature: Nature::Built,
+                    },
                 )?;
                 names.push(f.name.clone());
             }
@@ -357,11 +415,38 @@ impl State {
         let mut body = Body::new(input.seed);
         for (offset, s) in &input.lines {
             let (cmd, tail) = split(s);
-            body.add(cmd, tail, line + offset, &self.materials)
+            body.add(cmd, tail, line + offset, &self.materials, input.unit)
                 .map_err(|e| e.detail("line", line + offset))?;
         }
         let opt = &input.options;
         let mut dependencies = BTreeMap::new();
+        // Keep the entire palette for future seeds, including choices that a
+        // small sample never picked. Only named dependencies travel with it.
+        if self.cache {
+            for (_, line) in &input.lines {
+                let (cmd, tail) = split(line);
+                if cmd == "part" {
+                    // Its material is recorded from the built part below. JSON
+                    // strings are not palette references or parameter syntax.
+                    continue;
+                }
+                let mut args = Words::parse(tail, input.unit)?;
+                let primary = args.next("a material")?;
+                let extras = [
+                    "trim", "glass", "litter", "moss", "grain", "stem", "snow", "foam", "bank",
+                    "clapper", "filigree",
+                ];
+                let choices =
+                    std::iter::once(primary).chain(extras.into_iter().filter_map(|k| args.pop(k)));
+                for key in choices.flat_map(|palette| palette.split('/')) {
+                    if let Some(material) = self.materials.get(key) {
+                        dependencies
+                            .entry(key.to_owned())
+                            .or_insert_with(|| material.clone());
+                    }
+                }
+            }
+        }
         let start = self.prototypes.len();
         if body.parts.is_empty() {
             return Err(error("model needs geometry"));
@@ -401,7 +486,7 @@ impl State {
                 item["id"] = json!(format!("{}-{}", part.mat, parts.len()));
                 used.entry(part.mat).or_default().push(item["id"].clone());
                 parts.push(item);
-                lines.push(part.line);
+                lines.push(part.origin);
             }
             let mut materials = vec![];
             for (m, selectors) in used {
@@ -422,17 +507,32 @@ impl State {
             proto["model"]["parts"] = Value::Array(parts);
             proto["look"] = json!({});
             proto["look"]["materials"] = Value::Array(materials);
-            self.register(&name, proto, line, lines)?;
+            let from = Located {
+                id: name.clone(),
+                line,
+                unit: input.unit.metres(),
+                parts: lines,
+                continued: !fragments.is_empty(),
+                nature: Nature::Built,
+            };
+            self.register(proto, from)?;
             fragments.push(name);
         }
         if self.cache {
             let entries = self.prototypes[start..]
                 .iter()
                 .zip(&self.locations.models[start..])
-                .map(|(data, (name, _, lines))| Fragment {
-                    name: name.clone(),
+                .map(|(data, model)| Fragment {
+                    name: model.id.clone(),
                     data: data.clone(),
-                    offsets: lines.iter().map(|n| n - line).collect(),
+                    offsets: model
+                        .parts
+                        .iter()
+                        .map(|o| Origin {
+                            line: o.line - line,
+                            ..*o
+                        })
+                        .collect(),
                 })
                 .collect();
             self.templates.0.insert(
@@ -453,23 +553,60 @@ impl State {
             if cmd == "end" && tail.is_empty() {
                 return self.close();
             }
+            if matches!(cmd, "mat" | "material") && self.current.as_ref().unwrap().outer.is_some() {
+                if !self.current.as_ref().unwrap().input.lines.is_empty() {
+                    return Err(error("put local materials before shapes"));
+                }
+                let (name, raw) = split(tail);
+                if cmd == "material" {
+                    return self.material(name, object(raw)?);
+                }
+                let mut w = Words::parse(raw, self.current.as_ref().unwrap().input.unit)?;
+                let value = basic_material(&mut w)?;
+                w.finish()?;
+                return self.material(name, value);
+            }
             let group = self.current.as_mut().unwrap();
+            if cmd == "param" {
+                if !group.input.lines.is_empty() {
+                    return Err(error("put numeric params before shapes"));
+                }
+                return super::library::parameter(&mut group.params, tail);
+            }
             if group.input.lines.len() >= theo_io::MAX_PARTS * 64 {
                 return Err(Diagnostic::limit("shape_lines", theo_io::MAX_PARTS * 64));
             }
-            group.input.lines.push((line - group.line, s.to_owned()));
+            let shape = if cmd == "part" {
+                s.to_owned()
+            } else {
+                super::library::substitute(s, &group.params)?
+            };
+            self.shape_bytes += shape.len();
+            if self.shape_bytes > crate::MAX_BYTES {
+                return Err(Diagnostic::limit("shape_bytes", crate::MAX_BYTES));
+            }
+            group.input.lines.push((line - group.line, shape));
             return Ok(());
         }
         if self.name.is_empty() && cmd != "world" {
             return Err(error("the first instruction must be world NAME"));
         }
         match cmd {
+            // Applies to the lines below. Generated blocks switch to metres
+            // and back, so an unpacked script remains complete on its own.
+            "unit" => {
+                self.unit = Unit::parse(tail)?;
+                return Ok(());
+            }
+            "actor" | "walk" | "cast" | "duel" | "anima" => {
+                return self.animation.instruction(cmd, tail, line, self.unit);
+            }
             "material" => {
                 let (name, raw) = split(tail);
                 return self.material(name, object(raw)?);
             }
             "studio" => {
-                let Value::Object(data) = object(tail)? else {
+                let Value::Object(data) = lighting::settings(cmd, tail, self.unit)? else {
                     unreachable!()
                 };
                 for (k, v) in data {
@@ -487,9 +624,9 @@ impl State {
                         self.studio["atmosphere"] = json!({"density":0.008,"steps":8});
                         self.locations.studio.insert("atmosphere".into(), line);
                     }
-                    lighting::shaft(tail)?
+                    lighting::shaft(tail, self.unit)?
                 } else {
-                    object(tail)?
+                    lighting::settings(cmd, tail, self.unit)?
                 };
                 if self.studio.get("lights").is_none() {
                     self.studio["lights"] = json!([]);
@@ -515,7 +652,7 @@ impl State {
                 if prop.get("id").is_some() {
                     return Err(error("supply the name before the prototype"));
                 }
-                self.register(name, prop, line, vec![])?;
+                self.register(prop, Located::whole(name, line, Nature::Built))?;
                 self.aliases.insert(name.into(), vec![name.into()]);
                 return Ok(());
             }
@@ -528,7 +665,7 @@ impl State {
             }
             _ => {}
         }
-        let mut w = Words::parse(tail)?;
+        let mut w = Words::parse(tail, self.unit)?;
         match cmd {
             "world" => {
                 if !self.name.is_empty() {
@@ -577,8 +714,8 @@ impl State {
                     Ok([v(a)?, v(b)?])
                 };
                 self.job["ground"] = json!({"first":pair(w.pop("first").unwrap_or("-1,-1"))?,"grid":pair(w.pop("grid").unwrap_or("2,2"))?,
-                "size":w.size("size",24.)?,"cells":w.n("cells",24,128)?,"base":w.size("base",0.5)?,
-                "plaza":w.opt("plaza",0.)?,"relief":w.opt("relief",1.)?,"collision":w.flag("collision")?});
+                "size":w.size_len("size",24.)?,"cells":w.n("cells",24,128)?,"base":w.size_len("base",0.5)?,
+                "plaza":w.len("plaza",0.)?,"relief":w.len("relief",1.)?,"collision":w.flag("collision")?});
             }
             "mat" => {
                 let key = w.name()?;
@@ -595,26 +732,45 @@ impl State {
                     settings.remove("atlas");
                 }
                 if let Some(at) = w.pop("at") {
-                    self.layout.put(Placement::new(id, xyz(at)?, &mut w)?)?;
+                    let at = w.unit.place(at)?;
+                    self.layout.put(Placement::new(id, at, &mut w)?)?;
                 }
                 if cmd == "model" {
+                    // The shapes may use their own unit. Library models do.
+                    let unit = w.pop("unit").map_or(Ok(self.unit), Unit::parse)?;
+                    let outer = match w.pop("palette") {
+                        None => None,
+                        Some("local") => Some((
+                            std::mem::replace(&mut self.materials, default_materials()),
+                            std::mem::take(&mut self.custom_materials),
+                        )),
+                        _ => return Err(error("use palette=local for model-scoped materials")),
+                    };
                     self.current = Some(Group {
+                        params: BTreeMap::new(),
+                        outer,
                         variants,
                         id: id.to_owned(),
                         line,
                         input: GroupInput {
                             options: opt,
                             seed: sd,
+                            unit,
                             lines: Vec::new(),
                         },
                     });
                 } else {
                     let kind = w.next("asset kind")?;
                     let make = recipe(kind, &mut w)?;
+                    let nature = match kind {
+                        "pine" | "oak" | "grass" => Nature::Soft,
+                        "rock" => Nature::Stone,
+                        _ => Nature::Built,
+                    };
                     let names = variant_names(id, variants);
                     for (k, name) in names.iter().enumerate() {
                         opt["recipe"] = json!({"v":1,"seed":variation(sd,k),"make":make});
-                        self.register(name, opt.clone(), line, vec![])?;
+                        self.register(opt.clone(), Located::whole(name, line, nature))?;
                         self.aliases.insert(name.clone(), vec![name.clone()]);
                     }
                     if variants > 1 {
@@ -642,18 +798,8 @@ impl State {
     }
 }
 
-pub(super) fn compile(
-    source: &super::catalog::Source<'_>,
-    cache: bool,
-    previous: Option<&Templates>,
-    draft: bool,
-) -> Result<Compiled> {
-    let mut scene = State {
-        draft,
-        cache,
-        previous: previous.cloned().unwrap_or_default(),
-        ..State::default()
-    };
+fn default_materials() -> BTreeMap<String, Value> {
+    let mut defaults = BTreeMap::new();
     for (name, color) in [
         ("Stone", "967f6d"),
         ("Bronze", "875533"),
@@ -668,15 +814,38 @@ pub(super) fn compile(
         ("Linen", "8c2c27"),
     ] {
         let metal = matches!(name, "Gold" | "Copper" | "Bronze" | "Iron");
-        scene.materials.insert(name.into(),json!({"name":name,"color":color,"roughness":if metal {0.4}else{0.78},"metal":if metal {0.68}else{0.0},"smooth":45}));
+        defaults.insert(name.into(),json!({"name":name,"color":color,"roughness":if metal {0.4}else{0.78},"metal":if metal {0.68}else{0.0},"smooth":45}));
     }
+    defaults
+}
+
+pub(super) fn compile(
+    source: &super::catalog::Source<'_>,
+    cache: bool,
+    previous: Option<&Templates>,
+    draft: bool,
+) -> Result<Compiled> {
+    let mut scene = State {
+        draft,
+        cache,
+        previous: previous.cloned().unwrap_or_default(),
+        ..State::default()
+    };
+    scene.materials = default_materials();
     for (index, s) in source
         .text
         .trim_start_matches('\u{feff}')
         .lines()
         .enumerate()
     {
-        let s = s.split('#').next().unwrap_or("").trim();
+        let s = s.trim();
+        // The Anima JSON parser handles its own trailing comments. A '#'
+        // inside a JSON string can designate a colour or part of a path.
+        let s = if s.starts_with("anima") && split(s).0 == "anima" {
+            s
+        } else {
+            s.split('#').next().unwrap_or("").trim_end()
+        };
         if s.is_empty() {
             continue;
         }
@@ -735,6 +904,7 @@ pub(super) fn compile(
         return Err(Diagnostic::limit("expanded_bytes", crate::MAX_BYTES));
     }
     Ok(Compiled {
+        animation: scene.animation.lower()?,
         name: scene.name,
         world,
         keys,

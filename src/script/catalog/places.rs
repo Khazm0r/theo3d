@@ -10,7 +10,7 @@ impl Area {
             return Err(error("use summer, autumn or winter"));
         }
         let density = w.limited("density", 1., 0.1, 2.)?;
-        let tile = w.limited("radius", 30., 24., 100.)?;
+        let tile = w.limited_len("radius", 30., 24., 100.)?;
         let (relief, trees) = match kind {
             "ancient_forest" => (4., 36.),
             "alpine" => (8., 53.),
@@ -64,8 +64,8 @@ scatter ThHeather 260 -20,-11,20,20 exclude=-3,-16,10,14 snap=true scale=0.71,1.
             _ => return Err(error("use landmark fallen_bell, gate, spire or oak")),
         };
         let name = ident(w.pop("id").unwrap_or("ThLandmark"))?;
-        let scale = w.limited("scale", width, 0.1, 100.)? / width;
-        let [x, y, z] = w.vector("at", Vec3::from_array(offset))?.to_array();
+        let scale = w.limited_len("scale", width, 0.1, 100.)? / width;
+        let [x, y, z] = w.position("at", Vec3::from_array(offset))?.to_array();
         let yaw = w.opt("yaw", 0.)?;
         self.piece(
             name,
@@ -128,9 +128,9 @@ end",
             Some("0") => 0,
             Some(value) => count(value, 5)?,
         };
-        let width = w.limited("width", 4., 0.7, 8.)?;
+        let width = w.limited_len("width", 4., 0.7, 8.)?;
         let default = Vec3::new(5.69 + width * 0.5, -2.91, 0.);
-        let [x, y, z] = w.vector("at", default)?.to_array();
+        let [x, y, z] = w.position("at", default)?.to_array();
         let yaw = w.opt("yaw", -13.6)?;
         let q = self.quality;
         let across = q.pick(8, 19, 32);

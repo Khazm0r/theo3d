@@ -1,5 +1,12 @@
 # Theo3D 1.3.5
 
+**Local library edition.** Start with [sharing models](docs/library.md) and the [terrace example](examples/library/terrace.ths). Check `check.library` and `check.brief` with `python tools/theo.py info --check`. Earlier 1.3.5 builds lack these commands. Model packs are plain text. Load them explicitly instead of pasting geometry into the conversation.
+
+```sh
+python tools/theo.py library list examples/library/sun.thlib --details
+python tools/theo.py script examples/library/terrace.ths --library sun=examples/library/sun.thlib -o terrace-check --review --brief --focus Dial
+```
+
 **[Patch notes in German](docs/patchnotes-1.3.5.md) · [What's new in English](CHANGELOG.md#135) · [For Codex and Claude](AGENTS.md)**
 
 **Using Codex or Claude?** Run `python tools/theo.py doctor -o calibration` from this checkout. See the [area guide](docs/areas.md), [seven-line courtyard](examples/script/court.ths) and [two-machine checklist in German](docs/abgleich.md). Compare source identifiers as well as version numbers.

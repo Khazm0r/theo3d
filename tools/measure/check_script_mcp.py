@@ -117,7 +117,37 @@ def test(exe):
         restored = folder / "roundtrip.glb"
         sp.run([exe, "meshopt", packed, "--decode", "-o", restored], check=True, capture_output=True)
         assert restored.read_bytes() == (exports["glb"] / "world.glb").read_bytes()
-        return dict(memory_calls=12, read_and_edit_calls=11, disk_calls=len(records), modes=modes, roundtrip=True)
+        disk_calls = len(records)
+        pack = folder / "test.thlib"
+        pack.write_text("theolib 1\nmodel Panel\nparam side 1\nbox Gold 0,0,0 $side,1,.2\nend\n",
+                        encoding="utf-8")
+        mounted = "world Stage\nuse kit:Panel p.side=2 at=0,0,0\ncamera 0,-4,2 0,0,0\nstudio {\"size\":[80,64],\"samples\":1}"
+        lookup = "theo_library_list"
+        names, records = run(exe, tmp, ["--areas", tmp, "--library", "kit=" + str(pack)], [
+            (lookup, {"find": "pan", "details": True}),
+            (lookup, {"path": "../other.thlib"}),
+            (CHECK, dict(source=mounted)),
+            (CHECK, dict(source=mounted, library="other.thlib")),
+            (EXPORT, dict(revision=1, mode="review", brief=True, focus="Panel")),
+            (EXPORT, dict(revision=1, mode="split")),
+            (EXPORT, dict(revision=1, mode="glb", brief=True)),
+            ("theo_script_help", {"topic": "library"}),
+        ])
+        assert lookup in names
+        model = value(records[0])["models"][0]
+        assert model["name"] == "kit:Panel" and model["params"]["side"] == "1"
+        for i in [1, 3, 6]:
+            assert value(records[i], True)["err"] == "arguments"
+        assert value(records[2])["revision"] == 1
+        check = value(records[4])
+        assert check["review"]["coarse"]["Panel"] == 12
+        assert (folder / check["output"] / "review.short.json").is_file()
+        split = folder / value(records[5])["output"]
+        assert {f.name for f in split.iterdir()} == {"models.thlib", "scene.ths"}
+        assert "param side 2" in (split / "models.thlib").read_text(encoding="utf-8")
+        assert "library save" in records[7]["result"]["content"][0]["text"]
+        return dict(memory_calls=12, read_and_edit_calls=11, disk_calls=disk_calls,
+                    library_calls=len(records), modes=modes, roundtrip=True)
 
 
 if __name__ == "__main__":

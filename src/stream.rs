@@ -87,7 +87,11 @@ impl Session {
         let image = output::export(scene.as_ref(), target)?;
         let stats = Snapshot::of(scene.as_ref(), repairs, set, true);
         let answer = if cli.stats {
-            output::with_image(stats.full(), image.as_ref())
+            let mut full = stats.full();
+            if let Some(scene) = scene.as_ref().filter(|_| set.is_none()) {
+                crate::hints::object(scene).add(&mut full);
+            }
+            output::with_image(full, image.as_ref())
         } else {
             json!(scene.as_ref().map_or(0, |s| s.size().triangles))
         };

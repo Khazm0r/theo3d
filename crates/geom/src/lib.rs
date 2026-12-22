@@ -8,6 +8,7 @@ mod boolean;
 mod contact;
 mod edit;
 mod error;
+mod joint;
 mod primitive;
 mod profile;
 pub use profile::{Caps, Profile};
@@ -16,6 +17,7 @@ mod repair;
 mod sculpt;
 pub use sculpt::{Brush, Falloff, MAX_SCULPT_WORK, Mirror, Sculpt, Stroke};
 mod spatial;
+mod strand;
 mod topology;
 mod transform;
 mod validate;
@@ -30,11 +32,13 @@ pub use boolean::{
 pub use edit::{EdgeId, EdgeKind, EdgeOrigin, EditMesh, HalfEdge, Split};
 pub use error::{GeometryError, Topology};
 pub use glam::DVec3 as Vec3;
+pub use joint::{Cluster, Gap, Shape, clusters};
 pub use primitive::Primitive;
 pub use reduce::Reduction;
 pub use repair::{RepairLog, RepairOptions};
 pub use spatial::{Bounds, MAX_CANDIDATES};
-pub use transform::Transform;
+pub use strand::{Passage, Strand, strand};
+pub use transform::{Transform, rotated};
 pub use validate::{Metrics, Solid};
 
 /// Allocation bounds also ensure that every face corner fits in a u32.

@@ -33,12 +33,38 @@ fn circle(a: f64, z: f64, r: f64) -> Vec3 {
 pub(super) struct Piece {
     pub mat: String,
     pub value: Value,
+    pub origin: Origin,
+}
+/// Source line and command run of a part. All pieces of one procedural
+/// lantern or wall share a unit. Each step of a repeat starts another one.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Origin {
     pub line: usize,
+    pub unit: usize,
+    pub nature: Nature,
+    pub vine: Option<Vine>,
+}
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Nature {
+    Built,
+    /// Loose stones do not need to fit together.
+    Stone,
+    /// Plants, ropes and fabric. They may weave through each other.
+    Soft,
+}
+/// A swept stem, root or branch. Its mesh starts with rings of `sides`.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Vine {
+    pub sides: usize,
+    /// Climbers need a surface at most this far from their stem, in metres.
+    pub hold: Option<f64>,
 }
 pub(super) struct Body {
     seed: u32,
     sequence: u32,
     bytes: usize,
+    unit: usize,
+    nature: Nature,
     pub parts: Vec<Piece>,
     // Centre and approximate horizontal/vertical radii in model coordinates.
     rocks: Vec<(Vec3, f64, f64)>,
@@ -82,6 +108,8 @@ impl Body {
             seed,
             sequence: 0,
             bytes: 0,
+            unit: 0,
+            nature: Nature::Built,
             parts: Vec::new(),
             rocks: vec![],
             falls: vec![],
@@ -93,8 +121,16 @@ impl Body {
         tail: &str,
         line: usize,
         materials: &BTreeMap<String, Value>,
+        unit: Unit,
     ) -> Result<()> {
         self.sequence += 1;
+        self.unit += 1;
+        self.nature = match cmd {
+            "boulder" | "spray" => Nature::Stone,
+            "root" | "branch" | "fir" | "crown" | "fern" | "ivy" | "brook" | "fall" | "leaf"
+            | "rope" | "cloth" | "banner" | "robe" => Nature::Soft,
+            _ => Nature::Built,
+        };
         if cmd == "part" {
             let (id, raw) = tail
                 .split_once(char::is_whitespace)
@@ -112,10 +148,10 @@ impl Body {
             };
             return b.raw(ident(id)?, value);
         }
-        let mut w = Words::parse(tail)?;
+        let mut w = Words::parse(tail, unit)?;
         let n = w.n("repeat", 1, 2048)?;
-        let step = w.vector("by", O)?;
-        let at = w.vector("at", O)?;
+        let step = w.position("by", O)?;
+        let at = w.position("at", O)?;
         let rot = w.vector("rot", O)?;
         let spin = w.opt("spin", 0.)?;
         let size = w.size("scale", 1.)?;
@@ -133,6 +169,7 @@ impl Body {
             rng: Rng(salt),
         };
         for i in 0..n {
+            b.body.unit += 1;
             b.ops.clear();
             scale(&mut b.ops, Vec3::splat(size));
             rotate(&mut b.ops, rot + Z * (spin * i as f64));
@@ -169,9 +206,25 @@ impl Builder<'_> {
         self.body.parts.push(Piece {
             mat: mat.into(),
             value,
-            line: self.line,
+            origin: Origin {
+                line: self.line,
+                unit: self.body.unit,
+                nature: self.body.nature,
+                vine: None,
+            },
         });
         Ok(())
+    }
+    /// Remember the latest part as the stem of a plant.
+    fn vine(&mut self, sides: usize, hold: Option<f64>) {
+        // The uniform scale of the command comes first, if there is one.
+        let size = self.ops.first().and_then(|op| op["scale"][0].as_f64());
+        if let Some(part) = self.body.parts.last_mut() {
+            part.origin.vine = Some(Vine {
+                sides,
+                hold: hold.map(|h| h * size.unwrap_or(1.)),
+            });
+        }
     }
     fn shape(
         &mut self,

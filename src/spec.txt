@@ -41,6 +41,7 @@ wheel R=1 T=R/4 barW=T/4 spokes=8 hub=R/4 inner=R-T barD=T/2 N=32
 axle R=.5 L=4 collarR=1 T=.25 inset=T/2 N=32
 ops @X Y Z move, rX Y Z rotate XYZ, *X Y Z scale. @x2 ry30 *z.5 r45=rz45 *2 uniform
 ops Chain !N radial Z, !N@x2 linear, !NrX Y Z angle steps, ~xy mirror copies X then Y
+ops Upright circle !12^ry30@z5: copies start at z5 and move around Y in 30 degree steps without turning. !N^@x5 fills a circle around Z
 ops id:shape name, id=shape define, $id reuse. hub:p;pin=c.1 1;bolt:$pin@x2!8
 split /A B bisect edge by vertex indices before transforms. b/0 1/0 8. JSON part split:[[0,1],[0,8]]
 repair JSON shape.mesh.repair array: weld (exact), dedup, unused, orient. -m fix count, -s log
@@ -105,8 +106,23 @@ script UTF-8, # comments, one instruction per line. First line world ID seed=42.
 script asset Fir pine height=5 tiers=5 / put Fir V / row Fir N V V / trail Fir N V V ... jitter=.2 / scatter Fir N x0,y0,x1,y1 spacing=2
 script mat Slate 807769 rough=.82 / model Gate at=0,0,0 / arcade Slate 3 2 1.4 tracery=true / end. Separate lines at each " / ".
 script More shapes: box MAT V V, tube MAT P P ..., root MAT P P ..., stairs MAT N width tread bend=30 rail=left, fern MAT height.
-script camera V V fov=42 / studio JSON / light JSON. See examples/script/{allee,grove,workshop,brook}.ths, docs/theoscript.md and theo spec areas nature.
+script Shorter: unit cm on line 2 reads all lengths below as centimetres except JSON, e.g. box Slate 0,0,65 18,18,130. put Fir 2,1 has z=0. put lamp 2,1 or row rock 3 0,0 2,0 needs no definition.
+script camera V V fov=42 / studio size=640,360 samples=8 denoise / light from=-3,-4,5 power=5 color=ffdfaf angle=2, or JSON. See examples/script/{allee,grove,workshop,brook}.ths, docs/theoscript.md and theo spec areas nature.
 script -i reads JSON lines, e.g. {"append":"move Fir 1 1,0,0"}. --delta --godot-only writes only world.tscn after a placement edit.
+script Anima 0.16: actor Mage at=0,6,0 clip=Journey material=auto / walk Mage to=0,0,0 seconds=4.8 / cast Mage frost. walk and cast are optional: without cast the figure only walks, without both it stands.
+script Duel: actor Ice at=-8,1.7,0 / actor Fire at=8,-1.7,0 / cast Ice frost / cast Fire glut / duel Ice Fire range=6.6 axis=1,0 clearance=.62 seconds=4.8 avoid=Relic clip=Duell. Repeat --actor. Omit avoid for automatic obstacles. Use terrain=1 with terrain collision heightfields.
+script Bind with --actor Mage=mage.glb. Full export world.glb includes the animated actor, view and previews show the environment. --godot-only and --godot-stage add actors.glb and actors.gd, --meshopt cannot hold figures. Native anima JSON jobs require --anima-jobs.
+script use ID [as=NAME] [at=V] with --library FILE.thlib. See theo spec library review.
+library library save AREA.ths -o NEW.thlib [--only Post,Roof] [--base OLD.thlib [--replace]] [--library PACK]. New file only. The base is retained.
+library library split AREA.ths -o NEW_DIR [--library PACK] writes models.thlib and a verified scene.ths. Share models.thlib alone for models.
+library library list FILE.thlib [--find TEXT] [--details] [--offset N --limit N] / library check FILE.thlib / library merge A.thlib B.thlib -o NEW.thlib [--only ID,ID]
+library script FILE.ths --library sky=SKY.thlib --check. Repeat --library for other packs. Use one line: use sky:Post as=Lamp at=1,0,0 scale=.9 yaw=45 p.h=2 color.Brass=e8be57
+library model Post / param h 3 / tube Brass 0,0,0,.2 0,0,$h,.1 / end. Declare materials before the model. Numeric slots only. Use separate lines at each " / ".
+library at, spacing and sizes on a use line follow the unit of the scene. p.NAME follows the model, list --details shows "unit":"cm". By hand: model Post unit=cm.
+library No script filenames or includes. 'use' accepts only mounted names. Use --unpack for self-contained, editable TheoScript. See docs/library.md
+review script FILE.ths -o NEW --review --brief [--focus ID] [--device auto] writes review.short.json, review.json and two views. Read the short report first.
+review hints in every script receipt, also --check: why gap (line misses near, gap is the missing offset in the unit of the model), unattached (ivy off its wall, free is the loose share), through (root cuts through near, at is the middle of the hidden stretch). Advice only.
+review review FOLDER_OR_REVIEW_JSON returns the short form of an existing report. triangles per copy, coarse flagged models, focus_pct in view order. Inspect both PNGs even when issues is empty.
 info info [--check] [--devices] JSON v1 capabilities, limits and in-memory tests. Together they compare an automatic render to the CPU.
 nature Use these TheoScript lines separately. V=x,y,z. P=x,y,z,radius. Water uses full width instead of radius. See examples/script/brook.ths.
 nature mat Rock 807060 detail=stone wet=.02,.4 wear=.55 moss=566639,.3

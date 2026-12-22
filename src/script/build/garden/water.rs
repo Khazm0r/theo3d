@@ -37,18 +37,18 @@ impl Builder<'_> {
         let path = forms::path(w)?;
         let along = w.n("steps", 4, 24)?;
         let cols = w.n("across", 8, 64)?;
-        let thick = w.size("depth", if drop { 0.036 } else { 0.16 })?;
-        let height = w.limited("waves", 0.021, 0., 0.4)?;
+        let thick = w.size_len("depth", if drop { 0.036 } else { 0.16 })?;
+        let height = w.limited_len("waves", 0.021, 0., 0.4)?;
         let foam = w.pop("foam").unwrap_or("Foam");
         let spray = w.n("foamlines", if drop { 7 } else { 0 }, 56)?;
         let flecks = w.n("flecks", 0, 1600)?;
-        let width = w.size("foamwidth", 0.012)?;
+        let width = w.size_len("foamwidth", 0.012)?;
         // Submillimetre wake droplets far along a local ribbon can lose
         // volume in GLB float32. Leave existing scripts unchanged by default.
         let min_foam = if drop {
             0.
         } else {
-            w.limited("minfoam", 0., 0., width)?
+            w.limited_len("minfoam", 0., 0., width)?
         };
         let broken = w.flag("broken")?;
         let streams = if drop { w.n("streams", 1, 16)? } else { 1 };
@@ -107,7 +107,7 @@ impl Builder<'_> {
             contact::impact::remember(self, at, span)?;
             Vec::new()
         } else {
-            contact::impact::parse(self, w.pop("impact"), &frames, height)?
+            contact::impact::parse(self, w.pop("impact"), w.unit, &frames, height)?
         };
         if (wakes.len() + impacts.len()) * (nr + 1) * (cols + 1) > 3_000_000 {
             return Err(error("reduce contacts or water samples"));

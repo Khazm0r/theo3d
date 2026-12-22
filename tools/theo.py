@@ -3,7 +3,10 @@
 
     python tools/theo.py doctor [-o NEW] [--device cpu|auto|gpu] [--against REPORT]
     python tools/theo.py compare FIRST/review.json SECOND/review.json
-    python tools/theo.py batch -o NEW --mode check A.ths B.ths
+    python tools/theo.py library save AREA.ths -o NEW.thlib
+    python tools/theo.py script AREA.ths --library KIT.thlib --review --brief -o NEW
+    python tools/theo.py review NEW
+    python tools/theo.py batch -o NEW --mode check [--library KIT.thlib] A.ths B.ths
     python tools/theo.py [--cpu-only] path
     python tools/theo.py [--cpu-only] <native Theo command ...>
 
@@ -26,7 +29,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples/script"
-REQUIRED = ("script", "areas", "sculpt", "normal_bake", "nature", "caustics", "meshopt")
+REQUIRED = ("script", "areas", "library", "brief", "sculpt", "normal_bake", "nature", "caustics", "meshopt")
 MODES = {"check": ["--check"], "review": ["--review"], "preview": ["--preview"],
          "godot": ["--godot-only"], "stage": ["--godot-stage"], "meshopt": ["--meshopt"], "glb": []}
 DEVICES = ("cpu", "auto", "gpu")
@@ -291,11 +294,15 @@ def batch(exe, argv):
     p = argparse.ArgumentParser(description="Run a finite list of independent TheoScript jobs, preserving input order.")
     p.add_argument("-o", "--out", required=True, type=Path)
     p.add_argument("--mode", choices=MODES, default="check")
+    p.add_argument("--library", action="append", default=[], help="Load [NAME=]FILE.thlib for all jobs. Repeatable.")
+    p.add_argument("--brief", action="store_true", help="Add a compact report to each review")
     p.add_argument("--workers", type=int, choices=range(1, 9), default=4)
     p.add_argument("--device", choices=DEVICES, default=None)
     p.add_argument("--draft", action="store_true")
     p.add_argument("sources", nargs="+", type=Path)
     args = p.parse_args(argv)
+    if args.brief and args.mode != "review":
+        p.error("--brief needs --mode review")
     if len(args.sources) > 256:
         p.error("provide at most 256 source files")
     if args.device and args.mode not in ("review", "preview"):
@@ -316,6 +323,9 @@ def batch(exe, argv):
         source = args.sources[index].resolve()
         target = f"{index + 1:04d}"
         cmd = [exe, "script", source, "--stats", *MODES[args.mode]]
+        cmd.extend("--library=" + spec for spec in args.library)
+        if args.brief:
+            cmd.append("--brief")
         if args.mode != "check":
             cmd.extend(["-o", args.out / target])
         if args.device:

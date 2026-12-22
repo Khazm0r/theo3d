@@ -14,8 +14,9 @@ impl Growth {
     pub fn parse(w: &mut Words<'_>, b: &Builder<'_>) -> Result<Self> {
         let count = w.n("forks", 0, 24)?;
         let flatten = w.limited("flatten", if count > 0 { 0.32 } else { 0. }, 0., 0.82)?;
-        let reach = w.pop("reach").map(|a| positive(num(a)?)).transpose()?;
-        let floor = w.pop("floor").map(num).transpose()?;
+        let unit = w.unit;
+        let reach = w.pop("reach").map(|a| positive(unit.len(a)?)).transpose()?;
+        let floor = w.pop("floor").map(|a| unit.len(a)).transpose()?;
         if count == 0 && (reach.is_some() || floor.is_some()) {
             return Err(error("reach and floor require forks"));
         }
@@ -36,7 +37,7 @@ impl Growth {
                 if around.len() >= 12 {
                     return Err(error("use at most 12 contact spheres"));
                 }
-                let [x, y, z, r] = number_list(item)?;
+                let [x, y, z, r] = unit.list(item)?;
                 around.push((v(x, y, z), positive(r)?));
             }
         }
@@ -269,12 +270,14 @@ impl Growth {
             if fine {
                 return b.tube(m, curve, segments as usize, steps as usize, fluting, twist);
             }
-            return b.solid(
+            b.solid(
                 m,
                 json!({"sweep":{"path":path,"segments":segments,"steps":steps,"fluting":fluting,
                 "phase":phase,"twist":twist,"limit_bends":true,"flatten":flatten}}),
                 O,
-            );
+            )?;
+            b.vine(segments as usize, None);
+            return Ok(());
         }
         unreachable!()
     }

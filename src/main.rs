@@ -5,6 +5,7 @@ mod diagnostic;
 mod document;
 mod game;
 mod generate;
+mod hints;
 mod info;
 mod language;
 mod meshopt;
@@ -88,6 +89,10 @@ enum Command {
     World(Box<world::Args>),
     /// Compile or build a deterministic TheoScript area. See theo spec script.
     Script(Box<script::Args>),
+    /// Save, inspect, check or combine exchangeable model libraries.
+    Library(Box<script::library::Args>),
+    /// Read compact diagnostics from an existing review.json or its folder.
+    Review { file: PathBuf },
     /// Losslessly pack or restore a Theo GLB with EXT_meshopt_compression.
     Meshopt(meshopt::Args),
 }
@@ -184,7 +189,7 @@ fn execute(cli: &Cli) -> Result<Value> {
         set,
     } = build(cli, &read_input(cli)?, None)?.0;
     // Validate the requested metric before replacing an existing file.
-    let response = match cli.metric.as_deref() {
+    let mut response = match cli.metric.as_deref() {
         Some("image") if output::wants_image(target.as_ref()) => Value::Null,
         Some(key) => report::Snapshot::of(
             scene.as_ref(),
@@ -196,6 +201,12 @@ fn execute(cli: &Cli) -> Result<Value> {
         None if cli.stats => report::Snapshot::of(scene.as_ref(), repairs, set, false).full(),
         None => report::success(set, &repairs),
     };
+    if let Some(scene) = scene
+        .as_ref()
+        .filter(|_| cli.metric.is_none() && set.is_none())
+    {
+        hints::object(scene).add(&mut response);
+    }
     let image = output::export(scene.as_ref(), target.as_ref())?;
     if cli.stats {
         return Ok(output::with_image(response, image.as_ref()));
@@ -271,6 +282,8 @@ fn main() -> ExitCode {
         Some(Command::Generate(args)) => Some(generate::run(args)),
         Some(Command::Meshopt(args)) => Some(meshopt::run(args)),
         Some(Command::World(args)) => Some(world::run(args)),
+        Some(Command::Library(args)) => Some(script::library::run(args)),
+        Some(Command::Review { file }) => Some(world::brief::read(file)),
         Some(Command::Script(args)) if args.interactive => return script::session(args),
         Some(Command::Script(args)) if args.unpack => match script::run(args) {
             Ok((serde_json::Value::String(text), status)) => return emit(&text, status),

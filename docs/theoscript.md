@@ -1,5 +1,9 @@
 # TheoScript · Theo3D 1.3.5
 
+[Reusable models and short reviews](library.md) · [Working source](../examples/library/workbench.ths) · [Reused in another scene](../examples/library/terrace.ths)
+
+In the library edition, `param height 2` before the shapes in a `model` block declares a numeric default. Use `$height` in numeric positions. Mount `--library sun=examples/library/sun.thlib`, then `use sun:Beacon as=Lamp p.height=1.8 color.Enamel=397c89 at=0,0,0` after the world line. Each imported model has its own palette. `--unpack` embeds the definitions for editing without the external pack. For a concise report use `--review --brief`. The original two images and full report are still written.
+
 [Patch notes in German](patchnotes-1.3.5.md) · [Source-token comparisons](results.md#135) · [Agent instructions](../AGENTS.md)
 
 For [catalog commands, reusable prefabs, full-detail reviews and Godot staging](areas.md), run `theo spec areas`. Expand a starting point with `theo script examples/script/court.ths --unpack`. To [compare two installations](abgleich.md) use the project launcher. For a close inspection use `--review --focus ThLandmark`. Export the matching inspection scene with `--godot-stage` into another directory.
@@ -57,7 +61,30 @@ asset Tree oak autumn=true height=4
 trail Tree 4 -4,1,0 -4,5,0 3,6,0 jitter=.2 scale=.7,1
 ```
 
-One command per line. A `#` starts a comment. Names use ASCII letters, digits, hyphens or underscores, up to 48 characters. They are case-sensitive. Use metres, degrees, a decimal point and Z up. `V` below means `x,y,z`, `P` means `x,y,z,radius`. Write lists with commas and no spaces. Booleans take `true`, `false`, `1` or `0`. Define materials and models before using them. Every model needs at least one placement.
+One command per line. A `#` starts a comment. Names use ASCII letters, digits, hyphens or underscores, up to 48 characters. They are case-sensitive. Use metres (or `unit cm`), degrees, a decimal point and Z up. `V` below means `x,y,z`, `P` means `x,y,z,radius`. Write lists with commas and no spaces. Booleans take `true`, `false`, `1` or `0`. Define materials and models before using them. Every model needs at least one placement.
+
+## Shorter notation
+
+These forms save source tokens. They build the same files as the long forms.
+
+```text
+world Walk seed=27
+unit cm
+camera 600,-1000,400 0,100,130 fov=40
+studio size=640,360 samples=8 bounces=1 denoise
+light from=-3,-4,5 power=5 color=ffdfaf angle=2
+model Bench at=-200,0
+  box Bark 0,0,45 180,40,8
+  box Bark -70,0,20 8,36,42 repeat=2 by=140,0
+end
+row lamp 3 0,300 250,0
+put rock 350,-120
+```
+
+* `unit cm` reads every length below its line in centimetres, `unit m` switches back. This covers positions, sizes, radii, guides, `spacing`, `jitter`, level distances, waterlines and the catalog options `radius`, `width` and `at` as well as the nominal width `scale` of a landmark. Angles, factors, counts, the direction `from`, powers, colours and all JSON values stay as they are. `chunk` and `far` on the world line are always metres. Whole centimetres are shorter than decimal metres. For a script made only of catalog commands stay with metres.
+* A position may omit a height of 0. This applies to `put`, `row`, `trail`, `move`, `at=` and `by=`. Shape centres, sizes and camera points always need three numbers.
+* `put`, `row`, `trail` and `scatter` accept a [catalog prefab](areas.md#keep-the-parts-that-fit-the-reference) or an asset kind without a definition. The model then has the default settings and the name of its kind. `oak` and `gate` exist in both lists and give the prefab. Your own model of that name always takes precedence. Define a named `asset` or `prefab` for other settings.
+* `studio` and `light` take plain settings as `key=value`. A bare `denoise` or `transparent` switches it on. `sky` lists the colours for zenith, horizon and ground. Nested settings like `film`, `bloom`, `atmosphere`, `spot` or `area` need JSON. Both forms can be used on separate lines.
 
 ## Scene
 
@@ -65,10 +92,12 @@ One command per line. A `#` starts a comment. Names use ASCII letters, digits, h
 | --- | --- |
 | `world NAME seed=1 chunk=32 far=1000` | First instruction. Seed is a 32-bit unsigned integer. Chunk and far distances are in metres. |
 | `camera EYE TARGET fov=45` | Two vectors. The eye is also the position for choosing detail levels. |
-| `studio JSON` | One line of [look settings](render.md). Supply size, sky, lighting, atmosphere or postprocessing. Omit keys already set by another command. |
+| `unit cm` | Centimetres for all lengths below. See [shorter notation](#shorter-notation). |
+| `model NAME unit=cm` | Centimetres only for the shapes inside this model. Placement options on the same line keep the unit of the scene. Stored [library models](library.md) use it. |
+| `studio JSON` or `studio key=value` | One line of [look settings](render.md). Supply size, sky, lighting, atmosphere or postprocessing. Omit keys already set by another command. |
 | `bounce 3 0,1,6,3,.32 sky=true` | Indirect depth and up to four sampling guides. See [light through an opening](nature.md#direct-light-through-an-opening). |
 | `shaft V V POWER cone=5,16` | A shaped spotlight with volumetric scattering. Source, target, power. |
-| `light JSON` | Append one light. Use `theo spec light` for fields. |
+| `light JSON` or `light key=value` | Append one light. Use `theo spec light` for fields. |
 | `ground first=-1,-1 grid=2,2 size=24 cells=24 base=.5 relief=1 plaza=0 collision=true` | Optional tiled terrain. Collision defaults to false. Accepts a raw ground object too. |
 | `mat NAME RRGGBB rough=.75 metal=0 smooth=40` | Optional `glow=R,G,B` in linear radiance. Add `detail=stone frequency=4 bump=.04 contrast=.25 variation=.2`. |
 | `mat NAME RRGGBB RRGGBB texture=stone scale=2,2 texels=64 seed=1` | The second colour and texture option go together. Use `theo spec texture paint`. |
@@ -124,11 +153,62 @@ All shape commands except `part` accept `scale=1 rot=0,0,0 at=0,0,0` in that ord
 | `robe M x,y,z,rx,ry x,y,z,rx,ry ...` | Elliptical sections from hem to top in increasing Z. Options `pleat drift folds trim`. |
 | `spray A N HALF_EXTENTS RADII` | Small irregular clusters with optional `tilt sides`. |
 
+## Figures from Anima
+
+```text
+unit cm
+actor Mage at=100,300 clip=Stroll
+walk Mage to=100,-200 seconds=5
+```
+
+```powershell
+theo script square.ths --actor Mage=Mage.glb --anima-runtime C:/Anima/anima.mjs -o Square
+```
+
+`world.glb` then contains the environment and the animated figure. Views and previews show the environment only. The figure faces its path, or `-Y` without one. `walk` is a straight line at one height and 0.05 to 2.2 m/s, `to=x,y` keeps the height of `at`. `cast Mage frost` may end the sequence and needs a suitable rig with a staff. Without `walk` and `cast` the figure stands in a loop. Two figures require `duel`.
+
+This needs Node.js 22.12 or newer and an Anima runtime, by default `anima.mjs` beside the executable. Figures with their own `walk` and `idle` clips from Anima keep them, others receive the movement of an Anima ranger. Keep the path clear, there are no obstacle checks for a single figure. Check `script_features.actor_moves` in `theo info --check` first.
+
+### Figures in Godot
+
+```powershell
+theo script square.ths --actor Mage=Mage.glb --anima-runtime C:/Anima/anima.mjs -o MyGame/square --godot-only
+```
+
+The folder may lie directly inside a Godot 4 project. It holds `world.tscn`, `world.gd`, `library.glb`, `actors.glb` and `actors.gd`. Keep them together and place `world.tscn` in your scene. No plugin or engine change is needed, so your own Godot build works as well. `--godot-stage` adds lights and a camera for a first look, `--godot` writes these files beside the full export. With `--delta` every revision contains the figures again.
+
+The node `Actors` plays the clip as soon as the scene starts. Switch `autoplay` off to start it with `restart()`. A figure from Anima with its own `idle` clip stands at its destination afterwards and its node has moved there. Other figures hold their last pose, and their node stays at the start. `finished` reports the end.
+
+```gdscript
+@onready var actors = $TheoWorld/Actors
+
+func _ready() -> void:
+	await actors.finished
+	var mage: Node3D = actors.figure("Mage")
+	actors.player.play("walk")  # Any clip of the file. The figure faces mage.basis.z.
+```
+
+Figures have no collision shape. All figures share one `player`. The export has no visible spell for a single `cast`, a duel includes its bolts. Check `script_features.actor_godot` before relying on this, and use an Anima runtime of the same date or newer.
+
 ## Check, edit and export
 
 Use `--draft` with `--check`, `--review` or `--preview` to skip automatic surface baking while blocking out a scene. Repeat without it before delivery. Add `--meshopt` for [lossless GLB transport](meshopt.md) in a separate full export. Godot presets always write compatible uncompressed buffers.
 
 Use `--check` for a full geometry build and studio validation in memory. Rendering checks the chosen device and its own ray budget. A large GPU scene can pass validation yet need fewer samples for CPU or auto mode. A failure returns a JSON reason and, where available, a source line or model. `--expand` returns the world v1 JSON on stdout. Studio lighting is separate. Use the normal export to save both `source.json` and `studio.json` when a studio was set. `--stats` adds times in microseconds. The full command also writes `source.ths`, `world.json`, placements, a mesh library and both full and distance-selected GLBs. `--preview` adds PNGs, with `--look FILE` as a studio override.
+
+### Hints
+
+Every receipt, including `--check`, lists small modelling slips under `hints`. They are advice. They never fail a build and never change an exported file.
+
+```json
+{"model":"Table","line":4,"near":5,"why":"gap","gap":[0,0,-1.5]}
+```
+
+* `gap`: the part of `line` has no contact and floats close to `near`, or two built parts on the ground leave a narrow slit. `gap` is the offset that closes it, in the length unit of the model.
+* `unattached`: more than half of an `ivy` stem hangs beside its wall. `free` is that share, `gap` the way to the closest surface.
+* `through`: a `root`, `branch` or `ivy` enters a solid, vanishes in it and comes out again. `at` is the middle of the hidden stretch. Growing out of a stone or over it is fine. Try `around=auto` or move a guide.
+
+A missing `near` means that the closest part belongs to another model. Placed neighbours count as support, so a rope may end at the post of another model. Pieces that float far from everything, planks with equal joints, loose stones and catalog prefabs are not reported. Repeated copies appear once with a `count`. A receipt shows up to 12 entries and the full number in `hints_total`. `hints_unchecked` names models with too much overlapping detail for the bounded search. The images remain the final check.
 
 ```sh
 theo script examples/script/grove.ths -i --godot-only --delta -o edits01

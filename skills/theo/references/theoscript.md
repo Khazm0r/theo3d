@@ -1,5 +1,7 @@
 # TheoScript in Theo 1.3.5
 
+[Modellbibliotheken und Kurzberichte](../../../docs/library.md) benötigen `check.library` und `check.brief`. Hilfe mit `theo spec library review`. Mit `--library sun=examples/library/sun.thlib` ist `use sun:Beacon as=Lamp p.height=2 color.Enamel=397c89 at=0,0,0` eine gültige Modellzeile nach `world Hof`. Für die kurze Prüfung `--review --brief --focus Lamp` verwenden, danach `review.short.json` und beide Bilder ansehen.
+
 Für die Gebietsbausteine prüfe `check.areas` und `source_id`. `python tools/theo.py doctor -o Abgleich01` baut die Projektfassung und prüft das Testmotiv. Verwende dann das Programm aus `python tools/theo.py path`. `theo spec areas` und `examples/script/court.ths` zeigen die Kurzform. Nutze `--unpack` nur für gezielte Änderungen an den Vorlagen. Prüfe mit `--review --focus ThLandmark` oder dem eigenen Motivnamen. `--godot-stage` erzeugt eine getrennte Ansicht mit Kamera und Licht. Ohne Python gilt der direkte Weg unten.
 
 1. Im Theo-Ordner `cargo build --release --locked` ausführen. Für `theo` unten die gerade gebaute Datei `target/release/theo` verwenden. Unter Windows endet der Name auf `.exe`. `theo info --check` muss `contracts.script = 1` und `check.script = true` melden.
@@ -15,6 +17,8 @@ model Pforte at=-2,0,0
   roof Copper 4.4 1.65 0.9 at=-.2,-.25,3.54
 end
 ```
+
+Kürzer geht es mit `unit cm` nach der `world`-Zeile: Alle Längen darunter sind dann Zentimeter, etwa `box Bark 0,0,45 180,40,8`. Das lohnt sich bei vielen eigenen Maßen. Winkel, Faktoren und JSON-Werte bleiben gleich. Bei Positionen darf die Höhe 0 fehlen (`put Fir 2,1`). Katalogteile brauchen keine Definition (`put lamp 2,1`, `row rock 3 0,0 2,0`). Licht geht ohne JSON: `light from=-3,-4,5 power=5 color=ffdfaf angle=2`, `studio size=640,360 samples=8 denoise`.
 
 4. `theo script Tor.ths --check` ausführen. Den ersten Fehler mit `line` beheben. Für die Ansicht `theo script Tor.ths -o Tor01 --preview --device auto` ausführen. `Tor01/world.png` mit der Vorlage vergleichen. Berührungspunkte, Ränder und Rückseiten aus einer zweiten Perspektive prüfen. Für jeden Lauf einen freien Zielnamen verwenden.
 5. Bei Änderungen möglichst die kurze Quelle bearbeiten. Das ausführliche `source.json` bleibt auf der Festplatte. Nur bei Messungen `--stats` einschalten. Für Godot mit `--godot-only` die drei zusammengehörigen Dateien exportieren. Spiellicht und Shader in Godot prüfen. Kamerablick und Licht der Theo-Vorschau sind im Spiel separat einzurichten.

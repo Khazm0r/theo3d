@@ -32,6 +32,12 @@ fn rotation(deg: Vec3) -> DMat3 {
     z * y * x
 }
 
+/// Turn a vector by degrees about X, then Y, then Z, exactly like a rotation
+/// operation. Use it to move something around a circle without turning it.
+pub fn rotated(v: Vec3, degrees: Vec3) -> Vec3 {
+    rotation(degrees) * v
+}
+
 impl Mesh {
     /// Compose operations before visiting the vertices. A reflection swaps two
     /// corners of every face, including when combined with non-uniform scaling.

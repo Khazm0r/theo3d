@@ -30,6 +30,7 @@ pub(in super::super) fn remember(b: &mut Builder<'_>, at: Vec3, span: f64) -> Re
 pub(in super::super) fn parse(
     b: &Builder<'_>,
     spec: Option<&str>,
+    unit: Unit,
     frames: &[Section],
     waves: f64,
 ) -> Result<Vec<Impact>> {
@@ -49,7 +50,7 @@ pub(in super::super) fn parse(
             if list.len() >= 12 {
                 return Err(error("use at most 12 impact points"));
             }
-            let [x, y, z, r] = number_list(entry)?;
+            let [x, y, z, r] = unit.list(entry)?;
             list.push((v(x, y, z), positive(r)?, r * 0.32));
         }
     }

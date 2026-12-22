@@ -90,7 +90,7 @@ fn strictly_outside([a, b, c]: [f64; 3]) -> bool {
     same_side(a, b) && same_side(a, c)
 }
 
-fn unconnected(a: Triangle, b: Triangle) -> bool {
+pub(crate) fn unconnected(a: Triangle, b: Triangle) -> bool {
     let ab = a.map(|p| side(b, p));
     if strictly_outside(ab) {
         return false;

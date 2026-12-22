@@ -203,7 +203,7 @@ pub(crate) fn run(self_check: bool, devices: bool) -> Result<(Value, u8)> {
     let mut out = json!({
         "v":1,"kind":"info","name":"Theo3D","source_id":env!("THEO_SOURCE_ID"),"gpu_build":cfg!(feature="gpu"),"theo":env!("CARGO_PKG_VERSION"),"ok":true,
         "platform":{"os":std::env::consts::OS,"arch":std::env::consts::ARCH},
-        "commands":["info","spec","agent","game","generate","world","sculpt","script","meshopt"],
+        "commands":["info","spec","agent","game","generate","world","sculpt","script","meshopt","library","review"],
         "meshopt":{"extension":"EXT_meshopt_compression","lossless":true,"optional":true,"max_bytes":theo_io::meshopt::MAX_BYTES},
         "brushes":["draw","inflate","grab","smooth","flatten","pinch","crease","mask"],
         "normal_bake":{"space":"tangent","green":"+Y","targets":["game","world","script"],"surface_maps":["baseColor","metallicRoughness","normal"]},
@@ -211,8 +211,8 @@ pub(crate) fn run(self_check: bool, devices: bool) -> Result<(Value, u8)> {
         "profiles":["sweep","loft","lathe"],
         "detail":["stone","bark","oxide","ripples","fabric","current","root","moss","foliage"],
         "sampling":["halton","stratified"],"transport":["sky","indirect","guide","mist","gobo","sheen","scatter","caustics"],
-        "script_features":{"variants":16,"nature":["forks","around","layers","bank","rocks","impact","streams","splash","wet","wear","moss"],"bake_auto":true,"draft":true,"review":1,"focus":true,"unpack":true,"godot_stage":1,"quality":["hero","standard","blockout"],"shaft":true,"bounce_guides":4,"sky_exit":true},
-          "contracts":{"info":1,"agent":1,"asset":1,"recipe":1,"world":1,"script":1,"areas":1},
+        "script_features":{"anima":"0.16","actor_moves":["walk","idle","frost","duel"],"actor_godot":true,"variants":16,"nature":["forks","around","layers","bank","rocks","impact","streams","splash","wet","wear","moss"],"bake_auto":true,"draft":true,"review":1,"brief":1,"hints":["gap","unattached","through"],"library":1,"focus":true,"unpack":true,"godot_stage":1,"quality":["hero","standard","blockout"],"shaft":true,"bounce_guides":4,"sky_exit":true},
+          "contracts":{"info":1,"agent":1,"asset":1,"recipe":1,"world":1,"script":1,"areas":1,"library":1,"brief":1},
         "formats":["glb","gltf","obj","stl","png"],
         "passes":["beauty","normal","mask","depth","albedo","id"],
         "limits":{"input_bytes":crate::MAX_BYTES,"parts":theo_io::MAX_PARTS,"triangles":theo_geom::MAX_TRIANGLES,
@@ -229,6 +229,9 @@ pub(crate) fn run(self_check: bool, devices: bool) -> Result<(Value, u8)> {
         out["check"] = check(devices)?;
         crate::script::self_check()?;
         out["check"]["areas"] = json!(true);
+        out["check"]["library"] = json!(true);
+        crate::world::brief::probe()?;
+        out["check"]["brief"] = json!(true);
         out["check"]["script"] = json!(true);
         out["check"]["nature"] = json!(true);
     }

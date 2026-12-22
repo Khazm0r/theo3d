@@ -1,0 +1,35 @@
+# A pair of independently reusable fixtures. Only the model definitions travel.
+world Foundry seed=725
+mat Brass d7983d metal=.7 rough=.32
+mat Enamel 2c746b metal=.34 rough=.27 detail=oxide contrast=.29 bump=.042
+mat Fire ffc882 glow=2.7,.84,.21
+mat Pavement 8b7973 detail=stone rough=.76
+model Beacon at=1.5,0,0 bake=auto atlas=256
+  param height 1.65
+  param radius .16
+  lathe Enamel 0,0,0 .015,0 .28,0 .28,.07 .24,.17 .17,.24 .14,.33 .015,.33 sides=32
+  hoop Brass 0,0,.1 .258 .026 sides=32
+  tube Enamel 0,0,.24,.14 0,0,$height,.08 sides=24 flute=.04
+  hoop Brass 0,0,0 .22 .03 at=0,0,$height
+  orb Fire 0,0,.22 $radius,$radius,.32 at=0,0,$height sides=24
+  beam Brass .22,0,-.015 .09,0,.53 .03 .035 at=0,0,$height repeat=6 spin=60
+  cone Enamel 0,0,.57 .21 .21 top=.034 at=0,0,$height sides=24
+  hoop Brass 0,0,.469 .209 .022 at=0,0,$height
+end
+model Meridian at=-1,0,0
+  param rays 12
+  lathe Enamel 0,0,0 .03,0 1.07,0 1.07,.15 .92,.19 .85,.38 .25,.47 .03,.47 sides=64
+  hoop Brass 0,0,.18 .96 .044 sides=64
+  tube Brass 0,0,.46,.2 0,0,.88,.12 0,0,1.56,.04 sides=24
+  hoop Enamel 0,0,0 1.19 .082 rot=90,0,0 at=0,0,1.83 sides=80
+  hoop Brass 0,0,0 1.06 .046 rot=62,0,35 at=0,0,1.83 sides=72
+  hoop Brass 0,0,0 .88 .038 rot=104,0,-57 at=0,0,1.83 sides=64
+  orb Fire 0,0,1.83 .37,.37,.37 sides=32
+  hoop Brass 0,0,1.83 .67 .035 sides=48
+  cone Brass .66,0,1.93 .036 .18 repeat=$rays spin=30 sides=10
+end
+model Floor at=0,0,0
+  paving Pavement 9 6 1,1,.22 at=-4.5,-3,0 wear=.24
+end
+camera 1,-7,2.1 0,0,1.5 fov=44
+lighting golden_morning size=720,405 samples=12 shaft=false

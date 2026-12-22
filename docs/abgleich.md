@@ -4,6 +4,8 @@
 
 Ihr könnt völlig verschiedene Konzeptbilder verwenden. Ein gemeinsames Testmotiv hilft dabei, Werkzeug, Modellierung und Licht getrennt zu beurteilen. Zwei Agenten können dasselbe Konzept unterschiedlich interpretieren. Für den direkten Vergleich eines Gebiets braucht ihr dieselbe `.ths`-Datei und denselben Stand der Bauteile.
 
+Bei der [Bibliotheksfassung](library.md) gilt zusätzlich `check.library = true` und `check.brief = true`. Verwendet dieselbe `.thlib` mit denselben Namen vor dem Gleichheitszeichen. Schickt bei Bedarf die eigenständige Fassung aus `--unpack` für einen direkten Nachbau. Zum Vergleichen bleibt `review.json` maßgeblich. `review.short.json` enthält nur die wichtigsten Befunde.
+
 ## Einmal im entpackten Theo-Ordner
 
 Dafür genügen Python ab 3.10, Rust mit Cargo ab 1.85 und ein nativer Linker. Unter Windows braucht die MSVC-Toolchain die C++-Buildtools und ein Windows SDK. Der erste Build lädt bei Bedarf die in `Cargo.lock` festgelegten Bibliotheken. Die folgenden Befehle funktionieren in einer PowerShell im Projektordner. Auf Systemen mit `python3` statt `python` verwende diesen Namen.

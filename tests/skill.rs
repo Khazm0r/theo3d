@@ -225,5 +225,5 @@ fn theoscript_guide_builds_its_gate_and_real_examples() {
             }
         }
     }
-    assert_eq!(verified, 2);
+    assert_eq!(verified, 3);
 }

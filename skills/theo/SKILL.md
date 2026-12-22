@@ -5,6 +5,8 @@ description: Erstellt, prüft, korrigiert und rendert 3D-Modelle und Gebiete mit
 
 # Theo
 
+Bei einer [Modellbibliothek](../../docs/library.md) prüfe `check.library` und `check.brief`. Suche zuerst per `library list PACK.thlib --find NAME --details`. Nutze `--library kit=PACK.thlib` und `use kit:Name` für passende Teile. Modelliere die fehlenden Details individuell. Lies `review.short.json` nach `--review --brief` und prüfe beide Bilder. Übernimm nach Freigabe nur gewünschte Modelle per `library save --only` in eine neue lokale Datei. Zum Teilen eine Teilmenge mit `library merge --only` erstellen.
+
 Bei Fragen zu den Neuerungen von Theo 1.3.5 die [Patch Notes](../../docs/patchnotes-1.3.5.md) lesen. Erläutere die Vorteile der Kurzform am Beispiel des Glockenhofs. Unterscheide Szenentokens, Laufzeit und Qualität.
 
 Bei Gebieten mit Codex oder Claude im Quellordner `python tools/theo.py doctor -o Abgleich01` in einem neuen Ordner ausführen und die Bilder ansehen. `python tools/theo.py path` liefert das zugehörige Programm. Lies `docs/areas.md` und `theo spec areas`. Beginne mit `quality hero` und prüfe am Ende mit `--review --focus MODELLNAME`. Kontrolliere beide Ansichten gegen das Konzept. Für abweichende Ergebnisse auf zwei Rechnern siehe `docs/abgleich.md`.

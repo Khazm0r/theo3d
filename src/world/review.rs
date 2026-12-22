@@ -12,6 +12,7 @@ pub(super) struct Inspection<'a> {
     pub look: &'a Look,
     pub studio_text: &'a str,
     pub script: &'a Prepared<'a>,
+    pub hints: Option<&'a Value>,
 }
 
 fn feed(start: u64, bytes: &[u8]) -> u64 {
@@ -147,6 +148,7 @@ impl Inspection<'_> {
             .collect();
         let mut per_model = vec![0usize; self.scene.models.len()];
         let mut focus = 0;
+        let mut coarse = std::collections::BTreeMap::new();
         for batch in self.batches {
             let model = batch.model;
             let ids = &pixels[1 + batch.first..1 + batch.first + batch.items.len()];
@@ -161,6 +163,7 @@ impl Inspection<'_> {
                 && m.terrain.is_none()
                 && (m.levels[0].triangles <= 96 || (m.parts == 1 && m.levels[0].triangles <= 384))
             {
+                coarse.insert(&self.job.prototypes[model].id, m.levels[0].triangles);
                 flags.insert(if selected {
                     "coarse_focus"
                 } else {
@@ -188,8 +191,11 @@ impl Inspection<'_> {
         if self.script.focus.is_some() && ratio(focus) < 0.01 {
             flags.insert("focus_hidden_or_small");
         }
-        let visible = json!({"models":key.len(),"prominent":prominent,
+        let mut visible = json!({"models":key.len(),"prominent":prominent,
             "focus_coverage":self.script.focus.map(|_|ratio(focus))});
+        if !coarse.is_empty() {
+            visible["coarse"] = json!(coarse)
+        }
         (mask, visible)
     }
 
@@ -289,6 +295,9 @@ impl Inspection<'_> {
         if self.look.camera.target.is_none() {
             issues.insert("implicit_camera");
         }
+        if self.hints.is_some() {
+            issues.insert("model_hints");
+        }
         let models = &self.scene.models;
         let mut parts = 0;
         let mut baked = 0;
@@ -378,7 +387,7 @@ impl Inspection<'_> {
                 (model.boxes.len() + usize::from(model.terrain.is_some())) * b.items.len()
             })
             .sum::<usize>();
-        let report = json!({
+        let mut report = json!({
             "v":1,"kind":"review","theo":env!("CARGO_PKG_VERSION"),"source_id":env!("THEO_SOURCE_ID"),
             "script_id":format!("{scene_id:016x}"),"geometry_id":geometry,"shading_id":shading,
             "placement_id":self.positions(),"studio_id":format!("{look_id:016x}"),
@@ -391,6 +400,9 @@ impl Inspection<'_> {
             "views":views,"issues":issues,"status":if issues.is_empty(){"inspect"}else{"attention"},
             "next":"Inspect both images against the reference. Check silhouettes, joints, material scale, lighting and clear paths."
         });
+        if let Some(hints) = self.hints {
+            report["hints"] = hints.clone();
+        }
         fs::write(
             dir.join("review.json"),
             serde_json::to_vec_pretty(&report).unwrap(),

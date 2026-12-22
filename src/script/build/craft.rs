@@ -32,8 +32,9 @@ impl Builder<'_> {
         let trim = w.pop("trim");
         let n = folds * 6;
         let mut keys = vec![];
+        let unit = w.unit;
         while w.has() {
-            let [x, y, z, rx, ry] = number_list(w.next("x,y,z,radius_x,radius_y")?)?;
+            let [x, y, z, rx, ry] = unit.list(w.next("x,y,z,radius_x,radius_y")?)?;
             if keys.len() >= 64 {
                 return Err(Diagnostic::limit("guides", 64));
             }
@@ -189,9 +190,9 @@ impl Builder<'_> {
         let length = w.dim()?;
         let folds = w.n("folds", 3, 12)?;
         let fray = w.limited("fray", if banner { 0.12 } else { 0. }, 0., 0.8)?;
-        let wind = w.opt("wind", -span * 0.18)?;
+        let wind = w.len("wind", -span * 0.18)?;
         let flare = w.limited("flare", 0., -0.8, 4.)?;
-        let sag = w.opt("sag", 0.07 * length)?;
+        let sag = w.len("sag", 0.07 * length)?;
         let slit = w.limited("notch", if banner { 0.27 } else { 0. }, 0., 0.9)?;
         let trim = w.pop("trim");
         let n = folds * 8;

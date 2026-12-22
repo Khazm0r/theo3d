@@ -142,8 +142,15 @@ def invoke(exe, args):
 # operator opts in. A client never supplies command-line options or paths.
 HELP_TOOL = {
     "name": "theo_script_help",
-    "description": "Get the short installed TheoScript syntax (script) or plants, water, surfaces and lighting (nature).",
-    "inputSchema": obj({"topic": {"type": "string", "enum": ["script", "areas", "nature", "meshopt"]}}),
+    "description": "Get concise TheoScript, library, review, area, nature or compression help.",
+    "inputSchema": obj({"topic": {"type": "string", "enum": ["script", "areas", "nature", "meshopt", "library", "review"]}}),
+    "annotations": {"readOnlyHint": True, "openWorldHint": False},
+}
+LIBRARY_TOOL = {
+    "name": "theo_library_list",
+    "description": "Search the operator's mounted model names. Use details for parameters and local colors.",
+    "inputSchema": obj({"find": {"type": "string", "maxLength": 97}, "details": {"type": "boolean"},
+                        "offset": {"type": "integer", "minimum": 0, "maximum": 1024}}),
     "annotations": {"readOnlyHint": True, "openWorldHint": False},
 }
 READ_TOOL = {
@@ -171,23 +178,25 @@ CHECK_TOOL = {
     "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
 }
 MODES = {"glb": [], "meshopt": ["--meshopt"], "godot": ["--godot-only"], "preview": ["--preview"],
-         "review": ["--review"], "stage": ["--godot-stage"]}
+         "review": ["--review"], "stage": ["--godot-stage"], "split": []}
 EXPORT_TOOL = {
     "name": "theo_script_export",
     "description": (
         "Build the current checked area in a fresh local folder. glb and meshopt include the source. "
         "godot writes three game files. stage includes inspection lighting and camera. "
-        "preview adds PNGs. review checks two views without GLBs. Always uses full geometry."
+        "preview adds PNGs. review checks two views without GLBs, brief adds concise diagnostics. "
+        "split creates models.thlib and scene.ths. Always uses full geometry."
     ),
     "inputSchema": obj({"revision": {"type": "integer", "minimum": 1}, "mode": {"type": "string", "enum": list(MODES)},
-                        "focus": {"type": "string", "minLength": 1, "maxLength": 48}},
+                        "brief": {"type": "boolean"}, "focus": {"type": "string", "minLength": 1, "maxLength": 48}},
                        "revision", "mode"),
     "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
 }
 
 
 class Areas:
-    def __init__(self, exe, folder=None, device="cpu"):
+    def __init__(self, exe, folder=None, device="cpu", libraries=()):
+        self.libraries = tuple(libraries)
         self.exe = exe
         self.folder = folder
         self.device = device
@@ -195,7 +204,21 @@ class Areas:
         self.revision = 0
 
     def tools(self):
-        return [HELP_TOOL, READ_TOOL, CHECK_TOOL] + ([EXPORT_TOOL] if self.folder else [])
+        return ([HELP_TOOL, READ_TOOL, CHECK_TOOL] + ([LIBRARY_TOOL] if self.libraries else [])
+                + ([EXPORT_TOOL] if self.folder else []))
+
+    def search(self, args):
+        find, details, offset = args.get("find", ""), args.get("details", False), args.get("offset", 0)
+        if (args.keys() - {"find", "details", "offset"} or type(find) is not str or len(find) > 97
+                or type(details) is not bool or type(offset) is not int or not 0 <= offset <= 1024):
+            return self.issue("arguments")
+        cmd = [self.exe, "library", "list", "--find=" + find, "--offset", str(offset), "--limit", "12"]
+        if details:
+            cmd.append("--details")
+        proc = sp.run([*cmd, "--", *self.libraries], input=b"", capture_output=True, timeout=TIMEOUT)
+        if proc.returncode or proc.stderr:
+            return self.issue("library")
+        return content(compact(decode(proc.stdout)))
 
     def read(self, args):
         first, count = args.get("start", 1), args.get("count", 6)
@@ -228,11 +251,13 @@ class Areas:
 
     def call(self, name, args):
         try:
+            if name == LIBRARY_TOOL["name"]:
+                return self.search(args)
             if name == READ_TOOL["name"]:
                 return self.read(args)
             if name == HELP_TOOL["name"]:
                 topic = args.get("topic", "script")
-                if args.keys() - {"topic"} or topic not in ("script", "areas", "nature", "meshopt"):
+                if args.keys() - {"topic"} or topic not in ("script", "areas", "nature", "meshopt", "library", "review"):
                     return self.issue("topic")
                 proc = sp.run([self.exe, "spec", topic], input=b"", capture_output=True, timeout=TIMEOUT)
                 if proc.returncode or proc.stderr:
@@ -247,12 +272,19 @@ class Areas:
             cmd = [self.exe, "script", "-"]
             if export:
                 mode = args.get("mode")
-                if (not self.folder or args.keys() - {"mode", "revision", "focus"}
+                if (not self.folder or args.keys() - {"mode", "revision", "focus", "brief"}
                         or type(mode) is not str or mode not in MODES):
                     return self.issue("arguments")
                 # Theo stages the whole directory and will not replace an
                 # existing destination. No model text enters the pathname.
                 destination = self.folder / ("theo-" + uuid.uuid4().hex)
+                if mode == "split":
+                    cmd = [self.exe, "library", "split", "-"]
+                if "brief" in args:
+                    if type(args["brief"]) is not bool or mode != "review":
+                        return self.issue("arguments")
+                    if args["brief"]:
+                        cmd.append("--brief")
                 cmd += ["-o", destination, *MODES[mode]]
                 if "focus" in args:
                     focus = args["focus"]
@@ -285,6 +317,7 @@ class Areas:
                 cmd += ["--check"]
                 if args.get("draft"):
                     cmd += ["--draft"]
+            cmd.extend("--library=" + item for item in self.libraries)
             payload = src.encode("utf-8")
             if len(payload) > MAX_JOB:
                 return self.issue("job_size")
@@ -373,6 +406,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--theo", required=True, type=Path, help="Local trusted Theo executable with agent support")
     parser.add_argument("--script", action="store_true", help="Allow TheoScript checks and edits in memory")
+    parser.add_argument("--library", action="append", default=[],
+                        help="Expose an operator-selected [NAME=]FILE.thlib to TheoScript tools. Repeatable.")
     parser.add_argument("--start-area", type=Path, help="Preload this operator-selected .ths for small-context edits")
     parser.add_argument("--areas", type=Path, help="Also allow exports in this existing local directory")
     parser.add_argument("--preview-device", choices=("cpu", "auto", "gpu"), default="cpu")
@@ -383,7 +418,8 @@ def main():
     folder = args.areas.resolve() if args.areas else None
     if folder is not None and not folder.is_dir():
         parser.error("--areas needs an existing output directory")
-    areas = Areas(exe, folder, args.preview_device) if args.script or folder or args.start_area else None
+    areas = (Areas(exe, folder, args.preview_device, args.library)
+             if args.script or folder or args.start_area or args.library else None)
     if args.start_area:
         if not args.start_area.is_file() or args.start_area.suffix.lower() != ".ths":
             parser.error("--start-area expects a .ths file")

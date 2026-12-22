@@ -1,7 +1,7 @@
 {
   "kind": "doctor",
   "v": 1,
-  "source_id": "3ebfa8afebbd3462",
+  "source_id": "e6b3a94253b888b4",
   "theo": "1.3.5",
   "gpu_build": true,
   "path_binary_differs": false,
@@ -21,7 +21,7 @@
     "script_id": "c29b0e5a2c8e3a86",
     "seed": 91,
     "shading_id": "8366e2f3e4dc328c",
-    "source_id": "3ebfa8afebbd3462",
+    "source_id": "e6b3a94253b888b4",
     "status": "inspect",
     "stored_triangles": 120258,
     "studio": {

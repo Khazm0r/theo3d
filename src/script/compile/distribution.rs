@@ -1,6 +1,5 @@
 use super::{
-    BTreeMap, Diagnostic, Result, Rng, Value, Vec3, Words, error, json, number_list, point, seed,
-    to_seed,
+    BTreeMap, Diagnostic, Result, Rng, Unit, Value, Vec3, Words, error, json, point, seed, to_seed,
 };
 type Names = BTreeMap<String, Vec<String>>;
 
@@ -20,7 +19,7 @@ impl Placement {
             yaw: w.opt("yaw", 0.)?,
             scale: w.size("scale", 1.)?,
             snap: w.flag("snap")?,
-            spacing: w.limited("spacing", 0., 0., 65536.)?,
+            spacing: w.limited_len("spacing", 0., 0., 65536.)?,
         })
     }
 }
@@ -34,18 +33,19 @@ pub(super) struct Layout {
 fn inside([x0, y0, x1, y1]: [f64; 4], p: Vec3) -> bool {
     p.x >= x0 && p.y >= y0 && p.x <= x1 && p.y <= y1
 }
-fn rect(text: &str) -> Result<[f64; 4]> {
-    let r = number_list(text)?;
+fn rect(text: &str, unit: Unit) -> Result<[f64; 4]> {
+    let r = unit.list(text)?;
     if r[0] >= r[2] || r[1] >= r[3] {
         return Err(error("expected xmin,ymin,xmax,ymax"));
     }
     Ok(r)
 }
-fn interval(s: &str) -> Result<[f64; 2]> {
+/// Scales and angles pass Unit::Metre, which reads plain numbers.
+fn interval(s: &str, unit: Unit) -> Result<[f64; 2]> {
     let [a, b] = if s.contains(',') {
-        number_list(s)?
+        unit.list(s)?
     } else {
-        [super::num(s)?; 2]
+        [unit.len(s)?; 2]
     };
     if a > b {
         return Err(error("expected min,max in increasing order"));
@@ -78,16 +78,16 @@ impl Layout {
             if self.clear.len() >= 128 {
                 return Err(Diagnostic::limit("clear", 128));
             }
-            self.clear.push(rect(w.next("a rectangle")?)?);
+            self.clear.push(rect(w.next("a rectangle")?, w.unit)?);
             return Ok(());
         }
         let id = w.name()?;
         match cmd {
-            "put" => self.put(Placement::new(id, w.point()?, w)?),
+            "put" => self.put(Placement::new(id, w.place()?, w)?),
             "row" => {
                 let n = w.length(50000)?;
-                let start = w.point()?;
-                let by = w.point()?;
+                let start = w.place()?;
+                let by = w.place()?;
                 let rot = w.opt("turn", 0.)?;
                 let p = Placement::new(id, start, w)?;
                 for i in 0..n {
@@ -102,7 +102,7 @@ impl Layout {
             }
             "move" => {
                 let n = w.length(50000)?;
-                let by = w.point()?;
+                let by = w.place()?;
                 self.spend(self.members.len())?;
                 let p = self
                     .members
@@ -128,17 +128,17 @@ impl Layout {
     // Sample by arc length. In local coordinates +X is along the guide.
     fn trail(&mut self, id: &str, w: &mut Words<'_>, sd: u32) -> Result<()> {
         let n = w.length(50000)?;
-        let [lo, hi] = interval(w.pop("scale").unwrap_or("1"))?;
-        let [a, b] = interval(w.pop("yaw").unwrap_or("0"))?;
-        let jitter = w.limited("jitter", 0., 0., 65536.)?;
+        let [lo, hi] = interval(w.pop("scale").unwrap_or("1"), Unit::Metre)?;
+        let [a, b] = interval(w.pop("yaw").unwrap_or("0"), Unit::Metre)?;
+        let jitter = w.limited_len("jitter", 0., 0., 65536.)?;
         let snap = w.flag("snap")?;
-        let spacing = w.limited("spacing", 0., 0., 65536.)?;
+        let spacing = w.limited_len("spacing", 0., 0., 65536.)?;
         let mut rng = Rng(w.pop("seed").map_or(Ok(seed(id, sd)), to_seed)?);
-        let mut p = w.point()?;
+        let mut p = w.place()?;
         let mut guide = vec![];
         let mut length = 0.;
         while w.has() {
-            let q = w.point()?;
+            let q = w.place()?;
             if (q - p).truncate().length() < 0.00001 {
                 return Err(error("trail requires horizontal motion"));
             }
@@ -177,17 +177,18 @@ impl Layout {
         Ok(())
     }
     fn scatter(&mut self, id: &str, w: &mut Words<'_>, sd: u32) -> Result<()> {
+        let unit = w.unit;
         let n = w.length(50000)?;
         if self.members.len() + n > 50000 {
             return Err(Diagnostic::limit("instances", 50000));
         }
-        let [a, b, c, d] = rect(w.next("a rectangle")?)?;
-        let [lo, hi] = interval(w.pop("scale").unwrap_or("1"))?;
-        let [z0, z1] = interval(w.pop("z").unwrap_or("0"))?;
-        let [y0, y1] = interval(w.pop("yaw").unwrap_or("0,360"))?;
-        let spacing = w.limited("spacing", 0., 0., 65536.)?;
+        let [a, b, c, d] = rect(w.next("a rectangle")?, w.unit)?;
+        let [lo, hi] = interval(w.pop("scale").unwrap_or("1"), Unit::Metre)?;
+        let [z0, z1] = interval(w.pop("z").unwrap_or("0"), unit)?;
+        let [y0, y1] = interval(w.pop("yaw").unwrap_or("0,360"), Unit::Metre)?;
+        let spacing = w.limited_len("spacing", 0., 0., 65536.)?;
         let snap = w.flag("snap")?;
-        let avoid = w.pop("exclude").map(rect).transpose()?;
+        let avoid = w.pop("exclude").map(|s| rect(s, unit)).transpose()?;
         let index = self.counts.entry(id.to_owned()).or_default();
         *index += 1;
         let mut rng = Rng(w

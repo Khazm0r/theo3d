@@ -76,6 +76,9 @@ pub(crate) struct Model {
     pub parts: usize,
     pub boxes: Vec<collision::BoxGroup>,
     pub terrain: Option<collision::HeightField>,
+    /// Separate solids at full detail, before they are joined by material.
+    pub source: std::sync::Arc<theo_io::Scene>,
+    pub hints: crate::hints::Memory,
 }
 #[derive(Default)]
 pub(crate) struct Catalog {
@@ -451,6 +454,8 @@ impl Catalog {
             parts: source.parts().len(),
             boxes,
             terrain,
+            source: std::sync::Arc::new(source),
+            hints: crate::hints::Memory::default(),
         })
     }
 }

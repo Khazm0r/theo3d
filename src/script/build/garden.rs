@@ -69,6 +69,7 @@ impl Builder<'_> {
         let sides = w.n("sides", if branch { 9 } else { 17 }, 64)?;
         let groove = w.limited("flute", 0.17, 0., 0.46)?;
         growth.core(self, core, &pts, (sides, steps), groove, twist)?;
+        self.vine(sides, None);
         let mut last = X;
         let frames = pts
             .iter()
@@ -414,8 +415,10 @@ impl Builder<'_> {
         let points = forms::path(w)?;
         let count = w.n("leaves", 16, 160)?;
         let stem = w.pop("stem").unwrap_or("Bark");
-        let size = w.size("size", 0.16)?;
+        let size = w.size_len("size", 0.16)?;
         self.tube(stem, &points, 6, 3, 0., 0.)?;
+        // Leaves hide a small distance between the stem and the wall.
+        self.vine(6, Some(size * 0.25));
         for i in 0..count {
             let t = (i as f64 + self.rng.unit()) * (points.len() - 1) as f64 / count as f64;
             let j = t.floor() as usize;

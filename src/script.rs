@@ -1,8 +1,10 @@
-//! TheoScript produces the very same v1 world understood by the standalone
-//! builder. Programs are data. Only CLI arguments can select files.
-mod build;
+//! Static scenes lower to world v1. Actors use CLI-bound files. Only an
+//! explicit --anima-jobs also enables agent file and live studio operations.
+pub(crate) mod anima;
+pub(crate) mod build;
 mod catalog;
-mod compile;
+pub(crate) mod compile;
+pub(crate) mod library;
 mod words;
 
 use crate::{Diagnostic, Result, world};
@@ -13,10 +15,25 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
-#[derive(Debug, clap::Args)]
+#[derive(Debug, Default, clap::Args)]
 pub(crate) struct Args {
     /// UTF-8 area script or - for stdin.
     file: PathBuf,
+    /// Bind an external GLB (ID=FILE). Repeat for the second fighter.
+    #[arg(long)]
+    actor: Vec<String>,
+    /// Enable trusted Anima agent jobs, including file creation and live editing.
+    #[arg(long)]
+    anima_jobs: bool,
+    /// Use a specific Anima 0.16 runtime instead of the bundled anima.mjs.
+    #[arg(long)]
+    anima_runtime: Option<PathBuf>,
+    /// Load a portable model collection, optionally namespaced as NAME=FILE.thlib. Repeatable.
+    #[arg(long, value_name = "FILE")]
+    library: Vec<String>,
+    /// Include compact model and view diagnostics in the receipt and review.short.json.
+    #[arg(long, requires = "review")]
+    brief: bool,
     /// New output directory. With -i each revision gets a new numbered child.
     #[arg(short,long, required_unless_present_any=["check","expand","unpack"], conflicts_with_all=["check","expand","unpack"])]
     out: Option<PathBuf>,
@@ -67,7 +84,9 @@ pub(crate) struct Args {
     stats: bool,
 }
 
-fn error(why: impl Into<String>) -> Diagnostic {
+pub(crate) const OLD_RUNTIME: &str =
+    "this Anima runtime cannot write figures for Godot, use a newer anima.mjs";
+pub(crate) fn error(why: impl Into<String>) -> Diagnostic {
     Diagnostic::new("script", json!({}), why)
 }
 
@@ -78,6 +97,7 @@ struct Revision {
 
 fn execute(
     args: &Args,
+    libs: &library::Library,
     script: &str,
     dest: &Path,
     prev: Option<&Revision>,
@@ -86,13 +106,30 @@ fn execute(
     if args.draft && !args.preview && !args.review && !args.check {
         return Err(error("--draft requires --check, --review or --preview"));
     }
-    let expanded = catalog::expand(script)?;
+    let expanded = libs.expand(catalog::expand(script)?)?;
+    execute_expanded(args, script, &expanded, dest, prev, t)
+}
+
+fn execute_expanded(
+    args: &Args,
+    script: &str,
+    expanded: &catalog::Source<'_>,
+    dest: &Path,
+    prev: Option<&Revision>,
+    t: Instant,
+) -> Result<(Value, Revision)> {
     let scene = compile::compile(
-        &expanded,
+        expanded,
         args.interactive,
         prev.map(|v| &v.templates),
         args.draft,
     )?;
+    if args.expand && scene.animation.is_some() {
+        return Err(error(
+            "world v1 cannot store animation instructions; use --unpack",
+        ));
+    }
+    let binding = anima::Binding::bind(args, scene.animation)?;
     let dt = t.elapsed();
     let params = world::Args {
         job: args.file.clone(),
@@ -105,7 +142,13 @@ fn execute(
         stats: args.stats,
     };
     let data = world::Prepared {
-        source: script,
+        animation: binding.as_ref(),
+        // Full exports should be editable without the original library paths.
+        source: if expanded.linked {
+            &expanded.text
+        } else {
+            script
+        },
         world: &scene.world,
         studio: scene.studio.as_deref(),
         keys: scene.keys,
@@ -113,11 +156,13 @@ fn execute(
         only: args.godot_only || args.godot_stage,
         staged: args.godot_stage,
         review: args.review,
+        brief: args.brief,
         focus: args.focus.as_deref().map(words::ident).transpose()?,
         quality: expanded.quality,
         draft: args.draft,
         delta: args.delta,
         check: args.check || args.expand || args.unpack,
+        origins: &scene.locations.models,
     };
     let (mut value, built) = world::execute(&params, Some(data), prev.map(|v| &v.built))
         .map_err(|e| scene.locations.explain(e, args.look.is_none()))?;
@@ -153,6 +198,7 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
     let text = crate::read_source(None, Some(&args.file))?;
     let (v, _) = execute(
         args,
+        &library::Library::load(&args.library)?,
         &text,
         args.out.as_deref().unwrap_or(Path::new("")),
         None,
@@ -173,33 +219,19 @@ model Bank at=0,0,0
  root Bark 1,1,1,.26 1,0,.4,.15 1,-1,.1,.05 around=auto forks=2 reach=.51
 end";
     let args = Args {
-        file: PathBuf::new(),
-        out: None,
-        draft: false,
         check: true,
-        expand: false,
-        unpack: false,
-        godot: false,
-        meshopt: false,
-        godot_only: false,
-        godot_stage: false,
-        preview: false,
-        review: false,
-        focus: None,
-        look: None,
-        device: None,
-        interactive: false,
-        delta: false,
-        stats: false,
+        ..Default::default()
     };
-    let _ = execute(&args, program, Path::new(""), None)?;
+    let libs = library::Library::default();
+    let _ = execute(&args, &libs, program, Path::new(""), None)?;
     let _ = execute(
         &args,
+        &libs,
         "world Study seed=6\nquality blockout\nprefab Beacon lamp at=0,0,0\nlighting overcast",
         Path::new(""),
         None,
     )?;
-    Ok(())
+    library::probe()
 }
 
 #[derive(Deserialize)]
@@ -247,8 +279,9 @@ fn interact(args: &Args) -> Result<()> {
         .as_ref()
         .ok_or_else(|| error("-i needs an output directory"))?;
     let mut source = crate::read_source(None, Some(&args.file))?;
+    let libs = library::Library::load(&args.library)?;
     let stage = crate::stage::Stage::new(root)?;
-    let (mut receipt, mut last) = execute(args, &source, &stage.dir().join("0000"), None)?;
+    let (mut receipt, mut last) = execute(args, &libs, &source, &stage.dir().join("0000"), None)?;
     receipt["revision"] = json!(0);
     stage.finish()?;
     let mut out = io::stdout().lock();
@@ -271,6 +304,7 @@ fn interact(args: &Args) -> Result<()> {
         let result = edit(&source, &bytes).and_then(|next| {
             let (mut receipt, built) = execute(
                 args,
+                &libs,
                 &next,
                 &root.join(format!("{revision:04}")),
                 Some(&last),

@@ -1,8 +1,9 @@
 use super::*;
 pub(super) fn path(w: &mut Words<'_>) -> Result<Vec<(Vec3, f64)>> {
     let mut pts = vec![];
+    let unit = w.unit;
     while w.has() {
-        let [x, y, z, r] = number_list(w.next("x,y,z,radius")?)?;
+        let [x, y, z, r] = unit.list(w.next("x,y,z,radius")?)?;
         if pts.len() == 512 {
             return Err(Diagnostic::limit("guides", 512));
         }
@@ -49,7 +50,7 @@ impl Builder<'_> {
                 let h = w.dim()?;
                 let mut shape = json!({"radius":r,"height":h,"segments":w.n("sides",20,256)?});
                 if cmd == "cone" {
-                    shape["top"] = json!(w.opt("top", 0.)?);
+                    shape["top"] = json!(w.len("top", 0.)?);
                 }
                 self.shape(
                     mat,
@@ -83,18 +84,20 @@ impl Builder<'_> {
             "lathe" => {
                 let p = w.point()?;
                 let mut profile = vec![];
+                let unit = w.unit;
                 while w.has() {
-                    profile.push(number_list(w.next("radius,height")?)?);
+                    profile.push(unit.list(w.next("radius,height")?)?);
                 }
                 self.lathe(mat, p, &profile, w.n("sides", 40, 256)?)
             }
             "loft" => {
                 let mut rings = vec![];
+                let unit = w.unit;
                 while w.has() {
                     rings.push(
                         w.next("x,y,z|x,y,z|...")?
                             .split('|')
-                            .map(xyz)
+                            .map(|s| unit.xyz(s))
                             .collect::<Result<Vec<_>>>()?,
                     );
                 }

@@ -1,5 +1,15 @@
 # Theo als lokales MCP-Werkzeug
 
+### Lokale Modellbibliotheken
+
+Mit `--areas AUSGABE --library sun=examples/library/sun.thlib` schaltest du eine [Sammlung](../../docs/library.md) für die Sitzung frei. Verwende für weitere Dateien jeweils ein eigenes `--library`. Gib nur Inhalte frei, die der Client durch Suchen und Exporte sehen darf. Halte die Dateien während der Sitzung unverändert. Der Client wählt keine Pfade. `theo_library_list` wird bei einer freigegebenen Bibliothek angeboten und liefert bis zu zwölf Treffer je Aufruf. Mit `offset` blätterst du weiter. Das Hilfewerkzeug kennt auch `library` und `review`.
+
+```json
+{"name":"theo_library_list","arguments":{"find":"bea","details":true}}
+```
+
+Ein Entwurf kann etwa `use sun:Beacon as=Lamp at=0,0,0` verwenden. Im Exportmodus `review` fügt `"brief":true` den Kurzbericht hinzu. `split` schreibt `models.thlib` und `scene.ths` in einen neuen Unterordner. Die Sammlung kann dabei alle verwendeten Bibliotheksmodelle enthalten. Einzelne Modelle für die Weitergabe per CLI auswählen.
+
 Für [Gebiete](../../docs/areas.md) liefere dem Adapter die mit `python tools/theo.py path` ermittelte Version und prüfe das Thema `areas`. Bei einem geladenen Glockenhof kann der Agent zum Beispiel `{"name":"theo_script_export","arguments":{"revision":3,"mode":"review","focus":"ThLandmark"}}` mit der jeweils aktuellen Revision anfordern. Öffne beide Bilder und prüfe die Details. Für einen [Vergleich zweier Rechner](../../docs/abgleich.md) nutze die CLI.
 
 Der optionale Adapter arbeitet synchron über Standardeingabe und Standardausgabe. Er benötigt Python ab 3.10 und die vertrauenswürdige lokale Theo-CLI. Der zugehörige Quellstand ist Theo 1.3.5. Der eigenständig versionierte Adapter bleibt bei Protokollstand 1.0.0. Er installiert keine Pakete, öffnet keinen Port und trägt sich nirgends ein.
@@ -53,6 +63,6 @@ Der Client startet genau einen der beiden Prozesse und spricht MCP über stdin/s
 ```
 
 * Die Hilfe kennt `script`, `nature` und `meshopt`. Die erste gültige Quelle hat Revision 1. Ein geänderter Text erhöht die Nummer. Eine Prüfung mit nur `revision` baut dieselbe Quelle vollständig. Eine neue `source` ersetzt die Sitzung nach erfolgreicher Prüfung. Das Feld `retained` meldet die erhaltene Revision nach einem Fehler.
-* `mode` erlaubt `glb`, `meshopt`, `preview`, `review`, `godot` und `stage`. Jeder Export baut vollständig. `review` schreibt zwei Prüfbilder und `review.json`. Nur dabei ist `focus` für den Modellnamen zulässig. `godot` und `stage` schreiben jeweils `world.tscn`, `world.gd` und `library.glb`. `stage` fügt für die Sichtkontrolle Kamera, Beleuchtung und den Wassershader für die Flussvorlage hinzu. Bei einem Neustart geht der Text im Arbeitsspeicher verloren. Sichere die Quelle separat oder nutze einen der vollständigen Exporte.
+* `mode` erlaubt `glb`, `meshopt`, `preview`, `review`, `godot`, `stage` und `split`. Jeder Export baut vollständig. `review` schreibt zwei Prüfbilder und `review.json`. Nur dabei ist `focus` für den Modellnamen zulässig. `godot` und `stage` schreiben jeweils `world.tscn`, `world.gd` und `library.glb`. `stage` fügt für die Sichtkontrolle Kamera, Beleuchtung und den Wassershader für die Flussvorlage hinzu. Bei einem Neustart geht der Text im Arbeitsspeicher verloren. Sichere die Quelle separat oder nutze einen der vollständigen Exporte.
 * Höchstens 768 KiB pro Gebietstext und 90 Sekunden pro Prozess. Nutze für große Endbilder direkt die CLI. Es gibt keine automatische Veröffentlichung und kein automatisches Aufräumen abgeschlossener Exporte. Ein Timeout kann temporäre Dateien hinterlassen. Verwende nur vertrauenswürdige lokale Clients.
 * Test der Erweiterung mit `python -I -B tools/measure/check_script_mcp.py target/release/theo.exe`. Eine kompakte Startanweisung steht in [Lokale KI](../../docs/lokal.md).

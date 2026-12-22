@@ -2,7 +2,25 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
+## Unreleased
+
+* Added upright circles to the short syntax. `!12^ry30@z5` moves copies around an axis without turning them, for example the gondolas of a Ferris wheel. `!8^@x5` fills a circle around Z. Existing programs keep their meaning.
+* TheoScript reads lengths in centimetres after `unit cm`. Expanded catalog blocks switch units themselves, so `--unpack` still prints a complete script.
+* TheoScript positions may omit a height of 0. `put`, `row`, `trail` and `scatter` accept catalog prefabs and asset kinds without a definition, for example `put lamp 2,1`.
+* TheoScript places figures from [Anima](docs/theoscript.md#figures-from-anima) with `actor`, `walk`, `cast`, `duel` and `anima`. Positions follow `unit cm`. A figure can also just walk or stand, without a cast.
+* `--godot`, `--godot-only` and `--godot-stage` accept these figures. `world.tscn` then contains an `Actors` node that plays the scene by itself and hands each figure to the game. [Figures in Godot](docs/theoscript.md#figures-in-godot)
+* Script receipts list [small modelling slips](docs/theoscript.md#hints) under `hints`: parts that hang in the air or narrowly miss their neighbour, ivy beside its wall and roots that cut through a stone. Reviews add the issue `model_hints`. A single object names its parts. Exported files do not change.
+* `studio` and `light` in TheoScript accept `key=value` settings besides JSON. Existing scripts build identical files.
+
 ## 1.3.5
+
+**Local extension for sharing models.** [Library guide](docs/library.md) · [Examples](examples/library)
+
+- Collect completed TheoScript definitions with `library save` or `library split`. Split re-reads the pack and verifies the world and studio. Extend a collection with `--base`, select entries with `--only` and keep old snapshots.
+- Load named `.thlib` packs with `--library`, search with `library list --find`, check them independently and merge with prefixes. Use `param`, `p.NAME` and `color.NAME` for variations. Each model keeps its own palette.
+- Add `--brief` to a review or run `review DIR` on a previous review. Full reports and both images remain available. Batch jobs and the optional MCP adapter support the new workflow. Look for `check.library` and `check.brief` in `info --check`.
+- Collections and `unit cm` work together. A stored model remembers its unit as `model NAME unit=cm`, so it keeps its size in every scene. Older builds reject such an entry instead of building it 100 times too large. Entries in metres are unchanged.
+- A `use` name wins over a catalog name in `put` and `row`. `library save` and `library split` accept scenes with figures from Anima. The figure stays in the scene.
 
 [Patch Notes auf Deutsch](docs/patchnotes-1.3.5.md) · [Agent workflow](AGENTS.md) · [Example source](examples/script/court.ths)
 

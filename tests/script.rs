@@ -49,6 +49,241 @@ const GROVE: &str = include_str!("../examples/script/grove.ths");
 const WORKSHOP: &str = include_str!("../examples/script/workshop.ths");
 
 #[test]
+fn animation_is_checked_with_original_source_lines_and_explicit_capabilities() {
+    let scene = "world Snow\nasset Fir pine height=5\nput Fir 0,1,0\n";
+    let check = ["script", "-", "--check"];
+    for (tail, line) in [
+        ("actor Mage at=0,0,0\ncast Other frost", 5),
+        ("actor Mage at=0,0,0\nwalk Mage to=0,0,0 seconds=3", 5),
+        ("actor Mage at=0,0,0\nwalk Mage to=1,0,1 seconds=3", 5),
+        (
+            "actor Mage at=0,0,0\nwalk Mage to=6,0,0 seconds=1\ncast Mage frost",
+            5,
+        ),
+        ("actor Mage at=0,0,0 material=ice", 4),
+        ("actor Mage at=0,0,0\ncast Mage frost\ncast Mage frost", 6),
+        ("actor Mage at=0,0,0\ncast Mage frost", 4),
+        ("actor Mage at=0,0,0", 4),
+        (r#"anima {"code":"mage"}"#, 4),
+        (r#"anima {"scriptFile":"no.ths"}"#, 4),
+    ] {
+        let reason = one(&check, &format!("{scene}{tail}"), false);
+        assert_eq!(reason["err"], "script", "{tail} {reason}");
+        assert_eq!(reason["line"], line, "{tail} {reason}");
+    }
+    let plain = one(&check, scene, true);
+    assert_eq!(
+        plain,
+        one(&check, &format!("{scene}#anima build : mage"), true)
+    );
+}
+
+#[test]
+fn anima_comments_leave_hashes_in_json_strings_untouched() {
+    let scene = "world W\nquality hero\nasset Fir pine\nput Fir 0,1,0\n";
+    let job = r##"anima {"code":"mage","output":"Mage#2.glb"}"##;
+    let check = ["script", "-", "--check"];
+    let result = one(&check, &format!("{scene}{job} # note"), false);
+    assert_eq!(result["line"], 5);
+    assert!(result["message"].as_str().unwrap().contains("--anima-jobs"));
+    let extra = one(&check, &format!("{scene}{job} {{}}"), false);
+    assert_eq!(extra["line"], 5);
+    assert!(
+        extra["message"]
+            .as_str()
+            .unwrap()
+            .contains("unexpected text")
+    );
+}
+
+#[test]
+fn an_actor_may_walk_or_stand_without_a_cast_in_either_unit() {
+    // Every valid scene gets as far as the missing file of its figure.
+    let check = ["script", "-", "--check", "--actor", "M=missing.glb"];
+    for (unit, body, line, text) in [
+        (
+            "m",
+            "actor M at=0,4,0\nwalk M to=0,-2,0 seconds=5",
+            5,
+            "missing GLB",
+        ),
+        (
+            "cm",
+            "actor M at=0,400\nwalk M to=0,-200 seconds=5",
+            5,
+            "missing GLB",
+        ),
+        (
+            "cm",
+            "actor M at=0,400,90\nwalk M to=0,-200 seconds=5",
+            5,
+            "missing GLB",
+        ),
+        ("m", "actor M at=0,4,0", 5, "missing GLB"),
+        (
+            "cm",
+            "actor M at=0,4\nwalk M to=0,-2 seconds=5",
+            6,
+            "walk speed",
+        ),
+        (
+            "cm",
+            "actor M at=0,400,90\nwalk M to=0,-200,0 seconds=5",
+            6,
+            "same level",
+        ),
+        ("m", "actor M at=0,4,0\ncast M glut", 5, "requires a duel"),
+    ] {
+        let r = one(
+            &check,
+            &format!("world W\nasset Fir pine\nput Fir 0,1,0\nunit {unit}\n{body}"),
+            false,
+        );
+        assert_eq!(r["line"], line, "{body} {r}");
+        assert!(r["message"].as_str().unwrap().contains(text), "{body} {r}");
+    }
+}
+
+#[test]
+fn native_duel_rejects_bad_pairing_and_options() {
+    let scene = "world W\nasset Fir pine height=5\nput Fir 0,1,0\nactor A at=-8,0,0\nactor B at=8,0,0\ncast A frost\ncast B glut\n";
+    for (tail, line) in [
+        ("", 5),
+        ("duel B B", 8),
+        ("duel A C", 8),
+        ("duel A B axis=1", 8),
+        ("duel A B clearance=0", 8),
+        ("duel A B seconds=0", 8),
+        ("duel A B\ncast A frost", 9),
+        ("duel A B", 4),
+        ("duel B A", 5),
+    ] {
+        let r = one(
+            &["script", "-", "--check"],
+            &format!("{scene}{tail}"),
+            false,
+        );
+        assert_eq!(r["line"], line, "{tail} {r}");
+    }
+    let good = format!("{scene}duel A B axis=1,0 avoid=Fir clearance=.62 range=6.6");
+    let check = one(
+        &[
+            "script",
+            "-",
+            "--check",
+            "--actor",
+            "A=one.glb",
+            "--actor",
+            "A=two.glb",
+        ],
+        &good,
+        false,
+    );
+    assert!(check["message"].as_str().unwrap().contains("duplicate"));
+    let same = one(
+        &["script", "-", "--check"],
+        &good.replace("B glut", "B frost"),
+        false,
+    );
+    assert_eq!(same["line"], 8);
+}
+
+#[test]
+fn bad_animation_does_not_publish_a_world() {
+    let parent = tempfile::tempdir().unwrap();
+    let dest = parent.path().join("no-output");
+    let args = [
+        "script",
+        "-",
+        "-o",
+        dest.to_str().unwrap(),
+        "--actor",
+        "M=missing.glb",
+    ];
+    let result = one(
+        &args,
+        "world W\nasset Fir pine\nput Fir 1,2,3\nactor M at=0,0,0\ncast M frost",
+        false,
+    );
+    assert_eq!(result["line"], 4);
+    assert!(!dest.exists());
+}
+
+#[test]
+fn figures_join_the_godot_scene_and_old_runtimes_are_named() {
+    if Command::new("node").arg("--version").output().is_err() {
+        return;
+    }
+    // A stand-in for Anima. It answers the plan without calculating motion.
+    let parent = tempfile::tempdir().unwrap();
+    let runtime = |name: &str, body: &str| {
+        let path = parent.path().join(name);
+        let code = format!(
+            "import {{readFileSync,writeFileSync}} from 'node:fs'\n\
+             const {{plan,directory,world,godot}}=JSON.parse(readFileSync(0,'utf8')),a=plan.actor\n{body}"
+        );
+        fs::write(&path, code).unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+    let new = runtime(
+        "new.mjs",
+        "if(world||!godot)throw 1\nwriteFileSync(directory+'/actors.glb','figure')\n\
+         console.log(JSON.stringify({version:1,ok:true,actor:{id:a.id,clip:a.clip,to:a.walk.to,repeat:false,rest:'idle'}}))",
+    );
+    let old = runtime("old.mjs", "readFileSync(directory+'/world.glb')");
+    let model = parent.path().join("m.glb");
+    fs::write(&model, "").unwrap();
+    let figure = format!("M={}", model.display());
+    let scene = "world W\nasset Fir pine\nput Fir 1,2,3\nunit cm\nactor M at=0,400 clip=Go\nwalk M to=100,-200 seconds=5";
+    for mode in ["--godot-only", "--godot-stage"] {
+        let dest = parent.path().join(mode);
+        let out = dest.to_str().unwrap();
+        let call = |runtime: &str, ok| {
+            let args = [
+                "script",
+                "-",
+                mode,
+                "-o",
+                out,
+                "--actor",
+                &figure,
+                "--anima-runtime",
+                runtime,
+            ];
+            one(&args, scene, ok)
+        };
+        let r = call(&old, false);
+        assert!(
+            r["message"].as_str().unwrap().contains("newer anima.mjs"),
+            "{r}"
+        );
+        assert!(!dest.exists());
+        let r = call(&new, true);
+        assert_eq!(
+            r["files"],
+            json!([
+                "world.tscn",
+                "world.gd",
+                "library.glb",
+                "actors.glb",
+                "actors.gd"
+            ])
+        );
+        let text = fs::read_to_string(dest.join("world.tscn")).unwrap();
+        for part in [
+            "path=\"actors.glb\" id=\"3_actors\"",
+            "[node name=\"Actors\" parent=\".\" instance=ExtResource(\"3_actors\")]",
+            "clip = &\"Go\"",
+            "rest = &\"idle\"",
+            "arrivals = {\"M\": Vector3(1, 0, 2)}",
+        ] {
+            assert!(text.contains(part), "{part}\n{text}");
+        }
+        assert!(dest.join("actors.gd").is_file());
+    }
+}
+
+#[test]
 fn three_line_example_and_receipt_stay_in_sync() {
     let s = include_str!("../examples/script/allee.ths");
     assert_eq!(s.lines().count(), 3);
@@ -667,4 +902,200 @@ fn nature_reference_blocks_are_runnable_programs() {
         verified += 1;
     }
     assert_eq!(verified, 4);
+}
+
+/// Full text exports of the same area in both notations.
+fn alike(long: &str, short: &str) {
+    let root = tempfile::tempdir().unwrap();
+    for (name, src) in [("a", long), ("b", short)] {
+        let path = root.path().join(name);
+        one(&["script", "-", "-o", path.to_str().unwrap()], src, true);
+    }
+    let mut files = vec!["world.glb", "library.glb", "placements.bin", "source.json"];
+    if long.contains("studio ") {
+        files.push("studio.json");
+    }
+    same(&root.path().join("a"), &root.path().join("b"), &files);
+}
+
+#[test]
+fn centimetres_and_metres_build_identical_files() {
+    let metres = r#"world Yard seed=4 chunk=16
+camera 6,-10,4.5 0,1,1.3 fov=40
+studio {"size":[96,54],"samples":2}
+ground size=24.5 cells=8 base=.45 relief=1.35 plaza=3.25
+bounce 2 0,1.25,6,3.1,.32
+shaft 1.15,3.8,5.1 -.7,-.3,.05 128 radius=.13 range=12.5 scale=2.6,.61
+mat Rock 977e64 detail=stone wet=.125,.35 wear=.6
+model Yard at=-2.35,.4,.07 spacing=1.25
+ box Rock .1,.2,.65 .18,.143,1.3 angle=3,4,5 rot=0,0,20 at=.05,0,0 repeat=2 by=.35,0,.125 spin=12
+ cone Iron 1,2.5,.55 .225 .9 top=.035
+ paving Rock 3 2 .9,.75,.19 joint=.013 chip=.018 wear=.7 at=2,0,0
+ stairs Stone 4 2.05 .39 rise=.16 rail=left height=.76 post=.092 base=.31 at=-3,-2,0
+ arcade Stone 2 2.3 1.18 rise=1.62 depth=.35 pier=.31 rim=.15 point=.8 at=0,3,0
+ banner Linen .85 1.55 wind=.35 sag=.12 flare=.2 at=0,0,3
+ crown Leaf 3,3,4.05 1.65 twigs=5 leaves=4 length=.35
+ ivy Leaf -1,1.2,3,.04 -1.5,1.1,2.4,.05 leaves=6 size=.155
+ boulder Rock .29,.25,.24 at=0,0,.03
+ fall Water 0,3,2.1,1.3 0,2.4,1.9,1.2 0,2,.05,1.5 streams=3 splash=9 depth=.04 waves=.018 foamwidth=.014
+ brook Water 0,2,.02,2 0,-2,-.09,2.1 rocks=auto bank=Rock stones=3 radius=.24 minfoam=.0038 impact=0,1,.02,.5
+ root Bark 1,1,1.7,.5 1,.5,.61,.41 1.4,-1,.1,.24 floor=0 forks=2 reach=.92 around=.6,-1,.1,.47
+end
+asset Fir pine height=4.35 lod=800@12.5,480@30
+asset Turf grass height=.55
+row Fir 3 9,1.5,.25 1.35,.2,.01 yaw=30 turn=12 snap=true
+trail Turf 5 -9,-3,0 -4,-2.5,.1 2,-6,0 jitter=.35 yaw=0,360 scale=.8,1.2
+clear -1.5,-9.25,1.5,9
+scatter Turf 12 -9,-9,9,9.5 exclude=-4,-4,4,4 spacing=.45 z=.01,.06
+move Fir 2 .15,-.35,0 turn=5 factor=1.1
+landmark oak scale=6.5 at=-9.5,6,0
+river stream width=2.35 at=16.5,2,0
+prefab Post lamp at=2.25,-3.5,0 spacing=1.5"#;
+    let centimetres = r#"world Yard seed=4 chunk=16
+unit cm
+camera 600,-1000,450 0,100,130 fov=40
+studio size=96,54 samples=2
+ground size=2450 cells=8 base=45 relief=135 plaza=325
+bounce 2 0,125,600,310,.32
+shaft 115,380,510 -70,-30,5 128 radius=13 range=1250 scale=2.6,.61
+mat Rock 977e64 detail=stone wet=12.5,35 wear=.6
+model Yard at=-235,40,7 spacing=125
+ box Rock 10,20,65 18,14.3,130 angle=3,4,5 rot=0,0,20 at=5,0 repeat=2 by=35,0,12.5 spin=12
+ cone Iron 100,250,55 22.5 90 top=3.5
+ paving Rock 3 2 90,75,19 joint=1.3 chip=1.8 wear=.7 at=200,0
+ stairs Stone 4 205 39 rise=16 rail=left height=76 post=9.2 base=31 at=-300,-200
+ arcade Stone 2 230 118 rise=162 depth=35 pier=31 rim=15 point=.8 at=0,300
+ banner Linen 85 155 wind=35 sag=12 flare=.2 at=0,0,300
+ crown Leaf 300,300,405 165 twigs=5 leaves=4 length=.35
+ ivy Leaf -100,120,300,4 -150,110,240,5 leaves=6 size=15.5
+ boulder Rock 29,25,24 at=0,0,3
+ fall Water 0,300,210,130 0,240,190,120 0,200,5,150 streams=3 splash=9 depth=4 waves=1.8 foamwidth=1.4
+ brook Water 0,200,2,200 0,-200,-9,210 rocks=auto bank=Rock stones=3 radius=24 minfoam=.38 impact=0,100,2,50
+ root Bark 100,100,170,50 100,50,61,41 140,-100,10,24 floor=0 forks=2 reach=92 around=60,-100,10,47
+end
+asset Fir pine height=435 lod=800@1250,480@3000
+asset Turf grass height=55
+row Fir 3 900,150,25 135,20,1 yaw=30 turn=12 snap=true
+trail Turf 5 -900,-300 -400,-250,10 200,-600 jitter=35 yaw=0,360 scale=.8,1.2
+clear -150,-925,150,900
+scatter Turf 12 -900,-900,900,950 exclude=-400,-400,400,400 spacing=45 z=1,6
+move Fir 2 15,-35 turn=5 factor=1.1
+landmark oak scale=650 at=-950,600
+river stream width=235 at=1650,200
+prefab Post lamp at=225,-350 spacing=150"#;
+    alike(metres, centimetres);
+    // The expanded script changes units around the metric catalog blocks.
+    let args = ["script", "-", "--unpack"];
+    let plain = run_text(&args, centimetres);
+    assert!(plain.contains("unit m\n") && plain.contains("unit cm\n"));
+    alike(metres, &plain);
+}
+
+fn run_text(args: &[&str], src: &str) -> String {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("in.ths");
+    fs::write(&file, src).unwrap();
+    let args = args
+        .iter()
+        .map(|s| if *s == "-" { file.to_str().unwrap() } else { s });
+    let out = Command::new(env!("CARGO_BIN_EXE_theo"))
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    String::from_utf8(out.stdout).unwrap()
+}
+
+#[test]
+fn units_only_apply_below_their_line_and_reach_the_model_cache() {
+    let mixed = "world A
+asset Fir pine height=3
+put Fir 1,2,0
+unit cm
+put Fir 150,200
+unit m
+put Fir 2,2";
+    let plain = "world A\nasset Fir pine height=3\nput Fir 1,2,0\nput Fir 1.5,2,0\nput Fir 2,2,0";
+    alike(plain, mixed);
+
+    let root = tempfile::tempdir().unwrap();
+    let src = root.path().join("a.ths");
+    let dir = root.path().join("out");
+    let s = "world A\nunit cm\nmodel B at=0,0\nbox Moss 0,0,50 100,100,100\nend";
+    fs::write(&src, s).unwrap();
+    let replies = run(
+        &[
+            "script",
+            src.to_str().unwrap(),
+            "-i",
+            "--godot-only",
+            "-o",
+            dir.to_str().unwrap(),
+        ],
+        &json!({"replace":["unit cm","unit m"]}).to_string(),
+        true,
+    );
+    assert_eq!(replies[1]["reused"], 0);
+    let fresh = root.path().join("fresh");
+    one(
+        &["script", "-", "--godot-only", "-o", fresh.to_str().unwrap()],
+        &s.replace("unit cm", "unit m"),
+        true,
+    );
+    same(&fresh, &dir.join("0001"), &["world.tscn", "library.glb"]);
+}
+
+#[test]
+fn flat_studio_and_light_lines_equal_json() {
+    alike(
+        r#"world A seed=3
+studio {"size":[96,54],"samples":2,"bounces":1,"seed":4000000001,"denoise":true,"exposure":0.25,"background":"102030","sky":{"zenith":"93bdf0","horizon":"123456","ground":"574331"}}
+light {"from":[-3,-2,5],"power":4,"color":"123456","angle":3}
+light {"at":[1.5,-2,3],"power":2.5,"radius":0.05,"range":8}
+asset Fir pine at=0,0,0"#,
+        "world A seed=3
+studio size=96,54 samples=2 bounces=1 seed=4000000001 denoise exposure=.25 background=102030 sky=93bdf0,123456,574331
+light from=-3,-2,5 power=4 color=123456 angle=3
+unit cm
+light at=150,-200,300 power=2.5 radius=5 range=800
+asset Fir pine at=0,0",
+    );
+}
+
+#[test]
+fn short_forms_reject_ambiguous_input_on_its_line() {
+    for (line, why) in [
+        ("unit inch", "use unit m or unit cm"),
+        ("put Fir 1", "expected a position x,y or x,y,z"),
+        ("put Fir 1,2,3,4", "expected a position x,y or x,y,z"),
+        ("put Fir 1,,2", "finite number"),
+        // Sizes and shape centres always need all three numbers.
+        (
+            "model B at=0,0\nbox Moss 0,0 1,1,1\nend",
+            "expected 3 comma-separated numbers",
+        ),
+        (
+            "model B at=0,0\nboulder Moss 1,1\nend",
+            "expected 3 comma-separated numbers",
+        ),
+        ("camera 1,2 0,0,1", "expected 3 comma-separated numbers"),
+        ("studio", "needs settings"),
+        ("studio denoise denoise", "key=value or JSON"),
+        ("studio sky=aabbcc,ddeeff", "sky=ZENITH,HORIZON,GROUND"),
+        ("studio film=1", "unexpected argument film"),
+        ("light spot=1,2,3 power=2", "unexpected argument spot"),
+        ("light from=1,2", "expected 3 comma-separated numbers"),
+        ("unit cm\nput Fir 1,2 spacing=9000000", "within"),
+        (
+            "unit cm\nmodel B at=0,0\nbrook Water 0,1,0,100 0,-100,0,100 waves=50\nend",
+            "value must be in 0..40",
+        ),
+    ] {
+        let src = format!("world A\nasset Fir pine at=0,0,0\n{line}");
+        let v = one(&["script", "-", "--check"], &src, false);
+        // The faulty instruction is the last one, or the shape inside a model.
+        let n = 2 + line.lines().filter(|s| *s != "end").count();
+        assert_eq!(v["line"], n, "{v} for {line}");
+        assert!(v["message"].as_str().unwrap().contains(why), "{v}");
+    }
 }

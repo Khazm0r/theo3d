@@ -27,20 +27,104 @@ pub(super) fn count(s: &str, max: usize) -> Result<usize> {
         .ok_or_else(|| error(format!("expected a whole number in 1..{max}")))
 }
 pub(super) fn number_list<const N: usize>(s: &str) -> Result<[f64; N]> {
+    numbers(s, num)
+}
+fn numbers<const N: usize>(s: &str, read: impl Fn(&str) -> Result<f64>) -> Result<[f64; N]> {
     let mut groups = s.split(',');
     let mut v = [0.; N];
     for x in &mut v {
-        *x = num(groups
-            .next()
-            .ok_or_else(|| error(format!("expected {N} comma-separated numbers")))?)?;
+        *x = read(
+            groups
+                .next()
+                .ok_or_else(|| error(format!("expected {N} comma-separated numbers")))?,
+        )?;
     }
     if groups.next().is_some() {
         return Err(error(format!("expected {N} comma-separated numbers")));
     }
     Ok(v)
 }
-pub(super) fn xyz(raw: &str) -> Result<Vec3> {
-    Ok(Vec3::from_array(number_list(raw)?))
+/// The unit of the lengths written in a script. Everything behind the parser
+/// stays metric. Angles, factors, counts and JSON values never change.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Unit {
+    #[default]
+    Metre,
+    Centimetre,
+}
+impl Unit {
+    pub fn parse(s: &str) -> Result<Self> {
+        match s {
+            "m" => Ok(Self::Metre),
+            "cm" => Ok(Self::Centimetre),
+            _ => Err(error("use unit m or unit cm")),
+        }
+    }
+    pub fn metres(self) -> f64 {
+        match self {
+            Self::Metre => 1.,
+            Self::Centimetre => 0.01,
+        }
+    }
+    pub fn len(self, s: &str) -> Result<f64> {
+        let x = num(s)?;
+        Ok(match self {
+            Self::Metre => x,
+            // Shift the decimal exponent of the text. 14.3 cm is then the
+            // same f64 as .143 m, so both spellings build equal files.
+            Self::Centimetre if !s.contains(['e', 'E']) => num(&format!("{s}e-2"))?,
+            Self::Centimetre => x / 100.,
+        })
+    }
+    pub fn list<const N: usize>(self, s: &str) -> Result<[f64; N]> {
+        numbers(s, |x| self.len(x))
+    }
+    pub fn xyz(self, s: &str) -> Result<Vec3> {
+        Ok(Vec3::from_array(self.list(s)?))
+    }
+    /// A position. Without a third number it lies at height 0.
+    pub fn place(self, s: &str) -> Result<Vec3> {
+        if s.matches(',').count() == 1 {
+            let [x, y] = self.list(s)?;
+            return Ok(Vec3::new(x, y, 0.));
+        }
+        self.xyz(s).map_err(|e| {
+            if s.matches(',').count() == 2 {
+                e
+            } else {
+                error("expected a position x,y or x,y,z")
+            }
+        })
+    }
+    /// Rewrite an option of a model, asset or placement line for a block in
+    /// metres. Options without a length stay as they are.
+    pub fn metric(self, key: &str, value: &str) -> Result<String> {
+        if self == Self::Metre {
+            return Ok(value.to_owned());
+        }
+        Ok(match key {
+            "at" => {
+                let [x, y, z] = self.place(value)?.to_array();
+                format!("{x},{y},{z}")
+            }
+            "spacing" | "span" | "height" | "thickness" | "size" => self.len(value)?.to_string(),
+            "lod" => value
+                .split(',')
+                .map(|pair| match pair.split_once('@') {
+                    Some((n, d)) => Ok(format!("{n}@{}", self.len(d)?)),
+                    None => Ok(pair.to_owned()),
+                })
+                .collect::<Result<Vec<_>>>()?
+                .join(","),
+            _ => value.to_owned(),
+        })
+    }
+    fn show(self, x: f64) -> f64 {
+        match self {
+            Self::Metre => x,
+            Self::Centimetre => (x * 1e8).round() / 1e6,
+        }
+    }
 }
 pub(super) fn positive(x: f64) -> Result<f64> {
     if x < 0.00001 {
@@ -59,10 +143,14 @@ pub(super) fn range(x: f64, lo: f64, hi: f64) -> Result<f64> {
 pub(super) struct Words<'a> {
     pos: VecDeque<&'a str>,
     keys: BTreeMap<&'a str, &'a str>,
+    pub unit: Unit,
 }
 impl<'a> Words<'a> {
-    pub fn parse(line: &'a str) -> Result<Self> {
-        let mut w = Self::default();
+    pub fn parse(line: &'a str, unit: Unit) -> Result<Self> {
+        let mut w = Self {
+            unit,
+            ..Self::default()
+        };
         for x in line.split_ascii_whitespace() {
             if let Some((k, v)) = x.split_once('=') {
                 if k.is_empty() || v.is_empty() || w.keys.insert(k, v).is_some() {
@@ -83,9 +171,16 @@ impl<'a> Words<'a> {
         ident(self.next("a name")?)
     }
     pub fn point(&mut self) -> Result<Vec3> {
-        xyz(self.next("a point x,y,z")?)
+        self.unit.xyz(self.next("a point x,y,z")?)
     }
+    pub fn place(&mut self) -> Result<Vec3> {
+        self.unit.place(self.next("a position x,y,z")?)
+    }
+    /// A positive length. Use amount for a number without a unit.
     pub fn dim(&mut self) -> Result<f64> {
+        positive(self.unit.len(self.next("a positive number")?)?)
+    }
+    pub fn amount(&mut self) -> Result<f64> {
         positive(num(self.next("a positive number")?)?)
     }
     pub fn length(&mut self, max: usize) -> Result<usize> {
@@ -103,13 +198,33 @@ impl<'a> Words<'a> {
     pub fn limited(&mut self, k: &str, otherwise: f64, lo: f64, hi: f64) -> Result<f64> {
         range(self.opt(k, otherwise)?, lo, hi).map_err(|e| e.detail("option", k))
     }
+    // Options holding a length. Defaults and limits are given in metres.
+    pub fn len(&mut self, k: &str, otherwise: f64) -> Result<f64> {
+        let unit = self.unit;
+        self.pop(k).map_or(Ok(otherwise), |s| unit.len(s))
+    }
+    pub fn size_len(&mut self, k: &str, otherwise: f64) -> Result<f64> {
+        positive(self.len(k, otherwise)?)
+    }
+    pub fn limited_len(&mut self, k: &str, otherwise: f64, lo: f64, hi: f64) -> Result<f64> {
+        let x = self.len(k, otherwise)?;
+        range(x, lo, hi).map_err(|_| {
+            let [lo, hi] = [lo, hi].map(|v| self.unit.show(v));
+            error(format!("value must be in {lo}..{hi}")).detail("option", k)
+        })
+    }
     pub fn n(&mut self, k: &str, default: usize, max: usize) -> Result<usize> {
         self.pop(k)
             .map_or(Ok(default), |s| count(s, max))
             .map_err(|e| e.detail("option", k))
     }
+    /// Angles and directions.
     pub fn vector(&mut self, k: &str, default: Vec3) -> Result<Vec3> {
-        self.pop(k).map_or(Ok(default), xyz)
+        self.pop(k).map_or(Ok(default), |s| Unit::Metre.xyz(s))
+    }
+    pub fn position(&mut self, k: &str, default: Vec3) -> Result<Vec3> {
+        let unit = self.unit;
+        self.pop(k).map_or(Ok(default), |s| unit.place(s))
     }
     pub fn flag(&mut self, k: &str) -> Result<bool> {
         match self.pop(k) {

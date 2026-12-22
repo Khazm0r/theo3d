@@ -21,6 +21,26 @@ mat ThEmber ffc466 glow=4.6,1.8,.31 rough=.32
 mat ThDye 853529 rough=.89 detail=fabric frequency=8 bump=.16 contrast=.47
 material ThWater {"color":"88b1b8","roughness":0.095,"smooth":56,"detail":{"pattern":"current","scale":2.5,"bump":0.074,"flow":{"velocity":[0,-1.15,0],"foam":0.23}},"transmission":{"ior":1.333,"amount":0.81,"attenuation":"367d80","distance":0.54,"thickness":0.29,"scatter":"367678"}}"#;
 
+pub(super) const PREFABS: [&str; 17] = [
+    "fallen_bell",
+    "gate",
+    "spire",
+    "cloister",
+    "lodge",
+    "bridge",
+    "stairs",
+    "paving",
+    "oak",
+    "fir",
+    "root",
+    "buttress",
+    "river_rock",
+    "moss",
+    "debris",
+    "lamp",
+    "leaves",
+];
+
 impl Area {
     pub(super) fn materials(&mut self) -> Result<()> {
         for line in MATERIALS.lines() {

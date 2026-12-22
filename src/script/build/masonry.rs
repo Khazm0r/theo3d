@@ -19,8 +19,8 @@ impl Builder<'_> {
         let (width, step, h) = (size.x, size.y, size.z);
         positive(size.min_element())?;
         let min = size.min_element();
-        let gap = w.limited("joint", min * 0.04, 0., min * 0.4)?;
-        let chip = w.limited("chip", min * 0.085, 0., min * 0.19)?;
+        let gap = w.limited_len("joint", min * 0.04, 0., min * 0.4)?;
+        let chip = w.limited_len("chip", min * 0.085, 0., min * 0.19)?;
         let rough = w.limited("wear", 0.15, 0., 0.9)?;
         let offset = w.limited("stagger", 0.5, 0., 0.8)?;
         for iy in 0..ny {
@@ -92,8 +92,8 @@ impl Builder<'_> {
         let n = w.length(240)?;
         let width = w.dim()?;
         let tread = w.dim()?;
-        let dz = w.opt("rise", 0.165)?;
-        let depth = w.size("base", 0.25)?;
+        let dz = w.len("rise", 0.165)?;
+        let depth = w.size_len("base", 0.25)?;
         let angle = w.limited("bend", 0., -180., 180.)?.to_radians();
         let rail = w.pop("rail").unwrap_or("none");
         let sides: &[f64] = match rail {
@@ -104,7 +104,7 @@ impl Builder<'_> {
             _ => return Err(error("rail needs left, right, both or none")),
         };
         let trim = w.pop("trim").unwrap_or(mat.split('/').next().unwrap());
-        let height = w.size("height", 0.9)?;
+        let height = w.size_len("height", 0.9)?;
         let litter = w.pop("litter");
         let fallen = if litter.is_some() {
             w.n("leaves", 4, 32)?
@@ -112,7 +112,7 @@ impl Builder<'_> {
             0
         };
         let nrail = w.n("every", 2, n)?;
-        let radius = w.limited("post", 0.09, 0.01, 0.5)?;
+        let radius = w.limited_len("post", 0.09, 0.01, 0.5)?;
         let run = tread * n as f64;
         if angle.abs() > 0.00001 && (run / angle).abs() <= width * 0.5 + radius * 2. {
             return Err(error("inside stair radius is too small"));

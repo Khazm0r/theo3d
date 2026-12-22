@@ -4,7 +4,7 @@ use crate::model::{Bevel, Combine, MAX_OPS, Plan, Program, Source, real};
 use serde_json::json;
 use std::collections::BTreeMap;
 use theo_geom::BooleanOp;
-use theo_geom::{Assembly, GeometryError, Instance, Primitive, Transform, Vec3};
+use theo_geom::{Assembly, GeometryError, Instance, Primitive, Transform, Vec3, rotated};
 use theo_io::{MAX_PARTS, valid_id};
 
 #[derive(Clone)]
@@ -39,6 +39,12 @@ enum Step {
     Rotate(Vec3),
     Radial,
     Mirror(usize),
+    /// Move copies around a circle and keep their orientation. The first
+    /// copy sits at the offset, so unlike the others it is moved as well.
+    Upright {
+        turn: Vec3,
+        offset: Vec3,
+    },
 }
 
 impl Step {
@@ -53,6 +59,7 @@ impl Step {
                 factors[axis] = -1.;
                 Transform::Scale(factors)
             }
+            Self::Upright { turn, offset } => Transform::Translate(rotated(offset, turn * f)),
         }
     }
 }
@@ -82,7 +89,7 @@ impl Patterns {
     fn apply(&self, mut index: usize, ops: &mut Vec<Transform>) {
         for &(n, step) in &self.steps {
             let i = index % n;
-            if i != 0 {
+            if i != 0 || matches!(step, Step::Upright { .. }) {
                 ops.push(step.at(i, n));
             }
             index /= n;
@@ -375,6 +382,9 @@ impl<'a> Cursor<'a> {
             .filter(|n| (2..=MAX_PARTS).contains(n))
             .ok_or_else(|| Diagnostic::syntax(self.base + start, "count 2..256"))?;
         self.skip();
+        if self.take(b'^') {
+            return Ok((count, self.upright(count)?));
+        }
         let step = if matches!(self.peek(), Some(b'@' | b'r' | b'*')) {
             match self.transform()? {
                 Transform::Translate(v) => Step::Translate(v),
@@ -390,6 +400,26 @@ impl<'a> Cursor<'a> {
             Step::Radial
         };
         Ok((count, step))
+    }
+
+    /// The rest of !N^ry30@z5. Without an angle the copies fill a circle around
+    /// Z. The marker keeps !N ry30@z5 an error, since that usually means
+    /// someone wants to move the finished pattern.
+    fn upright(&mut self, count: usize) -> Result<Step> {
+        self.skip();
+        let mut turn = Vec3::Z * (360.0 / count as f64);
+        if self.peek() == Some(b'r') {
+            if let Transform::Rotate(v) = self.transform()? {
+                turn = v;
+            }
+        }
+        let at = self.at();
+        if self.peek() == Some(b'@') {
+            if let Transform::Translate(offset) = self.transform()? {
+                return Ok(Step::Upright { turn, offset });
+            }
+        }
+        Err(Diagnostic::syntax(at, "@ offset for upright copies"))
     }
 
     fn patterns(&mut self) -> Result<Patterns> {
@@ -613,7 +643,7 @@ mod tests {
     use super::*;
     #[test]
     fn seeded_parser_sweep_cannot_panic_or_exceed_the_expansion_limit() {
-        let alphabet = b"basitckp@$-#1 .f34+e:;\nxyzr*=!57?~m/%&";
+        let alphabet = b"basitckp@$-#1 .f34+e:;\nxyzr*=!57?~m/%&^";
         let mut state = 0x92ac_8bd3_u32;
         for len in 0..96 {
             for _ in 0..100 {

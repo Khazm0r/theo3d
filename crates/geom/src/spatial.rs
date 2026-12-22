@@ -23,6 +23,14 @@ impl Bounds {
     pub(crate) fn overlaps(self, other: Self) -> bool {
         self.min.cmple(other.max).all() && other.min.cmple(self.max).all()
     }
+
+    /// Zero for boxes that touch or overlap.
+    pub(crate) fn distance(self, other: Self) -> f64 {
+        (self.min - other.max)
+            .max(other.min - self.max)
+            .max(Vec3::ZERO)
+            .length()
+    }
 }
 
 struct FaceBox {
@@ -172,6 +180,113 @@ impl FaceIndex {
                     output.push(item.face as usize);
                 }
             }
+        }
+    }
+
+    /// Offset from a point to the closest face, if it is within `limit`.
+    pub fn toward(&self, mesh: &Mesh, p: Vec3, limit: f64) -> Option<Vec3> {
+        let mut best = (limit, None);
+        let mut stack = vec![(0., self.root)];
+        while let Some((d, i)) = stack.pop() {
+            let node = self.nodes[i];
+            if d > best.0 {
+                continue;
+            }
+            if let Some(children) = node.children {
+                let mut next = children.map(|k| {
+                    let d = Bounds::point(p).distance(self.nodes[k].bounds);
+                    (d, k)
+                });
+                if next[0].0 < next[1].0 {
+                    next.swap(0, 1);
+                }
+                stack.extend(next);
+                continue;
+            }
+            for item in &self.items[node.start..node.end] {
+                let face = mesh.triangles[item.face as usize];
+                let offset =
+                    crate::joint::on_triangle(p, face.map(|v| mesh.vertices[v as usize])) - p;
+                let d = offset.length();
+                if d <= best.0 {
+                    best = (d, Some(offset));
+                }
+            }
+        }
+        best.1
+    }
+
+    /// Descend into the closer half first and drop everything beyond `best`.
+    pub fn nearest(&self, other: &Self, search: &mut Nearest<'_>) {
+        let d = self.nodes[self.root]
+            .bounds
+            .distance(other.nodes[other.root].bounds);
+        if d < search.best {
+            self.closer(self.root, other, other.root, search);
+        }
+    }
+    fn closer(&self, i: usize, other: &Self, j: usize, search: &mut Nearest<'_>) {
+        let (a, b) = (self.nodes[i], other.nodes[j]);
+        let split_a = b.children.is_none() || a.end - a.start >= b.end - b.start;
+        let next = match (a.children, b.children) {
+            (Some([l, r]), _) if split_a => [(l, j), (r, j)],
+            (_, Some([l, r])) => [(i, l), (i, r)],
+            (Some([l, r]), None) => [(l, j), (r, j)],
+            (None, None) => {
+                for p in &self.items[a.start..a.end] {
+                    for q in &other.items[b.start..b.end] {
+                        if search.done() {
+                            return;
+                        }
+                        if p.bounds.distance(q.bounds) < search.best {
+                            search.test(p.face, q.face);
+                        }
+                    }
+                }
+                return;
+            }
+        };
+        let mut next = next.map(|(p, q)| {
+            let d = self.nodes[p].bounds.distance(other.nodes[q].bounds);
+            (d, p, q)
+        });
+        if next[1].0 < next[0].0 {
+            next.swap(0, 1);
+        }
+        for (d, p, q) in next {
+            if d < search.best && !search.done() {
+                self.closer(p, other, q, search);
+            }
+        }
+    }
+}
+
+/// Shared state of one distance query between two meshes.
+pub(crate) struct Nearest<'a> {
+    pub meshes: [&'a Mesh; 2],
+    pub best: f64,
+    pub offset: Option<Vec3>,
+    pub enough: f64,
+    /// Remaining triangle pairs. Zero means that the answer is incomplete.
+    pub work: &'a mut usize,
+}
+impl Nearest<'_> {
+    fn done(&self) -> bool {
+        *self.work == 0 || self.best <= self.enough
+    }
+    fn test(&mut self, f: u32, g: u32) {
+        *self.work -= 1;
+        let [a, b] = [(0, f), (1, g)].map(|(k, face)| {
+            let mesh = self.meshes[k];
+            mesh.triangles[face as usize].map(|v| mesh.vertices[v as usize])
+        });
+        let Some(offset) = crate::joint::offset(a, b, self.best) else {
+            return;
+        };
+        let distance = offset.length();
+        if distance < self.best {
+            self.best = distance;
+            self.offset = Some(offset);
         }
     }
 }
