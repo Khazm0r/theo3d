@@ -101,7 +101,7 @@ mat ThDuneStone 7f3f28 detail=stone frequency=.9 contrast=.5 bump=.2 rough=.92 s
         lamp: "cfc4ff",
         materials: "mat ThCrystalRock 56566c detail=stone frequency=.9 contrast=.7 bump=.3 rough=.7 smooth=30
 mat ThCrystalFloor 3c3d4c detail=stone frequency=1.5 contrast=.36 bump=.14 rough=.62 smooth=30
-mat ThCrystalStone 9a78e0 detail=stone frequency=1.6 contrast=.9 bump=.1 rough=.1 smooth=4 glow=.03,.012,.1",
+mat ThCrystalStone 9a78e0 detail=stone frequency=1.6 contrast=.9 bump=.08 rough=.28 smooth=4 glow=.03,.012,.1",
     },
     Strata {
         name: "Abyss",
