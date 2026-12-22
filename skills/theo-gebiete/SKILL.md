@@ -7,6 +7,8 @@ description: Erstellt und verbessert begehbare 3D-Spielgebiete mit Theo, etwa D�
 
 Bei vorhandenen [Modellbibliotheken](../../docs/library.md) zuerst `library check DATEI.thlib` und eine gezielte Suche mit `library list DATEI.thlib --find NAME --details` ausführen. `--library kit=DATEI.thlib` bei jeder Prüfung und jedem Export mitgeben. Nutze `use kit:Name as=Alias` mit passenden Maßen und Farben. Nach `--review --brief` zuerst `review.short.json` und beide Bilder ansehen. Freigegebene eigene Bauteile per `library save --base ALT.thlib --only NEU` in einer neuen Fassung sammeln. Private Bibliotheken nur auf ausdrücklichen Wunsch versenden.
 
+Für Hallen, Höhlen, Schluchten und offenes Land zuerst `hall`, `cave`, `canyon` und `landscape` versuchen, bei Hallen und Fels mit passendem `style=`. Sie bauen in einer Zeile einen begehbaren Raum in der genannten Größe. Eigene Modelle mit `put NAME on=ANDERES` oder `right=ANDERES gap=.1` anstellen, statt Höhen und Abstände auszurechnen. Werte in `theo spec areas` und `docs/areas.md`.
+
 Für den Überblick zu 1.3.7 und die Referenz zum Gegenprüfen stehen die [Patch Notes](../../docs/patchnotes-1.3.7.md) bereit.
 
 Arbeite vom Blick des Spielers aus. Baue zuerst einen zusammenhängenden Ausschnitt vom Ankunftspunkt bis zum ersten Ziel. Zeige den Weg, seinen Maßstab und einen Ort, an dem sich die Erkundung lohnt. Vergrößere das Gebiet, sobald dieser Ausschnitt aus beiden Laufrichtungen überzeugt. Bei einer gezielten Korrektur bearbeite nur den betroffenen Bereich und seine Anschlüsse.

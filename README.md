@@ -121,7 +121,7 @@ lighting golden_morning shaft=false
 
 One word changes the character: `hall 14,34,10 style=castle`, also `temple`, `industrial`, `timber`, `elven`, `dwarven`, `desert`, `station`, `nordic` or `underworld`. Caves and canyons come in ice, lava, moss, sandstone, limestone, red desert rock (`dune`), crystal and dark `abyss`.
 
-<img src="docs/1.3.7/halls.png" alt="A castle, a temple, a factory and a timber hall, each built from one line" width="800">
+<img src="docs/1.3.7/halls.png" alt="Ten halls from castle to underworld, a crystal cave and a red canyon, each built from one line" width="800">
 
 [All settings](docs/areas.md#large-spaces-in-one-line)
 

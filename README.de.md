@@ -121,7 +121,7 @@ lighting golden_morning shaft=false
 
 Ein Wort ändert den Charakter: `hall 14,34,10 style=castle`, auch `temple` (Tempel), `industrial` (Fabrik), `timber` (Holzhalle), `elven` (Elfen), `dwarven` (Zwerge), `desert` (Wüstenpalast), `station` (Raumstation), `nordic` (nordisch) oder `underworld` (Unterwelt). Höhlen und Schluchten gibt es in Eis, Lava, Moos, Sandstein, Kalkstein, rotem Wüstenfels (`dune`), Kristall und dunkel wie die Unterwelt (`abyss`).
 
-<img src="docs/1.3.7/halls.png" alt="Burg, Tempel, Fabrik und Holzhalle, jeweils aus einer Zeile gebaut" width="800">
+<img src="docs/1.3.7/halls.png" alt="Zehn Hallen von der Burg bis zur Unterwelt, eine Kristallhöhle und eine rote Schlucht, jeweils aus einer Zeile gebaut" width="800">
 
 [Alle Einstellungen (englisch)](docs/areas.md#large-spaces-in-one-line)
 

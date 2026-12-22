@@ -139,11 +139,29 @@ end
 
 Dazu `landmark fallen_bell|gate|spire|oak`, mehrfach mit eigenem `id=`. Was hier fehlt, baust du selbst als `model`.
 
+**Große Räume** in einer Zeile, frei begehbar in genau der genannten Größe `Breite,Tiefe,Höhe`:
+
+```text
+world Burg seed=1907
+hall 14,34,10 style=castle
+lighting golden_morning shaft=false
+```
+
+- `hall B,T,H style=stone|castle|temple|industrial|timber|elven|dwarven|desert|station|nordic|underworld`. Ein Wort ändert Wände, Säulen, Fenster und Decke zusammen. Dazu passen `columns=8` je Reihe, `windows=tall|high|none`, `arch=round|pointed|flat`, `roof=beams|vault|flat|pitched|open`, `doors=0..2` und `lamps=0..4`.
+- `cave B,T,H` für Höhlen, `canyon B,T,H` für Schluchten, beide mit `style=rock|ice|lava|moss|sandstone|limestone|dune|crystal|abyss`.
+- `landscape B,T edge=mountains|hills|open` für offenes Land. Nimm es statt `biome`.
+- Der Eingang liegt bei −Y, der Boden auf Höhe 0. Mehrere Räume brauchen je ein eigenes `id=` und `at=`.
+
+Bau solche Räume nicht von Hand nach, eigene Möbel und Figuren stellst du einfach hinein. Alle Werte zeigt `theo spec areas`. Geht nur, wenn `theo info --check` den Eintrag `spaces` zeigt.
+
 **Aufstellen**
 
 - `put ID x,y` ein Stück, `row ID N START SCHRITT` eine Reihe
 - `trail ID N PUNKT PUNKT …` entlang eines Weges
 - `scatter ID N x0,y0,x1,y1 spacing=1` zufällig verteilt
+- `grid ID 4,3 START SCHRITTX,SCHRITTY` in Reihen und Spalten, `ring ID N MITTE RADIUS` im Kreis
+- `put Krug on=Tisch` oder `put Kiste right=Tisch gap=.1` stellt etwas an ein anderes Stück, ohne dass du rechnest. Es gibt `right`, `left`, `front`, `behind`, `on` und `under`, mit `shift=x,y` verschiebst du nach. Das andere Stück muss vorher stehen. `Tisch:2` meint das zweite.
+- `repeat 3 by=3.2,0` bis `end` wiederholt eine ganze Gruppe, etwa einen Tisch mit Hockern und Krug
 
 Dazu passen `yaw=GRAD` und `scale=FAKTOR`. Positives `yaw` dreht von oben gesehen gegen den Uhrzeigersinn. Die Tür von `house` zeigt ohne `yaw` nach −Y, mit `yaw=90` nach +X.
 

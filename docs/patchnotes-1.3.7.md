@@ -21,7 +21,7 @@ Du nennst Breite, Tiefe und Höhe, Theo baut den Raum dazu. Neben `hall` gibt es
 - Hallen: `stone` (Stein), `castle` (Burg), `temple` (Tempel), `industrial` (Fabrik), `timber` (Holzhalle), `elven` (Elfen), `dwarven` (Zwerge), `desert` (Wüstenpalast), `station` (Raumstation), `nordic` (nordisch) und `underworld` (Unterwelt)
 - Höhlen und Schluchten: `rock` (Fels), `ice` (Eis), `lava`, `moss` (Moos), `sandstone` (Sandstein), `limestone` (Kalkstein), `dune` (rote Wüste), `crystal` (Kristall) und `abyss` (Unterwelt)
 
-![Burg, Tempel, Fabrik und Holzhalle, jeweils aus einer Zeile gebaut](1.3.7/halls.png)
+![Zehn Hallen von der Burg bis zur Unterwelt, eine Kristallhöhle und eine rote Schlucht, jeweils aus einer Zeile gebaut](1.3.7/halls.png)
 
 Der freie Platz im Raum bleibt in jedem Stil so groß wie angegeben. [Alle Einstellungen (englisch)](areas.md#large-spaces-in-one-line)
 
