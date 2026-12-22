@@ -199,7 +199,10 @@ impl Area {
         let reach = w.max(step).max(h);
         // The floor below a low lamp must not turn white in a wide room, nor
         // the walls beside one in a tall narrow room.
-        let strong = w.max(step).max(h.min(2.4 * w)).min(3. * z + 6.);
+        let strong = w
+            .max(step)
+            .max(h.min(2.4 * w).max(0.5 * h))
+            .min(3. * z + 6.);
         for i in 0..n {
             let p = site.point(0., -0.5 * d + (i as f64 + 0.5) * step, z);
             self.emit(&format!(
