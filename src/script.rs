@@ -5,6 +5,7 @@ pub(crate) mod build;
 mod catalog;
 pub(crate) mod compile;
 pub(crate) mod library;
+mod plan;
 mod words;
 
 use crate::{Diagnostic, Result, world};
@@ -157,6 +158,7 @@ fn execute_expanded(
         staged: args.godot_stage,
         review: args.review,
         brief: args.brief,
+        plan: scene.plan.as_ref(),
         focus: args.focus.as_deref().map(words::ident).transpose()?,
         quality: expanded.quality,
         draft: args.draft,
@@ -231,6 +233,20 @@ end";
         Path::new(""),
         None,
     )?;
+    let room = "world Room
+plan room 4,6,3 eye=1.6
+model Shell at=0,0
+ box Stone 0,0,-.1 5,7,.2
+ box Stone -2.1,0,1.5 .2,6,3
+ box Stone 2.1,0,1.5 .2,6,3
+ box Stone 0,3.1,1.5 4.4,.2,3
+ box Stone 0,0,3.1 5,7,.2
+end
+camera 0,-2.8,1.6 0,3,1.5";
+    let (receipt, _) = execute(&args, &libs, room, Path::new(""), None)?;
+    if receipt["plan"]["built"][0] != 4. || receipt["plan"]["issues"] != json!([]) {
+        return Err(error("room measurement failed"));
+    }
     library::probe()
 }
 

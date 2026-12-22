@@ -128,6 +128,14 @@ impl Image {
     }
 }
 
+/// Write rows of 8-bit sRGB with alpha, for example an annotated `Image`.
+pub fn write_rgba(size: [u32; 2], pixels: &[u8], out: impl Write) -> Result<()> {
+    if pixels.len() != size[0] as usize * size[1] as usize * 4 {
+        return Err(Error::invalid("pixels", "expected four bytes per pixel"));
+    }
+    encode(out, size, ColorType::Rgba, BitDepth::Eight, true, pixels)
+}
+
 pub(crate) fn encode(
     out: impl Write,
     size: [u32; 2],

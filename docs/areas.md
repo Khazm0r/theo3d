@@ -17,6 +17,48 @@ python tools/theo.py script examples/script/court.ths -o review01 --review --foc
 
 Open `review01/world.png` and `review01/angle.png`. Compare both against the concept. Run `python tools/theo.py path` for the native executable to use directly during frequent edits. `python tools/theo.py --cpu-only doctor` builds a separate CPU-only copy. Each build uses this checkout's own target directory. `theo info --check` on the selected binary must report `check.areas` and `contracts.areas = 1`. The Rust-only path in [AGENTS.md](../AGENTS.md) works without Python. On 1.3.5, `python tools/theo.py doctor -o comparison --against docs/1.3.5/doctor.json` compares against a [CPU reference](1.3.5/doctor.json). See [both](1.3.5/world.png) [views](1.3.5/angle.png).
 
+## Plan the space first
+
+A picture has no scale. The same hall can be a chamber or a cathedral, and an agent easily builds it too small. Write down the size **before** modelling, then let Theo measure what was built.
+
+1. Decide whether the picture shows a `room` (walls, usually a ceiling) or an `area` (open land, a street, a valley).
+2. Look for things of known size and compare in the picture. A door is about 2.1 m high, a step 0.17 m, a railing 1 m, a person 1.75 m. Count repeated bays, steps or storeys. A row of ten bays, each as wide as two doors, is about 20 m long.
+3. Find the horizon. It crosses every object at the height of the camera. A horizon at chest height of the people means a camera near 1.3 m. A low camera and a wide `fov` make a space feel large.
+4. Note where the foreground, the middle and the background end.
+5. The result stays an estimate. If two sizes fit equally well, for example 20 or 60 m, **ask the user** before building.
+
+```text
+world Hall
+plan room 24,60,18 eye=1.7 layers=12,30
+gauge Door door
+gauge Stair step count=12
+gauge Statue height=6
+```
+
+| Line | Meaning |
+| --- | --- |
+| `plan room W,D,H` | Free space between the walls and up to the ceiling. Once per script. |
+| `plan area W,D` or `W,D,H` | Ground to be covered. The optional height is that of the tallest thing. |
+| `at=0,0,0 yaw=0` | Centre of the floor and rotation. Width runs along X, depth along Y before the rotation. |
+| `eye=1.7` | Height of the camera above the ground. |
+| `layers=12,30` | Distances from the camera at which the foreground and the middle end. Each named layer must then show something. |
+| `gauge MODEL KIND` | Expected height of a placed model. Kinds are `person door gate window storey step railing table chair bench stool barrel crate horse`. `count=12` divides the height, for example by the number of steps. |
+| `gauge MODEL height=6 width=2 depth=2` | Your own numbers with 15 % tolerance, for anything unusual. |
+
+Every receipt, also with `--check --draft`, then contains `plan`. Lengths use the unit of the script.
+
+| Field | Meaning |
+| --- | --- |
+| `built` | Measured width, depth and height. In a room rays run from the middle to the walls, past columns and furniture. `null` stands for an open side. A wall missing behind the camera is fine, the room then ends with its floor. |
+| `content` | Of an area, the part that holds nine tenths of everything higher than half a metre. |
+| `layers` | Percent of the main view covered by things in the foreground, middle and background. Bare terrain and sky do not count. |
+| `eye` | Camera height above the ground. |
+| `issues` | `width`, `depth`, `height` and `eye` differ by more than a quarter to a third. `open` lists missing sides. `crowded` means that things fill less than 60 % of an area. `empty` names a layer below 1 % of the picture. `gauge` names the model. `no_room` finds no free space at the centre, `behind_camera` a camera that looks away. |
+
+`--review` adds the issue `plan_mismatch` and three pictures. `scale.png` is the main view with figures of 1.8 m and their distance, `plan.png` the floor plan in metres with the planned (orange) and the built outline (blue), and `eye.png` a view from standing height inside. Look at them next to the concept. The figures appear in these pictures only, never in an export.
+
+The check knows sizes, not taste. It cannot tell whether the plan itself fits the picture, and figures from Anima are not measured. `--expand` drops the plan, since world v1 has no field for it. `--unpack` keeps it.
+
 ## Seven lines for the first pass
 
 [The courtyard](../examples/script/court.ths) uses the complete shorthand. These are starting dimensions and compositions. They do not reconstruct an arbitrary reference automatically.

@@ -4,6 +4,7 @@ pub(crate) mod brief;
 mod godot;
 mod hints;
 mod layout;
+pub(crate) mod plan;
 mod reuse;
 mod review;
 use crate::{
@@ -341,6 +342,7 @@ pub(crate) struct Prepared<'a> {
     pub only: bool,
     pub review: bool,
     pub brief: bool,
+    pub plan: Option<&'a plan::Plan>,
     pub focus: Option<&'a str>,
     pub staged: bool,
     pub quality: &'static str,
@@ -377,7 +379,9 @@ pub(crate) fn execute(
     let studio_text = supplied.as_deref().or(embedded);
     let studio = if args.preview
         || studio_text.is_some()
-        || prepared.as_ref().is_some_and(|p| p.review || p.staged)
+        || prepared
+            .as_ref()
+            .is_some_and(|p| p.review || p.staged || p.plan.is_some())
     {
         let mut look = if let Some(s) = studio_text {
             theo_render::Look::parse(s)?
@@ -476,6 +480,20 @@ pub(crate) fn execute(
             summary["time_us"]["hints"] = json!(begin.elapsed().as_micros());
         }
     }
+    let survey = prepared
+        .as_ref()
+        .and_then(|p| p.plan)
+        .map(|plan| {
+            let begin = Instant::now();
+            let look = studio.as_ref().expect("plan studio");
+            let survey = plan::Survey::new(plan, &job, &scene, &batches, bounds, look)?;
+            summary["plan"] = survey.report.clone();
+            if args.stats {
+                summary["time_us"]["plan_check"] = json!(begin.elapsed().as_micros());
+            }
+            Ok::<_, Diagnostic>(survey)
+        })
+        .transpose()?;
     let animation = prepared.as_ref().and_then(|p| p.animation);
     let nav = animation
         .and_then(|a| a.duel())
@@ -509,6 +527,7 @@ pub(crate) fn execute(
                 studio_text: studio_text.unwrap_or(""),
                 script: s,
                 hints: summary.get("hints"),
+                survey: survey.as_ref(),
             };
             let report = inspection.write(dir)?;
             summary["review"] = json!({"file":"review.json","status":report["status"],"issues":report["issues"],
@@ -522,7 +541,11 @@ pub(crate) fn execute(
                 short["file"] = json!("review.short.json");
                 // The receipt lists them already.
                 short.as_object_mut().unwrap().remove("hints");
+                short.as_object_mut().unwrap().remove("plan");
                 summary["review"] = short;
+            }
+            if survey.is_some() {
+                summary["plan"] = report["plan"].clone();
             }
             stage.finish()?;
             if args.stats {

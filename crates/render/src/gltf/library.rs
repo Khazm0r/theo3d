@@ -3,6 +3,7 @@
 mod cache;
 mod preview;
 use super::{Buffer, Error, Format, Group, Result, Value, Write, json, write_gltf_container};
+pub use preview::{Contact, Probe};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 

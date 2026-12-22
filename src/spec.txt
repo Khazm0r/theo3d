@@ -108,6 +108,8 @@ script mat Slate 807769 rough=.82 / model Gate at=0,0,0 / arcade Slate 3 2 1.4 t
 script More shapes: box MAT V V, tube MAT P P ..., root MAT P P ..., stairs MAT N width tread bend=30 rail=left, fern MAT height.
 script Shorter: unit cm on line 2 reads all lengths below as centimetres except JSON, e.g. box Slate 0,0,65 18,18,130. put Fir 2,1 has z=0. put lamp 2,1 or row rock 3 0,0 2,0 needs no definition.
 script camera V V fov=42 / studio size=640,360 samples=8 denoise / light from=-3,-4,5 power=5 color=ffdfaf angle=2, or JSON. See examples/script/{allee,grove,workshop,brook}.ths, docs/theoscript.md and theo spec areas nature.
+script plan room W,D,H (or area W,D[,H]) at=x,y,z yaw=0 eye=1.7 layers=8,30 records the size read from the concept, before modelling. gauge Door door or gauge Post height=3 [width=] [count=N] below it.
+script Receipt plan: built sizes measured between surfaces, visible share of front/middle/back, issues width depth height open crowded empty eye gauge. --review adds scale.png, eye.png (1.8 m figures), plan.png (metres).
 script -i reads JSON lines, e.g. {"append":"move Fir 1 1,0,0"}. --delta --godot-only writes only world.tscn after a placement edit.
 script Anima 0.16: actor Mage at=0,6,0 clip=Journey material=auto / walk Mage to=0,0,0 seconds=4.8 / cast Mage frost. walk and cast are optional: without cast the figure only walks, without both it stands.
 script Duel: actor Ice at=-8,1.7,0 / actor Fire at=8,-1.7,0 / cast Ice frost / cast Fire glut / duel Ice Fire range=6.6 axis=1,0 clearance=.62 seconds=4.8 avoid=Relic clip=Duell. Repeat --actor. Omit avoid for automatic obstacles. Use terrain=1 with terrain collision heightfields.

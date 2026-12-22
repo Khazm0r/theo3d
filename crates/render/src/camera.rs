@@ -288,6 +288,29 @@ impl Camera {
         }
     }
 
+    /// Origin in metres and direction of the ray through an image position.
+    pub fn sight(&self, u: f64, v: f64) -> (Vec3, Vec3) {
+        let ray = self.ray(u, v);
+        (self.space.world(ray.origin), ray.dir)
+    }
+    /// Image position and view depth in metres of a point. None behind the eye.
+    pub fn project(&self, p: Vec3) -> Option<([f64; 2], f64)> {
+        let p = self.space.local(p) - self.eye;
+        let depth = -p.dot(self.back);
+        if depth <= 1e-12 {
+            return None;
+        }
+        let half = self.half
+            * if self.fov_radians.is_some() {
+                depth
+            } else {
+                1.
+            };
+        let u = 0.5 + p.dot(self.right) / (2. * half * self.aspect);
+        let v = 0.5 - p.dot(self.up) / (2. * half);
+        Some(([u, v], depth * self.space.unit))
+    }
+
     pub(crate) fn path_ray(
         &self,
         u: f64,

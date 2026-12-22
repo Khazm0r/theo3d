@@ -16,6 +16,8 @@ use crate::{
 use std::io::Cursor;
 #[cfg(feature = "gpu")]
 mod pack;
+mod probe;
+pub use probe::{Contact, Probe};
 #[cfg(test)]
 mod tests;
 use theo_geom::Bounds;
@@ -90,7 +92,9 @@ impl Object {
             m.base
         }
     }
-    fn new(model: &JoinedMesh, texels: &mut usize) -> Result<Self> {
+    /// Without `texels` the textures stay packed. Such an object can be hit
+    /// but not shaded.
+    fn new(model: &JoinedMesh, mut texels: Option<&mut usize>) -> Result<Self> {
         let mut geom = Geometry {
             vertices: vec![],
             faces: vec![],
@@ -101,6 +105,9 @@ impl Object {
         let mut materials = vec![];
         let mut tangents = vec![];
         for (_, png) in &model.pngs {
+            let Some(texels) = texels.as_deref_mut() else {
+                break;
+            };
             let fail = || Error::invalid("library.png", "invalid internal texture payload");
             let mut reader = png::Decoder::new(Cursor::new(png))
                 .read_info()
@@ -263,6 +270,13 @@ struct Layout {
 }
 impl Layout {
     fn build(lib: &Library, groups: &[LayoutGroup], space: Space) -> Result<Self> {
+        Self::collect(lib, groups, space, true)
+    }
+    /// Shapes alone, for rays that only ask what they meet and where.
+    fn outline(lib: &Library, groups: &[LayoutGroup], space: Space) -> Result<Self> {
+        Self::collect(lib, groups, space, false)
+    }
+    fn collect(lib: &Library, groups: &[LayoutGroup], space: Space, shaded: bool) -> Result<Self> {
         let mut objects = vec![];
         let mut placements = vec![];
         let mut cache = vec![None; lib.meshes.len()];
@@ -275,7 +289,8 @@ impl Layout {
                 key
             } else {
                 let key = objects.len();
-                objects.push(Object::new(&lib.meshes[node.mesh].1, &mut texels)?);
+                let budget = shaded.then_some(&mut texels);
+                objects.push(Object::new(&lib.meshes[node.mesh].1, budget)?);
                 cache[node.mesh] = Some(key);
                 key
             };
@@ -426,7 +441,7 @@ impl Library {
                 "use up to 24 nonempty camera probes of at most 160 by 160",
             ));
         }
-        let trace = Layout::build(self, groups, Space::from_bounds(bounds))?;
+        let trace = Layout::outline(self, groups, Space::from_bounds(bounds))?;
         let mut results = Vec::with_capacity(looks.len());
         for look in looks {
             let camera = Self::layout_camera(bounds, look)?;

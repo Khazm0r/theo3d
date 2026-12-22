@@ -15,6 +15,7 @@ use distribution::{Layout, Placement};
 
 pub(super) struct Compiled {
     pub animation: Option<Value>,
+    pub plan: Option<crate::world::plan::Plan>,
     pub name: String,
     pub world: String,
     pub keys: Vec<String>,
@@ -161,6 +162,7 @@ fn to_seed(v: &str) -> Result<u32> {
 #[derive(Default)]
 struct State {
     animation: super::anima::Animation,
+    plan: Option<crate::world::plan::Plan>,
     draft: bool,
     unit: Unit,
     name: String,
@@ -778,6 +780,17 @@ impl State {
                     }
                 }
             }
+            "plan" => {
+                if self.plan.is_some() {
+                    return Err(error("duplicate plan"));
+                }
+                self.plan = Some(super::plan::room(&mut w, line)?);
+            }
+            "gauge" => {
+                let plan = self.plan.as_mut();
+                let plan = plan.ok_or_else(|| error("put gauge below the plan line"))?;
+                super::plan::gauge(plan, &mut w, line)?;
+            }
             "put" | "row" | "trail" | "scatter" | "move" | "clear" => {
                 if cmd != "clear" {
                     let id = w.clone().name()?;
@@ -905,6 +918,7 @@ pub(super) fn compile(
     }
     Ok(Compiled {
         animation: scene.animation.lower()?,
+        plan: scene.plan,
         name: scene.name,
         world,
         keys,

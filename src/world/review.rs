@@ -13,6 +13,7 @@ pub(super) struct Inspection<'a> {
     pub studio_text: &'a str,
     pub script: &'a Prepared<'a>,
     pub hints: Option<&'a Value>,
+    pub survey: Option<&'a plan::Survey<'a>>,
 }
 
 fn feed(start: u64, bytes: &[u8]) -> u64 {
@@ -298,6 +299,9 @@ impl Inspection<'_> {
         if self.hints.is_some() {
             issues.insert("model_hints");
         }
+        if self.survey.is_some_and(plan::Survey::differs) {
+            issues.insert("plan_mismatch");
+        }
         let models = &self.scene.models;
         let mut parts = 0;
         let mut baked = 0;
@@ -338,6 +342,7 @@ impl Inspection<'_> {
             })
             .collect::<Vec<_>>();
         let mut views = vec![];
+        let mut scaled = None;
         let library = &self.scene.catalog.library;
         for (look, name) in self
             .views(&groups, self.focus_bounds()?)?
@@ -346,6 +351,9 @@ impl Inspection<'_> {
         {
             let frame = library.render(&groups, self.bounds, &look)?;
             frame.write_png(File::create(dir.join(name))?)?;
+            if let Some(survey) = self.survey.filter(|_| name == "world.png") {
+                scaled = Some(survey.draw(dir, library, &groups, &look, &frame)?);
+            }
             let ids = library.render(
                 &groups,
                 self.bounds,
@@ -402,6 +410,9 @@ impl Inspection<'_> {
         });
         if let Some(hints) = self.hints {
             report["hints"] = hints.clone();
+        }
+        if let Some(plan) = scaled {
+            report["plan"] = plan;
         }
         fs::write(
             dir.join("review.json"),

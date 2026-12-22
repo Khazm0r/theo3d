@@ -120,6 +120,7 @@ Defaults are Stone, Bronze, Copper, Gold, Bark, Moss, Leaf, Iron, Water, Foam an
 | `trail ID N V V ... jitter=0` | N positions at equal arc lengths, endpoints included. A single copy sits at half length. Local X follows the path. Jitter is a lateral distance. |
 | `scatter ID N xmin,ymin,xmax,ymax` | Reproducible scatter. Optional `z=0`, `exclude=xmin,ymin,xmax,ymax` and `spacing=0`. |
 | `clear xmin,ymin,xmax,ymax` | Reserve a rectangle for all following scatter commands. Explicit rows, trails and individual placements can cross it. |
+| `plan room W,D,H` · `gauge ID door` | Planned size of the space and of known things, measured in every receipt. See [plan the space first](areas.md#plan-the-space-first). |
 | `move ID INDEX V turn=0 factor=1` | Shift a previous placement by V. Index counts copies of ID from 1, before chunk sorting. Optionally add yaw and multiply scale. |
 
 Trail and scatter accept `seed`, `snap`, `spacing`, and single values or increasing ranges for `scale` and `yaw`. Scatter also accepts a range for `z`. With `snap=true` Z is the offset above terrain. A positive spacing reserves the centre for subsequent scatter, with the larger of the two radii used as minimum XY distance. This is a centre test. Check the actual footprint and collisions after manual placements and moves.

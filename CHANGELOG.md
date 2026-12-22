@@ -4,6 +4,7 @@ This file follows the command line and file formats. Earlier measurements and de
 
 ## Unreleased
 
+* TheoScript records the size read from a concept with `plan` and `gauge`. Theo measures the finished geometry against it and names what is too small, too large, crowded or empty in the receipt. `--review` adds `scale.png`, `plan.png` and `eye.png` with 1.8 m figures and a metre scale. Exports do not change. [Plan the space first](docs/areas.md#plan-the-space-first)
 * Added upright circles to the short syntax. `!12^ry30@z5` moves copies around an axis without turning them, for example the gondolas of a Ferris wheel. `!8^@x5` fills a circle around Z. Existing programs keep their meaning.
 * TheoScript reads lengths in centimetres after `unit cm`. Expanded catalog blocks switch units themselves, so `--unpack` still prints a complete script.
 * TheoScript positions may omit a height of 0. `put`, `row`, `trail` and `scatter` accept catalog prefabs and asset kinds without a definition, for example `put lamp 2,1`.
