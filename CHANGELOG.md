@@ -6,6 +6,7 @@ This file follows the command line and file formats. Earlier measurements and de
 
 * `style Frost from=castle` defines an own style for halls, caves and furniture with `palette=`, `tint=`, defaults and single materials by role. Collections (`.thlib`) carry styles, `library sheet` draws one and `library list` without a file names the built-in ones. Collections also accept models with `cavern`, `gorge` and `ridge`. [Your own style](docs/areas.md#your-own-style)
 * Water in one line: `lake`, `pond`, `sea`, `canal`, `basin` and `river … course=x,y|x,y`. Each digs its own bed, and in Godot the game export gets moving water with depth, current, foam, spray and `water_at(point)`. [Water in one line](docs/areas.md#water-in-one-line)
+* `ground ... cover=meadow` and eleven more covers bring blended soils, grass, flowers and loose stones, `path` lays ways of earth, gravel, cobbles, slabs or planks, and rooms take `floor=straw`. Godot gets matching shaders and grass with wind. [Grounds with soils and grass](docs/world.md#grounds-with-soils-and-grass)
 
 ## 1.3.7
 

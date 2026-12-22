@@ -1,9 +1,16 @@
 //! Resolve references, counts, scatter and terrain anchors before any model
 //! is tessellated. No path in the job is ever opened.
 use super::{Diagnostic, Prototype, Result, fail};
-use crate::generate::{Make, Recipe, basin::Waters, hash, terrain::Terrain};
+use crate::generate::{
+    Make, Recipe,
+    basin::Waters,
+    hash,
+    relief::{Dip, Relief},
+    terrain::Terrain,
+};
 use serde::Deserialize;
 use std::collections::BTreeMap;
+use std::sync::{Arc, OnceLock};
 
 pub(super) const MAX_INSTANCES: usize = 50_000;
 // A 256-part group can expand into several fragments. Keep the aggregate
@@ -97,10 +104,40 @@ struct Ground {
     collision: bool,
     #[serde(skip)]
     water: Waters,
+    /// Soils, grass and paths. Without them the ground has one colour.
+    #[serde(default, deserialize_with = "crate::document::value::optional_object")]
+    dress: Option<super::ground::Dress>,
+    /// Hollows for water.
+    #[serde(
+        default,
+        deserialize_with = "crate::document::value::bounded::<_,_,64>"
+    )]
+    dips: Vec<Dip>,
+    #[serde(skip)]
+    shape: OnceLock<Arc<Relief>>,
 }
 impl Ground {
-    fn tile(&self, tile: [i32; 2]) -> Terrain {
+    fn tile(&self, seed: u32, tile: [i32; 2]) -> Terrain {
+        let shape = self.shape.get_or_init(|| {
+            let bare = self.bare(tile);
+            Arc::new(Relief {
+                beds: self
+                    .dress
+                    .iter()
+                    .flat_map(|d| d.beds(&bare, seed))
+                    .collect(),
+                dips: self.dips.clone(),
+            })
+        });
         Terrain {
+            shape: shape.clone(),
+            ..self.bare(tile)
+        }
+    }
+    /// The terrain before paths and hollows.
+    fn bare(&self, tile: [i32; 2]) -> Terrain {
+        Terrain {
+            shape: Arc::default(),
             tile,
             cells: self.cells,
             size: self.size,
@@ -117,8 +154,16 @@ impl Ground {
                 "expected positive grid dimensions up to 64",
             ));
         }
-        self.tile(self.first).check()?;
-        self.tile(std::array::from_fn(|i| {
+        Relief {
+            dips: self.dips.clone(),
+            ..Default::default()
+        }
+        .check()?;
+        if let Some(d) = &self.dress {
+            d.check()?;
+        }
+        self.bare(self.first).check()?;
+        self.bare(std::array::from_fn(|i| {
             self.first[i] + self.grid[i] as i32 - 1
         }))
         .check()?;
@@ -150,7 +195,7 @@ impl Ground {
         }
         let [x, y] = cell;
         let [u, v] = frac;
-        let t = self.tile(self.first);
+        let t = self.tile(seed, self.first);
         let a = t.sample(seed, x, y);
         let c = t.sample(seed, x + 1, y + 1);
         // Same diagonal as the two top triangles. Not bilinear interpolation.
@@ -228,6 +273,16 @@ pub(super) struct Plan {
     pub counts: Vec<usize>,
 }
 impl Job {
+    /// The dressed ground, if there is one, and its number of tiles.
+    pub fn dressed(&self) -> Option<super::ground::Site<'_>> {
+        let g = self.ground.as_ref()?;
+        Some(super::ground::Site {
+            dress: g.dress.as_ref()?,
+            terrain: g.tile(self.seed, g.first),
+            grid: g.grid,
+            seed: self.seed,
+        })
+    }
     fn add(&self, list: &mut Vec<Instance>, mut inst: Instance, snap: bool) -> Result<()> {
         if !valid_size(inst.scale)
             || !inst.at.iter().all(|n| n.abs() <= 1_000_000.)
@@ -412,7 +467,7 @@ impl Job {
                     let recipe = Recipe {
                         v: 1,
                         seed: self.seed,
-                        make: Make::Terrain(g.tile(tile)),
+                        make: Make::Terrain(g.tile(self.seed, tile)),
                     };
                     self.prototypes.push(Prototype {
                         id: format!("@{}:{}", tile[0], tile[1]),

@@ -49,6 +49,8 @@ pub(super) struct Layout {
     bags: BTreeMap<String, Bag>,
     assigned: usize,
     clear: Vec<[f64; 4]>,
+    /// Paths of the ground stay free of scattered copies.
+    pub ways: Vec<super::ground::Way>,
     work: usize,
     counts: BTreeMap<String, u32>,
     /// Nothing is scattered into lakes and rivers.
@@ -290,6 +292,12 @@ impl Layout {
             }
             if self.water.wet(at.x, at.y, 0.4 * lo) {
                 continue;
+            }
+            for way in &self.ways {
+                self.work += way.len() / 16;
+                if way.covers(at.x, at.y, 0.4 * hi) {
+                    continue 'trial;
+                }
             }
             let (x, y) = cell(at);
             for u in x - 1..=x + 1 {

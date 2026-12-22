@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use theo_geom::Vec3;
 mod distribution;
+pub(in crate::script) mod ground;
 mod lighting;
 mod relation;
 mod water;
@@ -277,6 +278,9 @@ fn recipe(kind: &str, w: &mut Words<'_>) -> Result<Value> {
     })
 }
 pub(super) fn basic_material(w: &mut Words<'_>) -> Result<Value> {
+    if let Some(cover) = w.pop("ground") {
+        return ground::finish(cover, w);
+    }
     let color = w.next("RRGGBB")?;
     let mut v = json!({"color":color,"roughness":w.limited("rough",0.75,0.,1.)?,"metal":w.limited("metal",0.,0.,1.)?,
         "smooth":w.limited("smooth",40.,0.,180.)?});
@@ -623,6 +627,7 @@ impl State {
                     | "shaft"
                     | "bounce"
                     | "ground"
+                    | "path"
                     | "clear"
                     | "plan"
                     | "gauge"
@@ -749,22 +754,9 @@ impl State {
                 if self.job.get("ground").is_some() {
                     return Err(error("duplicate ground"));
                 }
-                let pair = |s: &str| -> Result<[i32; 2]> {
-                    let (a, b) = s
-                        .split_once(',')
-                        .ok_or_else(|| error("use two tile indices x,y"))?;
-                    let v = |p: &str| {
-                        p.parse::<i32>()
-                            .ok()
-                            .filter(|i| (-2048..=2048).contains(i))
-                            .ok_or_else(|| error("invalid grid index"))
-                    };
-                    Ok([v(a)?, v(b)?])
-                };
-                self.job["ground"] = json!({"first":pair(w.pop("first").unwrap_or("-1,-1"))?,"grid":pair(w.pop("grid").unwrap_or("2,2"))?,
-                "size":w.size_len("size",24.)?,"cells":w.n("cells",24,128)?,"base":w.size_len("base",0.5)?,
-                "plaza":w.len("plaza",0.)?,"relief":w.len("relief",1.)?,"collision":w.flag("collision")?});
+                self.job["ground"] = ground::settings(&mut w)?;
             }
+            "path" => ground::wear(&mut self.job, &mut w)?,
             "mat" => {
                 let key = w.name()?;
                 self.material(key, basic_material(&mut w)?)?;
@@ -887,6 +879,7 @@ pub(super) fn compile(
     };
     scene.materials = default_materials();
     scene.layout.water = water::find(source)?;
+    scene.layout.ways = ground::ways(&source.text);
     for (index, s) in source
         .text
         .trim_start_matches('\u{feff}')

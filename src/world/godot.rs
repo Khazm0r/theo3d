@@ -1,5 +1,6 @@
 //! The scene embeds the compact numerical data. No JSON or binary file
 //! inclusion rules are required when the Godot project itself is exported.
+mod ground;
 mod studio;
 mod water;
 use super::{Batch, Bounds, Job, Model, Path, Result, Value, fs, json, point};
@@ -93,8 +94,12 @@ pub(super) fn save(
     batches: &[Batch],
     write_script: bool,
     staged: Option<(&theo_render::Look, Bounds)>,
-    actors: Option<&Actors>,
-) -> Result<()> {
+    (actors, dressed): (Option<&Actors>, Option<&super::ground::Ground>),
+) -> Result<Vec<&'static str>> {
+    let soils = ground::Soils::new(job, dressed);
+    if let Some(s) = &soils {
+        s.save(dir)?;
+    }
     if actors.is_some() {
         if !dir.join("actors.glb").is_file() {
             return Err(crate::script::error(crate::script::OLD_RUNTIME));
@@ -111,7 +116,8 @@ pub(super) fn save(
     let extra = live.resource_count()
         + usize::from(staged.is_some())
         + 2 * usize::from(water)
-        + 2 * usize::from(actors.is_some());
+        + 2 * usize::from(actors.is_some())
+        + soils.as_ref().map_or(0, |s| s.steps());
     writeln!(
         scene,
         "[gd_scene load_steps={} format=3]\n",
@@ -129,6 +135,10 @@ pub(super) fn save(
             "[ext_resource type=\"PackedScene\" path=\"actors.glb\" id=\"3_actors\"]\n\
              [ext_resource type=\"Script\" path=\"actors.gd\" id=\"4_actors\"]\n",
         );
+    }
+    if let Some(s) = &soils {
+        s.external(&mut scene);
+        s.materials(&mut scene);
     }
     if let Some((look, _)) = staged {
         studio::resources(&mut scene, look, water);
@@ -186,8 +196,14 @@ batches = {}"#,
         writeln!(scene, "finishes = {text}").unwrap();
     }
     live.properties(&mut scene);
+    if let Some(s) = &soils {
+        s.property(&mut scene);
+    }
     if let Some((look, bounds)) = staged {
         studio::nodes(&mut scene, job, look, bounds, water);
+    }
+    if let Some(s) = &soils {
+        s.node(&mut scene);
     }
     if shapes > 0 {
         scene.push_str("\n[node name=\"Collision\" type=\"StaticBody3D\" parent=\".\"]\n");
@@ -227,5 +243,5 @@ shape = SubResource("{id}")"#,
     if write_script {
         fs::write(dir.join("world.gd"), include_str!("world.gd"))?;
     }
-    Ok(())
+    Ok(soils.map_or(vec![], |s| s.files()))
 }

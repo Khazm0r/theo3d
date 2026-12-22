@@ -2,6 +2,7 @@
 //! into the per-object array, even for static snapshot exports.
 pub(crate) mod brief;
 mod godot;
+pub(crate) mod ground;
 mod hints;
 mod layout;
 pub(crate) mod plan;
@@ -183,13 +184,17 @@ fn partition(job: &Job, models: &[Model], instances: Vec<Instance>) -> Result<Ve
 struct Files<'a> {
     dir: &'a Path,
     meshopt: bool,
+    turf: Option<&'a ground::Turf>,
 }
 impl Files<'_> {
-    fn prototypes(&self, catalog: &Catalog) -> Result<Value> {
+    fn prototypes(&self, catalog: &Catalog, models: &[Model]) -> Result<Value> {
         crate::meshopt::write(
             File::create(self.dir.join("library.glb"))?,
             self.meshopt,
-            |out| Ok(catalog.library.write_prototypes(out)?),
+            |out| {
+                let n = models.iter().map(|m| m.levels.len()).sum();
+                Ok(catalog.library.write_first(n, out)?)
+            },
         )
     }
 }
@@ -254,6 +259,7 @@ fn snapshot(
         if let Some((look, bounds)) = preview {
             let begin = Instant::now();
             let file = if view { "view.png" } else { "world.png" };
+            groups.extend(files.turf.and_then(|t| t.group(turf_id(job, batches))));
             let image = catalog.library.render(&groups, bounds, look)?;
             image.write_png(File::create(dir.join(file))?)?;
             report["preview"] = json!({"file":file,"size":image.size(),"samples":image.samples(),"pass":image.pass().name()});
@@ -264,6 +270,12 @@ fn snapshot(
         }
     }
     Ok((report, time))
+}
+
+/// Grass belongs to the first ground tile in the ID pass.
+fn turf_id(job: &Job, batches: &[Batch]) -> u16 {
+    let tile = |b: &&Batch| job.prototypes[b.model].id.starts_with('@');
+    batches.iter().find(tile).map_or(1, |b| b.first as u16 + 1)
 }
 
 fn describe(m: &Model, id: &str, count: usize) -> Value {
@@ -370,7 +382,7 @@ pub(crate) fn execute(
         }
     };
     let mut job: Job = crate::generate::parse_job(text)?;
-    let plan = job.plan()?;
+    let mut plan = job.plan()?;
     let embedded = prepared.as_ref().and_then(|p| p.studio);
     let supplied = args
         .look
@@ -446,7 +458,24 @@ pub(crate) fn execute(
             );
         }
     }
-    let scene = Built::build(&job, &plan.counts, keys, last)?;
+    let pictures = args.preview
+        || prepared
+            .as_ref()
+            .is_some_and(|p| p.review || p.plan.is_some());
+    let (scene, ground, turf) = if job.dressed().is_some() {
+        let side = if prepared.as_ref().is_some_and(|p| p.only) {
+            64
+        } else {
+            1024
+        };
+        let (mut scene, ground) = ground::build(&mut job, &mut plan, keys, last, side)?;
+        let turf = pictures
+            .then(|| ground::Turf::new(&ground, job.view, &mut scene))
+            .transpose()?;
+        (scene, Some(ground), turf)
+    } else {
+        (Built::build(&job, &plan.counts, keys, last)?, None, None)
+    };
     let (catalog, models) = (&scene.catalog, &scene.models);
     let built = start.elapsed();
     let batches = partition(&job, models, plan.instances)?;
@@ -513,6 +542,7 @@ pub(crate) fn execute(
     let files = Files {
         dir,
         meshopt: args.meshopt,
+        turf: turf.as_ref(),
     };
     if files.meshopt {
         summary["compression"] = json!("EXT_meshopt_compression");
@@ -529,6 +559,7 @@ pub(crate) fn execute(
                 script: s,
                 hints: summary.get("hints"),
                 survey: survey.as_ref(),
+                turf: turf.as_ref(),
             };
             let report = inspection.write(dir)?;
             summary["review"] = json!({"file":"review.json","status":report["status"],"issues":report["issues"],
@@ -564,7 +595,7 @@ pub(crate) fn execute(
                 && scene.reused == models.len()
                 && last.is_some_and(|l| l.models.len() == models.len());
             if !same {
-                files.prototypes(catalog)?;
+                files.prototypes(catalog, models)?;
             }
             let staging = studio
                 .as_ref()
@@ -574,14 +605,14 @@ pub(crate) fn execute(
                 .map(|a| a.run(Some(dir), &nav, false, true))
                 .transpose()?;
             let actors = report.as_ref().and_then(godot::Actors::from_report);
-            godot::save(
+            let grounds = godot::save(
                 dir,
                 &job,
                 models,
                 &batches,
                 !delta,
                 staging,
-                actors.as_ref(),
+                (actors.as_ref(), ground.as_ref()),
             )?;
             if let Some((look, _)) = staging {
                 summary["stage"] = json!({"camera":"TheoCamera","lights":look.lights.len(),"size":look.size,"full_detail":true,"lighting":"approximate"});
@@ -596,6 +627,7 @@ pub(crate) fn execute(
             if actors.is_some() {
                 names.extend(["actors.glb", "actors.gd"]);
             }
+            names.extend(grounds);
             summary["files"] = json!(names);
             if let Some(report) = report {
                 summary["anima"] = report;
@@ -641,7 +673,7 @@ pub(crate) fn execute(
         snapshot(&files, &job, models, &batches, catalog, true, preview)?
     };
     let lib = dir.join("library.glb");
-    let mut resources = files.prototypes(catalog)?;
+    let mut resources = files.prototypes(catalog, models)?;
     resources["file"] = json!("library.glb");
     resources["file_bytes"] = json!(fs::metadata(lib)?.len());
     let report = animation
@@ -649,7 +681,15 @@ pub(crate) fn execute(
         .transpose()?;
     let godot = if args.godot {
         let actors = report.as_ref().and_then(godot::Actors::from_report);
-        godot::save(dir, &job, models, &batches, true, None, actors.as_ref())?;
+        godot::save(
+            dir,
+            &job,
+            models,
+            &batches,
+            true,
+            None,
+            (actors.as_ref(), ground.as_ref()),
+        )?;
         Some("world.tscn")
     } else {
         None

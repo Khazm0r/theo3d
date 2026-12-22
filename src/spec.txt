@@ -153,6 +153,7 @@ areas Own style: style Frost from=castle [rock=ice palette=WALLS,WOOD,CLOTH,META
 areas cave W,D,H [rough=.5 openings=0..4 mouth=4 pillars=0 drops=20 lamps=3] / canyon W,D,H [bends=2 slope=.22 ledges=4]. All three take at=V yaw=0 id=East.
 areas landscape W,D [relief=9] [edge=mountains|hills|open] [cover=fir|oak|none] [density=1]. Brings its ground, instead of biome. Check with plan room or plan area.
 areas Water, repeatable: lake W,D | pond W,D | sea [W,D] | canal W,L | basin W,D | river stream|mountain course=x,y|x,y width=4 waterfalls=0..8. Digs its own bed and shore. Options at depth water=clear|green|dark|turquoise|blue|HEX shore=gravel|sand|mud|rock stones reeds. docs/areas.md
+areas ground ... cover=meadow|forest|earth|gravel|sand|snow|rock|mud|moor|straw|slabs|cobbles [season=winter] [grass=1] [flowers=1] / path x,y x,y .. width=2 kind=earth|gravel|cobbles|slabs|planks. biome and landscape: ground=meadow. hall and cave: floor=straw. mat A ground=earth
 areas prefab ID KIND [at=V scale=1 yaw=0] [variants=2] [bake=auto atlas=512] / put ID V. Usual model options, dimensionless scale. Supports row, trail, scatter, move.
 areas KIND fallen_bell gate spire cloister lodge bridge stairs paving oak fir root buttress river_rock moss debris lamp leaves. Try crown Leaf/Moss 0,0,3 2 twigs=9 leaves=8 or fir Moss 8 tiers=11 arms=7 pairs=2 inside a model.
 areas script FILE --unpack prints plain editable .ths. Keep it local. --check --draft for layout. -o NEW --review --device auto [--focus ID] for world.png, angle.png, review.json.

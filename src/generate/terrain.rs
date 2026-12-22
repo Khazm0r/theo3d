@@ -1,5 +1,6 @@
 //! Heights depend on global integer grid samples. Neighbours evaluate the
 //! identical arithmetic, including at the origin and at negative tile ids.
+use super::relief::Relief;
 use super::{
     Result,
     basin::Waters,
@@ -8,6 +9,7 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -21,6 +23,12 @@ pub(crate) struct Terrain {
     pub plaza: f64,
     #[serde(default, skip_serializing_if = "Waters::is_empty")]
     pub water: Waters,
+    /// Paths and hollows, all in metres of the world.
+    #[serde(default, skip_serializing_if = "flat", with = "super::relief::shared")]
+    pub shape: Arc<Relief>,
+}
+fn flat(r: &Relief) -> bool {
+    r.is_flat()
 }
 
 fn smooth(t: f64) -> f64 {
@@ -50,7 +58,8 @@ impl Terrain {
         range("size", self.size, 0.5, 256.)?;
         range("relief", self.relief, 0., self.size)?;
         range("base", self.base, 0.01, 100.)?;
-        range("plaza", self.plaza, 0., 4096.)
+        range("plaza", self.plaza, 0., 4096.)?;
+        self.shape.check()
     }
 
     /// Ground to stand on. The bed of a lake or river counts as ground.
@@ -91,7 +100,11 @@ impl Terrain {
         let signal = noise(x * 1.6, y * 1.6, seed) * 0.63
             + noise(x * 3.2, y * 3.2, hash(seed ^ 385)) * 0.26
             + noise(x * 7., y * 7., hash(seed ^ 712)) * 0.11;
-        signal * self.relief * fade
+        let h = signal * self.relief * fade;
+        if self.shape.is_flat() {
+            return h;
+        }
+        self.shape.shape(h, x * self.size, y * self.size)
     }
 
     pub(super) fn build(&self, c: &mut Craft, seed: u32) -> Result<Value> {

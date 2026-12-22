@@ -10,7 +10,7 @@ use super::{
     world::{Kind, World},
 };
 pub use game::{GameMaterials, GameStats, write_game_glb};
-pub use library::{Contact, JoinedMesh, LayoutGroup, LayoutNode, Library, Probe};
+pub use library::{Contact, JoinedMesh, LayoutGroup, LayoutNode, Library, Loose, Probe};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::Write;

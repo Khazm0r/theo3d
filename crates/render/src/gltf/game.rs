@@ -198,7 +198,12 @@ impl GameMaterials {
         let mut atlas = atlas;
         let mut mesh = super::JoinedMesh {
             surface_tiles: atlas.as_mut().and_then(|a| a.surface.take()),
-            effects: self.palette.materials.iter().map(|m| m.effects).collect(),
+            effects: self
+                .palette
+                .materials
+                .iter()
+                .map(|m| m.effects.clone())
+                .collect(),
             groups: groups.into_iter().collect(),
             materials: self.resources.records(
                 &self.palette,
@@ -210,6 +215,10 @@ impl GameMaterials {
                 .and_then(|a| a.normal.as_ref())
                 .map(|m| m.report.clone()),
             clamp: atlas.is_some(),
+            spread: self.palette.materials.iter().any(|m| {
+                let ground = m.effects.ground.as_ref();
+                ground.is_some_and(|g| g.covers_area())
+            }),
             misses: [0, 0],
             rmse: atlas.as_ref().map_or(self.resources.rmse, |a| a.rmse),
             pngs: atlas

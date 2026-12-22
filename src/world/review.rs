@@ -13,6 +13,7 @@ pub(super) struct Inspection<'a> {
     pub studio_text: &'a str,
     pub script: &'a Prepared<'a>,
     pub hints: Option<&'a Value>,
+    pub turf: Option<&'a ground::Turf>,
     pub survey: Option<&'a plan::Survey<'a>>,
 }
 
@@ -332,7 +333,7 @@ impl Inspection<'_> {
         if detail > 0 && baked == 0 {
             issues.insert("detail_without_surface_bake");
         }
-        let groups = self
+        let mut groups = self
             .batches
             .iter()
             .enumerate()
@@ -345,11 +346,12 @@ impl Inspection<'_> {
         let mut scaled = None;
         let mut compared = None;
         let library = &self.scene.catalog.library;
-        for (look, name) in self
-            .views(&groups, self.focus_bounds()?)?
-            .into_iter()
-            .zip(["world.png", "angle.png"])
-        {
+        let looks = self.views(&groups, self.focus_bounds()?)?;
+        groups.extend(
+            self.turf
+                .and_then(|t| t.group(turf_id(self.job, self.batches))),
+        );
+        for (look, name) in looks.into_iter().zip(["world.png", "angle.png"]) {
             let frame = library.render(&groups, self.bounds, &look)?;
             frame.write_png(File::create(dir.join(name))?)?;
             if let Some(survey) = self.survey.filter(|_| name == "world.png") {

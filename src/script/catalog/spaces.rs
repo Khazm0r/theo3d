@@ -223,6 +223,12 @@ impl Area {
         let site = Site::parse(w, "ThHall")?;
         let style = w.pop("style").unwrap_or("stone");
         if style != "stone" {
+            if w.pop("floor").is_some() {
+                return Err(
+                    error("floor= needs style=stone, other styles bring their own floor")
+                        .detail("option", "floor"),
+                );
+            }
             return self.styled(w, style, &site, all);
         }
         let columns = w.whole("columns", 0, 40)?;
@@ -240,6 +246,7 @@ impl Area {
             4,
         )?;
         let glass = w.flag("glass")?;
+        let floor = self.floor(w)?;
         self.rocks()?;
         let q = self.quality;
         let id = &site.id;
@@ -359,7 +366,7 @@ impl Area {
         }
 
         // One solid floor below the slabs keeps walking simple.
-        let paved = q != Quality::Blockout;
+        let paved = q != Quality::Blockout && floor.is_none();
         let deep = 0.12;
         s += &format!(
             "model {id} colliders=1 at={} yaw={}\n",
@@ -368,7 +375,7 @@ impl Area {
         );
         let top = if paved { -0.015 } else { 0. };
         s += &block(
-            "ThSlate",
+            floor.as_deref().unwrap_or("ThSlate"),
             [-half[0] - thick, -half[1] - thick, -0.6],
             [half[0] + thick, half[1] + thick, top],
         );
@@ -529,6 +536,13 @@ impl Area {
             }
         }
         let (rock, lamp) = self.strata(w, "ThRock/ThSoil/ThRock", "ffd9ad")?;
+        let rock = match self.floor(w)? {
+            Some(floor) => {
+                let parts: Vec<_> = rock.split('/').collect();
+                format!("{}/{floor}/{}", parts[0], parts[parts.len() - 1])
+            }
+            None => rock,
+        };
         let cells = self.quality.pick(3, 8, 14);
         self.emit(&format!(
             "model {} colliders=256 at={} yaw={}
@@ -598,6 +612,7 @@ end",
         let cover = choice(w, "cover", &["fir", "oak", "none"])?;
         let density = w.limited("density", 1., 0., 3.)?;
         let clearing = w.limited_len("clearing", (0.12 * small).min(24.), 0., 0.5 * small)?;
+        let soil = super::places::soils(w, "summer")?;
         self.rocks()?;
         let q = self.quality;
         // Even numbers of square tiles keep the middle at 0,0. They continue
@@ -625,7 +640,7 @@ end",
         let cells = ((q.pick(9000., 60_000., 150_000.) / 2. / tiles).sqrt() as usize).clamp(8, 96);
         let relief = relief.min(tile);
         self.emit(&format!(
-            "ground first={},{} grid={},{} size={} cells={cells} base=2 relief={} plaza={} collision=true",
+            "ground first={},{} grid={},{} size={} cells={cells} base=2 relief={} plaza={} collision=true{soil}",
             -nx, -ny, 2. * nx, 2. * ny, neat(tile), neat(relief), neat(clearing)
         ))?;
         if edge != "open" {

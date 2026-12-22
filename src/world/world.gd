@@ -23,6 +23,8 @@ extends Node3D
 @export var waters: Dictionary
 ## Seven numbers for each fall: foot, direction, half width and height.
 @export var sprays: PackedFloat32Array
+## Materials for grounds made of soils, by the name of the material.
+@export var grounds: Dictionary
 const SIDE := 1024
 const CELLS := 7.0
 var draws: Array[MultiMeshInstance3D] = []
@@ -60,6 +62,8 @@ func _ready() -> void:
                         if mesh == item.mesh:
                             mesh = mesh.duplicate() as Mesh
                         mesh.surface_set_material(surface, river_preview)
+            if surfaces and not grounds.is_empty():
+                mesh = _soil(mesh)
             if water and not waters.is_empty():
                 mesh = _flow(mesh, mesh != item.mesh)
             meshes.append(mesh)
@@ -93,6 +97,19 @@ func _ready() -> void:
         _centers.append(Vector3(batch[3], batch[4], batch[5]))
         active.append(-2)
     select_local(eye)
+
+func _soil(mesh: Mesh) -> Mesh:
+    var own := mesh
+    for surface in mesh.get_surface_count():
+        var mat := mesh.surface_get_material(surface)
+        if mat and grounds.has(mat.resource_name):
+            # Preserve the shared import for other scene instances.
+            if own == mesh:
+                own = mesh.duplicate() as Mesh
+            var soil := grounds[mat.resource_name] as ShaderMaterial
+            soil.set_shader_parameter("origin", global_position)
+            own.surface_set_material(surface, soil)
+    return own
 
 ## [cells per metre, relief, contrast, seed, stretch along the height]
 func _finish(mat: BaseMaterial3D) -> void:

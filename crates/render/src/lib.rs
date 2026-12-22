@@ -23,6 +23,11 @@ pub use detail::{DepositSpec, DetailSpec, FinishPattern, FlowSpec, WeatherSpec};
 pub use optics::{CoatSpec, Transmission};
 mod filter;
 mod gltf;
+mod ground;
+pub use ground::{
+    COVERS, Cover, GroundMap, GroundSpec, Growth, Layer, Season, Soil, TILE, TURN, blade_colors,
+    broad, numbers_png, patch_share, tiles_png,
+};
 mod image;
 mod indirect;
 pub use indirect::{GuideSpec, IndirectSpec, SkySpec};
@@ -47,7 +52,7 @@ pub use camera::{Camera, CameraSpec};
 pub use color::Color;
 pub use error::{Error, Result};
 pub use gltf::{
-    Contact, GameMaterials, GameStats, JoinedMesh, LayoutGroup, LayoutNode, Library, Probe,
+    Contact, GameMaterials, GameStats, JoinedMesh, LayoutGroup, LayoutNode, Library, Loose, Probe,
     write_game_glb, write_gltf,
 };
 pub use image::{

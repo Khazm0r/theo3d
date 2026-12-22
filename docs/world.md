@@ -56,6 +56,29 @@ To bake relief on an instanced prototype, set `"atlas": 512, "bake_normals": {}`
 
 A prototype can provide an inline `look`, `lod`, `distances`, `colliders`, `keep`, `border` and one of `texture_size` or `atlas`. The [asset checks](game.md) use a 192-pixel reference in four views, a 6% per-part volume tolerance, 8% silhouette tolerance and 10% sampled colour RMS tolerance. The first mesh is always complete. At most seven decreasing caps follow. A missed threshold returns exit 4 with the prototype id and writes no directory. Unknown inputs and capacity errors return 2. File errors return 3. No directory is replaced.
 
+## Grounds with soils and grass
+
+A cover turns the terrain into soils that blend by slope, height and slow noise, with loose stones and grass where they belong:
+
+```text
+ground size=50 grid=4,4 relief=5 cover=meadow
+path -100,-30 -20,-12 0,0 30,100 width=2.4
+path 0,0 40,-14 100,-10 width=1.6 kind=planks
+```
+
+| Line | Meaning |
+| --- | --- |
+| `ground ... cover=meadow` | `meadow forest earth gravel sand snow rock mud moor straw slabs cobbles`. `season=summer\|autumn\|winter`, `grass=0..3` and `flowers=0..3` change the amount. Collision is always on, cells are below a metre where the budget allows it, and `first` centres the grid. |
+| `path x,y x,y ...` | A smooth way through 2 to 64 points, `width=2` and `kind=earth\|gravel\|cobbles\|slabs\|planks`. It is level from side to side and worn a few centimetres into the ground. `scatter` keeps clear of it, wherever the line stands. One ground takes up to 32 paths with two soils, planks lie on earth. |
+| `biome ... ground=forest` · `landscape ... ground=meadow` | The same soils for an area. A biome passes its season on, `landscape` takes `season=`. |
+| `mat Floor ground=straw` | Soils in world metres on any shape. `hall` in the stone style and `cave` take `floor=straw`. |
+
+Grass leaves out paths, water, steep rock and the inside of models. Native pictures show tufts up to 95 m from the camera. They are not part of the GLB files, whose ground has a plain picture instead. The Vulkan renderer does not know soils, `device auto` uses the CPU for them.
+
+The Godot export adds `ground.gdshader`, textures with their `.import` files and the node `Grass`. Keep all files together. `Grass` has `enabled`, `density`, `reach`, `wind`, `shadows` (off, the grass then casts none) and `benders`, up to four nodes that press the blades down. Blades become fewer and wider with the distance and fade out at `reach`. All parts work in Forward+, Mobile and Compatibility. A world may be moved, but not turned or scaled, because soils and grass count in metres of the world.
+
+In a world job the same settings are `ground.dress` with `cover`, `season`, `grass`, `flowers` and `paths` (`points`, `width`, `kind`). `ground.dips` lowers any terrain below water: `outline` of the shore, `level`, `depth` and the width of the `bank`.
+
 ## Files and measurements
 
 | Output | Use |

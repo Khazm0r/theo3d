@@ -46,6 +46,8 @@ impl Packed {
         surface: Option<&Surface>,
         palette: &Palette,
     ) -> Result<Self> {
+        let mut finishes = palette.materials.iter();
+        crate::ground::cpu_only(finishes.any(|m| m.effects.ground.is_some()))?;
         let mut out = Self::default();
         let textures = palette
             .materials
@@ -60,7 +62,7 @@ impl Packed {
                 m.base,
                 m.roughness,
                 m.metal,
-                m.effects,
+                m.effects.clone(),
                 textures[id].as_ref(),
             );
         }

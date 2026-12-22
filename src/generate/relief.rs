@@ -1,0 +1,211 @@
+//! Changes to the generated terrain: paths worn into it and hollows for
+//! water. Heights depend on the position alone, so neighbouring tiles and
+//! the collision shape keep fitting together.
+use super::{Result, invalid};
+use serde::{Deserialize, Serialize};
+
+/// A way through the terrain, level from side to side.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Bed {
+    /// X, Y and height of the terrain along the middle.
+    pub line: Vec<[f64; 3]>,
+    /// Half of the width, depth in the middle and width of the slope beside.
+    pub half: f64,
+    pub depth: f64,
+    pub shoulder: f64,
+}
+/// A hollow below a water surface.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Dip {
+    /// Closed outline of the shore.
+    pub outline: Vec<[f64; 2]>,
+    /// Height of the shore, depth below it and width of the banks.
+    pub level: f64,
+    pub depth: f64,
+    #[serde(default = "bank")]
+    pub bank: f64,
+}
+fn bank() -> f64 {
+    2.
+}
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Relief {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub beds: Vec<Bed>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dips: Vec<Dip>,
+}
+
+pub(crate) fn smooth(lo: f64, hi: f64, x: f64) -> f64 {
+    let t = ((x - lo) / (hi - lo)).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
+impl Bed {
+    /// Distance from the middle and the height there.
+    pub fn nearest(&self, x: f64, y: f64) -> (f64, f64) {
+        let mut best = (f64::INFINITY, 0.);
+        for pair in self.line.windows(2) {
+            let ([ax, ay, az], [bx, by, bz]) = (pair[0], pair[1]);
+            let (dx, dy) = (bx - ax, by - ay);
+            let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)).clamp(0., 1.);
+            let d = (x - ax - dx * t).powi(2) + (y - ay - dy * t).powi(2);
+            if d < best.0 {
+                best = (d, az + (bz - az) * t);
+            }
+        }
+        (best.0.sqrt(), best.1)
+    }
+    fn shape(&self, h: f64, x: f64, y: f64) -> f64 {
+        let reach = self.half + self.shoulder;
+        let near = |k: usize, v: f64| {
+            let all = || self.line.iter().map(|p| p[k]);
+            v > all().fold(f64::INFINITY, f64::min) - reach
+                && v < all().fold(f64::NEG_INFINITY, f64::max) + reach
+        };
+        if !near(0, x) || !near(1, y) {
+            return h;
+        }
+        let (d, z) = self.nearest(x, y);
+        let share = 1. - smooth(self.half, reach, d);
+        let hollow = self.depth * (1. - 0.3 * (d / self.half).min(1.).powi(2));
+        h + (z - hollow - h) * share
+    }
+}
+impl Dip {
+    /// Distance to the shore, positive inside.
+    pub fn inside(&self, x: f64, y: f64) -> f64 {
+        let n = self.outline.len();
+        let (mut best, mut odd) = (f64::INFINITY, false);
+        for i in 0..n {
+            let ([ax, ay], [bx, by]) = (self.outline[i], self.outline[(i + 1) % n]);
+            let (dx, dy) = (bx - ax, by - ay);
+            let long = (dx * dx + dy * dy).max(1e-12);
+            let t = (((x - ax) * dx + (y - ay) * dy) / long).clamp(0., 1.);
+            best = best.min((x - ax - dx * t).powi(2) + (y - ay - dy * t).powi(2));
+            if (ay > y) != (by > y) && x < ax + (y - ay) / dy * dx {
+                odd = !odd;
+            }
+        }
+        if odd { best.sqrt() } else { -best.sqrt() }
+    }
+    fn shape(&self, h: f64, x: f64, y: f64) -> f64 {
+        let d = self.inside(x, y);
+        if d >= 0. {
+            // The bottom falls away from the shore over one width of bank.
+            let bottom = self.level - self.depth * smooth(-0.15 * self.bank, self.bank, d);
+            return h.min(bottom);
+        }
+        // Outside the ground comes down, or up, to the edge of the water.
+        h + (self.level + 0.03 - h) * (1. - smooth(0., self.bank, -d))
+    }
+}
+impl Relief {
+    pub fn is_flat(&self) -> bool {
+        self.beds.is_empty() && self.dips.is_empty()
+    }
+    pub fn check(&self) -> Result<()> {
+        for d in &self.dips {
+            let far = d.outline.iter().flatten().any(|v| v.abs() > 1e6);
+            if !(3..=512).contains(&d.outline.len())
+                || far
+                || !(-1000. ..=1000.).contains(&d.level)
+                || !(0.01..=60.).contains(&d.depth)
+                || !(0.05..=60.).contains(&d.bank)
+            {
+                return Err(invalid(
+                    "ground.dips",
+                    "expected an outline of 3 to 512 points, a level, a depth of 0.01 to 60 m and a bank of 0.05 to 60 m",
+                ));
+            }
+        }
+        Ok(())
+    }
+    /// Height of the shaped terrain at a point.
+    pub fn shape(&self, h: f64, x: f64, y: f64) -> f64 {
+        let h = self.beds.iter().fold(h, |h, b| b.shape(h, x, y));
+        self.dips.iter().fold(h, |h, d| d.shape(h, x, y))
+    }
+}
+
+/// A smooth curve through the points, in steps of about `step`.
+pub(crate) fn curve(points: &[[f64; 2]], step: f64) -> Vec<[f64; 2]> {
+    let n = points.len();
+    let mut out = vec![];
+    for i in 0..n - 1 {
+        let (b, c) = (points[i], points[i + 1]);
+        let mirror = |p: [f64; 2], q: [f64; 2]| [2. * p[0] - q[0], 2. * p[1] - q[1]];
+        let a = if i > 0 { points[i - 1] } else { mirror(b, c) };
+        let d = points.get(i + 2).copied().unwrap_or_else(|| mirror(c, b));
+        // Knots by the root of the distance keep tight corners free of loops.
+        let gap = |p: [f64; 2], q: [f64; 2]| (p[0] - q[0]).hypot(p[1] - q[1]).sqrt().max(1e-6);
+        let (r, s, t) = (gap(a, b), gap(b, c), gap(c, d));
+        let long = s * s;
+        let parts = (long / step).ceil().clamp(1., 4000.) as usize;
+        for k in 0..parts {
+            let u = k as f64 / parts as f64;
+            out.push(std::array::from_fn(|j| {
+                let m = s * ((b[j] - a[j]) / r - (c[j] - a[j]) / (r + s)) + (c[j] - b[j]);
+                let w = s * ((d[j] - c[j]) / t - (d[j] - b[j]) / (s + t)) + (c[j] - b[j]);
+                let (u2, u3) = (u * u, u * u * u);
+                (2. * u3 - 3. * u2 + 1.) * b[j]
+                    + (u3 - 2. * u2 + u) * m
+                    + (3. * u2 - 2. * u3) * c[j]
+                    + (u3 - u2) * w
+            }));
+        }
+    }
+    out.push(points[n - 1]);
+    out
+}
+
+/// Terrain tiles share one relief. The recipe of a tile still lists it.
+pub(crate) mod shared {
+    use super::Relief;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use std::sync::Arc;
+    pub fn serialize<S: Serializer>(r: &Arc<Relief>, s: S) -> Result<S::Ok, S::Error> {
+        r.as_ref().serialize(s)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Arc<Relief>, D::Error> {
+        Relief::deserialize(d).map(Arc::new)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn water_gets_a_basin_with_a_shore_at_its_level() {
+        let dip = Dip {
+            outline: vec![[-5., -5.], [5., -5.], [5., 5.], [-5., 5.]],
+            level: 1.,
+            depth: 2.,
+            bank: 2.,
+        };
+        let relief = Relief {
+            dips: vec![dip],
+            ..Default::default()
+        };
+        relief.check().unwrap();
+        assert!((relief.shape(3., 0., 0.) + 1.).abs() < 1e-9);
+        assert!((relief.shape(3., 5.0001, 0.) - 1.03).abs() < 1e-3);
+        assert!(relief.shape(3., 4.9, 0.) < 1.);
+        assert_eq!(relief.shape(3., 8., 0.), 3.);
+    }
+    #[test]
+    fn curves_pass_through_their_points() {
+        let points = [[0., 0.], [10., 2.], [12., 14.]];
+        let line = curve(&points, 1.);
+        for p in points {
+            assert!(line.iter().any(|q| (q[0] - p[0]).hypot(q[1] - p[1]) < 1e-9));
+        }
+        assert!(
+            line.windows(2)
+                .all(|p| (p[0][0] - p[1][0]).hypot(p[0][1] - p[1][1]) < 2.)
+        );
+    }
+}

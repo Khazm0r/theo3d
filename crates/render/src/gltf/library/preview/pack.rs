@@ -4,6 +4,8 @@ impl Layout {
     /// Mesh definitions are uploaded once, including per-corner attributes.
     pub(super) fn pack_gpu(&self) -> Result<Packed> {
         let mut data = Packed::default();
+        let mut finishes = self.objects.iter().flat_map(|o| &o.materials);
+        crate::ground::cpu_only(finishes.any(|m| m.effects.ground.is_some()))?;
         for obj in &self.objects {
             let first = data.first_material();
             let tiles = obj
@@ -17,7 +19,7 @@ impl Layout {
                     m.base,
                     m.rough,
                     m.metal,
-                    m.effects,
+                    m.effects.clone(),
                     m.tile.map(|id| &tiles[id]),
                 );
             }

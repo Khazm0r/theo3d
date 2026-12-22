@@ -2,7 +2,46 @@ use super::*;
 use serde_json::json;
 use theo_geom::Vec3;
 
+/// `ground=meadow` of an area as options of its ground line.
+pub(super) fn soils(w: &mut Words<'_>, season: &str) -> Result<String> {
+    use super::super::compile::ground::{SEASONS, one_of};
+    let own = w.pop("season");
+    let Some(cover) = w.pop("ground") else {
+        if own.is_some() {
+            return Err(error("season= needs soils, add ground=meadow").detail("option", "season"));
+        }
+        return Ok(String::new());
+    };
+    let cover = one_of("ground", cover, &theo_render::COVERS)?;
+    let season = one_of("season", own.unwrap_or(season), &SEASONS)?;
+    let mut text = format!(" cover={cover}");
+    if season != "summer" {
+        text += &format!(" season={season}");
+    }
+    for key in ["grass", "flowers"] {
+        if let Some(v) = w.pop(key) {
+            text += &format!(" {key}={v}");
+        }
+    }
+    Ok(text)
+}
+
 impl Area {
+    /// `floor=straw` of a hall or cave, as a material of soils.
+    pub(super) fn floor(&mut self, w: &mut Words<'_>) -> Result<Option<String>> {
+        use super::super::compile::ground::one_of;
+        let Some(cover) = w.pop("floor") else {
+            return Ok(None);
+        };
+        let cover = one_of("floor", cover, &theo_render::COVERS)?;
+        // One material per cover serves several rooms.
+        let name = format!("ThGround{}{}", cover[..1].to_uppercase(), &cover[1..]);
+        if self.made.insert(name.clone()) {
+            self.emit(&format!("mat {name} ground={cover}"))?;
+        }
+        Ok(Some(name))
+    }
+
     pub(super) fn biome(&mut self, w: &mut Words<'_>) -> Result<()> {
         let kind = w.name()?;
         let season = if w.has() { w.name()? } else { "autumn" };
@@ -18,12 +57,13 @@ impl Area {
             _ => return Err(error("use biome ancient_forest, alpine or heath")),
         };
         let cells = self.quality.pick(12, 27, 48);
+        let soil = soils(w, season)?;
         let count = (trees * density).round().max(3.) as usize;
         let edge = tile - 2.;
         let left = -edge;
         let rows = (count / 3).max(1);
         self.emit(&format!(
-            "ground size={tile} cells={cells} relief={relief} plaza=21 collision=true"
+            "ground size={tile} cells={cells} relief={relief} plaza=21 collision=true{soil}"
         ))?;
         if kind == "ancient_forest" {
             self.piece("ThCanopy", "oak", " variants=2")?;

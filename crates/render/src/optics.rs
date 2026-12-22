@@ -51,9 +51,10 @@ impl CoatSpec {
         self.weight * (0.04 + 0.96 * t * t * t * t * t)
     }
 }
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Effects {
     pub detail: Option<Detail>,
+    pub ground: Option<std::sync::Arc<crate::ground::Ground>>,
     pub optics: Optics,
 }
 #[derive(Clone, Copy, Default)]
@@ -174,6 +175,11 @@ impl Effects {
                 .as_ref()
                 .map(|d| Detail::new(d, &format!("{path}.detail")))
                 .transpose()?,
+            ground: s
+                .ground
+                .as_ref()
+                .map(|g| crate::ground::shared(g, &format!("{path}.ground")))
+                .transpose()?,
             optics: Optics {
                 shore: None,
                 water: s
@@ -226,6 +232,11 @@ impl Effects {
         v: Vec3,
     ) -> (Vec3, Vec3, f64, Optics) {
         let mut optics = self.optics;
+        if let Some(ground) = &self.ground {
+            let (c, b, r) = ground.apply(p, n);
+            let hidden = b.dot(ng) < 0.02 || b.dot(v) <= 1e-8;
+            return (c, if hidden { n } else { b }, r, optics);
+        }
         if let Some(detail) = &self.detail {
             let (c, b, r, foam) = detail.apply(p, n, base, rough);
             optics.shore = detail.shore(p);

@@ -1,8 +1,10 @@
 //! Shared world geometry. Only materials with matching bindings can share a
 //! primitive. Selected scenes do not store invisible levels or their images.
 mod cache;
+mod loose;
 mod preview;
 use super::{Buffer, Error, Format, Group, Result, Value, Write, json, write_gltf_container};
+pub use loose::Loose;
 pub use preview::{Contact, Probe};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -15,6 +17,8 @@ pub struct JoinedMesh {
     pub(super) materials: Vec<Value>,
     pub(super) pngs: Vec<(String, Vec<u8>)>,
     pub(super) clamp: bool,
+    /// One picture over the whole mesh, with mipmaps but without repeats.
+    pub(super) spread: bool,
     pub(super) misses: [usize; 2],
     pub(super) rmse: f64,
     pub(super) normal_map: Option<Value>,
@@ -137,13 +141,15 @@ impl<'a> Slots<'a> {
                     // Tiles repeat and use mipmaps. The narrow gutters of an atlas do not allow them.
                     let (wrap, min) = if m.clamp {
                         (33071, 9729)
+                    } else if m.spread {
+                        (33071, 9987)
                     } else {
                         (10497, 9987)
                     };
                     let sampler = self
                         .samplers
                         .iter()
-                        .position(|s| s["wrapS"] == wrap)
+                        .position(|s| s["wrapS"] == wrap && s["minFilter"] == min)
                         .unwrap_or_else(|| {
                             self.samplers.push(
                                 json!({"magFilter":9729,"minFilter":min,"wrapS":wrap,"wrapT":wrap}),
@@ -184,8 +190,11 @@ impl Library {
     }
     /// Write every mesh once, untransformed, for consumers supporting dynamic LOD.
     pub fn write_prototypes(&self, out: impl Write) -> Result<Value> {
-        let nodes = self
-            .meshes
+        self.write_first(self.meshes.len(), out)
+    }
+    /// The same for the first `n` meshes. Later ones only serve pictures.
+    pub fn write_first(&self, n: usize, out: impl Write) -> Result<Value> {
+        let nodes = self.meshes[..n]
             .iter()
             .enumerate()
             .map(|(i, (name, _))| LayoutNode {

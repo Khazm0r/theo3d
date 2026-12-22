@@ -5,7 +5,9 @@ mod craft;
 pub(crate) use craft::hash;
 pub(crate) mod basin;
 mod flora;
+pub(crate) mod relief;
 pub(crate) mod terrain;
+pub(crate) mod turf;
 
 use super::{Diagnostic, Result, read_limited, stage::Stage};
 use craft::Craft;

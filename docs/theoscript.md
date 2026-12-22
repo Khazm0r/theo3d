@@ -98,7 +98,7 @@ put rock 350,-120
 | `bounce 3 0,1,6,3,.32 sky=true` | Indirect depth and up to four sampling guides. See [light through an opening](nature.md#direct-light-through-an-opening). |
 | `shaft V V POWER cone=5,16` | A shaped spotlight with volumetric scattering. Source, target, power. |
 | `light JSON` or `light key=value` | Append one light. Use `theo spec light` for fields. |
-| `ground first=-1,-1 grid=2,2 size=24 cells=24 base=.5 relief=1 plaza=0 collision=true` | Optional tiled terrain. Collision defaults to false. Accepts a raw ground object too. |
+| `ground first=-1,-1 grid=2,2 size=24 cells=24 base=.5 relief=1 plaza=0 collision=true` | Optional tiled terrain. Collision defaults to false. Accepts a raw ground object too. `cover=meadow` brings [soils, grass and `path` lines](world.md#grounds-with-soils-and-grass). |
 | `mat NAME RRGGBB rough=.75 metal=0 smooth=40` | Optional `glow=R,G,B` in linear radiance. Add `detail=stone frequency=4 bump=.04 contrast=.25 variation=.2`. |
 | `mat NAME RRGGBB RRGGBB texture=stone scale=2,2 texels=64 seed=1` | The second colour and texture option go together. Use `theo spec texture paint`. |
 | `material NAME JSON` | One raw material for full control, e.g. [currents and transmission](water.md). Omit name and part selectors. |

@@ -148,7 +148,7 @@ impl Object {
             let rough = pbr["roughnessFactor"].as_f64().unwrap();
             let part = materials.len() as u32;
             materials.push(Finish {
-                effects: model.effects[*mat],
+                effects: model.effects[*mat].clone(),
                 base,
                 tile,
                 metal,

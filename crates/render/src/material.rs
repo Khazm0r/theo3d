@@ -40,6 +40,9 @@ pub struct MaterialSpec {
     pub transmission: Option<crate::Transmission>,
     #[serde(deserialize_with = "crate::strict::optional")]
     pub coat: Option<crate::CoatSpec>,
+    /// Soils in world metres instead of one colour.
+    #[serde(deserialize_with = "crate::strict::optional")]
+    pub ground: Option<crate::GroundSpec>,
     pub sheen: Color,
     pub emission: [f64; 3],
 }
@@ -58,6 +61,7 @@ impl Default for MaterialSpec {
             detail: None,
             transmission: None,
             coat: None,
+            ground: None,
             sheen: Color::Linear([0.; 3]),
             emission: [0.; 3],
         }
@@ -260,6 +264,21 @@ impl Palette {
                     m.texture = Some(Texture::bake(tile, m.base, look.seed)?);
                     m.variation = tile.vary.then_some(tile.seed.unwrap_or(look.seed));
                 }
+            }
+            if let Some(ground) = m.effects.ground.clone().filter(|g| bake && !g.grows()) {
+                // Viewers without a ground shader get a plain picture.
+                let spec = look.materials[i].ground.as_ref();
+                let area = spec.and_then(|s| s.map.as_ref()).and_then(|_| {
+                    let parts = scene.parts().iter().zip(&indices);
+                    let mine = parts.filter(|(_, k)| **k == i).map(|(p, _)| p);
+                    let b = mine
+                        .map(|p| p.solid.metrics().bounds)
+                        .reduce(theo_geom::Bounds::union)?;
+                    m.mapping = Mapping::Xy;
+                    Some([b.min.x, b.min.y, b.max.x, b.max.y])
+                });
+                let side = spec.map_or(256, |s| s.picture.clamp(64, 1024));
+                m.texture = Some(ground.picture(side.next_power_of_two(), area));
             }
             remap[i] = materials.len();
             materials.push(m);
