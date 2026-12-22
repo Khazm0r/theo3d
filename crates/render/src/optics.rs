@@ -1,6 +1,10 @@
 //! Dielectric boundaries. Directions use the outward geometric normal
 //! to decide whether the ray is entering or leaving a closed medium.
-use crate::{Color, Error, Result, Vec3, detail::Detail, material::MaterialSpec};
+use crate::{
+    Color, Error, Result, Vec3,
+    detail::{Detail, Site},
+    material::MaterialSpec,
+};
 use serde::Deserialize;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -222,23 +226,28 @@ impl Effects {
 
     /// Keep a bumped normal on the visible side of the geometric surface.
     /// The branch without a detail layer preserves the original arithmetic.
+    /// `finish` is roughness and metalness.
+    #[allow(clippy::too_many_arguments)]
     pub fn surface(
         &self,
         p: Vec3,
         n: Vec3,
         base: Vec3,
-        rough: f64,
+        finish: [f64; 2],
         ng: Vec3,
         v: Vec3,
-    ) -> (Vec3, Vec3, f64, Optics) {
+        site: &Site,
+    ) -> (Vec3, Vec3, [f64; 2], Optics) {
+        let [rough, metal] = finish;
         let mut optics = self.optics;
         if let Some(ground) = &self.ground {
             let (c, b, r) = ground.apply(p, n);
             let hidden = b.dot(ng) < 0.02 || b.dot(v) <= 1e-8;
-            return (c, if hidden { n } else { b }, r, optics);
+            return (c, if hidden { n } else { b }, [r, metal], optics);
         }
         if let Some(detail) = &self.detail {
-            let (c, b, r, foam) = detail.apply(p, n, base, rough);
+            let l = detail.layer(p, n, base, rough, metal, site);
+            let (b, foam) = (l.normal, l.foam);
             optics.shore = detail.shore(p);
             let opposite = b.dot(ng) < 0.02 || b.dot(v) <= 1e-8;
             if foam > 0. {
@@ -247,9 +256,10 @@ impl Effects {
                     optics.glass = (g.amount > 0.).then_some(g);
                 }
             }
-            (c, if opposite { n } else { b }, r, optics)
+            let finish = [l.rough, metal * l.bare];
+            (l.color, if opposite { n } else { b }, finish, optics)
         } else {
-            (base, n, rough, optics)
+            (base, n, finish, optics)
         }
     }
     pub fn record(&self, mut material: serde_json::Value) -> serde_json::Value {

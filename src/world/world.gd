@@ -12,9 +12,14 @@ extends Node3D
 ## Set only in a standalone inspection scene. Keep normal game LOD by default.
 @export var full_detail := false
 @export var river_preview: ShaderMaterial
-## Fine structure of stone, wood and metal. It uses standard materials and
-## noise in world metres. Switch it off for materials of your own.
+## Fine structure of stone, wood, plaster and metal, drawn by one shader
+## without textures. Switch it off for materials of your own.
 @export var surfaces := true
+## Your own materials by name, for example {"ThWall": preload("wall.tres")}.
+@export var materials: Dictionary
+@export var details: Dictionary
+@export var surface: Shader
+## Only read by earlier versions of this file.
 @export var finishes: Dictionary
 ## Moving water. Switch it off for the plain colours of the library.
 @export var water := true
@@ -25,14 +30,11 @@ extends Node3D
 @export var sprays: PackedFloat32Array
 ## Materials for grounds made of soils, by the name of the material.
 @export var grounds: Dictionary
-const SIDE := 1024
-const CELLS := 7.0
 var draws: Array[MultiMeshInstance3D] = []
 var active := PackedInt32Array()
 var _models: Array = []
 var _centers := PackedVector3Array()
 var _last := Vector3.INF
-var _tiles: Dictionary = {}
 var _work: Array[int] = []
 
 func _ready() -> void:
@@ -51,17 +53,27 @@ func _ready() -> void:
                 push_error("Missing mesh " + key)
                 return
             var mesh := item.mesh
-            if surfaces and not finishes.is_empty():
-                for surface in mesh.get_surface_count():
-                    _finish(mesh.surface_get_material(surface) as BaseMaterial3D)
+            # Instances share the import. The first one keeps its materials there.
+            var known := mesh.has_meta("theo_materials")
+            var first: Array = mesh.get_meta("theo_materials", [])
+            for k in mesh.get_surface_count():
+                if not known:
+                    first.append(mesh.surface_get_material(k))
+                var wanted := _finish(first[k])
+                if wanted != mesh.surface_get_material(k):
+                    if known and mesh == item.mesh:
+                        mesh = mesh.duplicate() as Mesh
+                    mesh.surface_set_material(k, wanted)
+            if not known:
+                mesh.set_meta("theo_materials", first)
             if river_preview:
-                for surface in mesh.get_surface_count():
-                    var mat := mesh.surface_get_material(surface)
+                for k in mesh.get_surface_count():
+                    var mat := mesh.surface_get_material(k)
                     if mat and mat.resource_name == "ThWater":
                         # Preserve the shared import for other scene instances.
                         if mesh == item.mesh:
                             mesh = mesh.duplicate() as Mesh
-                        mesh.surface_set_material(surface, river_preview)
+                        mesh.surface_set_material(k, river_preview)
             if surfaces and not grounds.is_empty():
                 mesh = _soil(mesh)
             if water and not waters.is_empty():
@@ -69,7 +81,6 @@ func _ready() -> void:
             meshes.append(mesh)
         _models.append(meshes)
     resources.free()
-    _weave()
     if water and water_material == null and not waters.is_empty():
         _fill()
     for batch in batches:
@@ -77,6 +88,7 @@ func _ready() -> void:
         draw.name = "Batch%d" % draws.size()
         var instances := MultiMesh.new()
         instances.transform_format = MultiMesh.TRANSFORM_3D
+        instances.use_custom_data = not details.is_empty()
         instances.mesh = _models[int(batch[0])][0]
         instances.instance_count = int(batch[2])
         for i in instances.instance_count:
@@ -85,6 +97,9 @@ func _ready() -> void:
             var basis := Basis(Vector3.UP, deg_to_rad(placements[k+3]))
             basis = basis.scaled(Vector3.ONE * placements[k+4])
             instances.set_instance_transform(i, Transform3D(basis, p))
+            # Patterns keep this first place, so they stay still on moving copies.
+            if instances.use_custom_data:
+                instances.set_instance_custom_data(i, Color(p.x, -p.z, p.y, deg_to_rad(placements[k+3])))
         if full_detail:
             draw.lod_bias = 128.0
         if instances.mesh.has_meta("theo_water"):
@@ -100,104 +115,75 @@ func _ready() -> void:
 
 func _soil(mesh: Mesh) -> Mesh:
     var own := mesh
-    for surface in mesh.get_surface_count():
-        var mat := mesh.surface_get_material(surface)
+    for k in mesh.get_surface_count():
+        var mat := mesh.surface_get_material(k)
         if mat and grounds.has(mat.resource_name):
             # Preserve the shared import for other scene instances.
             if own == mesh:
                 own = mesh.duplicate() as Mesh
             var soil := grounds[mat.resource_name] as ShaderMaterial
             soil.set_shader_parameter("origin", global_position)
-            own.surface_set_material(surface, soil)
+            own.surface_set_material(k, soil)
     return own
 
-## [cells per metre, relief, contrast, seed, stretch along the height]
-func _finish(mat: BaseMaterial3D) -> void:
-    if mat == null or mat.has_meta("theo_surface") or not finishes.has(mat.resource_name):
-        return
-    mat.set_meta("theo_surface", true)
+## The material to show in place of the imported `mat`.
+func _finish(mat: Material) -> Material:
+    if mat == null:
+        return mat
+    var id := mat.resource_name
+    if materials.has(id):
+        return materials[id]
+    var plain := mat as BaseMaterial3D
+    if not surfaces or surface == null or plain == null or not details.has(id):
+        return mat
+    var values: Dictionary = details[id]
     # A baked or painted material already has its structure.
-    if mat.albedo_texture or mat.normal_texture:
-        return
-    var f: Array = finishes[mat.resource_name]
-    # Steps of the contrast let many materials share a few textures.
-    var dark := 1.0 - snappedf(minf(0.8 * float(f[2]), 0.8), 0.08)
-    mat.albedo_texture = _tile(int(f[3]), dark)
-    # Keep the average brightness of the plain colour.
-    var middle := Color(0.5 + 0.5 * dark, 0.0, 0.0).srgb_to_linear().r
-    var base := mat.albedo_color.srgb_to_linear() / middle
-    base.a = mat.albedo_color.a
-    mat.albedo_color = base.linear_to_srgb()
-    mat.normal_enabled = true
-    mat.normal_texture = _tile(int(f[3]), -1.0)
-    mat.normal_scale = clampf(6.0 * float(f[1]), 0.0, 2.0)
-    mat.uv1_triplanar = true
-    mat.uv1_world_triplanar = true
-    mat.uv1_triplanar_sharpness = 4.0
-    var size := 0.5 * float(f[0]) / CELLS
-    mat.uv1_scale = Vector3(size, size / float(f[4]), size)
-
-## Shades from `dark` to white, or a normal map below zero. One even pixel of
-## the average stands in until the pattern is ready.
-func _tile(number: int, dark: float) -> ImageTexture:
-    var key := [number, dark]
-    if not _tiles.has(key):
-        var middle := 0.5 + 0.5 * dark
-        var pixel := Image.create(1, 1, false, Image.FORMAT_RGB8)
-        pixel.fill(Color(0.5, 0.5, 1.0) if dark < 0.0 else Color(middle, middle, middle))
-        _tiles[key] = ImageTexture.create_from_image(pixel)
-    return _tiles[key]
-
-## The patterns take seconds, so they are drawn beside the running game.
-func _weave() -> void:
-    var seeds := {}
-    for key in _tiles:
-        if not seeds.has(key[0]):
-            seeds[key[0]] = []
-        seeds[key[0]].append([key[1], _tiles[key]])
-    for number in seeds:
-        _work.append(WorkerThreadPool.add_task(_pattern.bind(number, seeds[number])))
+    var textured := int(values.get("channels", 0)) % 2 == 1
+    if plain.normal_texture or plain.roughness_texture or (plain.albedo_texture and not textured):
+        return mat
+    # Copies of the scene use the same material.
+    if plain.has_meta("theo_made") and plain.get_meta("theo_values") == values:
+        return plain.get_meta("theo_made")
+    var made := ShaderMaterial.new()
+    made.resource_name = id
+    made.set_meta("theo_surface", true)
+    made.shader = surface
+    made.set_shader_parameter("albedo", plain.albedo_color)
+    made.set_shader_parameter("grey", Color(0.5, 0.5, 0.5))
+    made.set_shader_parameter("metallic", plain.metallic)
+    made.set_shader_parameter("roughness", plain.roughness)
+    if textured:
+        made.set_shader_parameter("albedo_texture", plain.albedo_texture)
+    if plain.emission_enabled:
+        var glow := plain.emission.srgb_to_linear() * plain.emission_energy_multiplier
+        made.set_shader_parameter("emission", Vector3(glow.r, glow.g, glow.b))
+    for key in values:
+        var v = values[key]
+        if v is Array:
+            match v.size():
+                2: v = Vector2(v[0], v[1])
+                3: v = Vector3(v[0], v[1], v[2])
+                4: v = Vector4(v[0], v[1], v[2], v[3])
+        made.set_shader_parameter(key, v)
+    plain.set_meta("theo_made", made)
+    plain.set_meta("theo_values", values)
+    return made
 
 ## True as soon as all surfaces show their final pattern.
 func settled() -> bool:
-    return _work.is_empty()
-
-static func _pattern(number: int, tiles: Array) -> void:
-    var noise := FastNoiseLite.new()
-    noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-    noise.seed = number
-    noise.frequency = CELLS / SIDE
-    noise.fractal_octaves = 7
-    noise.fractal_gain = 0.74
-    noise.domain_warp_enabled = true
-    noise.domain_warp_amplitude = 0.4 * SIDE / CELLS
-    noise.domain_warp_frequency = CELLS / SIDE
-    var ground := noise.get_seamless_image(SIDE, SIDE)
-    for tile in tiles:
-        var image := ground.duplicate() as Image
-        var dark: float = tile[0]
-        if dark < 0.0:
-            image.bump_map_to_normal_map(10.0)
-        else:
-            # A line through 0.12 -> dark and 0.88 -> white.
-            var slope := (1.0 - dark) / 0.76
-            var contrast := 1.0 - 2.0 * (dark - 0.12 * slope)
-            image.adjust_bcs(slope / contrast, contrast, 1.0)
-            image.convert(Image.FORMAT_RGB8)
-        image.generate_mipmaps()
-        (tile[1] as ImageTexture).set_image.call_deferred(image)
+    return is_node_ready() and _work.is_empty()
 
 ## A copy of the mesh with the materials of the water.
 func _flow(mesh: Mesh, own: bool) -> Mesh:
-    for surface in mesh.get_surface_count():
-        var mat := mesh.surface_get_material(surface)
+    for k in mesh.get_surface_count():
+        var mat := mesh.surface_get_material(k)
         if mat == null or not waters.has(mat.resource_name):
             continue
         if not own:
             mesh = mesh.duplicate() as Mesh
             own = true
         mesh.set_meta("theo_water", true)
-        mesh.surface_set_material(surface, water_material if water_material else waters[mat.resource_name])
+        mesh.surface_set_material(k, water_material if water_material else waters[mat.resource_name])
     return mesh
 
 ## Ripples, foam and spray. Only Forward+ reads the screen behind the water.

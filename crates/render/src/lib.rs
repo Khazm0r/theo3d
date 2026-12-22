@@ -19,7 +19,9 @@ mod detail;
 mod error;
 mod optics;
 mod picture;
-pub use detail::{DepositSpec, DetailSpec, FinishPattern, FlowSpec, WeatherSpec};
+/// Patterns and ageing as shader code, shared by Vulkan and exported scenes.
+pub const CRAFT: &str = include_str!("detail/craft.glsl");
+pub use detail::{AgeSpec, DepositSpec, DetailSpec, FinishPattern, FlowSpec, WeatherSpec};
 pub use optics::{CoatSpec, Transmission};
 mod filter;
 mod gltf;
@@ -250,13 +252,16 @@ pub fn render(scene: &Scene, look: &Look) -> Result<Image> {
                         let m = palette.get(g.faces[face].part);
                         let n = s.normal(h);
                         let base = s.color(h, m);
+                        let at = camera.space.world(g.point(h));
+                        let site = detail::Site::still(at).with(s.marks(h), h.bary);
                         let (base, n, _, _) = m.effects.surface(
-                            camera.space.world(g.point(h)),
+                            at,
                             n,
                             base,
-                            m.roughness,
+                            [m.roughness, m.metal],
                             g.normals[face],
                             -ray.dir,
+                            &site,
                         );
                         if look.pass == Pass::Normal { n } else { base }
                     }

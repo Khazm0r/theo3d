@@ -3,7 +3,9 @@
 mod game;
 mod library;
 use super::{
-    Camera, Error, Look, Result, Vec3, image,
+    Camera, Error, Look, Result, Vec3,
+    detail::Mark,
+    image,
     material::{Finish, Palette},
     mesh::Geometry,
     surface::{Corner, Surface},
@@ -28,6 +30,7 @@ struct Key {
     normal: [u32; 3],
     uv: [u32; 2],
     tangent: [u32; 4],
+    mark: [u32; 4],
 }
 
 fn bits(x: f32) -> u32 {
@@ -41,6 +44,8 @@ fn xyz(p: Vec3) -> [f32; 3] {
 struct Group {
     data: Vec<u8>,
     stride: usize,
+    /// Edge distances and the body number close each record.
+    marked: bool,
     indices: Vec<u32>,
     min: [f32; 3],
     max: [f32; 3],
@@ -50,6 +55,7 @@ impl Group {
         Self {
             data: vec![],
             stride: 0,
+            marked: false,
             indices: vec![],
             min: [f32::INFINITY; 3],
             max: [f32::NEG_INFINITY; 3],
@@ -62,6 +68,7 @@ impl Group {
         corners: &[[Corner; 3]],
         textured: bool,
         tangents: Option<&[crate::atlas::Frame]>,
+        marks: Option<&[[Mark; 3]]>,
     ) {
         let p = &scene.parts()[part];
         let mesh = p.solid.mesh();
@@ -71,7 +78,8 @@ impl Group {
             32
         } else {
             24
-        };
+        } + if marks.is_some() { 16 } else { 0 };
+        self.marked = marks.is_some();
         debug_assert!(self.stride == 0 || self.stride == stride);
         self.stride = stride;
         let base = (self.data.len() / stride) as u32;
@@ -80,11 +88,13 @@ impl Group {
         for (f, (&raw, cs)) in mesh.triangles.iter().zip(corners).enumerate() {
             for (k, (vertex, c)) in scene.oriented(part, raw).into_iter().zip(cs).enumerate() {
                 let tangent = tangents.map_or([0.; 4], |t| t[f][k]);
+                let mark = marks.map_or([0.; 4], |m| m[f][k]);
                 let key = Key {
                     vertex,
                     normal: c.normal.map(bits),
                     uv: c.uv.map(bits),
                     tangent: tangent.map(bits),
+                    mark: mark.map(bits),
                 };
                 let next = base + used.len() as u32;
                 // Hashing is lookup-only. First use in face order assigns the id.
@@ -107,6 +117,11 @@ impl Group {
                     if tangents.is_some() {
                         let [x, y, z, w] = tangent;
                         for v in [x, z, -y, w] {
+                            self.data.extend(v.to_le_bytes());
+                        }
+                    }
+                    if marks.is_some() {
+                        for v in mark {
                             self.data.extend(v.to_le_bytes());
                         }
                     }
@@ -135,6 +150,7 @@ impl Buffer {
         self.accessors.push(v);
         self.accessors.len() - 1
     }
+    #[allow(clippy::too_many_arguments)]
     fn mesh(
         &mut self,
         scene: &Scene,
@@ -143,9 +159,10 @@ impl Buffer {
         material: usize,
         textured: bool,
         tangents: Option<&[crate::atlas::Frame]>,
+        marks: Option<&[[Mark; 3]]>,
     ) -> Value {
         let mut group = Group::new();
-        group.append(scene, part, corners, textured, tangents);
+        group.append(scene, part, corners, textured, tangents, marks);
         json!({"name":scene.parts()[part].id,"primitives":[self.primitive(&group,material)]})
     }
 
@@ -156,7 +173,8 @@ impl Buffer {
         let count = group.data.len() / stride;
         let (min, max) = (group.min, group.max);
         let indices = &group.indices;
-        let textured = stride >= 32;
+        let plain = stride - if group.marked { 16 } else { 0 };
+        let textured = plain >= 32;
         let v = self.view(start, Some(34962), Some(stride));
         let position=self.accessor(json!({"bufferView":v,"byteOffset":0,"componentType":5126,"count":count,"type":"VEC3","min":min,"max":max}));
         let normal=self.accessor(json!({"bufferView":v,"byteOffset":12,"componentType":5126,"count":count,"type":"VEC3"}));
@@ -164,8 +182,13 @@ impl Buffer {
         if textured {
             attributes["TEXCOORD_0"]=json!(self.accessor(json!({"bufferView":v,"byteOffset":24,"componentType":5126,"count":count,"type":"VEC2"})));
         }
-        if stride == 48 {
+        if plain == 48 {
             attributes["TANGENT"]=json!(self.accessor(json!({"bufferView":v,"byteOffset":32,"componentType":5126,"count":count,"type":"VEC4"})));
+        }
+        // Theo's own surface shader reads these, others ignore them.
+        for i in 0..if group.marked { 2 } else { 0 } {
+            let key = format!("TEXCOORD_{}", i + usize::from(textured));
+            attributes[key]=json!(self.accessor(json!({"bufferView":v,"byteOffset":plain+8*i,"componentType":5126,"count":count,"type":"VEC2"})));
         }
         let start = self.data.len();
         let component = if count <= u16::MAX as usize {
@@ -331,7 +354,16 @@ pub fn write_gltf(scene: &Scene, look: &Look, format: Format, out: impl Write) -
         let end = first + p.solid.mesh().triangles.len();
         let m = palette.indices[i];
         let textured = palette.materials[m].texture.is_some();
-        meshes.push(buffer.mesh(scene, i, &surface.corners[first..end], m, textured, None));
+        let marks = palette.marks(m, &surface, first..end);
+        meshes.push(buffer.mesh(
+            scene,
+            i,
+            &surface.corners[first..end],
+            m,
+            textured,
+            None,
+            marks,
+        ));
         let mut node = json!({"name":p.id,"mesh":i});
         if let Some(role) = scene.role(i) {
             node["extras"] = json!({"component":role.component,"cavity":role.cavity});

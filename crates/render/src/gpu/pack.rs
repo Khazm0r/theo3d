@@ -3,6 +3,7 @@
 use super::failure;
 use crate::{
     Camera, FinishPattern, Look, Pass, Result, Vec3,
+    detail::Mark,
     material::Palette,
     mesh::Geometry,
     optics::Effects,
@@ -33,11 +34,13 @@ pub(super) struct Instance {
 pub(crate) struct Packed {
     pub(super) vertices: Vec<Row>,
     pub(super) faces: Vec<[Row; 4]>,
-    pub(super) materials: Vec<[Row; 17]>,
+    pub(super) materials: Vec<[Row; 19]>,
     pub(super) texels: Vec<u32>,
     pub(super) meshes: Vec<(u32, u32)>,
     pub(super) transforms: Vec<Instance>,
     pub(super) placements: Vec<Row>,
+    /// World position and scale of each placement, stored behind them.
+    pub(crate) origins: Vec<Row>,
     pub(super) transmission: bool,
 }
 impl Packed {
@@ -66,10 +69,14 @@ impl Packed {
                 textures[id].as_ref(),
             );
         }
+        if let Some(s) = surface.filter(|s| !s.marks.is_empty()) {
+            out.marks(first, s.marks.iter().copied());
+        }
         let mesh = out.mesh(g, first, |i| {
             surface.map_or([Corner::default(); 3], |s| s.corners[i])
         })?;
         out.instance(mesh, Vec3::ZERO, 1., 0., 1., 0)?;
+        out.origins.push([0., 0., 0., 1.]);
         Ok(out)
     }
     pub(crate) fn texture(&mut self, map: &Texture, clamp: bool) -> Tile {
@@ -109,6 +116,20 @@ impl Packed {
         }
     }
 
+    /// Edge distances and body numbers of every corner, see detail/age.rs.
+    pub(crate) fn marks(&mut self, first: usize, all: impl Iterator<Item = [Mark; 3]>) {
+        // Offset zero stands for a mesh without marks.
+        if self.texels.is_empty() {
+            self.texels.push(0);
+        }
+        let start = self.texels.len() as u32;
+        for m in &mut self.materials[first..] {
+            m[18][2] = f32::from_bits(start);
+        }
+        self.texels
+            .extend(all.flatten().flatten().map(f32::to_bits));
+    }
+
     pub(crate) fn first_material(&self) -> usize {
         self.materials.len()
     }
@@ -123,7 +144,7 @@ impl Packed {
     ) {
         let glass = e.optics.glass;
         self.transmission |= glass.is_some();
-        let mut m = [[0.; 4]; 17];
+        let mut m = [[0.; 4]; 19];
         m[10] = row(e.optics.sheen, 0.);
         if let Some(c) = e.optics.coat {
             m[7] = [c.weight as f32, c.roughness as f32, 0., 0.];
@@ -168,6 +189,11 @@ impl Packed {
             }
             m[4] = row(d.basis.n, d.scale);
             m[10][3] = d.grain as f32;
+            if let Some(a) = d.age {
+                let [e, d, s, r, dust, cracks] = a.values().map(|v| v as f32);
+                m[17] = [e, d, s, r];
+                m[18] = [dust, cracks, 0., 1.];
+            }
             let mode = match d.kind {
                 FinishPattern::Stone => 1.,
                 FinishPattern::Bark => 2.,
@@ -178,8 +204,17 @@ impl Packed {
                 FinishPattern::Root => 7.,
                 FinishPattern::Moss => 8.,
                 FinishPattern::Foliage => 9.,
+                // 10 and up, in the order of the enum.
+                other => f64::from(other as u32 + 1),
             };
-            m[5] = row(d.tint.unwrap_or(Vec3::splat(-1.)), mode);
+            let none = if d.kind.worked() {
+                -Vec3::from_array(d.kind.second())
+            } else {
+                Vec3::splat(-1.)
+            };
+            // From 100 the grain follows each body.
+            let mode = if d.follow { mode + 100. } else { mode };
+            m[5] = row(d.tint.unwrap_or(none), mode);
             m[6] = [
                 d.bump as f32,
                 d.contrast as f32,

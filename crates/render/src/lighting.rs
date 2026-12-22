@@ -3,6 +3,7 @@
 use super::{
     Ray, Vec3,
     brdf::{Basis, Brdf},
+    detail::Site,
     material::Palette,
     mesh::{Geometry, Trace},
     sample::Stream,
@@ -109,15 +110,12 @@ impl<T: Trace> Shading for Single<'_, T> {
         let smooth = self.surface.normal(h);
         let n = if smooth.dot(v) <= 1e-8 { ng } else { smooth };
         let base = self.surface.color(h, m);
-        let (base, n, rough, optics) = m.effects.surface(
-            self.space.world(self.g.point(h)),
-            n,
-            base,
-            m.roughness,
-            ng,
-            v,
-        );
-        let material = Brdf::new(base, m.metal, rough, n, v);
+        let at = self.space.world(self.g.point(h));
+        let site = Site::still(at).with(self.surface.marks(h), h.bary);
+        let (base, n, [rough, metal], optics) =
+            m.effects
+                .surface(at, n, base, [m.roughness, m.metal], ng, v, &site);
+        let material = Brdf::new(base, metal, rough, n, v);
         Some(
             ShadingPoint {
                 smooth,

@@ -66,6 +66,8 @@ struct Finish {
     foam_color: vec4f, // RGB, fade of the crests (zero disables)
     current: vec4f,    // direction, elongation
     weather: vec4f,    // water line, fade (m), wetness, exposed bevels
+    age: vec4f,        // edges, dirt, streaks, rust
+    more: vec4f,       // dust, cracks, bitcast offset of the marks, ageing flag
 }
 struct Pixel {
     sum: vec4f,

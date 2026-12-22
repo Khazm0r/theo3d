@@ -191,6 +191,7 @@ impl GameMaterials {
                 &surface.corners[start..end],
                 textured,
                 atlas.as_ref().map(|a| &a.tangents[start..end]),
+                self.palette.marks(mat, &surface, start..end),
             );
             start = end;
         }
@@ -331,7 +332,13 @@ impl GameMaterials {
                 &surface.corners[range.clone()],
                 m,
                 atlas.is_some() || palette.materials[m].texture.is_some(),
-                atlas.as_ref().map(|a| &a.tangents[range]),
+                atlas.as_ref().map(|a| &a.tangents[range.clone()]),
+                // An atlas already holds all traces.
+                if atlas.is_some() {
+                    None
+                } else {
+                    palette.marks(m, &surface, range)
+                },
             ));
         }
         let packed = if self.projection.is_some()

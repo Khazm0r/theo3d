@@ -2,6 +2,7 @@
 //! inclusion rules are required when the Godot project itself is exported.
 mod ground;
 pub(super) mod studio;
+mod surface;
 mod water;
 use super::{Batch, Bounds, Job, Model, Path, Result, Value, Zone, fs, json, point};
 use crate::game::collision::{godot_size, godot_vec};
@@ -60,7 +61,8 @@ arrivals = {{{}}}"#,
     }
 }
 
-/// Fine structure per material name, for finishes without a baked atlas.
+/// Fine structure as a world.gd before 1.4 reads it. A receipt with
+/// `--delta` may replace world.tscn beside such a file.
 fn finishes(job: &Job, models: &[Model]) -> Option<String> {
     use theo_render::FinishPattern::*;
     let meadow = "Meadow".to_owned();
@@ -149,7 +151,9 @@ pub(super) fn save(
     let mut scene = String::new();
     let water = staged.is_some() && studio::water(job);
     let live = water::Water::new(job);
+    let details = surface::details(job, models);
     let extra = live.resource_count()
+        + usize::from(details.is_some())
         + usize::from(staged.is_some())
         + 2 * usize::from(water)
         + 2 * usize::from(actors.is_some())
@@ -176,6 +180,9 @@ pub(super) fn save(
     if let Some(s) = &soils {
         s.external(&mut scene);
         s.materials(&mut scene);
+    }
+    if let Some(v) = &details {
+        surface::resource(&mut scene, v);
     }
     if let Some((look, _)) = staged {
         studio::resources(&mut scene, look, water);
@@ -242,6 +249,9 @@ batches = {}"#,
     live.properties(&mut scene);
     if let Some(s) = &soils {
         s.property(&mut scene);
+    }
+    if let Some(v) = details {
+        writeln!(scene, "details = {v}\nsurface = SubResource(\"Surface\")").unwrap();
     }
     if let Some((look, bounds)) = staged {
         studio::nodes(&mut scene, job, look, bounds, water);

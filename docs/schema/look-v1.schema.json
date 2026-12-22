@@ -715,7 +715,19 @@
             "current",
             "root",
             "moss",
-            "foliage"
+            "foliage",
+            "wood",
+            "planks",
+            "tiles",
+            "blocks",
+            "hewn",
+            "plaster",
+            "marble",
+            "granite",
+            "concrete",
+            "metal",
+            "weave",
+            "plain"
           ]
         },
         "scale": {
@@ -764,6 +776,18 @@
             "fade": {"type": "number", "minimum": 0.001, "maximum": 10000},
             "wetness": {"type": "number", "minimum": 0, "maximum": 1},
             "wear": {"type": "number", "minimum": 0, "maximum": 1}
+          }
+        },
+        "age": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "edges": {"type": "number", "minimum": 0, "maximum": 1},
+            "dirt": {"type": "number", "minimum": 0, "maximum": 1},
+            "streaks": {"type": "number", "minimum": 0, "maximum": 1},
+            "rust": {"type": "number", "minimum": 0, "maximum": 1},
+            "dust": {"type": "number", "minimum": 0, "maximum": 1},
+            "cracks": {"type": "number", "minimum": 0, "maximum": 1}
           }
         },
         "deposit": {

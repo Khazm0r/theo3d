@@ -7,6 +7,7 @@ use crate::{
     brdf::Brdf,
     bvh::Index,
     camera::Space,
+    detail::{Mark, NO_MARK, Site},
     filter, image,
     lighting::{Lighting, Shading, ShadingPoint},
     mesh::{Face, Geometry, Hit},
@@ -39,6 +40,8 @@ struct Object {
     attributes: Vec<Vertex>,
     materials: Vec<Finish>,
     textures: Vec<Texture>,
+    /// Edge distances and body numbers, empty if no surface asks for them.
+    marks: Vec<Mark>,
     // One TANGENT per stored vertex, only for models carrying a normal atlas.
     tangents: Vec<[f32; 4]>,
     space: Space,
@@ -104,6 +107,8 @@ impl Object {
         let mut textures = vec![];
         let mut materials = vec![];
         let mut tangents = vec![];
+        let mut marks = vec![];
+        let marked = model.groups.iter().any(|(_, g)| g.marked);
         for (_, png) in &model.pngs {
             let Some(texels) = texels.as_deref_mut() else {
                 break;
@@ -161,7 +166,8 @@ impl Object {
                 bounds.min = bounds.min.min(p);
                 bounds.max = bounds.max.max(p);
                 let normal = vector(&v[12..]);
-                let uv = if group.stride >= 32 {
+                let plain = group.stride - if group.marked { 16 } else { 0 };
+                let uv = if plain >= 32 {
                     [scalar(&v[24..]), scalar(&v[28..])]
                 } else {
                     [0.; 2]
@@ -171,6 +177,11 @@ impl Object {
                     tangents.push([x, y, z, scalar(&v[44..]) as f32]);
                 }
                 attributes.push(Vertex { normal, uv });
+                if group.marked {
+                    marks.push([0, 4, 8, 12].map(|i| scalar(&v[plain + i..]) as f32));
+                } else if marked {
+                    marks.push(NO_MARK);
+                }
             }
             for f in group.indices.chunks_exact(3) {
                 geom.faces.push(Face {
@@ -198,12 +209,16 @@ impl Object {
             space,
             half,
             clamp: model.clamp,
+            marks,
             tangents,
         })
     }
 }
 struct Placement {
     mesh: usize,
+    /// The origin of the model in metres, and its scale.
+    origin: Vec3,
+    scale: f64,
     center: Vec3,
     zoom: f64,
     s: f64,
@@ -240,6 +255,8 @@ impl Placement {
         };
         Ok(Self {
             mesh,
+            origin: shift,
+            scale: node.scale as f64,
             center,
             zoom,
             s,
@@ -346,9 +363,22 @@ impl Layout {
         };
         let p = inst.center + inst.rotate(obj.geom.point(hit)) * inst.zoom;
         let base = obj.color(m, hit);
-        let (base, procedural, rough, optics) =
+        let at = self.space.world(p);
+        let site = Site {
+            local: inst.inverse(at - inst.origin),
+            turn: [inst.s, inst.c],
+            origin: inst.origin,
+            scale: inst.scale,
+            ..Site::still(at)
+        };
+        let site = if obj.marks.is_empty() {
+            site
+        } else {
+            site.with(face.indices.map(|id| obj.marks[id as usize]), w)
+        };
+        let (base, procedural, [rough, metal], optics) =
             m.effects
-                .surface(self.space.world(p), n, base, m.rough, ng, -ray.dir);
+                .surface(at, n, base, [m.rough, m.metal], ng, -ray.dir, &site);
         // The map already contains the procedural relief. Use its normal
         // once, keeping the analytic colour, roughness and optical effects.
         let n = if obj.tangents.is_empty() {
@@ -359,7 +389,7 @@ impl Layout {
                 .filter(|v| v.dot(ng) >= 0.02 && v.dot(-ray.dir) > 1e-8)
                 .unwrap_or(n)
         };
-        let material = Brdf::new(base, m.metal, rough, n, -ray.dir);
+        let material = Brdf::new(base, metal, rough, n, -ray.dir);
         ShadingPoint {
             smooth,
             optics,

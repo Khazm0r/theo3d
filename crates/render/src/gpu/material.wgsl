@@ -155,21 +155,51 @@ fn coords(m:Finish,point:vec3f)->vec3f{
     let q=stretch_flow(m,point-m.flow.xyz);
     return vec3f(dot(q,x),dot(q,cross(z,x)),dot(q,z))*m.axis.w;
 }
-struct Layer { base:vec3f, n:vec3f, rough:f32, foam:f32 }
-fn detail(m:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f)->Layer{
-    if m.tint.w==0. {return Layer(base,n,m.base.w,0.);}
+struct Layer { base:vec3f, n:vec3f, rough:f32, foam:f32, bare:f32 }
+// Where a sample lies on its own model, see Site in detail/age.rs.
+struct Site { local:vec3f, apart:vec3f, rot:vec2f, mark:vec4f }
+fn unrotate_z(x:vec3f,r:vec2f)->vec3f{
+    return vec3f(x.x*r.x+x.y*r.y,x.y*r.x-x.x*r.y,x.z);
+}
+fn detail(finish:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f,site:Site)->Layer{
+    var m=finish;
+    if m.tint.w>=100. {
+        m.tint.w-=100.;
+        let side=clamp(i32(site.mark.w*3.),0,2);
+        m.axis=vec4f(vec3f(f32(side==0),f32(side==1),f32(side==2)),m.axis.w);
+    }
+    return detail_on(m,point,n,ng,v,base,site);
+}
+fn detail_on(m:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f,site:Site)->Layer{
+    if m.tint.w==0. {return Layer(base,n,m.base.w,0.,1.);}
     let z=m.axis.xyz;
     let x=axis_x(z);
     let y=cross(z,x);
-    let p=coords(m,point);
-    if peak(abs(p))>1.e7{return Layer(base,n,m.base.w,0.);}
-    let f=pattern(p,bitcast<u32>(m.detail.w),u32(m.tint.w),m.phase.xyz);
-    let g=stretch_flow(m,x*f.grad.x+y*f.grad.y+z*f.grad.z);
+    let kind=i32(m.tint.w);
+    let worked=kind>=10;
+    let pieces=kind==10 || kind==14 || kind==16 || kind==17 || kind==19;
+    let p=coords(m,select(point,select(site.local,site.apart,pieces),worked));
+    if peak(abs(p))>1.e7{return Layer(base,n,m.base.w,0.,1.);}
+    let nl=unrotate_z(n,site.rot);
+    var f=Pattern(ZERO,0.,0.);
+    var gloss=0.;
+    var fill=0.;
+    if worked {
+        let c=craft(kind,p,vec3f(dot(nl,x),dot(nl,y),dot(nl,z)),bitcast<u32>(m.detail.w),site.mark.w,0.);
+        f=Pattern(c.slope,c.value,c.tint);
+        gloss=c.gloss;
+        fill=c.fill;
+    } else {
+        f=pattern(p,bitcast<u32>(m.detail.w),u32(kind),m.phase.xyz);
+    }
+    var g=stretch_flow(m,x*f.grad.x+y*f.grad.y+z*f.grad.z);
+    if worked {g=rotate_z(g,site.rot);}
     var slope=(g-n*dot(n,g))*m.detail.x;
     let k=clamp(f.value,-1.,1.);
-    let base_tint=select(base,mix(base,m.tint.xyz,f.tint*m.detail.y),m.tint.x>=0.);
+    let other=select(m.tint.xyz,-m.tint.xyz*base,worked && m.tint.x<0.);
+    let base_tint=select(base,mix(base,other,f.tint*m.detail.y),worked || m.tint.x>=0.);
     var color=base_tint*(1.+k*m.detail.y);
-    var rough=saturate(m.base.w-m.detail.z*k);
+    var rough=saturate(m.base.w-m.detail.z*k+gloss);
     let params=m.deposit;
     if params.x>0. && peak(abs(point))*m.pigment.w<=1e7 {
         let pos=point*m.pigment.w;
@@ -198,7 +228,8 @@ fn detail(m:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f)->Layer{
         let cuts=ridge(a+b*.52+c*.24,97.);
         let h=a*.083+b*.044+c*.017-cuts*.013;
         let shade=clamp(.12+.49*a.x+.59*b.x+.57*c.x-.64*cuts.x,-.95,1.);
-        let dir=stretch_flow(m,x*h.y+y*h.z+z*h.w);
+        var dir=stretch_flow(m,x*h.y+y*h.z+z*h.w);
+        if worked {dir=rotate_z(dir,site.rot);}
         slope+=(dir-n*dot(n,dir))*(m.sheen.w*m.detail.x);
         color*=1.+shade*m.sheen.w;
         rough=saturate(rough-.15*shade*m.sheen.w);
@@ -215,6 +246,16 @@ fn detail(m:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f)->Layer{
         rough=rough*(1.-.26*wear)*(1.-wet)+.16*wet;
         slope*=(1.-.55*wear)*(1.-.28*wet);
     }
+    var bare=1.;
+    if m.more.w>0. {
+        let s=ageing(Aged(color,unrotate_z(slope,site.rot),base,rough,1.,m.emission.w),site.apart,site.local.z,nl,
+            site.mark,m.age,m.more.xy,fill,bitcast<u32>(m.detail.w),0.);
+        slope=rotate_z(s.slope,site.rot);
+        slope-=n*dot(n,slope);
+        color=s.color;
+        rough=saturate(s.rough);
+        bare=s.bare;
+    }
     let foam=whitewater(m,p,point.z);
     if foam>0. {
         color=mix(color,m.foam_color.xyz,foam);
@@ -223,7 +264,7 @@ fn detail(m:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f)->Layer{
     }
     let b=unit(n-slope*inverseSqrt(1.+dot(slope,slope)*.32));
     let bn=select(b,n,dot(b,ng)<.02 || dot(b,v)<=1e-8);
-    return Layer(saturate(color),bn,rough,foam);
+    return Layer(saturate(color),bn,rough,foam,bare);
 }
 fn texel(start:u32,n:u32,x:u32,y:u32,raw:bool)->vec3f{
     let t=texels[start+(x&(n-1u))+(y&(n-1u))*n];
@@ -247,6 +288,9 @@ fn sample_tile(m:Finish,f:Face,idx:u32,b:vec3f,raw:bool)->vec3f{
 fn base_color(m:Finish,f:Face,idx:u32,b:vec3f)->vec3f{
     if m.info.z==0. {return m.base.xyz;}
     return sample_tile(m,f,idx,b,false);
+}
+fn mark_at(i:u32)->vec4f{
+    return bitcast<vec4f>(vec4u(texels[i],texels[i+1u],texels[i+2u],texels[i+3u]));
 }
 fn tangent_at(i:u32)->vec3f{
     return bitcast<vec3f>(vec3u(texels[i],texels[i+1u],texels[i+2u]));

@@ -22,7 +22,12 @@ func take(view: SubViewport, area: Node, file: String) -> void:
     # The patterns start only after the area is ready.
     await process_frame
     await process_frame
+    var start := Time.get_ticks_msec()
     while area.has_method("settled") and not area.settled():
+        if Time.get_ticks_msec() - start > 60000:
+            push_error("The surfaces of the area did not settle within a minute.")
+            quit(5)
+            return
         await process_frame
     # Shadows, mist and reflections need a few frames to settle.
     for i in 40:

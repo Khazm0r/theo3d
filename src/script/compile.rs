@@ -160,7 +160,7 @@ fn split(s: &str) -> (&str, &str) {
     s.split_once(char::is_whitespace)
         .map_or((s, ""), |(a, b)| (a, b.trim()))
 }
-fn to_seed(v: &str) -> Result<u32> {
+pub(super) fn to_seed(v: &str) -> Result<u32> {
     v.parse()
         .map_err(|_| error("expected unsigned 32-bit seed"))
 }
@@ -294,15 +294,19 @@ pub(super) fn basic_material(w: &mut Words<'_>) -> Result<Value> {
         return ground::finish(cover, w);
     }
     let color = w.next("RRGGBB")?;
-    let mut v = json!({"color":color,"roughness":w.limited("rough",0.75,0.,1.)?,"metal":w.limited("metal",0.,0.,1.)?,
+    let detail = w.pop("detail");
+    let pattern = detail.map(super::finish::pattern).transpose()?;
+    let [cells, bump, contrast, variation, rough, metal] = pattern.unwrap_or_default().defaults();
+    let mut v = json!({"color":color,"roughness":w.limited("rough",rough,0.,1.)?,"metal":w.limited("metal",metal,0.,1.)?,
         "smooth":w.limited("smooth",40.,0.,180.)?});
     if let Some(pat) = w.pop("texture") {
         v["texture"] = json!({"pattern":pat,"other":w.next("second RRGGBB")?,"size":w.n("texels",64,2048)?,
             "scale":number_list::<2>(w.pop("scale").unwrap_or("2,2"))?,"seed":to_seed(w.pop("seed").unwrap_or("1"))?});
     }
-    if let Some(pat) = w.pop("detail") {
-        v["detail"] = json!({"pattern":pat,"scale":w.size("frequency",4.)?,"bump":w.opt("bump",0.04)?,"contrast":w.opt("contrast",0.25)?,
-            "variation":w.opt("variation",0.2)?});
+    if let Some(pat) = detail {
+        v["detail"] = json!({"pattern":pat,"scale":w.size("frequency",cells)?,"bump":w.opt("bump",bump)?,"contrast":w.opt("contrast",contrast)?,
+            "variation":w.opt("variation",variation)?});
+        super::finish::options(w, &mut v["detail"])?;
     }
     let wet = w.pop("wet");
     let wear = w.pop("wear");
@@ -323,6 +327,7 @@ pub(super) fn basic_material(w: &mut Words<'_>) -> Result<Value> {
             v["detail"]["deposit"] = json!({"color":col,"coverage":num(amt)?,"slope":0.76,"roughness":0.92,"bump":0.14,"scale":1.63});
         }
     }
+    super::finish::age(w, pattern, &mut v)?;
     if let Some(glow) = w.pop("glow") {
         v["emission"] = json!(number_list::<3>(glow)?);
     }

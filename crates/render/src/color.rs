@@ -12,7 +12,8 @@ pub enum Color {
 }
 
 impl Color {
-    pub(crate) fn read(&self, path: &str) -> Result<Vec3> {
+    /// Linear colour. `path` names the setting in an error.
+    pub fn read(&self, path: &str) -> Result<Vec3> {
         match self {
             Self::Linear(v) if v.iter().all(|c| (0.0..=1.).contains(c)) => Ok(Vec3::from_array(*v)),
             Self::Hex(s) => {

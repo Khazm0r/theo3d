@@ -437,3 +437,48 @@ fn hardware_multi_mesh_reuse_and_transformed_ids() {
         compare_images(&a, &c, if pass == Pass::Beauty { 1.5 } else { 0.3 });
     }
 }
+
+#[cfg(feature = "gpu")]
+#[test]
+#[ignore = "uses a physical Vulkan ray-query device"]
+fn hardware_worked_surfaces_and_ageing_match() {
+    let scene = cube();
+    for pattern in [
+        "wood", "planks", "tiles", "blocks", "hewn", "plaster", "marble", "granite", "concrete",
+        "metal", "weave", "plain",
+    ] {
+        for age in [0., 0.8] {
+            let look = Look::parse(
+                &json!({"size":[97,71],"camera":{"eye":[2,-5,2],"target":[0,0,0],"fov":34},
+                    "samples":4,"environment":1,
+                    "materials":[{"color":"8f7a60","roughness":0.6,"metal":0.5,"detail":{
+                        "pattern":pattern,"scale":2.3,"bump":0.6,"contrast":0.5,"seed":7,
+                        "axis":[1,0,0],"age":{"edges":age,"dirt":age,"streaks":age,
+                        "rust":age,"dust":age,"cracks":age}}}]})
+                .to_string(),
+            )
+            .unwrap();
+            for pass in [Pass::Albedo, Pass::Normal, Pass::Beauty] {
+                let cpu = render(
+                    &scene,
+                    &Look {
+                        pass,
+                        ..look.clone()
+                    },
+                )
+                .unwrap();
+                let device = Device::Gpu;
+                let gpu = render(
+                    &scene,
+                    &Look {
+                        pass,
+                        device,
+                        ..look.clone()
+                    },
+                )
+                .unwrap();
+                compare_images(&cpu, &gpu, if pass == Pass::Beauty { 1.5 } else { 0.3 });
+            }
+        }
+    }
+}

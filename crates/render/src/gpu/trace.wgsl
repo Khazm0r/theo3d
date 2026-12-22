@@ -43,7 +43,20 @@ fn surface(hit:Hit,ray:Ray)->Point{
     if dot(n,-ray.d)<=1e-8 { n=ng; }
     let base=base_color(m,f,hit.idx,b);
     let p=ray.o+ray.d*hit.distance;
-    let layer=detail(m,p*view.scale.x+view.center.xyz,n,ng,-ray.d,base);
+    let at=p*view.scale.x+view.center.xyz;
+    var site=Site(at,at,rot,vec4f(9.,9.,9.,.37));
+    if m.tint.w>=10. || m.more.w>0. {
+        let origin=instances[arrayLength(&instances)/2u+hit.inst];
+        site.local=unrotate_z(at-origin.xyz,rot);
+        site.apart=site.local+origin.xyz*vec3f(7.31,5.17,3.77);
+        let marks=bitcast<u32>(m.more.z);
+        if marks!=0u {
+            let i=marks+12u*(hit.idx-u32(instances[hit.inst].z));
+            site.mark=mark_at(i)*b.x+mark_at(i+4u)*b.y+mark_at(i+8u)*b.z;
+            site.mark=vec4f(site.mark.xyz*origin.w,site.mark.w);
+        }
+    }
+    let layer=detail(m,at,n,ng,-ray.d,base,site);
     var shading=layer.n;
     let frames=bitcast<u32>(m.coat.w);
     if frames!=0u {
@@ -57,7 +70,7 @@ fn surface(hit:Hit,ray:Ray)->Point{
     let key=(hit.inst<<10u)|u32(m.info.w);
     var glass=m.glass;
     glass.w*=1.-layer.foam;
-    return Point(p,ng,shading,n,layer.base,-ray.d,layer.rough,m.emission.w,key,m.emission.xyz,glass,m.info.x,m.coat.xy,m.sheen.xyz,m.scatter_color.xyz,m.tint.w==6.);
+    return Point(p,ng,shading,n,layer.base,-ray.d,layer.rough,m.emission.w*layer.bare,key,m.emission.xyz,glass,m.info.x,m.coat.xy,m.sheen.xyz,m.scatter_color.xyz,m.tint.w==6.);
 }
 // White water where a visible surface comes close to its bed or a stone.
 fn shore_foam(p:Point,hit:Hit)->Point{

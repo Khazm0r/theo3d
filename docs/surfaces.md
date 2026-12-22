@@ -30,3 +30,78 @@ python tools/measure/check_surfaces.py target/release/theo -o surfaces --node no
 ```
 
 The first command reads the actual index and attribute buffers. The optional second command runs ten assets, a Khronos validator installed under `tools/validate`, re-imports all cart variants into Blender and checks a running Godot scene. Each external executable is optional. The Blender check samples every imported triangle centroid, including repeated parts. Its sample set differs from the internal one.
+
+## Patterns and traces of use
+
+One word gives a material its structure, a second one its age. The renderer and Godot compute both from the position on the model, so there is no texture, no repetition and nothing to bake.
+
+```text
+mat Oak 7a5030 detail=wood age=.5
+mat Wall d9ccb4 detail=plaster cracks=.4 streaks=.6
+```
+
+![Twelve patterns on a wall, a box and a sphere, far and near, native and in Godot](1.4.0/surfaces.png)
+
+From left to right: far native, far Godot, near native, near Godot, then the next pattern. In reading order wood, planks, tiles, blocks, hewn, plaster, marble, granite, concrete, metal, weave, plain. The near pictures have `age=.4`. The lights of both renderers differ, the surfaces do not.
+
+| Material | Recommended line | What it draws |
+| --- | --- | --- |
+| Wood, planed or carved | `mat Oak 8a5a34 detail=wood` | Growth rings, knots, pores and end grain. Runs along the longest side of each body |
+| Floor boards, cladding | `mat Floor 8f6a44 detail=planks` | Boards 14 cm wide with joints and nails, each from another tree. `frequency` is boards per metre |
+| Glazed or cement tiles | `mat Tile 2f7f92 detail=tiles` | Tiles 33 cm wide, each with its own tone and tilt. `tint` colours the joint |
+| Masonry | `mat Wall a89a84 detail=blocks` | Rough blocks 71 by 36 cm in shifted courses |
+| Cut stone, rubble, pillars | `mat Stone 8d8577 detail=hewn` | Chisel marks and pits. Every body is its own piece |
+| Plaster, clay, limewash | `mat Wall d9ceb8 detail=plaster` | Trowel marks, clouds and stains |
+| Marble | `mat Column e6e1d6 detail=marble` | Thick and thin veins through the whole body |
+| Granite, terrazzo | `mat Slab 9a9290 detail=granite` | Coarse crystals in three tones |
+| Concrete, cast stone | `mat Beton 9c9b96 detail=concrete` | Clouds and air holes |
+| Metal | `mat Iron a9adb0 detail=metal` | Brushed along the longest side, fine scratches. Sets `metal=.9 rough=.4` |
+| Cloth, carpet | `mat Rug 8c2f33 detail=weave` | Warp and weft, 160 threads per metre. `tint` colours the weft |
+| Paint, plastic, panels, bone | `mat Panel d8d8d4 detail=plain` | Hardly visible unevenness, the default below `age` |
+
+Each pattern brings its own `frequency`, `bump`, `contrast`, `variation`, `rough` and `metal`. Name one of them only to change it. `tint=RRGGBB` sets the second colour, `seed=N` another piece, `grain=0..1` more micro relief. `axis=x|y|z` fixes the direction of wood and metal. For all patterns except planks, tiles, blocks and weave a smaller `frequency` means larger features. The older patterns [stone, bark, oxide, moss and others](profiles.md#material-layers) keep their look. They lie in the world, the new ones on the model and move with it.
+
+`age=0..1` adds everything that suits the material. Single words set or change one trace, all from 0 to 1, on any pattern.
+
+| Word | Effect | Needs |
+| --- | --- | --- |
+| `edges` | Light, rubbed edges, polished on metal | Sharp edges of the body |
+| `dirt` | Dark grime in joints, inner corners and near the floor | Floor at Z = 0 of the model |
+| `streaks` | Water marks running down from the top of a body | Upright faces |
+| `rust` | Rust from corners, the floor and in spots. Takes the shine off metal | Best on `metal` |
+| `dust` | Pale dust on faces that look up | |
+| `cracks` | Branching cracks with depth | Best on mineral materials |
+
+* All of it works without baking. `bake=auto` paints the same picture into the atlas.
+* A body is one connected shape. Two shapes that merely touch do not know each other, so there is no dirt in the corner between them, except near the floor. A streak starts at the top of its own body, not below the shelf above it.
+* A model that hangs or stands on another one has its floor at its own Z = 0. Set `dirt=0` there if that is wrong.
+* `edges` needs real edges. Use a material with `smooth` below the angle of the edge, a rounded shape shows none.
+
+Starting points for the materials of the eleven [hall styles](areas.md#large-spaces-in-one-line). Keep the colours. Leave out `frequency`, `contrast`, `bump` and `rough` of the old line unless named here.
+
+Where a style already models single boards, stones or tiles, use `wood`, `hewn` or `marble`, which give every piece its own tone. `planks`, `blocks` and `tiles` draw the joints on a plain wall.
+
+| Style | Patterns |
+| --- | --- |
+| `stone` | Wall `hewn frequency=1.5`, floor `marble`, trim `hewn bump=.35` |
+| `castle` | Wall and stone `hewn age=.5`, floor `hewn bump=.4 dirt=.5`, trim `hewn bump=.4 edges=.4`, beams and planks `wood age=.3`, iron `metal rust=.3`, cloth `weave` |
+| `desert` | Wall `plaster age=.35`, tile and blue `tiles frequency=5`, floor `marble contrast=.3`, brass `metal edges=.4` |
+| `dwarven` | Wall and stone `hewn`, floor `granite rough=.35`, bronze `metal age=.4`, iron `metal rust=.3` |
+| `elven` | Wall and trim `marble contrast=.25`, floor `marble`, gold `metal bump=.2` |
+| `industrial` | Concrete `concrete age=.6`, floor `concrete frequency=4 dirt=.5 rough=.46`, steel, frame and pipe `metal age=.5` with their old `metal`, paint `plain edges=.7 rust=.3` |
+| `nordic` | Wall, post and carve `wood age=.3`, stone `hewn dirt=.4`, iron `metal rust=.3` |
+| `station` | Panel, shade and accent `plain edges=.3 dirt=.2`, floor `plain edges=.4`, metal `metal bump=.2` |
+| `temple` | Wall, trim and column `marble contrast=.3`, floor and inlay `marble`, gold `metal bump=.2` |
+| `timber` | Post, beams, walls, boards and floor `wood age=.3`, stone `hewn`, iron `metal rust=.3` |
+| `underworld` | Wall and stone `hewn cracks=.4`, floor `granite`, bone `plain cracks=.4 dirt=.5`, iron `metal rust=.6` |
+
+### In Godot
+
+`world.gd` shows these materials with one shared shader in `world.tscn`. It works in Forward+, Mobile and Compatibility. The final pattern is there in the first frame. Details fade before they become smaller than a pixel, so nothing shimmers in the distance. Copies may move, turn and be scaled, the pattern stays on them.
+
+* `materials` on the world node replaces materials by name, for example `{"Oak": preload("res://oak.tres")}`.
+* `surfaces = false` keeps plain `StandardMaterial3D` materials.
+* A material that has its own textures in `library.glb` is left alone. Baked models are never touched.
+* The materials are `ShaderMaterial`s with the same names. Change one at run time with `set_shader_parameter("albedo", color)`.
+* The shader costs more than a plain colour. In a hall of 12 by 20 m at 1920x1080 on an RTX 4080 SUPER it added 0.1 to 0.2 ms per frame in Forward+, 0.3 ms in Mobile and 0.3 to 0.7 ms in Compatibility. Bake the models or switch `surfaces` off for weak phones. The very first start on a computer compiles the shader once, about half a second longer than before.
+* `library.glb` carries the distances to edges and the top in further UV channels, only for materials that need them.

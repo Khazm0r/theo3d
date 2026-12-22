@@ -3,6 +3,7 @@
 use super::{
     Mapping, Vec3,
     camera::Space,
+    detail::{Mark, NO_MARK},
     material::{Finish, Palette},
     mesh::{Geometry, Hit},
 };
@@ -16,6 +17,21 @@ pub(crate) struct Corner {
 
 pub(crate) struct Surface {
     pub corners: Vec<[Corner; 3]>,
+    /// Empty unless a material ages or tells bodies apart.
+    pub marks: Vec<[Mark; 3]>,
+}
+
+/// Materials whose shading asks for the edges and bodies of the mesh.
+fn mark(g: &Geometry, unit: f64, palette: &Palette) -> Vec<[Mark; 3]> {
+    let limit = |part: u32| {
+        let m = palette.get(part);
+        let on = m.effects.detail.is_some_and(|d| d.marked());
+        on.then(|| m.smooth.max(25.))
+    };
+    if (0..palette.indices.len() as u32).all(|i| limit(i).is_none()) {
+        return vec![];
+    }
+    crate::detail::marks(g, unit, limit)
 }
 
 fn root(parent: &mut [u32], mut i: u32) -> u32 {
@@ -206,7 +222,7 @@ impl Frame {
 impl Surface {
     /// A bake source uses the target's smoothing thresholds by part id.
     /// No source UV layout is required for projecting surface normals.
-    pub(crate) fn for_bake(g: &Geometry, palette: &Palette) -> Self {
+    pub(crate) fn for_bake(g: &Geometry, unit: f64, palette: &Palette) -> Self {
         let mut corners = g
             .normals
             .iter()
@@ -218,7 +234,8 @@ impl Surface {
             })
             .collect::<Vec<_>>();
         smooth(g, palette, &mut corners);
-        Self { corners }
+        let marks = mark(g, unit, palette);
+        Self { corners, marks }
     }
 
     pub fn new(
@@ -262,7 +279,16 @@ impl Surface {
         if need_normals {
             smooth(g, palette, &mut corners);
         }
-        Self { corners }
+        let marks = mark(g, space.unit, palette);
+        Self { corners, marks }
+    }
+
+    #[inline]
+    pub fn marks(&self, h: Hit) -> [Mark; 3] {
+        self.marks
+            .get(h.face as usize)
+            .copied()
+            .unwrap_or([NO_MARK; 3])
     }
 
     #[inline]

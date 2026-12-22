@@ -1,13 +1,14 @@
 //! Native Vulkan ray queries through a safe, feature-gated wgpu API.
 //! Driver discovery is deliberately separate from model construction.
 mod pack;
+mod translate;
 use crate::{Camera, Error, Image, Look, Pass, Result, Vec3, filter, image, world::World};
 pub(crate) use pack::Packed;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use wgpu::{BufferUsages as Usage, Device, Features, util::DeviceExt};
 
-const SHADER: &str = concat!(
+const PARTS: &str = concat!(
     include_str!("types.wgsl"),
     "\n",
     include_str!("material.wgsl"),
@@ -21,6 +22,9 @@ const SHADER: &str = concat!(
     "\n",
     include_str!("film.wgsl"),
 );
+fn shader() -> String {
+    format!("{PARTS}\n{}", translate::wgsl(crate::CRAFT))
+}
 
 fn failure(text: impl std::fmt::Display) -> Error {
     Error::invalid(
@@ -129,7 +133,7 @@ impl Runtime {
             });
             let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("Theo material integrator"),
-                source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+                source: wgpu::ShaderSource::Wgsl(shader().into()),
             });
             let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("Theo ray queries"),
@@ -302,7 +306,11 @@ impl Runtime {
         )?;
         let scene = self.build(packed, &vertices)?;
         let faces = self.input("faces", cast_slice(&packed.faces), Usage::STORAGE)?;
-        let placements = self.input("instances", cast_slice(&packed.placements), Usage::STORAGE)?;
+        let placements = self.input(
+            "instances",
+            cast_slice(&[&packed.placements[..], &packed.origins].concat()),
+            Usage::STORAGE,
+        )?;
         let mats = self.input("materials", cast_slice(&packed.materials), Usage::STORAGE)?;
         let bytes = if packed.texels.is_empty() {
             &[0u8; 4][..]
@@ -487,7 +495,7 @@ mod tests {
 
     #[test]
     fn native_integrator_validates_without_opening_a_driver() {
-        let src = super::SHADER;
+        let src = &super::shader();
         let module = wgsl::parse_str(src).unwrap_or_else(|e| panic!("{}", e.emit_to_string(src)));
         Validator::new(
             ValidationFlags::all(),

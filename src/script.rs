@@ -4,6 +4,7 @@ pub(crate) mod anima;
 pub(crate) mod build;
 mod catalog;
 pub(crate) mod compile;
+mod finish;
 pub(crate) mod library;
 mod plan;
 mod words;

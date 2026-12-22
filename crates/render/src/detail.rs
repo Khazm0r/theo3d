@@ -3,6 +3,10 @@
 //! No UV islands, geometry displacement or scene-specific material names.
 use crate::{Color, Error, Result, Vec3, brdf::Basis, sample::mix};
 use serde::Deserialize;
+mod age;
+mod craft;
+pub use age::AgeSpec;
+pub(crate) use age::{Mark, NO_MARK, Site, marks};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -17,6 +21,19 @@ pub enum FinishPattern {
     Root,
     Moss,
     Foliage,
+    // Worked materials, see detail/craft.rs.
+    Wood,
+    Planks,
+    Tiles,
+    Blocks,
+    Hewn,
+    Plaster,
+    Marble,
+    Granite,
+    Concrete,
+    Metal,
+    Weave,
+    Plain,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -39,6 +56,8 @@ pub struct DetailSpec {
     pub weather: Option<WeatherSpec>,
     #[serde(deserialize_with = "crate::strict::optional")]
     pub flow: Option<FlowSpec>,
+    #[serde(deserialize_with = "crate::strict::optional")]
+    pub age: Option<AgeSpec>,
 }
 
 impl Default for DetailSpec {
@@ -56,6 +75,7 @@ impl Default for DetailSpec {
             deposit: None,
             weather: None,
             flow: None,
+            age: None,
         }
     }
 }
@@ -64,6 +84,8 @@ pub(crate) struct Detail {
     pub(crate) kind: FinishPattern,
     pub(crate) scale: f64,
     pub(crate) basis: Basis,
+    /// The grain runs along the longest side of each body.
+    pub(crate) follow: bool,
     pub(crate) seed: u32,
     pub(crate) bump: f64,
     pub(crate) grain: f64,
@@ -73,6 +95,16 @@ pub(crate) struct Detail {
     pub(crate) deposit: Option<Deposit>,
     pub(crate) weather: Option<WeatherSpec>,
     pub(crate) flow: Option<Flow>,
+    pub(crate) age: Option<AgeSpec>,
+}
+
+/// A shaded sample. `bare` is the share of metal that still lies open.
+pub(crate) struct Layer {
+    pub color: Vec3,
+    pub normal: Vec3,
+    pub rough: f64,
+    pub foam: f64,
+    pub bare: f64,
 }
 
 /// Eroded bevels and a capillary transition measured in world metres.
@@ -438,6 +470,9 @@ impl Detail {
             flow,
             scale: s.scale,
             basis: Basis::new(axis),
+            // Any other vector fixes the direction, [0,0,2] too.
+            follow: matches!(s.pattern, FinishPattern::Wood | FinishPattern::Metal)
+                && s.axis == [0., 0., 1.],
             seed: s.seed,
             bump: s.bump,
             grain: s.grain,
@@ -450,6 +485,7 @@ impl Detail {
                 .transpose()?,
             deposit: s.deposit.as_ref().map(|d| d.checked(path)).transpose()?,
             weather: s.weather.map(|w| w.checked(path)).transpose()?,
+            age: s.age.map(|a| a.checked(path)).transpose()?,
         })
     }
     pub fn set_time(&mut self, time: f64) {
@@ -662,6 +698,7 @@ impl Detail {
                     (0.5 + dye.f).clamp(0., 1.),
                 )
             }
+            _ => unreachable!("worked patterns have their own samples"),
         }
     }
 
@@ -690,23 +727,83 @@ impl Detail {
     }
     /// The field is sampled in world metres. Changing the cell frequency
     /// leaves the typical slope intact. Only the tangent component tilts N.
+    #[cfg(test)]
     pub fn apply(&self, point: Vec3, n: Vec3, base: Vec3, rough: f64) -> (Vec3, Vec3, f64, f64) {
-        let b = self.basis;
-        let p = self.coordinates(point);
-        if !p.is_finite() || p.abs().max_element() > 1e14 {
-            return (base, n, rough, 0.);
+        let l = self.layer(point, n, base, rough, 0., &Site::still(point));
+        (l.color, l.normal, l.rough, l.foam)
+    }
+    /// Whether the marks of a mesh change this surface.
+    pub fn marked(&self) -> bool {
+        self.age.is_some() || self.kind.pieces()
+    }
+    pub fn layer(
+        &self,
+        point: Vec3,
+        n: Vec3,
+        base: Vec3,
+        rough: f64,
+        metal: f64,
+        site: &Site,
+    ) -> Layer {
+        let mut along = *self;
+        if self.follow {
+            along.basis = Basis::new(Vec3::AXES[(site.mark[3] * 3.).clamp(0., 2.) as usize]);
         }
-        let (h, v, t) = self.fields(p);
-        let g = b.x * h.grad.x + b.y * h.grad.y + b.n * h.grad.z;
-        let g = self.flow.map_or(g, |flow| flow.stretch(g));
+        along.layer_on(point, n, base, rough, metal, site)
+    }
+    fn layer_on(
+        &self,
+        point: Vec3,
+        n: Vec3,
+        base: Vec3,
+        rough: f64,
+        metal: f64,
+        site: &Site,
+    ) -> Layer {
+        let b = self.basis;
+        let worked = self.kind.worked();
+        let p = if !worked {
+            self.coordinates(point)
+        } else if self.kind.pieces() {
+            self.coordinates(site.apart())
+        } else {
+            self.coordinates(site.local)
+        };
+        if !p.is_finite() || p.abs().max_element() > 1e14 {
+            return Layer {
+                color: base,
+                normal: n,
+                rough,
+                foam: 0.,
+                bare: 1.,
+            };
+        }
+        let world = |g: Vec3| b.x * g.x + b.y * g.y + b.n * g.z;
+        let (g, v, t, gloss, fill) = if worked {
+            let m = site.inward(n);
+            let m = Vec3::new(m.dot(b.x), m.dot(b.y), m.dot(b.n));
+            let s = craft::craft(self.kind, p, m, self.seed, site.mark[3]);
+            (
+                site.outward(world(s.slope)),
+                s.value,
+                s.tint,
+                s.gloss,
+                s.fill,
+            )
+        } else {
+            let (h, v, t) = self.fields(p);
+            let g = world(h.grad);
+            (self.flow.map_or(g, |flow| flow.stretch(g)), v, t, 0., 0.)
+        };
         let tangent = g - n * g.dot(n);
         let mut slope = tangent * self.bump;
         let k = v.clamp(-1., 1.);
-        let albedo = self
+        let second = self
             .tint
-            .map_or(base, |other| base.lerp(other, t * self.contrast));
+            .or_else(|| worked.then(|| base * Vec3::from_array(self.kind.second())));
+        let albedo = second.map_or(base, |other| base.lerp(other, t * self.contrast));
         let mut color = albedo * (1. + k * self.contrast);
-        let mut roughness = (rough - self.variation * k).clamp(0., 1.);
+        let mut roughness = (rough - self.variation * k + gloss).clamp(0., 1.);
         if let Some(d) = self.deposit {
             let (w, tint, extra) = d.sample(point, n, self.seed);
             color = color.lerp(tint, w);
@@ -715,7 +812,8 @@ impl Detail {
         }
         if self.grain > 0. {
             let (grad, value) = self.grain(p);
-            let dir = b.x * grad.x + b.y * grad.y + b.n * grad.z;
+            let dir = world(grad);
+            let dir = if worked { site.outward(dir) } else { dir };
             let dir = self.flow.map_or(dir, |flow| flow.stretch(dir));
             slope += (dir - n * dir.dot(n)) * (self.grain * self.bump);
             color *= 1. + value * self.grain;
@@ -729,6 +827,29 @@ impl Detail {
             roughness = roughness * (1. - 0.26 * wear) * (1. - wet) + 0.16 * wet;
             slope *= (1. - 0.55 * wear) * (1. - 0.28 * wet);
         }
+        let mut bare = 1.;
+        if let Some(age) = self.age {
+            let s = age::ageing(
+                age::Aged {
+                    color,
+                    slope: site.inward(slope),
+                    under: base,
+                    rough: roughness,
+                    bare,
+                    metal,
+                },
+                site.apart(),
+                site.local.z,
+                site.inward(n),
+                [0, 1, 2, 3].map(|i| site.mark[i] * if i < 3 { site.scale } else { 1. }),
+                age,
+                fill,
+                self.seed,
+            );
+            let g = site.outward(s.slope);
+            slope = g - n * g.dot(n);
+            (color, roughness, bare) = (s.color, s.rough.clamp(0., 1.), s.bare);
+        }
         let foam = self.foam(p, point.z);
         if let Some(flow) = self.flow.filter(|_| foam > 0.) {
             color = color.lerp(flow.color, foam);
@@ -736,7 +857,13 @@ impl Detail {
             slope *= 1. - 0.42 * foam;
         }
         let normal = (n - slope / (1. + slope.length_squared() * 0.32).sqrt()).normalize_or_zero();
-        (color.clamp(Vec3::ZERO, Vec3::ONE), normal, roughness, foam)
+        Layer {
+            color: color.clamp(Vec3::ZERO, Vec3::ONE),
+            normal,
+            rough: roughness,
+            foam,
+            bare,
+        }
     }
 }
 
@@ -807,6 +934,18 @@ mod tests {
             FinishPattern::Root,
             FinishPattern::Moss,
             FinishPattern::Foliage,
+            FinishPattern::Wood,
+            FinishPattern::Planks,
+            FinishPattern::Tiles,
+            FinishPattern::Blocks,
+            FinishPattern::Hewn,
+            FinishPattern::Plaster,
+            FinishPattern::Marble,
+            FinishPattern::Granite,
+            FinishPattern::Concrete,
+            FinishPattern::Metal,
+            FinishPattern::Weave,
+            FinishPattern::Plain,
         ] {
             let spec = DetailSpec {
                 pattern,

@@ -132,6 +132,7 @@ concept --review --concept PICTURE adds concept.png (concept, built, outlines, l
 info info [--check] [--devices] JSON v1 capabilities, limits and in-memory tests. Together they compare an automatic render to the CPU.
 nature Use these TheoScript lines separately. V=x,y,z. P=x,y,z,radius. Water uses full width instead of radius. See examples/script/brook.ths.
 nature mat Rock 807060 detail=stone wet=.02,.4 wear=.55 moss=566639,.3
+nature mat Oak 7a5030 detail=wood age=.5 : wood planks tiles blocks hewn plaster marble granite concrete metal weave plain, good defaults. Traces 0..1: age, or edges dirt streaks rust dust cracks. tint=RRGGBB axis=x. docs/surfaces.md
 nature model Bank variants=3 bake=auto atlas=512 / boulder Rock .43,.5,.31 layers=2 / end / row Bank 7 0,0,0 .8,0,0
 nature For around=auto or rocks=auto put boulders first in the SAME model. Or specify x,y,z,radius|x,y,z,radius in local space.
 nature root Bark 2,1,2,.61 1,.3,.43,.3 1,-1,0,.11 forks=5 reach=1.1 floor=0 flatten=.3 around=auto moss=Moss

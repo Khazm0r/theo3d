@@ -29,8 +29,10 @@ pub(super) fn encode(data: &[u8], stride: usize) -> Result<Vec<u8>> {
     match stride {
         12 => vertices::<12>(data),
         24 => vertices::<24>(data),
+        40 => vertices::<40>(data),
         32 => vertices::<32>(data),
         48 => vertices::<48>(data),
+        64 => vertices::<64>(data),
         2 | 4 => {
             let ids: Vec<u32> = data
                 .chunks_exact(stride)
@@ -63,8 +65,10 @@ pub(super) fn decode(data: &[u8], stride: usize, count: usize, dst: &mut Vec<u8>
     match stride {
         12 => restore::<12>(data, count, dst),
         24 => restore::<24>(data, count, dst),
+        40 => restore::<40>(data, count, dst),
         32 => restore::<32>(data, count, dst),
         48 => restore::<48>(data, count, dst),
+        64 => restore::<64>(data, count, dst),
         2 | 4 => {
             if data.len() < count + 5 {
                 return Err(invalid());

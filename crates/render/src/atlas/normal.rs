@@ -10,6 +10,7 @@ use crate::{
     Error, Ray, Result, Vec3,
     bvh::Index,
     camera::Space,
+    detail::Site,
     image,
     material::Palette,
     mesh::{Geometry, Hit, Projection},
@@ -97,7 +98,7 @@ impl Projector {
         for f in &mut high.faces {
             f.part = order[f.part as usize];
         }
-        let surface = Surface::for_bake(&high, palette);
+        let surface = Surface::for_bake(&high, space.unit, palette);
         let index = Index::new(&high);
         Ok(Self {
             high,
@@ -162,7 +163,11 @@ impl Projector {
         if let Some(mut detail) = m.effects.detail {
             detail.set_time(self.time);
             let pos = self.space.world(self.high.point(target));
-            sampled = detail.apply(pos, sampled, m.base, m.roughness).1;
+            let site = Site::still(pos).with(self.surface.marks(target), target.bary);
+            let finish = [m.roughness, m.metal];
+            sampled = detail
+                .layer(pos, sampled, m.base, finish[0], finish[1], &site)
+                .normal;
         }
         local_normal(n, frame, hit.bary, sampled).map(encode)
     }
@@ -214,10 +219,14 @@ impl Projector {
                 let normal = low.source.normal(hit);
                 let mut perturbed = normal;
                 let mut rough = m.roughness;
+                let mut metal = m.metal;
                 if let Some(mut d) = m.effects.detail {
                     d.set_time(self.time);
                     let pos = space.world(low.g.point(hit));
-                    (color, perturbed, rough, _) = d.apply(pos, normal, color, rough);
+                    let site = Site::still(pos).with(low.source.marks(hit), hit.bary);
+                    let l = d.layer(pos, normal, color, rough, metal, &site);
+                    (color, perturbed, rough) = (l.color, l.normal, l.rough);
+                    metal *= l.bare;
                 }
                 if direct {
                     count += 1;
@@ -231,7 +240,7 @@ impl Projector {
                 rgb[..3].copy_from_slice(&crate::color::encode(color));
                 rgb[3] = 255;
                 rgb[4] = (rough.clamp(0., 1.) * 255.).round() as u8;
-                rgb[5] = (m.metal.clamp(0., 1.) * 255.).round() as u8;
+                rgb[5] = (metal.clamp(0., 1.) * 255.).round() as u8;
             }
             tested.fetch_add(count, Relaxed);
             missed.fetch_add(misses, Relaxed);

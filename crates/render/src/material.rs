@@ -288,6 +288,16 @@ impl Palette {
         }
         Ok(Self { materials, indices })
     }
+    /// The slice of marks for one part, if its material reads them.
+    pub fn marks<'a>(
+        &self,
+        material: usize,
+        surface: &'a crate::surface::Surface,
+        faces: std::ops::Range<usize>,
+    ) -> Option<&'a [[crate::detail::Mark; 3]]> {
+        let detail = self.materials[material].effects.detail?;
+        detail.marked().then(|| &surface.marks[faces])
+    }
     #[inline]
     pub fn get(&self, part: u32) -> &Finish {
         &self.materials[self.indices[part as usize]]

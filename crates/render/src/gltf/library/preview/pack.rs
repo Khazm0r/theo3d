@@ -26,6 +26,13 @@ impl Layout {
             if !obj.tangents.is_empty() {
                 data.normal_map(first, tiles.last().unwrap(), &obj.geom, &obj.tangents);
             }
+            if !obj.marks.is_empty() {
+                let all = obj.geom.faces.iter();
+                data.marks(
+                    first,
+                    all.map(|f| f.indices.map(|id| obj.marks[id as usize])),
+                );
+            }
             data.mesh(&obj.geom, first, |i| {
                 obj.geom.faces[i].indices.map(|id| {
                     let a = &obj.attributes[id as usize];
@@ -38,6 +45,8 @@ impl Layout {
         }
         for p in &self.placements {
             data.instance(p.mesh, p.center, p.zoom, p.s, p.c, p.object_id)?;
+            let [x, y, z] = p.origin.to_array().map(|v| v as f32);
+            data.origins.push([x, y, z, p.scale as f32]);
         }
         Ok(data)
     }

@@ -74,7 +74,7 @@ fn layout(doc: &Value) -> Result<Vec<usize>> {
         };
         require(
             (if v["target"] == 34962 {
-                matches!(stride, 12 | 24 | 32 | 48)
+                matches!(stride, 12 | 24 | 32 | 40 | 48 | 64)
             } else {
                 matches!(stride, 2 | 4)
             }) && (strides[id] == 0 || strides[id] == stride)
@@ -212,7 +212,7 @@ mod tests {
     use super::*;
     #[test]
     fn exact_streams_multiple_blocks_both_index_widths() {
-        for stride in [12, 24, 32, 48] {
+        for stride in [12, 24, 32, 40, 48, 64] {
             for n in [1, 15, 16, 17, 255, 256, 257, 813] {
                 let bytes = (0..stride * n)
                     .map(|k| ((k * 131 + 17) ^ (k >> 4)) as u8)

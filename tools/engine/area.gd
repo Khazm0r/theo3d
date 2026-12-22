@@ -45,7 +45,7 @@ func verify(node: Node) -> void:
                         normal_maps += 1
                     if mat.albedo_texture:
                         albedos += 1
-                elif mat is ShaderMaterial:
+                elif mat is ShaderMaterial and not mat.has_meta("theo_surface"):
                     water += 1
             unique[mesh] = facets
         instances += child.multimesh.instance_count
