@@ -7,8 +7,30 @@ use std::{
     process::{Command, Stdio},
 };
 
-const HALLS: [&str; 5] = ["stone", "castle", "temple", "industrial", "timber"];
-const ROCKS: [&str; 6] = ["rock", "ice", "lava", "moss", "sandstone", "limestone"];
+const HALLS: [&str; 11] = [
+    "stone",
+    "castle",
+    "temple",
+    "industrial",
+    "timber",
+    "elven",
+    "dwarven",
+    "desert",
+    "station",
+    "nordic",
+    "underworld",
+];
+const ROCKS: [&str; 9] = [
+    "rock",
+    "ice",
+    "lava",
+    "moss",
+    "sandstone",
+    "limestone",
+    "dune",
+    "crystal",
+    "abyss",
+];
 const CHECK: &[&str] = &["script", "-", "--check", "--draft"];
 
 fn raw(args: &[&str], text: &str, ok: bool) -> String {
@@ -107,8 +129,15 @@ fn stone_is_the_default_and_unchanged() {
 
 #[test]
 fn styles_have_their_own_materials_and_stand_side_by_side() {
+    for styles in HALLS.chunks(4) {
+        let mut src = "world A\nquality blockout\n".to_owned();
+        for (i, style) in styles.iter().enumerate() {
+            src += &format!("hall 9,12,6 style={style} id=Hall{i} at={},0\n", 20 * i);
+        }
+        check(&src);
+    }
     let mut src = "world A\nquality blockout\nmat ThCastleWall 112233\n".to_owned();
-    for (i, style) in HALLS.iter().enumerate() {
+    for (i, style) in HALLS[..5].iter().enumerate() {
         src += &format!("hall 9,12,6 style={style} id=Hall{i} at={},0\n", 20 * i);
         if i == 1 {
             // Also after the first space, as long as its style is still new.
@@ -238,6 +267,17 @@ fn columns_come_only_with_room_or_on_request() {
         assert!(!count(&format!("6,10,4 style={style}")));
         assert!(count(&format!("6,10,4 style={style} columns=2")));
     }
+    // One hall leaves room for other models in the scene.
+    for style in HALLS {
+        for more in ["", " glass=true roof=vault windows=tall", " roof=pitched"] {
+            if style == "stone" && more.contains("pitched") {
+                continue;
+            }
+            let plain = unpack(&format!("world A\nhall 24,60,18 style={style}{more}"));
+            let n = plain.lines().filter(|l| l.starts_with("model ")).count();
+            assert!(n <= 20, "{style}{more}: {n}");
+        }
+    }
     // The aisles of so low a vault would be lower than a door.
     assert!(!count("14,24,2.4 style=castle roof=vault"));
     assert!(count("14,24,3 style=castle roof=vault"));
@@ -276,12 +316,15 @@ fn mistakes_name_the_choices() {
     for (line, word) in [
         (
             "hall 9,20,6 style=gothic",
-            "stone, castle, temple, industrial or timber",
+            "desert, station, nordic or underworld",
         ),
         ("hall 9,20,6 style=castle roof=dome", "pitched"),
         ("hall 9,20,6 style=timber columns=41", "0..40"),
         ("hall 9,20,6 style=timber columns=30", "fewer columns"),
-        ("cave 14,18,6 style=castle", "sandstone or limestone"),
+        (
+            "cave 14,18,6 style=castle",
+            "limestone, dune, crystal or abyss",
+        ),
         ("canyon 8,60,15 style=snow", "rock, ice, lava"),
         ("canyon 8,60,15 style=Ice", "rock, ice, lava"),
     ] {

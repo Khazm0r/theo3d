@@ -4,9 +4,15 @@
 use super::spaces::{Site, block, neat, pick_bays, show};
 use super::*;
 mod castle;
+mod desert;
+mod dwarven;
+mod elven;
 mod industrial;
+mod nordic;
+mod station;
 mod temple;
 mod timber;
+mod underworld;
 
 /// What a style chooses unless the script says otherwise.
 struct Style {
@@ -25,11 +31,17 @@ struct Style {
     lamp: (&'static str, f64),
     materials: &'static str,
 }
-const STYLES: [Style; 4] = [
+const STYLES: [Style; 10] = [
     castle::STYLE,
     temple::STYLE,
     industrial::STYLE,
     timber::STYLE,
+    elven::STYLE,
+    dwarven::STYLE,
+    desert::STYLE,
+    station::STYLE,
+    nordic::STYLE,
+    underworld::STYLE,
 ];
 const ROOFS: [&str; 5] = ["beams", "vault", "flat", "pitched", "open"];
 const ARCHES: [&str; 3] = ["round", "pointed", "flat"];
@@ -41,7 +53,7 @@ struct Strata {
     lamp: &'static str,
     materials: &'static str,
 }
-const STRATA: [Strata; 5] = [
+const STRATA: [Strata; 8] = [
     Strata {
         name: "Ice",
         lamp: "e0eeff",
@@ -76,6 +88,27 @@ mat ThSandstoneStone 99663f detail=stone frequency=.9 contrast=.46 bump=.18 roug
         materials: "mat ThLimestoneRock aba492 detail=stone frequency=.8 contrast=.36 bump=.18 rough=.82 smooth=32
 mat ThLimestoneFloor 8a8272 detail=stone frequency=1.7 contrast=.34 bump=.09 rough=.9 smooth=30
 mat ThLimestoneStone 9f9784 detail=stone frequency=1.2 contrast=.42 bump=.16 rough=.78 smooth=32",
+    },
+    Strata {
+        name: "Dune",
+        lamp: "ffe2b8",
+        materials: "mat ThDuneRock 9c4f2f detail=stone frequency=.45 contrast=.5 bump=.2 rough=.92 smooth=32
+mat ThDuneFloor d2a76f detail=ripples frequency=1.2 contrast=.16 bump=.1 rough=.97 smooth=30
+mat ThDuneStone 7f3f28 detail=stone frequency=.9 contrast=.5 bump=.2 rough=.92 smooth=32",
+    },
+    Strata {
+        name: "Crystal",
+        lamp: "cfc4ff",
+        materials: "mat ThCrystalRock 4a4a5e detail=stone frequency=.9 contrast=.5 bump=.26 rough=.7 smooth=30
+mat ThCrystalFloor 3c3d4c detail=stone frequency=1.5 contrast=.36 bump=.14 rough=.62 smooth=30
+mat ThCrystalStone 8f6fd6 detail=stone frequency=.7 contrast=.4 bump=.05 rough=.12 smooth=8 glow=.1,.045,.3",
+    },
+    Strata {
+        name: "Abyss",
+        lamp: "ff9a78",
+        materials: "mat ThAbyssRock 34313a detail=stone frequency=.8 contrast=.6 bump=.32 rough=.8 smooth=30
+mat ThAbyssFloor 28262c detail=stone frequency=1.3 contrast=.5 bump=.2 rough=.86 smooth=30
+mat ThAbyssStone 4a2f33 detail=oxide frequency=.8 contrast=.9 bump=.34 rough=.66 smooth=30 glow=.05,.004,.006",
     },
 ];
 
@@ -114,10 +147,10 @@ impl Area {
             return Ok((rock.to_owned(), lamp));
         }
         let Some(s) = STRATA.iter().find(|s| s.name.to_ascii_lowercase() == name) else {
-            return Err(
-                error("use style=rock, ice, lava, moss, sandstone or limestone")
-                    .detail("option", "style"),
-            );
+            return Err(error(
+                "use style=rock, ice, lava, moss, sandstone, limestone, dune, crystal or abyss",
+            )
+            .detail("option", "style"));
         };
         self.dress(s.name, s.materials)?;
         let mats = ["Rock", "Floor", "Stone"].map(|k| format!("Th{}{k}", s.name));
@@ -134,7 +167,7 @@ impl Area {
     ) -> Result<()> {
         let Some(style) = STYLES.iter().find(|s| s.name == name) else {
             return Err(
-                error("use style=stone, castle, temple, industrial or timber")
+                error("use style=stone, castle, temple, industrial, timber, elven, dwarven, desert, station, nordic or underworld")
                     .detail("option", "style"),
             );
         };
@@ -216,7 +249,13 @@ impl Area {
             "castle" => kit.castle(),
             "temple" => kit.temple(),
             "industrial" => kit.industrial(),
-            _ => kit.timber(),
+            "timber" => kit.timber(),
+            "elven" => kit.elven(),
+            "dwarven" => kit.dwarven(),
+            "desert" => kit.desert(),
+            "station" => kit.station(),
+            "nordic" => kit.nordic(),
+            _ => kit.underworld(),
         }
         // A hall of a single bay has nothing to put between two bays.
         let placed = kit.text;

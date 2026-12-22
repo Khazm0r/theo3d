@@ -126,7 +126,7 @@ The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon`
 
 `cave` and `canyon` take `style=rock|ice|lava|moss|sandstone|limestone`. This changes surfaces and lamp colour only.
 
-Halls of different styles fit into one scene with their own `id`. Each one uses up to 18 of the 128 models a scene may have. Materials are called `Th`, style, part, such as `ThCastleWall`, `ThTempleColumn`, `ThIndustrialBrick`, `ThTimberFloor` or `ThIceRock`. `--unpack` lists them. A `mat` of that name before the first space of that style replaces it. [Four halls side by side](../examples/script/styles.ths).
+Halls of different styles fit into one scene with their own `id`. Each one uses up to 20 of the 128 models a scene may have. Materials are called `Th`, style, part, such as `ThCastleWall`, `ThTempleColumn`, `ThIndustrialBrick`, `ThTimberFloor` or `ThIceRock`. `--unpack` lists them. A `mat` of that name before the first space of that style replaces it. [Four halls side by side](../examples/script/styles.ths).
 
 ### Change and check
 
