@@ -18,6 +18,10 @@ impl Diagnostic {
         &self.fields[key]
     }
 
+    pub fn text(&self) -> &str {
+        &self.message
+    }
+
     pub fn new(code: &str, mut fields: Value, message: impl Into<String>) -> Self {
         fields["err"] = json!(code);
         Self {

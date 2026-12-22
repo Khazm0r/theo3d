@@ -2,6 +2,7 @@
 //! identical arithmetic, including at the origin and at negative tile ids.
 use super::{
     Result,
+    basin::Waters,
     craft::{Craft, hash, quad, v},
     range,
 };
@@ -18,6 +19,8 @@ pub(crate) struct Terrain {
     pub base: f64,
     #[serde(default)]
     pub plaza: f64,
+    #[serde(default, skip_serializing_if = "Waters::is_empty")]
+    pub water: Waters,
 }
 
 fn smooth(t: f64) -> f64 {
@@ -50,7 +53,32 @@ impl Terrain {
         range("plaza", self.plaza, 0., 4096.)
     }
 
+    /// Ground to stand on. The bed of a lake or river counts as ground.
     pub fn sample(&self, seed: u32, gx: i32, gy: i32) -> f64 {
+        self.carve(self.relief(seed, gx, gy), gx, gy, true)
+    }
+    fn carve(&self, h: f64, gx: i32, gy: i32, walk: bool) -> f64 {
+        if self.water.is_empty() {
+            return h;
+        }
+        let step = self.size / self.cells as f64;
+        let at = [gx, gy].map(|v| f64::from(v) * step);
+        self.water.shape(h, at, step, self.relief, walk)
+    }
+    /// Collision heights in rows of growing Godot Z.
+    pub(super) fn floor(&self, seed: u32) -> Option<Vec<f64>> {
+        let n = self.cells as i32;
+        let [x, y] = self.tile.map(|i| i * n);
+        (!self.water.is_empty()).then(|| {
+            (0..=n)
+                .rev()
+                .flat_map(|j| (0..=n).map(move |i| (x + i, y + j)))
+                .map(|(i, j)| self.sample(seed, i, j))
+                .collect()
+        })
+    }
+
+    fn relief(&self, seed: u32, gx: i32, gy: i32) -> f64 {
         let x = gx as f64 / self.cells as f64;
         let y = gy as f64 / self.cells as f64;
         let fade = if self.plaza > 0. {
@@ -81,7 +109,7 @@ impl Terrain {
                 points.push(v(
                     gx as f64 * step,
                     gy as f64 * step,
-                    self.sample(seed, gx, gy),
+                    self.carve(self.relief(seed, gx, gy), gx, gy, false),
                 ));
                 if x < n && y < n {
                     quad(
@@ -110,7 +138,11 @@ impl Terrain {
         perimeter.extend(edges[1].iter().take(n).copied());
         perimeter.extend(edges[3].iter().rev().take(n).copied());
         perimeter.extend(edges[0].iter().rev().take(n).copied());
-        let bottom = -self.base - 0.5 * self.relief;
+        let deep = self.water.0.iter().map(|w| {
+            let b = &w.basin;
+            1.6 * b.depth + b.drop + (-b.at[2]).max(0.) + 1.
+        });
+        let bottom = -self.base - 0.5 * self.relief - deep.fold(0., f64::max);
         let center = (count + perimeter.len()) as u32;
         for (i, &a) in perimeter.iter().enumerate() {
             let j = (i + 1) % perimeter.len();

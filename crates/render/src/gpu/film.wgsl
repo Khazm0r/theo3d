@@ -28,7 +28,7 @@ fn sample_ray(ray:Ray,r:ptr<function,Rng>,pixel:ptr<function,Pixel>){
                 value=vec3f((view.center.w-z)/(view.center.w-view.back.w));
             }
             case 1u,4u:{
-                let p=surface(h,ray);
+                let p=shore_foam(surface(h,ray),h);
                 value=select(p.n,p.base,kind==1u);
             }
             default:{}
@@ -40,7 +40,7 @@ fn sample_ray(ray:Ray,r:ptr<function,Rng>,pixel:ptr<function,Pixel>){
     var p:Point;
     var depth=h.distance;
     if depth<FAR{
-        p=surface(h,ray);
+        p=shore_foam(surface(h,ray),h);
     }else{
         depth=floor_distance(ray);
         if (view.options.w&2u)==0u { (*pixel).guide.w=2.; return; }

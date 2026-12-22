@@ -163,6 +163,13 @@ impl HeightField {
             heights,
         }
     }
+    /// Stand on the bed of a lake, not on the terrain hidden below it.
+    pub fn on(mut self, floor: Option<&Vec<f64>>) -> Self {
+        if let Some(h) = floor {
+            self.heights.clone_from(h);
+        }
+        self
+    }
     pub fn save(&self, dir: &Path) -> Result<Value> {
         let file = "heightmap.json";
         let heights = json!({"v":1,"width":self.side,"step":self.step,"center":self.center.to_array(),

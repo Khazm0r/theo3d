@@ -3,6 +3,7 @@
 mod building;
 mod craft;
 pub(crate) use craft::hash;
+pub(crate) mod basin;
 mod flora;
 pub(crate) mod terrain;
 
@@ -87,6 +88,8 @@ pub(crate) struct Generated {
     pub meta: Value,
     pub border: Vec<String>,
     pub terrain_cells: Option<usize>,
+    /// Heights to stand on where water covers the terrain.
+    pub floor: Option<Vec<f64>>,
     recipe: String,
 }
 
@@ -175,6 +178,11 @@ impl Recipe {
             border,
             terrain_cells: if let Make::Terrain(t) = &self.make {
                 Some(t.cells)
+            } else {
+                None
+            },
+            floor: if let Make::Terrain(t) = &self.make {
+                t.floor(self.seed)
             } else {
                 None
             },

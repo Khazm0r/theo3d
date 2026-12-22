@@ -59,6 +59,32 @@ fn surface(hit:Hit,ray:Ray)->Point{
     glass.w*=1.-layer.foam;
     return Point(p,ng,shading,n,layer.base,-ray.d,layer.rough,m.emission.w,key,m.emission.xyz,glass,m.info.x,m.coat.xy,m.sheen.xyz,m.scatter_color.xyz,m.tint.w==6.);
 }
+// White water where a visible surface comes close to its bed or a stone.
+fn shore_foam(p:Point,hit:Hit)->Point{
+    let m=materials[u32(faces[hit.idx].ng.w)];
+    let reach=m.scatter_color.w/view.scale.x;
+    if !p.water || reach<=0. || p.ng.z<=.5 {return p;}
+    let world=p.p*view.scale.x+view.center.xyz;
+    let q=coords(m,world);
+    if peak(abs(q))>1.e7 {return p;}
+    var near=reach;
+    var dirs=array<vec3f,4>(vec3f(0.,0.,-1.),vec3f(.8,0.,-.6),vec3f(-.4,.69282,-.6),vec3f(-.4,-.69282,-.6));
+    for(var i=0u;i<4u;i++){
+        let h=closest(spawn(p,dirs[i]),0.,reach);
+        // Another piece of the same water is no shore.
+        if h.distance<near && materials[u32(faces[h.idx].ng.w)].glass.w==0. {near=h.distance;}
+    }
+    let pattern=froth_pattern(m,q);
+    let strength=froth_strength(m,world.z);
+    let old=froth_cover(pattern,strength);
+    let now=froth_cover(pattern,strength+max(.8-strength,0.)*saturate(1.-near/reach));
+    let foam=saturate((now-old)/max(1.-old,1e-6));
+    var r=p;
+    r.base=mix(p.base,m.foam_color.xyz,foam);
+    r.rough+=(.79-r.rough)*foam;
+    r.glass.w*=1.-foam;
+    return r;
+}
 fn ground(ray:Ray,t:f32)->Point{
     return Point(ray.o+t*ray.d,NORTH,NORTH,NORTH,view.floor_color.xyz,-ray.d,.9,0.,0xfffffffeu,ZERO,vec4f(0.),0.,vec2f(0.),ZERO,ZERO,false);
 }
@@ -104,9 +130,9 @@ fn visibility(ray:Ray,far:f32,replace:f32)->vec3f{
             transmittance*=1.-remaining;
             remaining=0.;
         }
-        if m.flow.w>0. {
+        if m.flow.w>0. || m.foam_color.w>0. {
             let world=(ray.o+hit.distance*ray.d)*view.scale.x+view.center.xyz;
-            amount*=1.-whitewater(m,coords(m,world));
+            amount*=1.-whitewater(m,coords(m,world),world.z);
             if amount==0. {return ZERO;}
         }
         let cosine=dot(ray.d,rotate_z(f.ng.xyz,instances[hit.inst].xy));

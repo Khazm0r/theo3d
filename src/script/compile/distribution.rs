@@ -3,6 +3,7 @@ use super::{
     BTreeMap, Diagnostic, Result, Rng, Unit, Value, Vec3, Words, count, error, json, point, seed,
     to_seed,
 };
+use crate::generate::basin::Waters;
 type Names = BTreeMap<String, Vec<String>>;
 
 #[derive(Clone)]
@@ -50,6 +51,8 @@ pub(super) struct Layout {
     clear: Vec<[f64; 4]>,
     work: usize,
     counts: BTreeMap<String, u32>,
+    /// Nothing is scattered into lakes and rivers.
+    pub water: Waters,
 }
 fn inside([x0, y0, x1, y1]: [f64; 4], p: Vec3) -> bool {
     p.x >= x0 && p.y >= y0 && p.x <= x1 && p.y <= y1
@@ -229,11 +232,15 @@ impl Layout {
             let side = Vec3::Z.cross(q - p).normalize();
             let at = p.lerp(q, (t - start) / step) + side * rng.between(-jitter, jitter);
             let yaw = (q.y - p.y).atan2(q.x - p.x).to_degrees() + rng.between(a, b);
+            let scale = rng.between(lo, hi);
+            if self.water.wet(at.x, at.y, 0.4 * scale) {
+                continue;
+            }
             self.put(Placement {
                 id: id.to_owned(),
                 at,
                 yaw,
-                scale: rng.between(lo, hi),
+                scale,
                 snap,
                 spacing,
                 variant: None,
@@ -279,6 +286,9 @@ impl Layout {
             self.spend(1 + self.clear.len())?;
             let at = Vec3::new(rng.between(a, c), rng.between(b, d), rng.between(z0, z1));
             if self.clear.iter().any(|r| inside(*r, at)) || avoid.is_some_and(|r| inside(r, at)) {
+                continue;
+            }
+            if self.water.wet(at.x, at.y, 0.4 * lo) {
                 continue;
             }
             let (x, y) = cell(at);

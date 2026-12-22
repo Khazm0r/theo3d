@@ -358,6 +358,127 @@
         "base",
         "relief"
       ]
+    },
+    "water": {
+      "type": "array",
+      "maxItems": 32,
+      "description": "Bodies of water that shape the ground. Written by lake, pond, sea, canal, basin and river.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "lake",
+              "river",
+              "sea",
+              "canal"
+            ]
+          },
+          "at": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "yaw": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000
+          },
+          "size": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "course": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "maxItems": 64
+          },
+          "falls": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "step": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "depth": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "bank": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "drop": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "rough": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "waves": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "raised": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "water": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "at",
+          "depth",
+          "bank",
+          "drop",
+          "speed",
+          "seed",
+          "water"
+        ]
+      }
     }
   },
   "additionalProperties": false,

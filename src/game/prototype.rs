@@ -467,7 +467,10 @@ impl Catalog {
             .as_ref()
             .and_then(|g| g.terrain_cells)
             .filter(|_| args.colliders > 0)
-            .map(|cells| collision::HeightField::from_terrain(&source, cells));
+            .map(|cells| {
+                collision::HeightField::from_terrain(&source, cells)
+                    .on(generated.as_ref().and_then(|g| g.floor.as_ref()))
+            });
         let boxes = collision::groups(
             &source,
             if terrain.is_some() { 0 } else { args.colliders },

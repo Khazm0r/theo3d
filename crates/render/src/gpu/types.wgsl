@@ -60,10 +60,10 @@ struct Finish {
     pigment: vec4f,
     deposit: vec4f,
     sheen: vec4f,      // RGB sheen, micro-grain amount
-    scatter_color: vec4f,
+    scatter_color: vec4f, // RGB, reach of foam at the shore in metres
     flow: vec4f,       // offset in metres, foam strength
-    phase: vec4f,
-    foam_color: vec4f,
+    phase: vec4f,      // three waves, height of white crests
+    foam_color: vec4f, // RGB, fade of the crests (zero disables)
     current: vec4f,    // direction, elongation
     weather: vec4f,    // water line, fade (m), wetness, exposed bevels
 }

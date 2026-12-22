@@ -1,6 +1,7 @@
 //! The scene embeds the compact numerical data. No JSON or binary file
 //! inclusion rules are required when the Godot project itself is exported.
 mod studio;
+mod water;
 use super::{Batch, Bounds, Job, Model, Path, Result, Value, fs, json, point};
 use crate::game::collision::{godot_size, godot_vec};
 use std::fmt::Write as _;
@@ -106,8 +107,11 @@ pub(super) fn save(
         .sum();
     let mut scene = String::new();
     let water = staged.is_some() && studio::water(job);
-    let extra =
-        usize::from(staged.is_some()) + 2 * usize::from(water) + 2 * usize::from(actors.is_some());
+    let live = water::Water::new(job);
+    let extra = live.resource_count()
+        + usize::from(staged.is_some())
+        + 2 * usize::from(water)
+        + 2 * usize::from(actors.is_some());
     writeln!(
         scene,
         "[gd_scene load_steps={} format=3]\n",
@@ -129,6 +133,7 @@ pub(super) fn save(
     if let Some((look, _)) = staged {
         studio::resources(&mut scene, look, water);
     }
+    live.resources(&mut scene, staged.map(|(look, _)| look));
     for (i, m) in models.iter().enumerate() {
         for (j, b) in m.boxes.iter().enumerate() {
             writeln!(
@@ -180,6 +185,7 @@ batches = {}"#,
     if let Some(text) = finishes(job, models) {
         writeln!(scene, "finishes = {text}").unwrap();
     }
+    live.properties(&mut scene);
     if let Some((look, bounds)) = staged {
         studio::nodes(&mut scene, job, look, bounds, water);
     }
@@ -213,6 +219,7 @@ shape = SubResource("{id}")"#,
             }
         }
     }
+    live.nodes(&mut scene);
     if let Some(actors) = actors {
         actors.node(&mut scene);
     }

@@ -165,9 +165,48 @@ impl<T: Shading> Lighting<'_, T> {
         Some((distance, color))
     }
 
+    /// White water where a visible surface comes close to its bed, a stone
+    /// or a wall. Fixed directions keep both renderers equal.
+    fn foam(&self, point: &mut ShadingPoint) {
+        let Some(shore) = point.optics.shore.filter(|_| point.ng.z > 0.5) else {
+            return;
+        };
+        let reach = shore.reach / self.world.unit;
+        let mut near = reach;
+        for [x, y, z] in [
+            [0., 0., -1.],
+            [0.8, 0., -0.6],
+            [-0.4, 0.69282, -0.6],
+            [-0.4, -0.69282, -0.6],
+        ] {
+            let ray = point.spawn(Vec3::new(x, y, z));
+            // Another piece of the same water is no shore.
+            if self.trace.distance(ray, reach) < near {
+                let hit = self.trace.query(ray).filter(|h| h.optics.glass.is_none());
+                near = near.min(hit.map_or(reach, |h| (h.p - ray.origin).dot(ray.dir)));
+            }
+        }
+        let foam = shore.foam(near * self.world.unit);
+        if foam <= 0. {
+            return;
+        }
+        point.base = point.base.lerp(shore.color, foam);
+        if let Some(mut glass) = point.optics.glass {
+            glass.amount *= 1. - foam;
+            point.optics.glass = (glass.amount > 0.).then_some(glass);
+        }
+        let old = point.material;
+        let rough = old.roughness + (0.79 - old.roughness) * foam;
+        point.material = Brdf::new(point.base, 0., rough, old.n, old.v);
+        *point = point.interface();
+    }
+
     pub(crate) fn intersect(&self, ray: Ray, primary: bool) -> Option<ShadingPoint> {
         let v = -ray.dir;
-        if let Some(point) = self.trace.query(ray) {
+        if let Some(mut point) = self.trace.query(ray) {
+            if primary {
+                self.foam(&mut point);
+            }
             Some(point)
         } else {
             // The plane is strictly below all model vertices. It cannot

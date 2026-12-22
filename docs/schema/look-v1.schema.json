@@ -1097,6 +1097,27 @@
     "flow": {
       "type": "object",
       "properties": {
+        "shore": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "crest": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "live": {
+          "type": "boolean"
+        },
         "velocity": {
           "type": "array",
           "items": {

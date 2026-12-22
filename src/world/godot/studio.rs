@@ -16,7 +16,7 @@ pub(super) fn water(job: &Job) -> bool {
         })
 }
 
-fn color(v: &Color) -> String {
+pub(super) fn color(v: &Color) -> String {
     let [r, g, b] = match v {
         Color::Linear(c) => c.map(|x| {
             if x <= 0.0031308 {

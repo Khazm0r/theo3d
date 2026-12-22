@@ -125,16 +125,26 @@ fn pattern(p:vec3f,seed:u32,kind:u32,phase:vec3f)->Pattern{
     }
 }
 
-fn whitewater(m:Finish,p:vec3f)->f32{
-    if m.flow.w==0. || peak(abs(p))>1.e7 {return 0.;}
+fn froth_strength(m:Finish,height:f32)->f32{
+    if m.foam_color.w==0. {return m.flow.w;}
+    return mix(m.flow.w,1.,saturate((height-m.phase.w)/m.foam_color.w));
+}
+fn froth_cover(pattern:f32,strength:f32)->f32{
+    let t=saturate(pattern+(strength-.64)*3.2);
+    return t*t*(3.-2.*t)*min(1.,strength*5.);
+}
+fn whitewater(m:Finish,p:vec3f,height:f32)->f32{
+    if (m.flow.w==0. && m.foam_color.w==0.) || peak(abs(p))>1.e7 {return 0.;}
+    return froth_cover(froth_pattern(m,p),froth_strength(m,height));
+}
+fn froth_pattern(m:Finish,p:vec3f)->f32{
     let seed=bitcast<u32>(m.detail.w);
     let a=lattice(p*vec3f(1.37,.87,1.08),seed^0xb3d1u).x;
     let b=lattice(p*vec3f(4.97,3.37,3.43),seed^0x946du).x;
     let c=lattice(p*14.75,seed^0x36cbu).x;
     let line=b+.32*a+.17*c;
     let filaments=1./(1.+70.*line*line);
-    let t=saturate(a*.94+b*.32+c*.42+filaments*.96+(m.flow.w-.64)*3.2);
-    return t*t*(3.-2.*t)*min(1.,m.flow.w*5.);
+    return a*.94+b*.32+c*.42+filaments*.96;
 }
 fn stretch_flow(m:Finish,v:vec3f)->vec3f{
     return v*(1.+1.66*m.current.w)-m.current.xyz*(dot(m.current.xyz,v)*2.44*m.current.w);
@@ -205,7 +215,7 @@ fn detail(m:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f)->Layer{
         rough=rough*(1.-.26*wear)*(1.-wet)+.16*wet;
         slope*=(1.-.55*wear)*(1.-.28*wet);
     }
-    let foam=whitewater(m,p);
+    let foam=whitewater(m,p,point.z);
     if foam>0. {
         color=mix(color,m.foam_color.xyz,foam);
         rough+=(.79-rough)*foam;

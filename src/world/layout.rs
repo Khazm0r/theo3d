@@ -1,7 +1,7 @@
 //! Resolve references, counts, scatter and terrain anchors before any model
 //! is tessellated. No path in the job is ever opened.
 use super::{Diagnostic, Prototype, Result, fail};
-use crate::generate::{Make, Recipe, hash, terrain::Terrain};
+use crate::generate::{Make, Recipe, basin::Waters, hash, terrain::Terrain};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -36,6 +36,9 @@ pub(super) struct Job {
     scatter: Vec<Scatter>,
     #[serde(default, deserialize_with = "crate::document::value::optional_object")]
     ground: Option<Ground>,
+    /// Lakes, rivers, sea and canals. The ground is lowered below them.
+    #[serde(default)]
+    pub water: Waters,
 }
 fn one() -> f32 {
     1.
@@ -92,6 +95,8 @@ struct Ground {
     distances: Vec<f64>,
     #[serde(default)]
     collision: bool,
+    #[serde(skip)]
+    water: Waters,
 }
 impl Ground {
     fn tile(&self, tile: [i32; 2]) -> Terrain {
@@ -102,6 +107,7 @@ impl Ground {
             relief: self.relief,
             base: self.base,
             plaza: self.plaza,
+            water: self.water.clone(),
         }
     }
     fn check(&self) -> Result<usize> {
@@ -156,8 +162,14 @@ impl Ground {
     }
 }
 /// Terrain height below a position, exactly as `snap` adds it.
-pub(crate) fn height(ground: &serde_json::Value, seed: u32, at: [f32; 3]) -> Result<f64> {
-    let ground: Ground = crate::generate::parse_job(&ground.to_string())?;
+pub(crate) fn height(
+    ground: &serde_json::Value,
+    water: &Waters,
+    seed: u32,
+    at: [f32; 3],
+) -> Result<f64> {
+    let mut ground: Ground = crate::generate::parse_job(&ground.to_string())?;
+    ground.water = water.clone();
     ground.check()?;
     ground.height(seed, at)
 }
@@ -250,6 +262,9 @@ impl Job {
             || self.view.iter().any(|c| c.abs() > 1_000_000.)
         {
             return Err(fail("view", "invalid chunk size, camera or far distance"));
+        }
+        if let Some(ground) = &mut self.ground {
+            ground.water = self.water.clone();
         }
         let tiles = self
             .ground

@@ -1,6 +1,7 @@
 //! World-space sweeps, closed river ribbons and layered botanical forms.
 use super::*;
 mod growth;
+pub(crate) mod pool;
 mod water;
 fn vec_arg(value: &Value) -> Result<Vec3> {
     Ok(Vec3::from_array(
@@ -52,6 +53,10 @@ impl Builder<'_> {
             "ivy" => self.ivy(mat, w),
             "brook" | "fall" => self.river(mat, w, cmd == "fall"),
             "boulder" => self.boulder(mat, w),
+            "pool" => self.pool(mat, w),
+            "bed" => self.bed(mat, w),
+            "cascade" => self.cascade(mat, w),
+            "reeds" => self.reeds(mat, w),
             _ => unreachable!(),
         }
     }

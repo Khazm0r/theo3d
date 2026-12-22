@@ -63,6 +63,7 @@ pub(crate) struct Optics {
     pub emission: Vec3,
     pub glass: Option<Glass>,
     pub coat: Option<CoatSpec>,
+    pub shore: Option<crate::detail::Shore>,
 }
 #[derive(Clone, Copy)]
 pub(crate) struct Glass {
@@ -174,6 +175,7 @@ impl Effects {
                 .map(|d| Detail::new(d, &format!("{path}.detail")))
                 .transpose()?,
             optics: Optics {
+                shore: None,
                 water: s
                     .detail
                     .as_ref()
@@ -203,7 +205,10 @@ impl Effects {
     /// The same foam fraction occludes straight shadow connections.
     pub fn shadow_glass(&self, point: Vec3) -> Option<Glass> {
         let mut g = self.optics.glass?;
-        if let Some(d) = self.detail.filter(|d| d.flow.is_some_and(|f| f.foam > 0.)) {
+        if let Some(d) = self
+            .detail
+            .filter(|d| d.flow.is_some_and(|f| f.foam > 0. || f.crest.is_some()))
+        {
             g.amount *= 1. - d.foam_at(point);
         }
         (g.amount > 0.).then_some(g)
@@ -223,6 +228,7 @@ impl Effects {
         let mut optics = self.optics;
         if let Some(detail) = &self.detail {
             let (c, b, r, foam) = detail.apply(p, n, base, rough);
+            optics.shore = detail.shore(p);
             let opposite = b.dot(ng) < 0.02 || b.dot(v) <= 1e-8;
             if foam > 0. {
                 if let Some(mut g) = optics.glass {

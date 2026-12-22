@@ -139,6 +139,12 @@ pub struct FlowSpec {
     pub streaks: f64,
     pub foam: f64,
     pub color: Color,
+    /// Foam where the bed, a stone or a wall is closer than this, in metres.
+    pub shore: f64,
+    /// Height in the world and fade in metres. Water above it turns white.
+    pub crest: Option<[f64; 2]>,
+    /// Engine exports move this water. The picture does not change.
+    pub live: bool,
 }
 impl Default for FlowSpec {
     fn default() -> Self {
@@ -147,6 +153,9 @@ impl Default for FlowSpec {
             streaks: 0.,
             foam: 0.,
             color: Color::Hex("def3f4".into()),
+            shore: 0.,
+            crest: None,
+            live: false,
         }
     }
 }
@@ -160,6 +169,8 @@ pub(crate) struct Flow {
     pub phase: Vec3,
     pub foam: f64,
     pub color: Vec3,
+    pub shore: f64,
+    pub crest: Option<[f64; 2]>,
 }
 
 impl Flow {
@@ -186,6 +197,19 @@ impl FlowSpec {
                 "expected 0..1",
             ));
         }
+        if !(self.shore == 0. || (0.001..=100.).contains(&self.shore)) {
+            return Err(Error::invalid(
+                format!("{path}.flow.shore"),
+                "expected 0 or 0.001..100 metres",
+            ));
+        }
+        let fits = |[level, fade]: [f64; 2]| level.abs() <= 1e6 && (0.001..=100.).contains(&fade);
+        if self.crest.is_some_and(|c| !fits(c)) {
+            return Err(Error::invalid(
+                format!("{path}.flow.crest"),
+                "expected a height and a fade of 0.001..100 metres",
+            ));
+        }
         let velocity = Vec3::from_array(self.velocity);
         Ok(Flow {
             velocity,
@@ -193,9 +217,34 @@ impl FlowSpec {
             streaks: self.streaks,
             foam: self.foam,
             color: self.color.read(&format!("{path}.flow.color"))?,
+            shore: self.shore,
+            crest: self.crest,
             offset: Vec3::ZERO,
             phase: Vec3::ZERO,
         })
+    }
+}
+
+/// Share of white water for a pattern value and a strength of 0 to 1.
+fn cover(pattern: f64, strength: f64) -> f64 {
+    let v = (pattern + (strength - 0.64) * 3.2).clamp(0., 1.);
+    v * v * (3. - 2. * v) * (strength * 5.).min(1.)
+}
+#[derive(Clone, Copy)]
+pub(crate) struct Shore {
+    pattern: f64,
+    strength: f64,
+    pub reach: f64,
+    pub color: Vec3,
+}
+impl Shore {
+    /// Additional white share beside something `distance` metres away.
+    pub fn foam(self, distance: f64) -> f64 {
+        let t = (1. - distance / self.reach).clamp(0., 1.);
+        // Broken by the pattern even right at the edge.
+        let near = self.strength + (0.8 - self.strength).max(0.) * t;
+        let old = cover(self.pattern, self.strength);
+        ((cover(self.pattern, near) - old) / (1. - old).max(1e-6)).clamp(0., 1.)
     }
 }
 
@@ -425,23 +474,44 @@ impl Detail {
         };
         Vec3::new(q.dot(b.x), q.dot(b.y), q.dot(b.n)) * self.scale
     }
-    fn foam(&self, p: Vec3) -> f64 {
-        let Some(flow) = self.flow.filter(|f| f.foam > 0.) else {
-            return 0.;
-        };
+    /// The pattern of the foam and its strength at a height in the world.
+    fn froth(&self, p: Vec3, height: f64) -> Option<(f64, f64)> {
+        let flow = self
+            .flow
+            .filter(|f| f.foam > 0. || f.shore > 0. || f.crest.is_some())?;
+        let strength = flow.crest.map_or(flow.foam, |[level, fade]| {
+            let t = ((height - level) / fade).clamp(0., 1.);
+            flow.foam + (1. - flow.foam) * t
+        });
         // Broad whitewater breaks into cellular threads and small bubbles.
         let a = lattice(p * Vec3::new(1.37, 0.87, 1.08), self.seed ^ 0xb3d1).f;
         let b = lattice(p * Vec3::new(4.97, 3.37, 3.43), self.seed ^ 0x946d).f;
         let c = lattice(p * 14.75, self.seed ^ 0x36cb).f;
         let filaments = 1. / (1. + 70. * (b + 0.32 * a + 0.17 * c).powi(2));
-        let v = (a * 0.94 + b * 0.32 + c * 0.42 + filaments * 0.96 + (flow.foam - 0.64) * 3.2)
-            .clamp(0., 1.);
-        v * v * (3. - 2. * v) * (flow.foam * 5.).min(1.)
+        Some((a * 0.94 + b * 0.32 + c * 0.42 + filaments * 0.96, strength))
+    }
+    fn foam(&self, p: Vec3, height: f64) -> f64 {
+        self.froth(p, height).map_or(0., |(f, s)| cover(f, s))
+    }
+    /// Pattern, strength, reach and colour for foam at the shore.
+    pub fn shore(&self, point: Vec3) -> Option<Shore> {
+        let flow = self.flow.filter(|f| f.shore > 0.)?;
+        let p = self.coordinates(point);
+        if !p.is_finite() || p.abs().max_element() > 1e7 {
+            return None;
+        }
+        let (pattern, strength) = self.froth(p, point.z)?;
+        Some(Shore {
+            pattern,
+            strength,
+            reach: flow.shore,
+            color: flow.color,
+        })
     }
     pub fn foam_at(&self, point: Vec3) -> f64 {
         let p = self.coordinates(point);
         if p.is_finite() && p.abs().max_element() <= 1e14 {
-            self.foam(p)
+            self.foam(p, point.z)
         } else {
             0.
         }
@@ -659,7 +729,7 @@ impl Detail {
             roughness = roughness * (1. - 0.26 * wear) * (1. - wet) + 0.16 * wet;
             slope *= (1. - 0.55 * wear) * (1. - 0.28 * wet);
         }
-        let foam = self.foam(p);
+        let foam = self.foam(p, point.z);
         if let Some(flow) = self.flow.filter(|_| foam > 0.) {
             color = color.lerp(flow.color, foam);
             roughness += (0.79 - roughness) * foam;

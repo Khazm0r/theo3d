@@ -157,9 +157,11 @@ impl Packed {
                 ];
             }
             if let Some(f) = d.flow {
+                let [level, fade] = f.crest.unwrap_or_default();
+                m[11][3] = f.shore as f32;
                 m[12] = row(f.offset, f.foam);
-                m[13] = row(f.phase, 0.);
-                m[14] = row(f.color, 0.);
+                m[13] = row(f.phase, level);
+                m[14] = row(f.color, fade);
                 m[15] = row(f.direction, f.streaks);
             }
             m[4] = row(d.basis.n, d.scale);

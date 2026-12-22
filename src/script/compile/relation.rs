@@ -210,7 +210,12 @@ impl State {
                 p.id
             ))
         })?;
-        crate::world::height(ground, self.seed, p.at.to_array().map(|x| x as f32))
+        crate::world::height(
+            ground,
+            &self.layout.water,
+            self.seed,
+            p.at.to_array().map(|x| x as f32),
+        )
     }
 
     fn known(&self, id: &str) -> Result<()> {

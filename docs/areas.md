@@ -181,6 +181,41 @@ These are starting points, not finished rooms. Another `seed` gives another rock
 
 Rock relief only leads away from the free space, so the measured size is the planned one or slightly more. Collision uses boxes. Halls, cave floors and passages are walkable. Columns, benches, desks and fires stop a player, steps can be climbed. Windows, trees, roofs and small trim do not stop a player. Boxes along slanting rock stand in front of the visible surface, usually less than a metre at foot height, more in very large caves, above head height and in tight bends. Mountains and hills begin with a steep foot at the named edge, and a player stops there. Walk the route in your engine. A cave may be 16 times as long and 6 times as high as its narrow side.
 
+## Water in one line
+
+```text
+world Shore seed=5
+biome heath summer
+lake 18,14 at=0,2
+lighting golden_morning
+```
+
+Each line lowers the ground, builds a bed that gets deeper, a bare wet bank and a clear surface, and places stones, reeds and grass along the shore. Scattered plants and trails keep out of the water. Without any ground, hall, cave or canyon the line brings its own ground, and without a camera the first water sets one. All of them can be repeated.
+
+| Line | Defaults and options |
+| --- | --- |
+| `lake W,D` | Irregular shore, depth from the size. `rough=0..1`, `waves` |
+| `pond W,D` | The same with green water, mud and lily pads |
+| `sea [W,D]` | 260 by 400 m towards local +Y. `beach=10`, `waves=.34`, foam on the crests |
+| `canal W,L`, `basin W,D` | Straight walls with a coping, `wall=Material`, `rim`. In a `hall`, `cave` or `canyon` it stands on the floor with a rim of 0.45 m |
+| `river stream\|mountain course=x,y\|x,y\|...` | Runs from the first to the last point. A third number is the width there. `width=4`, `waterfalls=0..8`, `step=1.1` metres each, `speed`. The upper end lies higher by all falls |
+
+Common options are `at=x,y,z yaw id seed depth`, `bank` for the width of the shore, `water=clear|green|dark|turquoise|blue` or a hex colour, `shore=gravel|sand|mud|rock`, `stones=0..3` and `reeds=0..3`. The materials are named after the line, for example `LakeWater`, `LakeShore` and `LakeBed`. A `river` with neither `course` nor `depth` still builds the raised brook of earlier versions, byte for byte. Add `depth=.6` to switch such a line to the new river.
+
+Narrow banks need a fine ground. The shore is at least about two cells of the ground wide, so use smaller cells for a narrow one.
+
+### Water in Godot
+
+The game export moves: waves, current, colour by depth, soft shore, foam at stones and falls, spray and mist. Forward+ refracts what lies below. Mobile and Compatibility use a cheaper version without screen and depth textures. On the world node `water = false` returns to the plain library materials, and `water_material` puts your own material on every surface.
+
+Water never collides, its bed does. Each body is an `Area3D` in the group `water` with its data in the metadata `water`. Ask the world node for one position:
+
+```gdscript
+var here := world.water_at(player.global_position)
+if here and player.global_position.y < here.level:
+    velocity += here.flow * delta  # also here.depth and here.area
+```
+
 ## Keep the parts that fit the reference
 
 Choose from `fallen_bell`, `gate`, `spire`, `cloister`, `lodge`, `bridge`, `stairs`, `paving`, `oak`, `fir`, `root`, `buttress`, `river_rock`, `moss`, `debris`, `lamp` and `leaves`. Some large pieces span several internal models. The source name still moves the whole object. A default piece needs no `prefab` line, `put lamp 2,1` is enough. Each variant needs at least one placement. Paving, upright buildings and the gate use different pivots. Check their position against adjoining surfaces.

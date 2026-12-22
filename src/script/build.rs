@@ -2,7 +2,7 @@
 //! geometry engine still checks each part and enforces the triangle budget.
 mod craft;
 mod forms;
-mod garden;
+pub(crate) mod garden;
 mod masonry;
 mod rock;
 use super::{error, words::*};
@@ -127,9 +127,9 @@ impl Body {
         self.sequence += 1;
         self.unit += 1;
         self.nature = match cmd {
-            "boulder" | "spray" | "cavern" | "gorge" | "ridge" => Nature::Stone,
+            "boulder" | "spray" | "cavern" | "gorge" | "ridge" | "pool" | "bed" => Nature::Stone,
             "root" | "branch" | "fir" | "crown" | "fern" | "ivy" | "brook" | "fall" | "leaf"
-            | "rope" | "cloth" | "banner" | "robe" => Nature::Soft,
+            | "cascade" | "reeds" | "rope" | "cloth" | "banner" | "robe" => Nature::Soft,
             _ => Nature::Built,
         };
         if cmd == "part" {
@@ -181,7 +181,7 @@ impl Body {
                     b.masonry(cmd, &mut args)?
                 }
                 "root" | "fir" | "crown" | "fern" | "branch" | "ivy" | "brook" | "fall"
-                | "boulder" => b.garden(cmd, &mut args)?,
+                | "boulder" | "pool" | "bed" | "cascade" | "reeds" => b.garden(cmd, &mut args)?,
                 "bell" | "rope" | "banner" | "lantern" | "leaf" | "spray" | "cloth" | "robe" => {
                     b.craft(cmd, &mut args)?
                 }

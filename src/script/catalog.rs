@@ -5,6 +5,7 @@ mod pieces;
 mod places;
 mod spaces;
 mod styles;
+mod waters;
 pub(super) use styles::own::{Own, Styles, builtin, scan};
 
 use super::{Diagnostic, Result, compile::ASSETS, error, words::*};
@@ -70,6 +71,11 @@ struct Area {
     unit: Unit,
     inside: bool,
     named: BTreeSet<String>,
+    waters: Vec<waters::Later>,
+    /// The first water gets the camera of a scene without one.
+    overlook: bool,
+    /// A hall, cave or canyon has a floor instead of open ground.
+    rooms: bool,
     /// Style of the latest hall, for furniture. Before it, that of the first.
     mood: String,
     /// Own styles, and the one the current line uses.
@@ -99,6 +105,11 @@ fn shorthand(c: &str) -> bool {
             | "canyon"
             | "landscape"
             | "style"
+            | "lake"
+            | "pond"
+            | "sea"
+            | "canal"
+            | "basin"
     )
 }
 
@@ -242,6 +253,10 @@ impl Area {
         if let Some(name) = mood(cmd, tail, &self.styles) {
             self.mood = name.into();
         }
+        if waters::natural(cmd, tail) {
+            self.later(cmd, tail);
+            return Ok(());
+        }
         let name = match cmd {
             "hall" | "cave" | "canyon" => style(tail).unwrap_or(""),
             "prefab" if goods::find(head(head(tail).1).0).is_some() => {
@@ -382,8 +397,11 @@ pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
         let (c, t) = head(line);
         match c {
             "camera" => scene.camera = true,
-            "hall" | "cave" | "canyon" if scene.mood.is_empty() => {
-                scene.mood = mood(c, t, &scene.styles).unwrap_or("").into();
+            "hall" | "cave" | "canyon" => {
+                scene.rooms = true;
+                if scene.mood.is_empty() {
+                    scene.mood = mood(c, t, &scene.styles).unwrap_or("").into();
+                }
             }
             "biome" => {
                 scene.season = t
@@ -428,6 +446,7 @@ pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
         scene.line = i + 1;
         scene.line(s).map_err(|e| e.detail("line", i + 1))?;
     }
+    scene.waters()?;
     Ok(Source {
         text: Cow::Owned(scene.text),
         origins: scene.origins,

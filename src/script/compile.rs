@@ -12,6 +12,7 @@ use theo_geom::Vec3;
 mod distribution;
 mod lighting;
 mod relation;
+mod water;
 use distribution::{Layout, Placement};
 
 pub(super) struct Compiled {
@@ -637,6 +638,8 @@ impl State {
             )));
         }
         match cmd {
+            // Read before all placements, see water::find.
+            "dig" => return Ok(()),
             // Applies to the lines below. Generated blocks switch to metres
             // and back, so an unpacked script remains complete on its own.
             "unit" => {
@@ -883,6 +886,7 @@ pub(super) fn compile(
         ..State::default()
     };
     scene.materials = default_materials();
+    scene.layout.water = water::find(source)?;
     for (index, s) in source
         .text
         .trim_start_matches('\u{feff}')
@@ -920,6 +924,9 @@ pub(super) fn compile(
     }
     if scene.name.is_empty() {
         return Err(error("expected world NAME").detail("line", 1));
+    }
+    if !scene.layout.water.is_empty() {
+        scene.job["water"] = json!(scene.layout.water);
     }
     let studio = (!scene.studio.as_object().unwrap().is_empty()).then(|| scene.studio.to_string());
     let keys = if cache {
