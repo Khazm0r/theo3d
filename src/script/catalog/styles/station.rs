@@ -1111,9 +1111,10 @@ impl Kit<'_> {
         let right = line.iter().filter(|q| q[0] > p.mid - 1e-9);
         let mut leaf: Vec<_> = right.map(|q| [q[0] - p.mid + slide, q[1]]).collect();
         leaf.push([slide, line[0][1]]);
-        let least = 5. * h.bevel;
-        let leaf = cut(&leaf, [0, 1], edge, least);
         let e = (0.07 * p.half).min(0.05 * p.top);
+        // Without bevels the border alone needs edges of some length.
+        let least = if h.fine { 5. * h.bevel } else { 2. * e };
+        let leaf = cut(&leaf, [0, 1], edge, least);
         let inner = shift(&leaf, -e, true);
         let foot = p.top - p.up[1];
         let (low, high, g) = (0.24 * foot, 0.62 * foot, 0.8 * h.joint);
