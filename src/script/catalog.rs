@@ -3,6 +3,7 @@
 mod pieces;
 mod places;
 mod spaces;
+mod styles;
 
 use super::{Diagnostic, Result, compile::ASSETS, error, words::*};
 use std::borrow::Cow;
@@ -196,7 +197,7 @@ impl Area {
             self.supply(name)?;
         }
         if !shorthand(cmd) {
-            if matches!(cmd, "mat" | "material") && !self.palette {
+            if matches!(cmd, "mat" | "material") {
                 self.overrides.insert(head(tail).0.into());
             }
             return self.emit(raw);

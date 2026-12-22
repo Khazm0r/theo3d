@@ -113,11 +113,16 @@ fn smooth(g: &Geometry, palette: &Palette, out: &mut [[Corner; 3]]) {
 struct Frame {
     min: Vec3,
     size: Vec3,
+    /// Metres per unit of the scaled scene.
+    unit: f64,
     shift: [f64; 2],
 }
 impl Frame {
     fn uv(&self, tri: [Vec3; 3], n: Vec3, m: &Finish) -> [[f32; 2]; 3] {
-        let q = tri.map(|p| ((p - self.min) / self.size).clamp(Vec3::ZERO, Vec3::ONE));
+        let q = match m.texture.as_ref().and_then(|t| t.metres) {
+            Some(side) => tri.map(|p| (p - self.min) * (self.unit / side)),
+            None => tri.map(|p| ((p - self.min) / self.size).clamp(Vec3::ZERO, Vec3::ONE)),
+        };
         let axis = n.abs();
         let cylinder = m.mapping == Mapping::Cylinder && axis.z < 0.7;
         let mut uv = q.map(|p| match m.mapping {
@@ -218,6 +223,7 @@ impl Surface {
                 Frame {
                     min: space.local(b.min),
                     size: (b.max - b.min) / space.unit,
+                    unit: space.unit,
                     shift,
                 }
             })

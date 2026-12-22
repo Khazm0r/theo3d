@@ -24,7 +24,7 @@ paint Optional coat {"weight":0.65,"roughness":0.18} and detail.deposit {"color"
 paint Linear emission [2,1,0] and transmission {"ior":1.33,"amount":0.9,"attenuation":"98bfdd","distance":2,"thickness":0.2}. Use metal=0, bounces>=2.
 paint -p or --paint [part,...=]RRGGBB[,metal[,roughness]] or brass|copper|steel|slate|porcelain|walnut. Repeatable.
 paint {"materials":[{"parts":["bolt*"],"color":"bf8037","metal":0.8,"roughness":0.36,"smooth":34}]}. Omit parts for fallback.
-texture Material fields: projection box|xy|yz|xz|cylinder|sphere, texture {"pattern":"grain","other":"734328","seed":6,"scale":[1,2],"rotate":0,"size":256,"vary":true}. Also checker|brushed|stone|weave
+texture Material fields: projection box|xy|yz|xz|cylinder|sphere, texture {"pattern":"grain","other":"734328","seed":6,"scale":[1,2],"rotate":0,"size":256,"vary":true}. Also checker|brushed|stone|weave|brick. Bricks measure 25x8 cm at scale 1,1 on any part, other is the mortar
 camera --height M (ortho) or --fov DEG. {"camera":{"from":[1,-2,3],"fov":38}}. eye replaces from. target,up optional. m,deg
 camera Perspective only. lens {"radius":0.008,"focus":3} in metres. Only beauty samples the aperture.
 b [side=1|X Y Z] box
@@ -145,6 +145,8 @@ areas settlement gothic_ruins|village density=.1..1 / river mountain|stream widt
 areas decorate [moss] [roots] [leaves] [debris] density=1. Use each area command once. Repeat prefab, landmark and ordinary modelling commands as needed.
 areas lighting golden_morning|overcast|blue_hour [size=1280,720 samples=32 exposure=0 sun=2.5 mist=.006 shaft=true]. Override framing with camera EYE TARGET fov=42.
 areas Large spaces by free inner size. hall W,D,H [columns=8 per row] [windows=tall|high|none] [arch=round|pointed|flat] [roof=beams|vault|flat|open] [doors=1] [lamps=3]
+areas hall style=stone|castle|temple|industrial|timber sets materials, shapes and defaults, options still win. Extra roof=pitched, columns by themselves in wide halls (columns=0 off). Materials e.g. ThCastleWall.
+areas cave or canyon style=rock|ice|lava|moss|sandstone|limestone changes materials only.
 areas cave W,D,H [rough=.5 openings=0..4 mouth=4 pillars=0 drops=20 lamps=3] / canyon W,D,H [bends=2 slope=.22 ledges=4]. All three take at=V yaw=0 id=East.
 areas landscape W,D [relief=9] [edge=mountains|hills|open] [cover=fir|oak|none] [density=1]. Brings its ground, instead of biome. Check with plan room or plan area.
 areas prefab ID KIND [at=V scale=1 yaw=0] [variants=2] [bake=auto atlas=512] / put ID V. Usual model options, dimensionless scale. Supports row, trail, scatter, move.

@@ -103,12 +103,32 @@ lighting golden_morning shaft=false
 
 | Line | Settings and effect |
 | --- | --- |
-| `hall W,D,H` | Free size between the walls and up to the ceiling. `columns=8` in **each** of two rows. `windows=tall\|high\|none`, `arch=round\|pointed\|flat`, `roof=beams\|vault\|flat\|open`, `doors=0..2`, `glass=true`, `lamps=0..4`. With a vault, `H` is the crown. |
+| `hall W,D,H` | [`style=stone\|castle\|temple\|industrial\|timber`](#one-word-for-the-character). Free size between the walls and up to the ceiling. `columns=8` in **each** of two rows. `windows=tall\|high\|none`, `arch=round\|pointed\|flat`, `roof=beams\|vault\|flat\|open`, `doors=0..2`, `glass=true`, `lamps=0..4`. With a vault, `H` is the crown. |
 | `cave W,D,H` | `rough=0..1`, `openings=0..4` (near, far, right, left), `mouth` and `clear` for their width and height, `passage` for their length, `pillars=0..8`, `drops=0..30` hanging stones, `stones=0..24` at the walls, `lamps=0..4`. |
 | `canyon W,D,H` | `W` is the way at the bottom. `bends=0..12`, `sway` for their width, `slope=0..1.5` how far the walls lean back, `ledges=0..12`, `rough=0..1`, `stones=0..48`. Both ends are open. |
 | `landscape W,D` | Ground with collision for open country. `relief` for hills, `edge=mountains\|hills\|open` with `height`, `cover=fir\|oak\|none`, `density=0..3`, `clearing` for a flat middle. A lane along Y stays free. Once per script, instead of `biome` or `ground`. |
 
 The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon` accept `at=x,y,z yaw=degrees`, and `id=East` for a second one. [The canyon with a cave behind it](../examples/script/gorge.ths) joins two of them. All lengths follow `unit cm`. Without your own `camera` the first space puts one at its entrance at eye height. Several spaces share six lamps by default, since a scene has at most eight lights.
+
+### One word for the character
+
+`style=` changes materials, shapes and defaults of a `hall` together. Width, depth and height stay free as named, and explicit options win.
+
+| `hall … style=` | Walls, columns and ceiling | Defaults |
+| --- | --- | --- |
+| `stone` | Smooth walls with round arches, the hall above | no columns |
+| `castle` | Rough courses and lancets in deep splays, round piers below pointed arches, oak beams on corbels, banners, chandeliers. `roof=open` adds battlements | `arch=pointed roof=beams windows=tall` |
+| `temple` | Marble with niches and urns, fluted columns, entablature, coffers, a low dais at the far end unless `doors=2` | `arch=round roof=beams windows=none` |
+| `industrial` | Brick and concrete, steel columns, wide windows in small panes, trusses below folded sheets, pipes and a duct, a sliding gate | `arch=flat roof=beams windows=tall` |
+| `timber` | Boards on a stone sill, posts with curved braces, plank floor, king post trusses | `arch=flat roof=pitched windows=tall` |
+
+`roof=beams` is the usual ceiling of the style and lies above the named height, `roof=pitched` is for these four styles only and rises further. The four styles bring two rows of columns from a width of 9 m (`temple`), 11 m (`timber`), 12 m (`castle`) or 18 m (`industrial`), if the room is at least a fifth as high as wide. `columns=0` leaves them out. `quality blockout` keeps the masses without joints and small parts. The outside is plain.
+
+`cave` and `canyon` take `style=rock|ice|lava|moss|sandstone|limestone`. This changes surfaces and lamp colour only.
+
+Halls of different styles fit into one scene with their own `id`. Materials are called `Th`, style, part, such as `ThCastleWall`, `ThTempleColumn`, `ThIndustrialBrick`, `ThTimberFloor` or `ThIceRock`. `--unpack` lists them. A `mat` of that name before the first space of that style replaces it. [Four halls side by side](../examples/script/styles.ths).
+
+### Change and check
 
 These are starting points, not finished rooms. Another `seed` gives another rock face. Define `ThWall`, `ThTrim`, `ThFloor`, `ThTimber`, `ThRock`, `ThSoil`, `ThCliff`, `ThSand` or `ThMount` with `mat` **before** the line for other surfaces, and add your own models to the space. `--unpack` prints the walls of a hall as ordinary shapes. Rock appears there as one editable shape: `cavern`, `gorge` or `ridge`, see [the TheoScript guide](theoscript.md).
 

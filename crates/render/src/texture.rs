@@ -9,7 +9,7 @@ use std::f64::consts::TAU;
 
 pub(crate) const MAX_TEXELS: usize = 4 * 1024 * 1024;
 
-#[derive(Clone, Copy, Debug, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Pattern {
     #[default]
@@ -18,6 +18,16 @@ pub enum Pattern {
     Stone,
     Brushed,
     Weave,
+    /// Running bond. The other colour is the mortar. The tile is laid out in
+    /// metres, 8 bricks wide and 24 courses high, so that every part gets
+    /// bricks of the same size.
+    Brick,
+}
+impl Pattern {
+    /// Side of one tile in metres. Other patterns span the part.
+    pub(crate) fn metres(self) -> Option<f64> {
+        (self == Self::Brick).then_some(2.)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -141,11 +151,27 @@ fn weight(pattern: Pattern, seed: u32, u: f64, v: f64) -> f64 {
             let warp = lerp(b.abs(), a.abs(), over);
             0.8 * (1. - warp) + 0.2 * n(1, 183, 181)
         }
+        Pattern::Brick => {
+            let y = v * 24.;
+            let row = y.floor().rem_euclid(24.);
+            let x = u * 8. + if row as i32 % 2 == 0 { 0. } else { 0.5 };
+            let (i, j) = ((x.floor() as i32).rem_euclid(8), row as i32);
+            // Distance to the closest joint in thirds of a brick length, so
+            // that upright and level joints are equally thick.
+            let side = |f: f64| (f - f.floor()).min(f.ceil() - f);
+            let edge = (3. * side(x)).min(side(y)) + 0.05 * (n(1, 97, 101) - 0.5);
+            let joint = 1. - fade(((edge - 0.045) / 0.05).clamp(0., 1.));
+            let tone = uniform(seed ^ mix((i as u32) << 16 | j as u32));
+            let face = 0.3 * tone * tone + 0.1 * n(2, 61, 67);
+            joint + (1. - joint) * face
+        }
     }
 }
 
 pub(crate) struct Texture {
     pub size: u32,
+    /// Side in metres of a tile that keeps its size on every part.
+    pub metres: Option<f64>,
     pub pixels: Vec<u8>,
 }
 impl Texture {
@@ -166,7 +192,11 @@ impl Texture {
                 pixels.extend_from_slice(&color::encode(base.lerp(other, w)));
             }
         }
-        Ok(Self { size, pixels })
+        Ok(Self {
+            size,
+            metres: spec.pattern.metres(),
+            pixels,
+        })
     }
     pub fn at(&self, [u, v]: [f64; 2]) -> Vec3 {
         static LINEAR: std::sync::LazyLock<[f64; 256]> =
@@ -214,6 +244,7 @@ mod tests {
             Pattern::Stone,
             Pattern::Brushed,
             Pattern::Weave,
+            Pattern::Brick,
         ] {
             for i in 1..16 {
                 let x = i as f64 / 16.;

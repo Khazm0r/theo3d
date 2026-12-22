@@ -142,6 +142,7 @@ impl Baker<'_> {
             }
         }
         Ok(Texture {
+            metres: None,
             size: self.side as u32,
             pixels,
         })

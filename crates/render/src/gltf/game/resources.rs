@@ -19,6 +19,7 @@ fn shrink(t: &Texture, size: usize) -> Texture {
         }
     }
     Texture {
+        metres: t.metres,
         size: size as u32,
         pixels,
     }
