@@ -1,5 +1,6 @@
 //! Area shorthand lowers to ordinary TheoScript, before the existing checked
 //! compiler. No imports, script-side paths, network or platform detection.
+mod goods;
 mod pieces;
 mod places;
 mod spaces;
@@ -65,6 +66,8 @@ struct Area {
     unit: Unit,
     inside: bool,
     named: BTreeSet<String>,
+    /// Style of the latest hall, for furniture. Before it, that of the first.
+    mood: String,
 }
 
 pub(super) fn head(raw: &str) -> (&str, &str) {
@@ -128,7 +131,14 @@ fn declared(raw: &str) -> BTreeSet<String> {
 
 /// Models of the catalog, defined on their first use.
 pub(super) fn listed(name: &str) -> bool {
-    pieces::PREFABS.contains(&name) || ASSETS.contains(&name)
+    pieces::PREFABS.contains(&name) || goods::find(name).is_some() || ASSETS.contains(&name)
+}
+
+/// The style named in a `hall` line.
+fn mood(tail: &str) -> &str {
+    tail.split_ascii_whitespace()
+        .find_map(|s| s.strip_prefix("style="))
+        .unwrap_or("stone")
 }
 
 impl Area {
@@ -157,7 +167,9 @@ impl Area {
             return Ok(());
         }
         self.metric(|s| {
-            if pieces::PREFABS.contains(&name) {
+            if let Some(thing) = goods::find(name) {
+                s.good(name, thing, None, "")
+            } else if pieces::PREFABS.contains(&name) {
                 s.palette()?;
                 s.piece(name, name, "")
             } else {
@@ -202,6 +214,9 @@ impl Area {
                 self.overrides.insert(head(tail).0.into());
             }
             return self.emit(raw);
+        }
+        if cmd == "hall" {
+            self.mood = mood(tail).into();
         }
         let several = matches!(cmd, "prefab" | "landmark" | "hall" | "cave" | "canyon");
         if !several && !self.made.insert(cmd.into()) {
@@ -248,7 +263,15 @@ impl Area {
                     let v = w.unit.metric(k, v)?;
                     options.push_str(&format!(" {k}={v}"));
                 }
-                self.piece(name, kind, &options)?;
+                let style = w.pop("style");
+                match goods::find(kind) {
+                    Some(thing) => self.good(name, thing, style, &options)?,
+                    None if style.is_some() => {
+                        let why = "style= is for furniture such as table, chair or chest";
+                        return Err(error(why).detail("option", "style"));
+                    }
+                    None => self.piece(name, kind, &options)?,
+                }
             }
             "biome" => self.biome(w)?,
             "landmark" => self.landmark(w)?,
@@ -286,6 +309,7 @@ pub(super) fn expand(text: &str) -> Result<Source<'_>> {
         let (c, t) = head(line);
         match c {
             "camera" => scene.camera = true,
+            "hall" if scene.mood.is_empty() => scene.mood = mood(t).into(),
             "biome" => {
                 scene.season = t
                     .split_ascii_whitespace()

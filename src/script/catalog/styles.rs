@@ -412,7 +412,7 @@ fn brief(p: [f64; 3]) -> String {
         .join(",")
 }
 /// A solid between equal rings, turned so that its faces look outwards.
-fn loft(mat: &str, rings: &[Vec<[f64; 3]>]) -> String {
+pub(super) fn loft(mat: &str, rings: &[Vec<[f64; 3]>]) -> String {
     let mid = |r: &[[f64; 3]]| {
         r.iter().fold([0.; 3], |a, p| {
             std::array::from_fn(|i| a[i] + p[i] / r.len() as f64)
@@ -442,12 +442,12 @@ fn loft(mat: &str, rings: &[Vec<[f64; 3]>]) -> String {
     format!("  loft {mat} {}\n", line.join(" "))
 }
 /// A closed outline in X and Z, drawn along Y.
-fn plate(mat: &str, outline: &[[f64; 2]], y: [f64; 2]) -> String {
+pub(super) fn plate(mat: &str, outline: &[[f64; 2]], y: [f64; 2]) -> String {
     let ring = |y: f64| outline.iter().map(|[x, z]| [*x, y, *z]).collect();
     loft(mat, &[ring(y[0]), ring(y[1])])
 }
 /// A board between two points, with its width across and its depth.
-fn beam(mat: &str, a: [f64; 3], b: [f64; 3], width: f64, depth: f64) -> String {
+pub(super) fn beam(mat: &str, a: [f64; 3], b: [f64; 3], width: f64, depth: f64) -> String {
     format!(
         "  beam {mat} {} {} {} {}\n",
         show(a),
@@ -456,7 +456,14 @@ fn beam(mat: &str, a: [f64; 3], b: [f64; 3], width: f64, depth: f64) -> String {
         neat(depth)
     )
 }
-fn cylinder(mat: &str, at: [f64; 3], r: f64, h: f64, sides: usize, angle: &str) -> String {
+pub(super) fn cylinder(
+    mat: &str,
+    at: [f64; 3],
+    r: f64,
+    h: f64,
+    sides: usize,
+    angle: &str,
+) -> String {
     format!(
         "  cylinder {mat} {} {} {} sides={sides}{angle}\n",
         show(at),
@@ -464,7 +471,7 @@ fn cylinder(mat: &str, at: [f64; 3], r: f64, h: f64, sides: usize, angle: &str) 
         neat(h)
     )
 }
-fn lathe(mat: &str, at: [f64; 3], profile: &[[f64; 2]], sides: usize) -> String {
+pub(super) fn lathe(mat: &str, at: [f64; 3], profile: &[[f64; 2]], sides: usize) -> String {
     let line: Vec<_> = profile
         .iter()
         .map(|[r, z]| format!("{},{}", neat(*r), neat(*z)))
