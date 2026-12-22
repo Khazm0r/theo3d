@@ -16,14 +16,16 @@ pub(super) const STYLE: Style = Style {
     materials: r#"mat ThUnderworldWall 676077 detail=stone frequency=1.1 contrast=.42 bump=.12 rough=.6 smooth=12
 mat ThUnderworldStone 484355 detail=stone frequency=1.4 contrast=.45 bump=.12 rough=.46 smooth=16
 mat ThUnderworldBone cdbea8 detail=stone frequency=1.8 contrast=.32 bump=.06 rough=.58 smooth=30
-mat ThUnderworldThorn 1f1c26 detail=stone frequency=2 contrast=.25 bump=.02 rough=.3 smooth=16
+mat ThUnderworldThorn 211e28 detail=stone frequency=1.6 contrast=.3 bump=.05 rough=.56 smooth=16
 mat ThUnderworldFloor 504a5d detail=stone frequency=.9 contrast=.42 bump=.05 rough=.36 smooth=16
 mat ThUnderworldIron 3b3735 detail=oxide frequency=3 contrast=.4 bump=.1 rough=.5 metal=.6
 mat ThUnderworldEmber 5a1606 detail=oxide frequency=2 contrast=.8 bump=.1 rough=.8 glow=.5,.05,.002
 mat ThUnderworldCore a8420c rough=.7 glow=1.05,.25,.015
-mat ThUnderworldFlame 8fe8c0 glow=1,2.9,1.9 rough=.4"#,
+mat ThUnderworldFlame 5fd8a0 glow=.18,1.7,.8 rough=.4"#,
 };
 
+/// A body stops here before the shards, seen from the edge of the room.
+const FRONT: f64 = 0.035;
 /// A section of a rib: a point on its back, half its width, the way to its keel.
 type Section = [[f64; 3]; 3];
 /// A side line of a crack: height, shift and half the gap.
@@ -47,6 +49,9 @@ fn arc([a, b, c]: [[f64; 2]; 3], f: f64) -> [f64; 2] {
 }
 /// A dark rib with a pale keel.
 fn rib(body: &str, edge: &str, line: &[Section]) -> String {
+    rib_parts(body, edge, line).concat()
+}
+fn rib_parts(body: &str, edge: &str, line: &[Section]) -> [String; 2] {
     let n = line.len() - 1;
     let sweep = |mat: &str, more: f64, cut: &[[f64; 2]]| {
         let rings: Vec<Vec<_>> = (0..=n)
@@ -73,7 +78,33 @@ fn rib(body: &str, edge: &str, line: &[Section]) -> String {
         [0.34, 0.72],
     ];
     // The keel is a little longer, so that no two ends share a plane.
-    sweep(body, 0., &[back, front].concat()) + &sweep(edge, 0.005, &strip)
+    [
+        sweep(body, 0., &[back, front].concat()),
+        sweep(edge, 0.005, &strip),
+    ]
+}
+/// Pieces of a rib between some heights and the rest above them. Every piece
+/// gets a box of its own, so that the boxes follow the shape.
+fn pieces(line: &[Section], heights: &[f64]) -> Vec<Vec<Section>> {
+    let mut rest = line.to_vec();
+    let mut all = vec![];
+    for z in heights {
+        let i = rest.iter().position(|s| s[0][2] >= z - 1e-6);
+        let i = i.unwrap_or(rest.len() - 1).max(1);
+        let [a, b] = [rest[i - 1], rest[i]];
+        let f = ((z - a[0][2]) / (b[0][2] - a[0][2])).clamp(0., 1.);
+        let mid: Section = std::array::from_fn(|k| go(a[k], f, go(b[k], -1., a[k])));
+        let low = rest[..i].iter().copied().chain([mid]).collect();
+        let high = rest[i + usize::from(f > 1. - 1e-6)..].iter().copied();
+        rest = [mid].into_iter().chain(high).collect();
+        all.push(low);
+    }
+    all.push(rest);
+    all
+}
+/// Flared toes of a rib are no obstacle up to this height.
+fn toe(size: f64) -> f64 {
+    (0.4 * size).min(0.2)
 }
 /// A square thorn from its foot to its tip, curved by `bend` in the middle.
 fn thorn(mat: &str, a: [f64; 3], b: [f64; 3], bend: [f64; 3], r: f64) -> String {
@@ -184,7 +215,8 @@ impl Kit<'_> {
         let [width, _, height] = self.size;
         let (bay, t) = (self.bay, self.thick);
         let fine = self.q != Quality::Blockout;
-        let [wall, stone] = ["Wall", "Stone"].map(|r| self.mat(r));
+        // The ceiling is the darkest part, so that the pale ribs stand out from it.
+        let [wall, stone, dark] = ["Wall", "Stone", "Thorn"].map(|r| self.mat(r));
         let depth = (0.035 * width).clamp(0.16, 0.9).min(0.09 * height);
         match self.roof {
             "beams" => {
@@ -194,7 +226,7 @@ impl Kit<'_> {
             "pitched" => {
                 // The eaves hang below the walls, and nothing solid may enter the room.
                 let slope = (0.3 * width).min(0.26 * height).max(0.3) / (self.half[0] + t);
-                self.pitched(&wall, &stone, &wall, slope * (0.03 * width + 0.15));
+                self.pitched(&dark, &stone, &wall, slope * (0.03 * width + 0.15));
             }
             _ => {}
         }
@@ -210,7 +242,17 @@ impl Kit<'_> {
 
         let slit = (0.24 * bay).min(0.17 * free).clamp(0.2, 1.4);
         let hole = self.window(slit, 0.2, 0.82);
-        let body = self.wall(&wall, bay, top, [back, t], hole, 0.);
+        let mut body = self.wall(&wall, bay, top, [back, t], hole, 0.);
+        if fine {
+            if let Some(o) = hole {
+                let [a, b] = [o.mid - o.half - 0.02, o.mid + o.half + 0.02];
+                for (x, z) in [([0., a], top), ([a, b], o.sill), ([b, bay], top)] {
+                    body += &self.underworld_ledge(x, z, back);
+                }
+            } else {
+                body += &self.underworld_ledge([0., bay], top, back);
+            }
+        }
         self.model("Bay", true, &body);
         self.sides("Bay");
         let low = self.underworld_slot(free);
@@ -234,25 +276,34 @@ impl Kit<'_> {
                         let y = [back + 0.3 * t, back + 0.3 * t + bar];
                         s += &self.bars(&self.mat("Iron"), o, [3, rows], bar, y);
                     }
-                    s += &self.underworld_mouth(o, rim, [back, -0.3 * rim], 0.);
+                    s += &self.underworld_mouth(o, rim, back, 0.);
+                }
+                if let Some(o) = hole.filter(|_| self.glass) {
+                    s += &self.pane(o, 0.8 * t);
                 }
                 self.model(part, false, &s);
             }
             self.underworld_turns("Shards", "Cracks");
         } else if let Some(o) = mouth {
-            let s = self.frame(&self.mat("Bone"), o, -0.01, rim, [-0.05, 0.02]);
+            let mut s = self.frame(&self.mat("Bone"), o, -0.01, rim, [-0.05, 0.02]);
+            if self.glass {
+                s += &self.pane(o, 0.8 * t);
+            }
             self.model("Shards", false, &s);
             self.sides("Shards");
-        }
-        if let Some(o) = hole.filter(|_| self.glass) {
-            let body = self.pane(o, 0.8 * t);
-            self.model("Glass", false, &body);
-            self.sides("Glass");
         }
 
         // Ribs from the floor to the middle of the roof.
         let line = self.underworld_claw(out, back + 0.03);
-        let mut s = rib(&stone, &self.mat("Bone"), &line);
+        let bone = self.mat("Bone");
+        // Only the foot is solid, a box around the bend would close the room.
+        let [low, shoulder] = [2, 5].map(|i| line[i][0][2]);
+        let stop = low.max(2.3).min(shoulder);
+        let parts = pieces(&line, &[toe(low / 0.7), low, stop]);
+        let feet = rib(&stone, &bone, &parts[1]) + &rib(&stone, &bone, &parts[2]);
+        self.model("Foot", true, &feet);
+        self.posts("Foot");
+        let mut s = rib(&stone, &bone, &parts[0]) + &rib(&stone, &bone, &parts[3]);
         if fine {
             s += &self.underworld_barbs(&line, 0.9 * out, 2.3, 40.);
         }
@@ -270,7 +321,7 @@ impl Kit<'_> {
         match self.roof {
             "beams" => {
                 // Folded like a wing between the ribs.
-                let half = self.half[0] + t;
+                let half = self.half[0] + t + 0.01;
                 let ring = |y: f64, z: f64| {
                     vec![
                         [-half, y, z],
@@ -281,7 +332,7 @@ impl Kit<'_> {
                 };
                 let low = top - 0.6 * depth;
                 let s = loft(
-                    &wall,
+                    &dark,
                     &[ring(0., low), ring(0.5 * bay, top), ring(bay, low)],
                 );
                 self.model("Roof", false, &s);
@@ -291,7 +342,7 @@ impl Kit<'_> {
             }
             "vault" => self.underworld_vault(out),
             "flat" => {
-                self.lid(&wall);
+                self.lid(&dark);
                 self.underworld_spine([height; 2], 0.7 * out);
             }
             "open" => self.underworld_crest(),
@@ -311,6 +362,25 @@ impl Kit<'_> {
         } else {
             (0.1 * free).clamp(0.2, 1.1)
         }
+    }
+    /// A hidden ledge below the shards and behind them. Its box ends at their
+    /// front, so that nobody walks into them.
+    fn underworld_ledge(&self, x: [f64; 2], high: f64, back: f64) -> String {
+        let [a, b, high] = [back + 0.03, back + 0.05, high - 0.02];
+        // It begins at the inner corner, which sees all others.
+        let ring = |x: f64| {
+            [
+                [a, 0.03],
+                [FRONT, 0.03],
+                [FRONT, 0.],
+                [b, 0.],
+                [b, high],
+                [a, high],
+            ]
+            .map(|[y, z]| [x, y, z])
+            .to_vec()
+        };
+        loft(&self.mat("Stone"), &x.map(ring))
     }
     /// Two models in turns along both side walls.
     fn underworld_turns(&mut self, a: &str, b: &str) {
@@ -647,8 +717,9 @@ impl Kit<'_> {
     }
 
     /// Two claws around an opening, thorns along its rim and above its point.
-    /// `y` runs from the back of the claws to their keel.
-    fn underworld_mouth(&mut self, o: Hole, rim: f64, y: [f64; 2], low: f64) -> String {
+    fn underworld_mouth(&mut self, o: Hole, rim: f64, back: f64, low: f64) -> String {
+        // They have no boxes, so they stay close to the wall.
+        let y = [back, rim - 0.1];
         let [stone, bone, thorn_mat] = ["Stone", "Bone", "Thorn"].map(|r| self.mat(r));
         let keel = [0., y[1] - rim - y[0], 0.];
         let n = self.q.pick(4, 8, 14);
@@ -763,11 +834,11 @@ impl Kit<'_> {
         };
         let k = out.min(shoulder / 3.4);
         for (z, p, w) in [
-            (0., 1.5, 1.5),
-            (0.5 * k, 1.42, 1.4),
-            (1.2 * k, 1., 1.1),
-            (2.4 * k, 0.74, 0.86),
-            (0.5 * (2.4 * k + shoulder), 0.66, 0.76),
+            (0., 1.3, 1.4),
+            (0.2 * k, 1.18, 1.3),
+            (0.7 * k, 0.92, 1.05),
+            (2. * k, 0.74, 0.86),
+            (0.5 * (2. * k + shoulder), 0.66, 0.76),
             (shoulder, 0.8, 0.84),
         ] {
             line.push(([-back, z], [p * out, z], w * wide));
@@ -775,17 +846,24 @@ impl Kit<'_> {
         let p = 0.8 * out;
         match self.roof {
             "vault" => {
+                // Both sides run along the shell. A flat vault bends too sharply
+                // at its shoulder for a line that keeps its distance.
+                let arc = |f: f64, k: f64| {
+                    let (s, c) = libm::sincos(FRAC_PI_2 * f);
+                    [half - (half + k) * c, self.top + (self.rise + k) * s]
+                };
+                // The shell is flat between its edges, and the back stays in it.
+                let m = 0.5 * self.underworld_folds() as f64;
+                let depth = 0.5 * self.thick.min(0.6);
+                let n = self.q.pick(4, 14, 20);
                 for i in 1..=n {
                     let f = i as f64 / n as f64;
-                    let (s, c) = libm::sincos(FRAC_PI_2 * f);
-                    let at = [half * (1. - c), self.top + self.rise * s];
-                    let [a, b] = unit([c / half, -s / self.rise]);
+                    let j = (f * m + 1e-9).floor();
+                    let [a, b] = [j, j + 1.].map(|j| arc((j / m).min(1.), depth));
+                    let g = f * m - j;
+                    let outer = [0, 1].map(|i| a[i] + g * (b[i] - a[i]));
                     let k = out * (0.8 - 0.15 * f);
-                    line.push((
-                        [at[0] - back * a, at[1] - back * b],
-                        [at[0] + k * a, at[1] + k * b],
-                        wide * (0.84 - 0.1 * f),
-                    ));
+                    line.push((outer, arc(f, -k), wide * (0.84 - 0.1 * f)));
                 }
             }
             "open" => {
@@ -804,7 +882,7 @@ impl Kit<'_> {
                 }
             }
             _ => {
-                let level = |d: f64| base + slope * d.max(0.);
+                let level = |d: f64| base + slope * d;
                 let far = p + bend;
                 let bow = [
                     [p, shoulder],
@@ -814,7 +892,7 @@ impl Kit<'_> {
                 for i in 1..=n {
                     let f = i as f64 / n as f64;
                     let outer = if f <= 0.5 {
-                        [-back, shoulder + 2. * f * (base + 0.05 - shoulder)]
+                        [-back, shoulder + 2. * f * (level(-back) + 0.05 - shoulder)]
                     } else {
                         let d = -back + (2. * f - 1.) * (far + back);
                         [d, level(d) + 0.05]
@@ -906,6 +984,30 @@ impl Kit<'_> {
                 for x in [0., l - t] {
                     body += &block(&wall, [x, 0., 0.], [x + t, 0.5 * (back + t), high]);
                 }
+                let rim = 0.3 * (0.13 * gate.half).clamp(0.09, 0.5);
+                let door = [gate.mid - gate.half - rim, gate.mid + gate.half + rim];
+                for x in if open {
+                    vec![[t - 0.02, door[0]], [door[1], l - t + 0.02]]
+                } else {
+                    vec![[t - 0.02, l - t + 0.02]]
+                } {
+                    body += &self.underworld_ledge(x, high, back);
+                }
+                if self.roof == "vault" {
+                    // The core of the last rib in both corners.
+                    let [a, b] = [0.43 * out, 0.27 * out];
+                    for x in [t - 0.02, l - t - b] {
+                        let far = [x + b + 0.02, back + 0.02, 2.3_f64.min(self.top)];
+                        body += &block(&stone, [x, -a, 0.], far);
+                    }
+                }
+                if self.columns > 0 {
+                    for x in [-self.aisle, self.aisle] {
+                        for p in &self.underworld_half(mid + x, back)[1..3] {
+                            body += &rib(&stone, &bone, p);
+                        }
+                    }
+                }
             }
             self.model(part, true, &body);
             let o = if open {
@@ -926,7 +1028,7 @@ impl Kit<'_> {
                 if !open {
                     s += &self.underworld_fissure(o, back);
                 }
-                s += &self.underworld_mouth(o, rim, [back, -0.02], 2.4);
+                s += &self.underworld_mouth(o, rim, back, 2.4);
             }
             if open {
                 s += &self.frame(&bone, o, -0.016, 0.7 * rim, [back - 0.02, t + 0.05]);
@@ -970,20 +1072,11 @@ impl Kit<'_> {
                 let (r, up, _) = self.underworld_pier();
                 for x in [-self.aisle, self.aisle] {
                     // Half a pier on the wall carries the last claw.
-                    let k = r.min(0.2 * up);
-                    let line = [
-                        (0., 2., 1.3),
-                        (0.4 * k, 1.8, 1.2),
-                        (1.3 * k, 1.05, 0.95),
-                        (0.6 * up, 0.8, 0.8),
-                        (up + 0.02, 1.3, 1.),
-                    ]
-                    .map(|(z, p, w)| {
-                        let foot = [mid + x, back + 0.02, z];
-                        [foot, [0.62 * w * r, 0., 0.], [0., -p * r - back, 0.]]
-                    });
-                    s += &rib(&stone, &bone, &line);
-                    s += &self.underworld_barbs(&line, 0.8 * r, 2.3, 16.);
+                    let parts = self.underworld_half(mid + x, back);
+                    let line = &parts[3];
+                    s += &rib(&stone, &bone, &parts[0]);
+                    s += &rib(&stone, &bone, line);
+                    s += &self.underworld_barbs(line, 0.8 * r, 2.3, 16.);
                     s += &self.underworld_arch(r, up, [mid + x, -1.]);
                 }
             }
@@ -995,6 +1088,24 @@ impl Kit<'_> {
                 }
             }
         }
+    }
+
+    /// Half a pier on an end wall: its toe, two solid pieces and the rest.
+    fn underworld_half(&self, x: f64, back: f64) -> Vec<Vec<Section>> {
+        let (r, up, _) = self.underworld_pier();
+        let k = r.min(0.2 * up);
+        let line = [
+            (0., 1.5, 1.2),
+            (0.2 * k, 1.3, 1.1),
+            (0.7 * k, 1., 0.95),
+            (0.6 * up, 0.8, 0.8),
+            (up + 0.02, 1.3, 1.),
+        ]
+        .map(|(z, p, w)| {
+            let foot = [x, back + 0.02, z];
+            [foot, [0.62 * w * r, 0., 0.], [0., -p * r - back, 0.]]
+        });
+        pieces(&line, &[toe(k), 0.7 * k, self.underworld_reach()])
     }
 
     /// Broken slabs whose joints glow along two wandering lines.
@@ -1160,6 +1271,11 @@ impl Kit<'_> {
         let lie = (0.05 * crown).min(crown - 2.05).max(0.06);
         (r, crown - lie, lie)
     }
+    /// Piers have close boxes up to this height.
+    fn underworld_reach(&self) -> f64 {
+        let (r, up, _) = self.underworld_pier();
+        2.3_f64.max(1.6 * r.min(0.2 * up)).min(0.6 * up)
+    }
     /// Bundles of twisted ribs. Their claws meet between the piers.
     fn underworld_piers(&mut self) {
         let [stone, bone, iron, flame] = ["Stone", "Bone", "Iron", "Flame"].map(|r| self.mat(r));
@@ -1177,32 +1293,35 @@ impl Kit<'_> {
                 .collect()
         };
         let foot = r.min(0.2 * up);
+        let stop = self.underworld_reach();
         let mut s = loft(
             &stone,
-            &[
-                ring(0., 1.3),
-                ring(0.35 * foot, 1.2),
-                ring(1.4 * foot, 0.68),
-                ring(0.55 * up, 0.6),
-                ring(0.9 * up, 0.72),
-                ring(up + 0.02, 1.1),
-            ],
+            &[ring(0., 0.72), ring(1.4 * foot, 0.66), ring(stop, 0.62)],
+        );
+        s += &loft(
+            &stone,
+            &[ring(stop, 0.62), ring(0.9 * up, 0.72), ring(up + 0.02, 1.1)],
         );
         let n = self.q.pick(3, 9, 16);
+        // Thin toes and the upper ribs are no obstacle, the shafts are.
+        let toe = toe(foot);
+        let mut free = String::new();
         let mut spikes = String::new();
         for k in 0..6 {
-            let line: Vec<_> = [(0., 2., 0.5), (0.3 * foot, 1.8, 0.9), (0.9 * foot, 1.3, 1.)]
+            let line: Vec<_> = [0., 0.2 * foot, 0.6 * foot]
                 .into_iter()
-                .chain((0..=n).map(|i| {
-                    let f = i as f64 / n as f64;
-                    let flare = (2. * f - 1.).max(0.);
-                    let q = 0.94 + 0.55 * flare * flare * flare + 0.12 * (1. - 5. * f).max(0.);
-                    (1.8 * foot + f * (up + 0.02 - 1.8 * foot), q, 0.92 - 0.1 * f)
-                }))
-                .map(|(z, q, w)| {
+                .chain((0..=n).map(|i| 1.2 * foot + i as f64 / n as f64 * (up + 0.02 - 1.2 * foot)))
+                .map(|z| {
+                    let low = if fine {
+                        (1. - z / (0.6 * foot)).max(0.)
+                    } else {
+                        0.
+                    };
+                    let top = (2. * z / up - 1.).max(0.);
+                    let q = 0.96 + 0.6 * low * low + 0.53 * top * top * top;
                     let turn = TAU * k as f64 / 6. + 1.1 * z / up;
                     let (b, a) = libm::sincos(turn);
-                    let w = 0.36 * w * r;
+                    let w = 0.36 * (0.92 - 0.1 * z / up - 0.35 * low) * r;
                     let p = 0.4 * r;
                     [
                         [a * p, b * p, z],
@@ -1211,9 +1330,17 @@ impl Kit<'_> {
                     ]
                 })
                 .collect();
-            s += &rib(&stone, &bone, &line);
             if fine {
+                let parts = pieces(&line, &[toe, stop]);
+                // The narrow keel would only make the box larger.
+                let [shaft, keel] = rib_parts(&stone, &bone, &parts[1]);
+                s += &shaft;
+                free += &keel;
+                free += &rib(&stone, &bone, &parts[0]);
+                free += &rib(&stone, &bone, &parts[2]);
                 spikes += &self.underworld_barbs(&line, 0.8 * r, 2.3, 16.);
+            } else {
+                s += &rib(&stone, &bone, &line);
             }
         }
         self.model("Column", true, &s);
@@ -1248,7 +1375,7 @@ impl Kit<'_> {
         if !fine {
             return;
         }
-        let mut s = spikes;
+        let mut s = free + &spikes;
         for way in [-1., 1.] {
             s += &self.underworld_arch(r, up, [0., way]);
         }
@@ -1333,6 +1460,8 @@ impl Kit<'_> {
             } else {
                 ((1.75 * half).min(0.52 * up), 0.9)
             };
+            // It begins above the heads of people, also in a low hall.
+            let rise = rise.min((up - 0.35 * r - 2.).max(0.12 * up));
             let o = Hole {
                 mid: 0.5 * bay,
                 half,
@@ -1360,6 +1489,10 @@ impl Kit<'_> {
         };
         rib(&stone, &bone, &line) + &self.underworld_barbs(&line, 0.75 * r, 2.3, 10.)
     }
+    /// Flat strips of a vault from wall to wall.
+    fn underworld_folds(&self) -> usize {
+        self.q.pick(8, 14, 20)
+    }
     /// The skin of a vault rises this much between two ribs.
     fn underworld_swell(&self) -> f64 {
         (0.045 * self.size[0])
@@ -1369,8 +1502,8 @@ impl Kit<'_> {
     }
     /// A barrel whose skin rises between the ribs, with a spine at the ridge.
     fn underworld_vault(&mut self, out: f64) {
-        let shells = ["Wall", "Stone"].map(|r| self.mat(r));
-        let n = self.q.pick(8, 14, 20);
+        let shell = self.mat("Thorn");
+        let n = self.underworld_folds();
         let (half, spring, rise) = (self.half[0], self.top, self.rise);
         let t = self.thick.min(0.6);
         let swell = self.underworld_swell();
@@ -1382,7 +1515,7 @@ impl Kit<'_> {
         for i in 0..n {
             let ring = |y| vec![at(i, 0., y), at(i, t, y), at(i + 1, t, y), at(i + 1, 0., y)];
             let folds = [[0., 0.], [0.5 * self.bay, swell], [self.bay, 0.]];
-            s += &loft(&shells[i.min(n - 1 - i) % 2], &folds.map(ring));
+            s += &loft(&shell, &folds.map(ring));
         }
         self.model("Roof", true, &s);
         self.bays("Roof", 0., 0.);
@@ -1394,43 +1527,36 @@ impl Kit<'_> {
         if self.q == Quality::Blockout {
             return String::new();
         }
-        let mat = self.mat("Stone");
+        let [stone, bone] = ["Stone", "Bone"].map(|r| self.mat(r));
         let n = self.q.pick(4, 9, 16);
         let mut s = String::new();
         for (side, y) in [(-1., 0.), (1., 0.), (-1., self.bay), (1., self.bay)] {
-            // A place on the skin with the direction into the room.
-            let skin = |f: f64| -> [[f64; 3]; 2] {
+            // A place `k` below the skin, on a line that runs along with it.
+            let skin = |f: f64, k: f64| -> [f64; 3] {
                 let y = y + f * (0.5 * self.bay - y);
                 if self.roof == "beams" {
                     let z = self.top - 0.6 * (self.top - self.size[2]) * (1. - f);
-                    return [[side * self.half[0] * (1. - f), y, z], [0., 0., -1.]];
+                    return [side * self.half[0] * (1. - f), y, z - k];
                 }
                 let (b, a) = libm::sincos(FRAC_PI_2 * f);
                 let rise = self.rise + f * self.underworld_swell();
-                let [u, v] = unit([-a / self.half[0], -b / rise]);
-                [
-                    [side * self.half[0] * a, y, self.top + rise * b],
-                    [side * u, 0., v],
-                ]
+                [side * (self.half[0] - k) * a, y, self.top + (rise - k) * b]
             };
             let line: Vec<Section> = (0..=n)
                 .map(|i| {
                     let f = i as f64 / n as f64;
                     let k = out * (0.42 - 0.12 * f);
-                    let ([p, d], q) = (skin(f), skin(f + 0.01)[0]);
-                    let way = go(q, -1., p);
+                    let p = skin(f, -0.08);
+                    let keel = go(skin(f, k), -1., p);
+                    let way = go(skin(f + 0.01, -0.08), -1., p);
                     let across: [f64; 3] = std::array::from_fn(|i| {
                         let (m, n) = ((i + 1) % 3, (i + 2) % 3);
-                        way[m] * d[n] - way[n] * d[m]
+                        way[m] * keel[n] - way[n] * keel[m]
                     });
-                    [
-                        go(p, -0.08, d),
-                        across.map(|x| 0.36 * k / norm(across) * x),
-                        d.map(|x| (k + 0.08) * x),
-                    ]
+                    [p, across.map(|x| 0.36 * k / norm(across) * x), keel]
                 })
                 .collect();
-            s += &rib(&mat, &mat, &line);
+            s += &rib(&stone, &bone, &line);
         }
         s
     }
@@ -1545,26 +1671,29 @@ impl Kit<'_> {
         for i in 0..4 {
             let k = (3 - i) as f64 * (0.1 * deep).clamp(0.16, 0.45);
             let z = 0.08 * i as f64;
-            let ring = |g: f64, z: f64| {
-                let [a, b] = [wide + k - g, y - deep - k + g];
-                vec![
-                    [-a, y - 0.06, z],
-                    [-a, b + 0.35 * deep, z],
-                    [-0.55 * a, b, z],
-                    [0.55 * a, b, z],
-                    [a, b + 0.35 * deep, z],
-                    [a, y - 0.06, z],
-                ]
-            };
             let mat = if i % 2 == 0 { &stone } else { &floor };
-            s += &loft(
-                mat,
-                &[
-                    ring(0., z - 0.03),
-                    ring(0., z + 0.065),
-                    ring(0.015, z + 0.08),
-                ],
-            );
+            // Blocks in place of a slanted corner, so that boxes fit them.
+            let a = wide + k;
+            for (p, q, b) in [
+                (-1., -0.8, 0.34),
+                (-0.8, -0.55, 0.15),
+                (-0.55, 0.55, 0.),
+                (0.55, 0.8, 0.15),
+                (0.8, 1., 0.34),
+            ] {
+                let ring = |g: f64, z: f64| {
+                    let [p, q, b] = [p * a + g, q * a - g, y - deep - k + b * deep + g];
+                    vec![[p, y - 0.06, z], [p, b, z], [q, b, z], [q, y - 0.06, z]]
+                };
+                s += &loft(
+                    mat,
+                    &[
+                        ring(0., z - 0.03),
+                        ring(0., z + 0.065),
+                        ring(0.015, z + 0.08),
+                    ],
+                );
+            }
         }
         let k = (0.07 * width).clamp(0.62, 1.8).min(0.17 * height);
         let y = y - 0.42 * deep;
