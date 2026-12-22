@@ -5,7 +5,7 @@ Du kannst dein eigenes Konzeptbild verwenden. Die neutrale Bibliothek enthält n
 ## Erster Start
 
 1. Entpacke die ZIP in einen eigenen Ordner. Öffne den Ordner mit `Cargo.toml`, `AGENTS.md` und `tools` in Codex oder Claude. Lege für deine privaten Entwürfe einen eigenen Ordner außerhalb der Quellen an.
-2. Benötigt werden Python ab 3.10, Rust mit Cargo ab 1.85 und ein nativer Linker. Unter Windows eignet sich die C++-Buildumgebung mit Windows SDK. Beim ersten Start lädt Cargo gegebenenfalls Abhängigkeiten und baut Theo. Der Quellstand enthält kein fertiges Windows-Programm.
+2. Benötigt werden Python ab 3.10, Rust mit Cargo ab 1.85 und ein nativer Linker. Unter Windows eignet sich die C++-Buildumgebung mit Windows SDK. Beim ersten Start lädt Cargo gegebenenfalls Abhängigkeiten und baut Theo. Der Quellstand enthält kein fertiges Programm. Ohne Rust geht es mit einem [fertigen Download](README.de.md#herunterladen).
 3. Gib deinem Agenten den folgenden Auftrag oder führe die Befehle selbst aus. Nutze bei einem weiteren Versuch neue Ausgabeordner.
 
 > Lies AGENTS.md und docs/library.md. Arbeite mit dem Projektstarter aus diesem Ordner. Prüfe mit doctor die mitgelieferte Referenz. Melde mir die source_id und ob library sowie brief funktionieren. Prüfe examples/library/sun.thlib und erstelle aus examples/library/terrace.ths die beiden Prüfbilder mit Fokus auf Dial. Lies zuerst review.short.json. Öffne beide Bilder und vergleiche sie mit docs/1.3.5/terrace.png. Bewahre eigene freigegebene Bauteile später in einer neuen lokalen Bibliotheksfassung auf. Keine automatische Weitergabe.

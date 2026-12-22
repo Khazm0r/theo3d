@@ -4,6 +4,7 @@ This file follows the command line and file formats. Earlier measurements and de
 
 ## Unreleased
 
+* Ready-made downloads for Windows, macOS and Linux. Unpack and run, without Rust or a compiler. `python tools/theo.py` uses the executable in the unpacked folder. [Download](README.md#download)
 * TheoScript builds large spaces in the size you name with `hall`, `cave`, `canyon` and `landscape`. New shapes `cavern`, `gorge` and `ridge` make the rock and can be used in your own models. [Large spaces in one line](docs/areas.md#large-spaces-in-one-line)
 * Rock is finer and smoother. Pillars and hanging stones have grooves and lumps instead of flat sides.
 * Godot exports carry the fine structure of stone, earth, bark and rusty metal, and give the ground of a scene one. Up to now only the plain colour arrived there. `surfaces = false` on the world node switches it off. [Godot import](docs/world.md#optional-godot-4-import)
