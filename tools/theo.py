@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the Theo in this source tree. Python 3.10+, standard library only.
+"""Run the Theo in this source tree or unpacked download. Python 3.10+, standard library only.
 
     python tools/theo.py doctor [-o NEW] [--device cpu|auto|gpu] [--against REPORT]
     python tools/theo.py compare FIRST/review.json SECOND/review.json
@@ -11,7 +11,8 @@
     python tools/theo.py [--cpu-only] path
     python tools/theo.py [--cpu-only] <native Theo command ...>
 
-The launcher owns its Cargo target folder. Inputs and outputs are resolved
+In a checkout the launcher builds into its own Cargo target folder. In an
+unpacked download it uses the finished executable beside README.md. Inputs and outputs are resolved
 from the caller's directory. It never consults a global Theo for execution.
 """
 import argparse
@@ -35,6 +36,7 @@ MODES = {"check": ["--check"], "review": ["--review"], "preview": ["--preview"],
          "godot": ["--godot-only"], "stage": ["--godot-stage"], "meshopt": ["--meshopt"], "glb": []}
 DEVICES = ("cpu", "auto", "gpu")
 BINARY = "theo.exe" if os.name == "nt" else "theo"
+PACKAGE = "theo-package.json"  # Written by tools/package.py, absent from a checkout.
 
 
 def encode(value):
@@ -66,7 +68,32 @@ def inputs():
         yield path.read_bytes().replace(b"\r\n", b"\n") + b"\0"
 
 
+def package():
+    """Description of an unpacked download, None in a source tree."""
+    path = ROOT / PACKAGE
+    if (ROOT / "Cargo.toml").exists() or not path.is_file():
+        return None
+    data = read_json(path)
+    if type(data) is not dict or data.get("v") != 1 or not all(type(data.get(k)) is str for k in ("exe", "sha256", "source_id", "target")):
+        raise ValueError(f"Invalid {PACKAGE}. Unpack the download again.")
+    return data
+
+
+def bundled(record, cpu):
+    if cpu:
+        raise RuntimeError("--cpu-only needs the source tree and Rust. With this download use --device cpu.")
+    path = ROOT / record["exe"]
+    if record["exe"] != BINARY:
+        raise RuntimeError(f"This download is for {record['target']}. Get the one for your system.")
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != record["sha256"]:
+        raise RuntimeError(f"{BINARY} is missing or differs from this download. Unpack it again into a new folder.")
+    return path
+
+
 def source_id():
+    record = package()
+    if record:
+        return record["source_id"]
     # Match build.rs even in an exported ZIP without a Git database.
     value = 0xcbf29ce484222325
     for part in inputs():
@@ -86,6 +113,9 @@ def invoke(exe, *args, env=None, timeout=600):
 
 
 def local(cpu):
+    record = package()
+    if record:
+        return bundled(record, cpu)
     # Fast path checks file contents, even with preserved mtimes. Check the
     # native identifier on each rebuild and during calibration.
     digest = hashlib.sha256()
@@ -225,7 +255,7 @@ def glb_check(path):
 
 
 def doctor(exe, argv):
-    p = argparse.ArgumentParser(description="Calibrate the checkout with the same two views on every machine.")
+    p = argparse.ArgumentParser(description="Calibrate this Theo with the same two views on every machine.")
     p.add_argument("-o", "--out", type=Path, help="New empty destination. Default: a fresh folder inside out/.")
     p.add_argument("--godot", help="Also import and verify the resulting scene in an isolated project with this Godot console executable")
     p.add_argument("--against", type=Path, help="Peer review.json, its folder or doctor.json")

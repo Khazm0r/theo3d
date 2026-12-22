@@ -10,6 +10,39 @@ Dieser Hof besteht aus [sieben Zeilen TheoScript](examples/script/court.ths). Di
 
 ## Installieren
 
+### Herunterladen
+
+Hol dir die Datei für dein System aus der [neuesten Version](https://github.com/Khazm0r/theo3d/releases/latest). Rust und einen Compiler brauchst du dafür nicht. `<version>` steht für die Nummer im Dateinamen.
+
+| System | Datei |
+| --- | --- |
+| Windows 10 und 11, x64 | `theo3d-<version>-windows-x64.zip` |
+| macOS, Apple-Chip und Intel | `theo3d-<version>-macos-universal.tar.gz` |
+| Linux, x64 mit glibc ab 2.17 | `theo3d-<version>-linux-x64.tar.gz` |
+
+**Windows:** Klick die ZIP mit der rechten Maustaste an und wähle **Alle extrahieren**. Öffne den inneren Ordner mit `theo.exe`, klick mit der rechten Maustaste auf eine freie Stelle, wähle **In Terminal öffnen** und gib ein:
+
+```powershell
+.\theo.exe info --check
+```
+
+**macOS und Linux:** Öffne ein Terminal in dem Ordner, in dem die Datei liegt. Unter Linux lässt du die Zeile mit `xattr` weg.
+
+```sh
+tar -xzf theo3d-*.tar.gz
+cd theo3d-*/
+xattr -d com.apple.quarantine theo
+./theo info --check
+```
+
+Die Dateien sind nicht signiert, deshalb warnen Windows und macOS davor. Im SmartScreen-Fenster wählst du **Weitere Informationen** und dann **Trotzdem ausführen**. Unter macOS hebt die Zeile mit `xattr` die Sperre auf. Meldet sie `No such xattr`, gab es keine.
+
+Zum Prüfen vergleichst du den SHA256-Wert der Datei mit `SHA256SUMS.txt` aus derselben Version. Den Wert liefert `Get-FileHash DATEI` in PowerShell, `shasum -a 256 DATEI` unter macOS und `sha256sum DATEI` unter Linux.
+
+Im weiteren Text steht `theo` für `.\theo.exe` oder `./theo` in diesem Ordner. Die Beispiele und die Anleitung für Codex und Claude liegen auch darin.
+
+### Selbst bauen
+
 Du brauchst Rust ab 1.85 mit Cargo und einen nativen Linker. Unter Windows sind das die C++-Buildtools mit einem Windows SDK. Der erste Build lädt die in `Cargo.lock` festgelegten Bibliotheken.
 
 ```sh
@@ -21,7 +54,7 @@ theo info --check
 
 Der Selbsttest legt keine Dateien an und sollte `"ok":true` melden. Ohne Installation genügt `cargo build --release --locked`. Das Programm liegt dann unter `target/release/theo`, unter Windows unter `.\target\release\theo.exe`.
 
-**Du arbeitest mit Codex oder Claude?** Öffne diesen Ordner in deinem Agenten. Seine Anleitung steht in [AGENTS.md](AGENTS.md). Mit `python tools/theo.py doctor -o Abgleich01` baut und prüft er Theo.
+**Du arbeitest mit Codex oder Claude?** Öffne diesen Ordner in deinem Agenten. Seine Anleitung steht in [AGENTS.md](AGENTS.md). Mit `python tools/theo.py doctor -o Abgleich01` prüft er Theo. Im Quellordner baut er es vorher.
 
 ## TheoScript
 
