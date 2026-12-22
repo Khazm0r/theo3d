@@ -58,6 +58,33 @@ arrivals = {{{}}}"#,
     }
 }
 
+/// Fine structure per material name, for finishes without a baked atlas.
+fn finishes(job: &Job, models: &[Model]) -> Option<String> {
+    use theo_render::FinishPattern::*;
+    let meadow = "Meadow".to_owned();
+    let mut all = std::collections::BTreeMap::new();
+    for p in job.prototypes.iter().filter(|p| p.atlas.is_none()) {
+        for m in p.look.iter().flat_map(|l| &l.materials) {
+            let (Some(name), Some(d)) = (&m.name, &m.detail) else {
+                continue;
+            };
+            let stretch = match d.pattern {
+                Stone | Oxide | Moss => 1.,
+                Bark | Root => 5.,
+                _ => continue,
+            };
+            if m.texture.is_none() && m.transmission.is_none() {
+                all.insert(name, [d.scale, d.bump, d.contrast, d.seed.into(), stretch]);
+            }
+        }
+    }
+    // The generated ground of a scene.
+    if models.iter().any(|m| m.terrain.is_some()) {
+        all.entry(&meadow).or_insert([0.9, 0.12, 0.55, 0., 1.]);
+    }
+    (!all.is_empty()).then(|| json!(all).to_string())
+}
+
 pub(super) fn save(
     dir: &Path,
     job: &Job,
@@ -150,6 +177,9 @@ batches = {}"#,
         sep = ",";
     }
     scene.push_str(")\n");
+    if let Some(text) = finishes(job, models) {
+        writeln!(scene, "finishes = {text}").unwrap();
+    }
     if let Some((look, bounds)) = staged {
         studio::nodes(&mut scene, job, look, bounds, water);
     }

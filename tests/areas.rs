@@ -534,3 +534,34 @@ fn doorways_have_no_hidden_threshold() {
         assert!(!covers || p[2] - 0.5 * d[2] > 2., "{row}");
     }
 }
+
+#[test]
+fn godot_receives_the_fine_structure_of_plain_materials() {
+    let dir = tempfile::tempdir().unwrap();
+    let scene = |name: &str, src: &str| {
+        let out = dir.path().join(name);
+        let args = ["script", "-", "--godot-only", "-o", out.to_str().unwrap()];
+        run(&args, src, true);
+        std::fs::read_to_string(out.join("world.tscn")).unwrap()
+    };
+    let rock = "world A
+mat Cut 807060 detail=stone frequency=2 bump=.1 contrast=.3
+mat Wood 604020 detail=bark
+mat Lake 204060 detail=ripples
+mat Plain 808080
+model M at=0,0,0
+box Cut 0,0,1 1,1,2
+box Wood 2,0,1 1,1,2
+box Lake 4,0,1 1,1,2
+box Plain 6,0,1 1,1,2
+end";
+    let text = scene("rock", rock);
+    let line = text.lines().find(|s| s.starts_with("finishes = ")).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&line["finishes = ".len()..]).unwrap();
+    assert_eq!(v["Cut"], serde_json::json!([2., 0.1, 0.3, 0., 1.]));
+    assert_eq!(v["Wood"][4], 5.);
+    assert_eq!(v.as_object().unwrap().len(), 2);
+    // A baked surface keeps its own maps.
+    let baked = rock.replace("at=0,0,0", "at=0,0,0 bake=auto atlas=64");
+    assert!(!scene("baked", &baked).contains("finishes"));
+}

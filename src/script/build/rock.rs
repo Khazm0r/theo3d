@@ -335,6 +335,8 @@ impl Builder<'_> {
             );
             height * power(1. - power(k, DOME), 1. / DOME)
         };
+        // Sides and steps of hanging and standing stones.
+        let fine = [7.max(n), 1 + n / 5];
         for i in 0..drops {
             let group = i / 5;
             let mut g = Rng(seed ^ (group as u32).wrapping_mul(7919) ^ 77);
@@ -360,7 +362,9 @@ impl Builder<'_> {
                     (root + lean * 0.4 - Z * long * 0.45, r * 0.55),
                     (root + lean - Z * long, r * 0.07),
                 ],
-                7,
+                fine[0],
+                fine[1],
+                rough,
             )?;
             let up = long * self.rng.between(0.3, 0.6);
             if i % 2 == 0 && !blocked(root, r * 2.) {
@@ -368,11 +372,14 @@ impl Builder<'_> {
                 self.spike(
                     skin.loose,
                     &[
+                        (foot - Z * 0.4, r * 1.8),
                         (foot, r * 1.8),
                         (foot + Z * (0.2 + up * 0.3), r * 1.1),
                         (foot + Z * (0.2 + up), r * 0.2),
                     ],
-                    7,
+                    fine[0],
+                    fine[1],
+                    rough,
                 )?;
             }
         }
@@ -389,13 +396,16 @@ impl Builder<'_> {
             self.spike(
                 skin.loose,
                 &[
+                    (p - Z * 0.7, r * 1.7),
                     (p - Z * 0.3, r * 1.7),
                     (p + Z * top * 0.16, r * 1.1),
                     (p + Z * top * 0.5, r * 0.8),
                     (p + Z * top * 0.85, r * 1.2),
                     (p + Z * (top + depth_of + 0.3), r * 2.1),
                 ],
-                11,
+                2 * fine[0],
+                2 * fine[1],
+                rough,
             )?;
         }
         for _ in 0..stones {
@@ -411,28 +421,51 @@ impl Builder<'_> {
         Ok(())
     }
 
-    /// Level rings one above the other, given from either end.
-    fn spike(&mut self, mat: &str, line: &[(Vec3, f64)], sides: usize) -> Result<()> {
-        let shape: Vec<_> = (0..sides).map(|_| self.rng.between(0.8, 1.2)).collect();
+    /// Level rings one above the other, given from either end. Grooves run
+    /// down the sides like flowstone. `n` steps between two given rings.
+    fn spike(
+        &mut self,
+        mat: &str,
+        line: &[(Vec3, f64)],
+        sides: usize,
+        n: usize,
+        rough: f64,
+    ) -> Result<()> {
         let mut line = line.to_vec();
         line.sort_by(|a, b| a.0.z.total_cmp(&b.0.z));
         let last = line.len() - 1;
-        let rings: Vec<_> = line
-            .iter()
-            .enumerate()
-            .map(|(j, &(p, r))| {
-                // The caps at both ends have to be convex.
-                let even = j == 0 || j == last;
-                shape
-                    .iter()
-                    .enumerate()
-                    .map(|(i, k)| {
-                        let (s, c) = libm::sincos(TAU * i as f64 / sides as f64);
-                        p + v(c, s, 0.) * (r * if even { 1. } else { *k })
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .collect();
+        let wide = line.iter().fold(0_f64, |r, p| r.max(p.1));
+        let seed = (self.rng.unit() * 4e9) as u32;
+        let ring = |p: Vec3, r: f64, even: bool| {
+            (0..sides)
+                .map(|i| {
+                    let (s, c) = libm::sincos(TAU * i as f64 / sides as f64);
+                    // The caps at both ends have to be convex.
+                    let k = if even {
+                        1.
+                    } else {
+                        let long = p.z / wide;
+                        let groove = noise(v(2.6 * c, 2.6 * s, 0.35 * long), seed) - 0.5;
+                        let lump = noise(v(1.3 * c, 1.3 * s, 1.1 * long), seed ^ 9) - 0.5;
+                        1. + (0.3 + 0.5 * rough) * groove + (0.2 + 0.5 * rough) * lump
+                    };
+                    p + v(c, s, 0.) * (r * k)
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut rings = vec![];
+        for (j, w) in line.windows(2).enumerate() {
+            // Radii pass through every given value without overshooting.
+            let short = (w[1].0.z - w[0].0.z).abs() < 0.8 * wide;
+            let n = if short { 1 } else { n };
+            for a in 0..n {
+                let t = a as f64 / n as f64;
+                let ease = t * t * (3. - 2. * t);
+                let r = w[0].1 + (w[1].1 - w[0].1) * (0.5 * t + 0.5 * ease);
+                rings.push(ring(w[0].0.lerp(w[1].0, t), r, j == 0 && a == 0));
+            }
+        }
+        rings.push(ring(line[last].0, line[last].1, true));
         self.loft(mat, &rings, "fan")
     }
 

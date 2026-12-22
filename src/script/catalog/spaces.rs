@@ -4,9 +4,9 @@ use super::*;
 use theo_geom::Vec3;
 
 const MATERIALS: &str =
-    "mat ThRock 8d8478 detail=stone frequency=1.2 contrast=.52 bump=.2 rough=.86 smooth=0
-mat ThCliff a4775b detail=stone frequency=.8 contrast=.5 bump=.2 rough=.88 smooth=0
-mat ThMount 837d70 detail=stone frequency=.3 contrast=.46 bump=.2 rough=.9 smooth=0 moss=.34
+    "mat ThRock 8d8478 detail=stone frequency=1.2 contrast=.52 bump=.2 rough=.86 smooth=32
+mat ThCliff a4775b detail=stone frequency=.8 contrast=.5 bump=.2 rough=.88 smooth=32
+mat ThMount 837d70 detail=stone frequency=.3 contrast=.46 bump=.2 rough=.9 smooth=32 moss=.34
 mat ThSoil 75675a detail=stone frequency=1.9 contrast=.4 bump=.09 rough=.95 smooth=30
 mat ThSand a88b68 detail=stone frequency=1.9 contrast=.35 bump=.09 rough=.95 smooth=30
 mat ThWall b3a48c detail=stone frequency=1.1 contrast=.34 bump=.08 rough=.86
@@ -500,7 +500,7 @@ impl Area {
             }
         }
         self.rocks()?;
-        let cells = self.quality.pick(3, 7, 10);
+        let cells = self.quality.pick(3, 8, 14);
         self.emit(&format!(
             "model {} colliders=256 at={} yaw={}
   cavern ThRock/ThSoil/ThRock {}{more} cells={cells}
@@ -536,7 +536,7 @@ end",
             }
         }
         self.rocks()?;
-        let cells = self.quality.pick(3, 7, 10);
+        let cells = self.quality.pick(3, 8, 14);
         self.emit(&format!(
             "model {} colliders=256 at={} yaw={}
   gorge ThCliff/ThSand/ThCliff {}{more} cells={cells}

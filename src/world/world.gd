@@ -12,11 +12,18 @@ extends Node3D
 ## Set only in a standalone inspection scene. Keep normal game LOD by default.
 @export var full_detail := false
 @export var river_preview: ShaderMaterial
+## Fine structure of stone, wood and metal. It uses standard materials and
+## noise in world metres. Switch it off for materials of your own.
+@export var surfaces := true
+@export var finishes: Dictionary
+const SIDE := 1024
+const CELLS := 7.0
 var draws: Array[MultiMeshInstance3D] = []
 var active := PackedInt32Array()
 var _models: Array = []
 var _centers := PackedVector3Array()
 var _last := Vector3.INF
+var _tiles: Dictionary = {}
 
 func _ready() -> void:
     if full_detail and RenderingServer.get_current_rendering_method() == "gl_compatibility":
@@ -34,6 +41,9 @@ func _ready() -> void:
                 push_error("Missing mesh " + key)
                 return
             var mesh := item.mesh
+            if surfaces and not finishes.is_empty():
+                for surface in mesh.get_surface_count():
+                    _finish(mesh.surface_get_material(surface) as BaseMaterial3D)
             if river_preview:
                 for surface in mesh.get_surface_count():
                     var mat := mesh.surface_get_material(surface)
@@ -66,6 +76,63 @@ func _ready() -> void:
         _centers.append(Vector3(batch[3], batch[4], batch[5]))
         active.append(-2)
     select_local(eye)
+
+## [cells per metre, relief, contrast, seed, stretch along the height]
+func _finish(mat: BaseMaterial3D) -> void:
+    if mat == null or mat.has_meta("theo_surface") or not finishes.has(mat.resource_name):
+        return
+    mat.set_meta("theo_surface", true)
+    # A baked or painted material already has its structure.
+    if mat.albedo_texture or mat.normal_texture:
+        return
+    var f: Array = finishes[mat.resource_name]
+    # Steps of the contrast let many materials share a few textures.
+    var dark := 1.0 - snappedf(minf(0.8 * float(f[2]), 0.8), 0.08)
+    mat.albedo_texture = _tile(int(f[3]), dark)
+    # Keep the average brightness of the plain colour.
+    var middle := Color(0.5 + 0.5 * dark, 0.0, 0.0).srgb_to_linear().r
+    var base := mat.albedo_color.srgb_to_linear() / middle
+    base.a = mat.albedo_color.a
+    mat.albedo_color = base.linear_to_srgb()
+    mat.normal_enabled = true
+    mat.normal_texture = _tile(int(f[3]), -1.0)
+    mat.normal_scale = clampf(6.0 * float(f[1]), 0.0, 2.0)
+    mat.uv1_triplanar = true
+    mat.uv1_world_triplanar = true
+    mat.uv1_triplanar_sharpness = 4.0
+    var size := 0.5 * float(f[0]) / CELLS
+    mat.uv1_scale = Vector3(size, size / float(f[4]), size)
+
+## Shades from `dark` to white, or a normal map below zero.
+func _tile(number: int, dark: float) -> NoiseTexture2D:
+    var key := [number, dark]
+    if _tiles.has(key):
+        return _tiles[key]
+    var noise := FastNoiseLite.new()
+    noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+    noise.seed = number
+    noise.frequency = CELLS / SIDE
+    noise.fractal_octaves = 7
+    noise.fractal_gain = 0.74
+    noise.domain_warp_enabled = true
+    noise.domain_warp_amplitude = 0.4 * SIDE / CELLS
+    noise.domain_warp_frequency = CELLS / SIDE
+    var tile := NoiseTexture2D.new()
+    tile.width = SIDE
+    tile.height = SIDE
+    tile.seamless = true
+    tile.generate_mipmaps = true
+    if dark < 0.0:
+        tile.as_normal_map = true
+        tile.bump_strength = 10.0
+    else:
+        var shades := Gradient.new()
+        shades.colors = PackedColorArray([Color(dark, dark, dark), Color.WHITE])
+        shades.offsets = PackedFloat32Array([0.12, 0.88])
+        tile.color_ramp = shades
+    tile.noise = noise
+    _tiles[key] = tile
+    return tile
 
 func select_local(camera: Vector3) -> void:
     if camera == _last or draws.size() != batches.size():
