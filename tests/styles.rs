@@ -117,6 +117,18 @@ fn every_roof_arch_and_quality_builds() {
 }
 
 #[test]
+fn unusual_sizes_build_without_thin_faces() {
+    for hall in [
+        "12,30,5.8 style=underworld roof=beams",
+        "4.6,60,43 style=dwarven roof=vault",
+    ] {
+        check(&format!("world A\nquality hero\nhall {hall}"));
+    }
+    // Leaves of a hatch have little room beside so narrow an end wall.
+    check("world A\nquality blockout\nhall 3.2,29.8,3.6 style=station roof=pitched arch=pointed");
+}
+
+#[test]
 fn stone_is_the_default_and_unchanged() {
     let hall = |more: &str| unpack(&format!("world A\nhall 12,30,8{more}"));
     let plain = hall("");
