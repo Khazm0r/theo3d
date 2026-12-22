@@ -928,12 +928,19 @@ impl Kit<'_> {
                     self.end("Back", true);
                     continue;
                 }
-                let mut body = self.station_gate(port, open, !near, h);
+                let mut desks = String::new();
+                let mut body = self.station_gate(port, open, !near, &mut desks, h);
                 if vault {
                     body += &self.station_spandrels(high - 0.01, h);
                 }
                 self.model(face, false, &body);
                 self.end(face, near);
+                if self.model("Desk", true, &desks) {
+                    self.end("Desk", near);
+                    if gates == [false; 2] {
+                        self.end("Desk", true);
+                    }
+                }
             }
         }
     }
@@ -958,7 +965,14 @@ impl Kit<'_> {
         };
         half(-1.) + &half(1.)
     }
-    fn station_gate(&mut self, p: Port, open: bool, goal: bool, h: &Hull) -> String {
+    fn station_gate(
+        &mut self,
+        p: Port,
+        open: bool,
+        goal: bool,
+        desks: &mut String,
+        h: &Hull,
+    ) -> String {
         let f = UPRIGHT;
         // The plates end below the edge of the last ring, clear of its light.
         let under = 0.95 * h.proud;
@@ -1033,7 +1047,10 @@ impl Kit<'_> {
                 s += &self.station_tiles(&f, span(inner, end), [top, high], size, h);
             }
             if desk {
-                s += &self.station_desk(span(near + 0.08, near + 0.08 + wide), tall, k > 0., h);
+                let u = span(near + 0.08, near + 0.08 + wide);
+                *desks += &self.station_desk(u, h);
+                s += &self.station_keys(u, h);
+                s += &self.station_screen(&f, u, [1.2, 1.2 + tall], k > 0., h);
             }
             s += &self.station_tiles(&f, span(end, outer), [h.toe, high], size, h);
         }
@@ -1160,9 +1177,13 @@ impl Kit<'_> {
         }
         s
     }
-    /// A desk with keys at the height of people, below a screen.
-    fn station_desk(&mut self, u: Flat, tall: f64, curve: bool, h: &Hull) -> String {
-        let (f, deep) = (UPRIGHT, 0.48_f64.min(0.05 * self.size[0]));
+    /// How far a desk reaches into the room.
+    fn station_deep(&self) -> f64 {
+        0.48_f64.min(0.05 * self.size[0])
+    }
+    /// The solid body of a desk at the height of people.
+    fn station_desk(&self, u: Flat, h: &Hull) -> String {
+        let (f, deep) = (UPRIGHT, self.station_deep());
         let k = deep / 0.48;
         let foot = [[0., -0.01], [0., 0.2 * k], [0.72, 0.2 * k], [0.72, -0.01]];
         let body = [
@@ -1174,16 +1195,18 @@ impl Kit<'_> {
             [1.08, -0.01],
         ];
         let e = 0.08 * (u[1] - u[0]);
-        let mut s = f.rail(&h.frame, [u[0] + e, u[1] - e], &foot);
-        s += &f.rail(&h.panel, u, &body);
-        let front = f.raised(deep);
-        s += &front.strip(
+        f.rail(&h.frame, [u[0] + e, u[1] - e], &foot) + &f.rail(&h.panel, u, &body)
+    }
+    /// A stripe on the front of a desk and keys on its slope.
+    fn station_keys(&mut self, u: Flat, h: &Hull) -> String {
+        let deep = self.station_deep();
+        let k = deep / 0.48;
+        let mut s = UPRIGHT.raised(deep).strip(
             &h.accent,
             [u[0] + 0.02, u[1] - 0.02],
             [0.815, 0.845],
             [-0.01, 0.008],
         );
-        // Keys on the slope.
         let (top, l) = Field::slope([-deep, 0.86], [-0.06 * k, 1.08]);
         let line = [u[0] + 0.05, u[1] - 0.05];
         s += &top.strip(&h.frame, line, [0.12 * l, 0.88 * l], [-0.01, 0.006]);
@@ -1203,7 +1226,7 @@ impl Kit<'_> {
             };
             s += &top.strip(mat, u, v, [0., 0.018]);
         }
-        s + &self.station_screen(&f, u, [1.2, 1.2 + tall], curve, h)
+        s
     }
     /// A lit screen with a dial and bars, or with a curve.
     fn station_screen(&mut self, f: &Field, u: Flat, v: Flat, curve: bool, h: &Hull) -> String {
