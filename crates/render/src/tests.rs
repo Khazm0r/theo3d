@@ -884,7 +884,7 @@ fn deterministic_uv_shift_follows_name_across_reordering() {
 #[test]
 fn look_arrays_are_bounded_during_reading() {
     let list = |n: usize, what: &str| vec![what; n].join(",");
-    for (field, maximum) in [("lights", 8), ("materials", 257)] {
+    for (field, maximum) in [("lights", 256), ("materials", 257)] {
         let text = |n| format!("{{\"{field}\":[{}]}}", list(n, "{}"));
         assert!(Look::parse(&text(maximum)).is_ok());
         let err = Look::parse(&text(maximum + 1)).unwrap_err();
@@ -1035,6 +1035,7 @@ fn encoding_write_errors_propagate_instead_of_succeeding() {
 }
 
 mod caustic_paths;
+mod many_lamps;
 mod optics_and_light;
 mod studio12;
 mod studio13;

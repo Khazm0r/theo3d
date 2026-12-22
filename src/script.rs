@@ -59,6 +59,9 @@ pub(crate) struct Args {
     /// Emit just world.tscn, world.gd and library.glb.
     #[arg(long, requires = "out", conflicts_with = "preview")]
     godot_only: bool,
+    /// Leave the lamps out of the Godot scene, as before version 1.4.
+    #[arg(long, requires = "out")]
+    no_lights: bool,
     /// Three-file Godot inspection scene with camera, lights and full detail.
     #[arg(long, requires="out", conflicts_with_all=["preview","review","godot","godot_only","draft","meshopt"])]
     godot_stage: bool,
@@ -154,6 +157,7 @@ fn execute_expanded(
         job: args.file.clone(),
         out: dest.to_owned(),
         godot: args.godot || args.godot_only || args.godot_stage,
+        no_lights: args.no_lights,
         meshopt: args.meshopt,
         preview: args.preview,
         device: args.device.clone(),
@@ -170,6 +174,7 @@ fn execute_expanded(
         },
         world: &scene.world,
         studio: scene.studio.as_deref(),
+        tags: &scene.tags,
         keys: scene.keys,
         cache: args.interactive,
         only: args.godot_only || args.godot_stage,

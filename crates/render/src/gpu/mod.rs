@@ -363,7 +363,8 @@ impl Runtime {
         let scour = world.atmosphere.map_or(0, |a| {
             a.steps * world.lights.iter().filter(|l| l.volume > 0.).count() as u32
         });
-        let effort = (1 + world.bounces * world.paths) * (world.lights.len() as u32 + 1) + scour;
+        let effort =
+            (1 + world.bounces * world.paths) * (crate::world::lamp_rays(look) as u32 + 1) + scour;
         let batch = if look.pass == Pass::Beauty {
             (160 / effort).clamp(1, 16)
         } else {

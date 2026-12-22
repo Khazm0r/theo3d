@@ -9,7 +9,11 @@ use super::{
 use serde::Deserialize;
 use theo_io::Scene;
 
-pub(crate) const MAX_LIGHTS: usize = 8;
+/// The GPU keeps them in a uniform buffer of at most 64 KiB, see types.wgsl.
+pub const MAX_LIGHTS: usize = 256;
+/// Up to this many lamps every one casts a shadow ray per surface point. Of
+/// more lamps each point picks as many at random, by their expected light.
+pub(crate) const PICKS: usize = 8;
 pub(crate) const MAX_BOUNCES: usize = 6;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -23,6 +27,9 @@ pub struct LightSpec {
     pub angle: f64,
     pub radius: f64,
     pub range: Option<f64>,
+    /// Metres around a point or spot source where nothing blocks its light,
+    /// such as its own flame or glass.
+    pub clear: f64,
     #[serde(deserialize_with = "crate::strict::optional")]
     pub spot: Option<crate::SpotSpec>,
     pub volume: f64,
@@ -39,6 +46,7 @@ impl Default for LightSpec {
             angle: 0.,
             radius: 0.,
             range: None,
+            clear: 0.,
             volume: 0.,
             area: None,
             spot: None,
@@ -60,6 +68,12 @@ pub(crate) fn studio() -> Vec<LightSpec> {
     ]
 }
 
+/// Shadow rays towards lamps per surface point at most.
+pub(crate) fn lamp_rays(look: &Look) -> usize {
+    let suns = look.lights.iter().filter(|l| l.at.is_none()).count();
+    look.lights.len().min(suns + PICKS)
+}
+
 #[derive(Clone, Copy)]
 pub(crate) enum Kind {
     Sun { frame: Basis, spread: f64 },
@@ -68,6 +82,7 @@ pub(crate) enum Kind {
 pub(crate) struct Light {
     pub(crate) radius: f64,
     pub range: Option<f64>,
+    pub clear: f64,
     pub volume: f64,
     pub cone: Option<crate::air::Cone>,
     pub area: Option<crate::studio::Area>,
@@ -138,6 +153,12 @@ impl Light {
                 "range requires a point or spot source and 0.000001..2000000 metres",
             ));
         }
+        if !(0.0..=1e5).contains(&spec.clear) || (spec.clear > 0. && spec.at.is_none()) {
+            return Err(Error::invalid(
+                format!("{path}.clear"),
+                "clear in metres requires a point or spot source and 0..100000",
+            ));
+        }
         if !(0.0..=100.).contains(&spec.volume) {
             return Err(Error::invalid(format!("{path}.volume"), "expected 0..100"));
         }
@@ -169,12 +190,52 @@ impl Light {
             area,
             radius: spec.radius,
             range: spec.range,
+            clear: spec.clear,
             volume: spec.volume,
             cone,
             color,
             kind,
             power: spec.power,
         })
+    }
+    /// Expected light on a surface without its shadow. Zero only where no
+    /// sample can reach the front. Lamps are picked in this proportion.
+    fn promise(&self, p: Vec3, n: Vec3, ng: Vec3, unit: f64) -> f64 {
+        let Kind::Point { position } = self.kind else {
+            return 0.;
+        };
+        let delta = position - p;
+        let dist = delta.length();
+        if dist < 1e-12 {
+            return 0.;
+        }
+        let metres = dist * unit;
+        let d2 = metres * metres + self.radius * self.radius;
+        let mut gain = 1.;
+        let mut facing = 0.5;
+        if self.area.is_none() {
+            if let Some(range) = self.range {
+                if metres >= range {
+                    return 0.;
+                }
+                gain = 1. - (metres / range).powi(4);
+            }
+            let edge = -self.radius / d2.sqrt() - 1e-4;
+            let front = n.dot(delta) / dist;
+            if front <= edge || ng.dot(delta) / dist <= edge {
+                return 0.;
+            }
+            facing = 0.2 + 0.8 * front.max(0.);
+            if let Some(c) = self.cone {
+                let z = -delta.dot(c.frame.n) / dist;
+                if z <= c.cosine {
+                    return 0.;
+                }
+                gain *= 0.05 + 0.95 * ((z - c.cosine) * c.feather).min(1.);
+            }
+        }
+        let bright = self.color.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+        self.power * bright * gain * facing / d2.max(1e-6)
     }
     #[inline]
     pub fn sample(&self, p: Vec3, unit: f64, stream: &mut Stream<'_>) -> Option<(Vec3, Vec3, f64)> {
@@ -269,6 +330,59 @@ pub(crate) struct World {
 }
 
 impl World {
+    /// Call `each` with every lamp that lights a surface point and its
+    /// weight. Few lamps all count. Of many, every sun and PICKS others.
+    #[inline]
+    pub fn lamps<'a>(
+        &self,
+        p: Vec3,
+        [n, ng]: [Vec3; 2],
+        stream: &mut Stream<'a>,
+        mut each: impl FnMut(usize, f64, &mut Stream<'a>),
+    ) {
+        if self.lights.len() <= PICKS {
+            for i in 0..self.lights.len() {
+                each(i, 1., stream);
+            }
+            return;
+        }
+        let mut weights = [0.; MAX_LIGHTS];
+        let mut total = 0.;
+        let mut near = 0;
+        for (i, light) in self.lights.iter().enumerate() {
+            if matches!(light.kind, Kind::Sun { .. }) {
+                each(i, 1., stream);
+                continue;
+            }
+            weights[i] = light.promise(p, n, ng, self.unit);
+            total += weights[i];
+            near += usize::from(weights[i] > 0.);
+        }
+        if near == 0 {
+            return;
+        }
+        let every = near <= PICKS;
+        // Even steps through the summed weights with one common offset.
+        let step = total / PICKS as f64;
+        let mut next = if every { 0. } else { step * stream.next() };
+        let mut sum = 0.;
+        for (i, &w) in weights[..self.lights.len()].iter().enumerate() {
+            if w <= 0. {
+                continue;
+            }
+            let mut share = 1.;
+            if !every {
+                sum += w;
+                if next >= sum {
+                    continue;
+                }
+                let hits = ((sum - next) / step).floor() + 1.;
+                next += hits * step;
+                share = hits * step / w;
+            }
+            each(i, share, stream);
+        }
+    }
     pub fn new(scene: &Scene, space: Space, look: &Look) -> Result<Self> {
         Self::in_bounds(scene.bounds(), space, look)
     }

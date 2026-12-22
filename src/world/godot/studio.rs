@@ -16,8 +16,8 @@ pub(super) fn water(job: &Job) -> bool {
         })
 }
 
-pub(super) fn color(v: &Color) -> String {
-    let [r, g, b] = match v {
+pub(crate) fn srgb(v: &Color) -> [f64; 3] {
+    match v {
         Color::Linear(c) => c.map(|x| {
             if x <= 0.0031308 {
                 12.92 * x
@@ -29,11 +29,14 @@ pub(super) fn color(v: &Color) -> String {
             let hex = u32::from_str_radix(s.trim_start_matches('#'), 16).unwrap_or(0xffffff);
             [16, 8, 0].map(|shift| f64::from((hex >> shift) & 255u32) / 255.)
         }
-    };
+    }
+}
+pub(crate) fn color(v: &Color) -> String {
+    let [r, g, b] = srgb(v);
     format!("Color({r}, {g}, {b}, 1)")
 }
 
-fn transform(at: Vec3, axis: Vec3, up: Option<[f64; 3]>) -> String {
+pub(crate) fn transform(at: Vec3, axis: Vec3, up: Option<[f64; 3]>) -> String {
     let back = axis.normalize();
     let up = up
         .map(Vec3::from_array)

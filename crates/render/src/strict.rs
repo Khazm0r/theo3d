@@ -66,7 +66,18 @@ pub(crate) fn materials<'de, D: Deserializer<'de>>(
     Ok(items.0.into_iter().map(|v| v.0).collect())
 }
 pub(crate) fn lights<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<crate::LightSpec>, D::Error> {
-    let items = Bounded::<Object<_>, { crate::world::MAX_LIGHTS }>::deserialize(d)?;
+    let max = crate::world::MAX_LIGHTS;
+    let items =
+        Bounded::<Object<_>, { crate::world::MAX_LIGHTS }>::deserialize(d).map_err(|e| {
+            let e = e.to_string();
+            // Serde only counts items here. Name what to do instead.
+            if e.starts_with("invalid length") {
+                return serde::de::Error::custom(format!(
+                    "at most {max} lights, join lamps that stand close together"
+                ));
+            }
+            serde::de::Error::custom(e)
+        })?;
     Ok(items.0.into_iter().map(|v| v.0).collect())
 }
 pub(crate) fn selectors<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<String>>, D::Error> {

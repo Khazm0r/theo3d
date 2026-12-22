@@ -10,7 +10,7 @@ struct Light {
     area_x: vec4f,
     area_y: vec4f,
     projection: vec4f, // rotation and scaling of the angular mask
-    clipping: vec4f,   // offset and slope
+    clipping: vec4f,   // offset and slope, metres left clear around the lamp
 }
 struct Studio {
     size: vec4u,
@@ -35,7 +35,7 @@ struct Studio {
     mist: vec4f,       // base height, falloff, phase mixing, spatial frequency
     wisps: vec4f,      // modulation, bitcast seed
     drift: vec4f,
-    lights: array<Light,8>,
+    lights: array<Light,256>,
     focus_area: vec4f,     // caustic centre and cells per scene unit
     focus_area_x: vec4f,   // tangent and resolution (zero disables)
     focus_area_y: vec4f,   // bitangent and light index
@@ -83,6 +83,8 @@ struct Pixel {
 @group(0) @binding(7) var<storage, read> sequence: array<f32>;
 @group(0) @binding(8) var<storage, read_write> film: array<Pixel>;
 
+// Lamps with a shadow ray per surface point, see world.rs.
+const PICKS=8u;
 const FAR=1e24;
 const ZERO=vec3f(0.);
 const ONE=vec3f(1.);

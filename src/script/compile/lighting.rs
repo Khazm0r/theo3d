@@ -17,13 +17,20 @@ pub(super) fn settings(cmd: &str, args: &str, unit: Unit) -> Result<Value> {
         if let Some(s) = w.pop("at") {
             out["at"] = json!(unit.xyz(s)?.to_array().map(plain));
         }
-        for k in ["radius", "range"] {
+        for k in ["radius", "range", "clear"] {
             if let Some(s) = w.pop(k) {
                 out[k] = plain(unit.len(s)?);
             }
         }
-        amounts(&mut w, &mut out, &["power", "angle", "volume"])?;
+        amounts(&mut w, &mut out, &["power", "angle", "volume", "flicker"])?;
         texts(&mut w, &mut out, &["color"]);
+        if let Some(s) = w.pop("game") {
+            out["game"] = match s {
+                "true" | "1" => json!(true),
+                "false" | "0" => json!(false),
+                _ => return Err(error("use game=true or game=false")),
+            };
+        }
     } else {
         if let Some(s) = w.pop("size") {
             out["size"] = json!(number_list::<2>(s)?.map(plain));

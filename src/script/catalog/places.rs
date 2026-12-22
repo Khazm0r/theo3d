@@ -334,7 +334,7 @@ light {direct}",
             q.pick(1, 2, 3)
         ))?;
         if shaft {
-            self.emit(r#"light {"at":[3.55,-0.5,4.76],"power":63,"radius":0.55,"range":13.6,"color":"ffdbb2"}"#)?;
+            self.emit(r#"light {"at":[3.55,-0.5,4.76],"power":63,"radius":0.55,"range":13.6,"color":"ffdbb2","game":false}"#)?;
             self.emit("shaft 3.13,9.34,18.55 -0.43,2.13,0.14 3460 color=ffdeac cone=6,18 volume=2.49 range=35 breakup=0.86 seed=73 scale=2.7,0.67 rotate=31 cutoff=0.09")?;
         }
         Ok(())

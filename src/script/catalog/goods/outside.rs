@@ -1784,6 +1784,16 @@ pub(super) fn candle(g: &mut Good) {
         _ => candle_stone(g),
     };
     g.add(&s);
+    // The flame lights its surroundings. Tubes and crystals do not flicker.
+    let (color, flicker) = match g.style {
+        "station" | "industrial" => ("dbe8ff", ""),
+        "underworld" => ("6dffb8", " flicker=.1"),
+        "elven" => ("ffe9a8", ""),
+        _ => ("ffc070", " flicker=.2"),
+    };
+    g.add(&format!(
+        "  glow 0,0,.25 power=.4 range=3 color={color}{flicker}"
+    ));
 }
 /// A turned stick on a broad foot with a saucer for the wax.
 fn candle_stone(g: &mut Good) -> String {

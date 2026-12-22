@@ -64,6 +64,12 @@ pub(crate) struct Prototype {
         deserialize_with = "crate::document::value::bounded::<_,_,256>"
     )]
     pub border: Vec<String>,
+    /// Lights at every placed copy.
+    #[serde(
+        default,
+        deserialize_with = "crate::document::value::bounded::<_, _, 8>"
+    )]
+    pub glow: Vec<crate::world::lamps::Glow>,
 }
 #[derive(Clone)]
 pub(crate) struct Level {

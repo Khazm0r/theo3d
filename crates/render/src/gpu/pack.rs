@@ -384,6 +384,7 @@ pub(super) fn uniforms(camera: Camera, world: &World, look: &Look, glass: bool) 
         u.push(light.cone.map_or([0.; 4], |c| {
             [c.mask.offset as f32, c.mask.slope as f32, 0., 0.]
         }));
+        u.last_mut().unwrap()[2] = light.clear as f32;
     }
     u.resize(22 + 9 * crate::world::MAX_LIGHTS, [0.; 4]);
     if let Some(map) = &world.caustics {

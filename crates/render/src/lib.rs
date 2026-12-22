@@ -64,7 +64,7 @@ pub use picture::{MAX_PICTURE_PIXELS, MAX_PICTURE_SIDE, Picture};
 pub use texture::{Pattern, TextureSpec};
 use theo_geom::Vec3;
 use theo_io::Scene;
-pub use world::LightSpec;
+pub use world::{LightSpec, MAX_LIGHTS};
 
 #[derive(Clone, Copy, Debug)]
 struct Ray {

@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use theo_geom::Vec3;
 mod distribution;
+mod glow;
 pub(in crate::script) mod ground;
 mod lighting;
 mod relation;
@@ -24,6 +25,7 @@ pub(super) struct Compiled {
     pub world: String,
     pub keys: Vec<String>,
     pub studio: Option<String>,
+    pub tags: crate::world::lamps::Tags,
     pub locations: Locations,
     pub templates: Templates,
 }
@@ -174,6 +176,7 @@ struct State {
     seed: u32,
     job: Value,
     studio: Value,
+    tags: crate::world::lamps::Tags,
     prototypes: Vec<Arc<RawValue>>,
     previous: Templates,
     templates: Templates,
@@ -431,8 +434,19 @@ impl State {
             return Ok(());
         }
         let mut body = Body::new(input.seed);
+        let mut glows = vec![];
         for (offset, s) in &input.lines {
             let (cmd, tail) = split(s);
+            if cmd == "glow" {
+                let light =
+                    glow::glow(tail, input.unit).map_err(|e| e.detail("line", line + offset))?;
+                if glows.len() == 8 {
+                    return Err(error("at most 8 glow lines per model, merge close ones")
+                        .detail("line", line + offset));
+                }
+                glows.push(light);
+                continue;
+            }
             body.add(cmd, tail, line + offset, &self.materials, input.unit)
                 .map_err(|e| e.detail("line", line + offset))?;
         }
@@ -443,6 +457,9 @@ impl State {
         if self.cache {
             for (_, line) in &input.lines {
                 let (cmd, tail) = split(line);
+                if cmd == "glow" {
+                    continue;
+                }
                 if cmd == "part" {
                     // Its material is recorded from the built part below. JSON
                     // strings are not palette references or parameter syntax.
@@ -521,6 +538,9 @@ impl State {
                 materials.push(value);
             }
             let mut proto = opt.clone();
+            if !glows.is_empty() {
+                proto["glow"] = Value::Array(std::mem::take(&mut glows));
+            }
             proto["model"] = json!({"v":1});
             proto["model"]["parts"] = Value::Array(parts);
             proto["look"] = json!({});
@@ -681,7 +701,7 @@ impl State {
                 return Ok(());
             }
             "light" | "shaft" => {
-                let value = if cmd == "shaft" {
+                let mut value = if cmd == "shaft" {
                     if self.studio.get("atmosphere").is_none() {
                         self.studio["atmosphere"] = json!({"density":0.008,"steps":8});
                         self.locations.studio.insert("atmosphere".into(), line);
@@ -696,6 +716,16 @@ impl State {
                 let lights = self.studio["lights"]
                     .as_array_mut()
                     .ok_or_else(|| error("lights must be an array"))?;
+                if lights.len() >= theo_render::MAX_LIGHTS {
+                    return Err(error(format!(
+                        "at most {} light lines, give a model a glow line instead so that every copy lights up",
+                        theo_render::MAX_LIGHTS
+                    )));
+                }
+                // A shaft stands for the sun behind a window or a canopy.
+                if let Some(tag) = glow::tag(&mut value, cmd == "light")? {
+                    self.tags.insert(lights.len(), tag);
+                }
                 self.locations
                     .studio
                     .insert(format!("lights[{}]", lights.len()), line);
@@ -995,6 +1025,7 @@ pub(super) fn compile(
         world,
         keys,
         studio,
+        tags: scene.tags,
         locations: scene.locations,
         templates: scene.templates,
     })

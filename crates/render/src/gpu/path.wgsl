@@ -43,42 +43,121 @@ fn coat_brdf(p:Point,b:Brdf)->Brdf{
     return Brdf(ONE,ZERO,b.nv,a,sqrt(a*a+(1.-a*a)*b.nv*b.nv),ZERO);
 }
 struct DirectLight { surface:vec3f, source:vec3f }
+// One lamp with its shadow. `source` is the light that enters a cloudy solid.
+fn lamp_light(i:u32,p:Point,b:Brdf,coat:Brdf,coating:f32,r:ptr<function,Rng>)->DirectLight{
+    let lamp=illuminate(view.lights[i],p.p,r);
+    let nl=min(1.,dot(p.n,lamp.d));
+    if lamp.far==0. {return DirectLight();}
+    var source=ZERO;
+    var value=ZERO;
+    var replace=0.;
+    if view.focus_area_x.w>0. && i==u32(view.focus_area_y.w) && p.glass.w==0. {
+        let beam=gather(p,view.lights[i].axis.xyz);
+        replace=beam.replace;
+        let cosine=min(1.,dot(p.n,beam.light));
+        if cosine>0. && dot(p.ng,beam.light)>0. {
+            var curve=lobes(p,b,beam.light,cosine).xyz;
+            if coating>0. {curve=mix(curve,lobes(p,coat,beam.light,cosine).xyz,coating);}
+            value=curve*lamp.rgb*beam.flux;
+        }
+    }
+    if nl>0. && dot(p.ng,lamp.d)>0. {
+        var reach=lamp.far;
+        let open=view.lights[i].clipping.z;
+        if open>0. {reach=max(reach-open/view.scale.x,1e-6);}
+        let shadow=visibility(spawn(p,lamp.d),reach,replace);
+        if any(shadow!=ZERO){
+            if p.glass.w>0. && any(p.scatter_color!=ZERO) {
+                source=lamp.rgb*shadow*(dot(p.ng,lamp.d)/PI);
+            }
+            var lobe=lobes(p,b,lamp.d,nl).xyz;
+            if coating>0. {lobe=mix(lobe,lobes(p,coat,lamp.d,nl).xyz,coating);}
+            value+=lobe*lamp.rgb*shadow;
+        }
+    }
+    let limit=view.lens.z;
+    if limit>0. && peak(value)>limit {value*=limit/peak(value);}
+    return DirectLight(value,source);
+}
+// Expected light of a lamp without its shadow, as in lighting.rs. Zero only
+// where no sample of the lamp can reach the front of the surface.
+fn promise(l:Light,p:Point)->f32{
+    let delta=l.axis.xyz-p.p;
+    let dist=length(delta);
+    if dist<1e-12 {return 0.;}
+    let metres=dist*view.scale.x;
+    let d2=metres*metres+l.falloff.x*l.falloff.x;
+    var gain=1.;
+    var facing=.5;
+    if l.area_x.w==0. {
+        if l.falloff.y>0. {
+            let ratio=metres/l.falloff.y;
+            if ratio>=1. {return 0.;}
+            gain=1.-ratio*ratio*ratio*ratio;
+        }
+        let edge=-l.falloff.x*inverseSqrt(d2)-1e-4;
+        let front=dot(p.n,delta)/dist;
+        if front<=edge || dot(p.ng,delta)/dist<=edge {return 0.;}
+        facing=.2+.8*max(0.,front);
+        if l.gobo.x>0. {
+            let z=-dot(delta,l.cone.xyz)/dist;
+            if z<=l.cone.w {return 0.;}
+            gain*=.05+.95*min(1.,(z-l.cone.w)*l.gobo.x);
+        }
+    }
+    return l.flux.w*dot(l.flux.xyz,LUMA)*gain*facing/max(1e-6,d2);
+}
 fn direct(p:Point,b:Brdf,r:ptr<function,Rng>)->DirectLight{
     var source=ZERO;
     let coating=coat_share(p,b);
     let coat=coat_brdf(p,b);
     var radiance=p.emission*(1.-coating);
     if p.glass.w>0. && dot(p.ng,p.v)<=0. {return DirectLight(radiance,ZERO);}
-    for(var i=0u;i<view.options.z;i++){
-        let lamp=illuminate(view.lights[i],p.p,r);
-        let nl=min(1.,dot(p.n,lamp.d));
-        if lamp.far==0. {continue;}
-        var value=ZERO;
-        var replace=0.;
-        if view.focus_area_x.w>0. && i==u32(view.focus_area_y.w) && p.glass.w==0. {
-            let beam=gather(p,view.lights[i].axis.xyz);
-            replace=beam.replace;
-            let cosine=min(1.,dot(p.n,beam.light));
-            if cosine>0. && dot(p.ng,beam.light)>0. {
-                var curve=lobes(p,b,beam.light,cosine).xyz;
-                if coating>0. {curve=mix(curve,lobes(p,coat,beam.light,cosine).xyz,coating);}
-                value=curve*lamp.rgb*beam.flux;
-            }
+    let count=view.options.z;
+    if count<=PICKS {
+        for(var i=0u;i<count;i++){
+            let one=lamp_light(i,p,b,coat,coating,r);
+            radiance+=one.surface;
+            source+=one.source;
         }
-        if nl>0. && dot(p.ng,lamp.d)>0. {
-            let shadow=visibility(spawn(p,lamp.d),lamp.far,replace);
-            if any(shadow!=ZERO){
-                if p.glass.w>0. && any(p.scatter_color!=ZERO) {
-                    source+=lamp.rgb*shadow*(dot(p.ng,lamp.d)/PI);
-                }
-                var lobe=lobes(p,b,lamp.d,nl).xyz;
-                if coating>0. {lobe=mix(lobe,lobes(p,coat,lamp.d,nl).xyz,coating);}
-                value+=lobe*lamp.rgb*shadow;
-            }
+        return DirectLight(radiance,source*p.scatter_color);
+    }
+    // Many lamps: suns always count, of the others at most PICKS cast a ray.
+    var total=0.;
+    var near=0u;
+    for(var i=0u;i<count;i++){
+        if view.lights[i].axis.w==0. {
+            let one=lamp_light(i,p,b,coat,coating,r);
+            radiance+=one.surface;
+            source+=one.source;
+            continue;
         }
-        let limit=view.lens.z;
-        if limit>0. && peak(value)>limit {value*=limit/peak(value);}
-        radiance+=value;
+        let w=promise(view.lights[i],p);
+        total+=w;
+        near+=u32(w>0.);
+    }
+    if near==0u {return DirectLight(radiance,source*p.scatter_color);}
+    let every=near<=PICKS;
+    var step=total/f32(PICKS);
+    var next=step;
+    if !every {next=step*random(r);}
+    var sum=0.;
+    for(var i=0u;i<count;i++){
+        if view.lights[i].axis.w==0. {continue;}
+        let w=promise(view.lights[i],p);
+        if w<=0. {continue;}
+        var share=1.;
+        if !every {
+            sum+=w;
+            if next>=sum {continue;}
+            let hits=floor((sum-next)/step)+1.;
+            next+=hits*step;
+            // Expected hits are w/step. A strong lamp needs a single ray.
+            share=hits*step/w;
+        }
+        let one=lamp_light(i,p,b,coat,coating,r);
+        radiance+=one.surface*share;
+        source+=one.source*share;
     }
     return DirectLight(radiance,source*p.scatter_color);
 }

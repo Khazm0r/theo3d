@@ -19,6 +19,9 @@ func _initialize() -> void:
     take(view, area, args[2])
 
 func take(view: SubViewport, area: Node, file: String) -> void:
+    # The patterns start only after the area is ready.
+    await process_frame
+    await process_frame
     while area.has_method("settled") and not area.settled():
         await process_frame
     # Shadows, mist and reflections need a few frames to settle.

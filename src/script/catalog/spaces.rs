@@ -13,8 +13,10 @@ mat ThWall b3a48c detail=stone frequency=1.1 contrast=.34 bump=.08 rough=.86
 mat ThFloor 9c8f7c detail=stone frequency=1.3 contrast=.42 bump=.1 rough=.6
 mat ThTrim cdbd9e detail=stone frequency=1.7 contrast=.3 bump=.08 rough=.8";
 
-/// The renderer allows eight lights and `lighting` needs up to two of them.
+/// Lamps in a scene of single halls, caves and canyons.
 const LAMPS: usize = 6;
+/// Lamps in a scene with a building. Pictures and games choose among them.
+const HOUSE_LAMPS: usize = 160;
 
 /// The place of a space in the world.
 pub(super) struct Site {
@@ -185,13 +187,19 @@ impl Area {
     /// Lamps that are left for all spaces of a scene. The only place that
     /// reads the limit.
     pub(super) fn left_lamps(&self) -> usize {
-        LAMPS.saturating_sub(self.lamps)
+        HOUSE_LAMPS.saturating_sub(self.lamps)
     }
     /// Several spaces share them.
     pub(super) fn spare_lamps(&self) -> usize {
-        self.left_lamps().min(3)
+        // Single halls keep the number they had before pictures took more.
+        let all = if self.spots.is_empty() {
+            LAMPS
+        } else {
+            HOUSE_LAMPS
+        };
+        all.saturating_sub(self.lamps).min(3)
     }
-    /// A few lamps along the depth. The renderer allows eight in total.
+    /// A few lamps along the depth.
     pub(super) fn lamps(
         &mut self,
         n: usize,

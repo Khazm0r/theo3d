@@ -4,6 +4,7 @@ pub(crate) mod brief;
 mod godot;
 pub(crate) mod ground;
 mod hints;
+pub(crate) mod lamps;
 mod layout;
 pub(crate) mod plan;
 mod reuse;
@@ -48,6 +49,9 @@ pub(crate) struct Args {
     /// Add a portable Godot 4 MultiMesh scene and static collision resources.
     #[arg(long)]
     pub(crate) godot: bool,
+    /// Leave all lamps out of the Godot scene.
+    #[arg(long, requires = "godot")]
+    pub(crate) no_lights: bool,
     /// Trace both full-detail and distance-selected layouts.
     #[arg(long)]
     pub(crate) preview: bool,
@@ -359,6 +363,7 @@ pub(crate) struct Prepared<'a> {
     pub source: &'a str,
     pub world: &'a str,
     pub studio: Option<&'a str>,
+    pub tags: &'a lamps::Tags,
     pub keys: Vec<String>,
     pub cache: bool,
     pub only: bool,
@@ -401,7 +406,7 @@ pub(crate) fn execute(
         .map(|p| crate::read_limited(File::open(p)?))
         .transpose()?;
     let studio_text = supplied.as_deref().or(embedded);
-    let studio = if args.preview
+    let mut studio = if args.preview
         || studio_text.is_some()
         || prepared
             .as_ref()
@@ -447,6 +452,23 @@ pub(crate) fn execute(
     } else {
         None
     };
+    // The look keeps the lights of its author for the stage. The pictures
+    // also see the glow of placed models.
+    let mut lamps = lamps::Lamps::new(&job, &plan.instances)?;
+    let plain = studio.clone();
+    let mut seen = 0;
+    if let Some(look) = &mut studio {
+        seen = lamps.show(look, point(job.view));
+    }
+    let glows = lamps.glows();
+    if args.no_lights {
+        lamps = lamps::Lamps::default();
+    } else if let Some(s) = prepared.as_ref().filter(|s| args.godot && !s.staged) {
+        // --look replaces the picture, not the lamps of the script.
+        if let Some(text) = s.studio {
+            lamps.local(&theo_render::Look::parse(text)?, s.tags);
+        }
+    }
     let planned = start.elapsed();
     let mut keys = prepared
         .as_mut()
@@ -501,6 +523,15 @@ pub(crate) fn execute(
     }
     let mut summary = json!({"ok":true,"models":models.len(),"reused":scene.reused,
         "instances":plan.counts.iter().sum::<usize>(),"triangles":catalog.expanded});
+    if glows > 0 || !lamps.is_empty() {
+        summary["lamps"] = json!({"glow":glows});
+        if lamps.lights() > 0 {
+            summary["lamps"]["light"] = json!(lamps.lights());
+        }
+        if studio.is_some() && seen < glows {
+            summary["lamps"]["seen"] = json!(seen);
+        }
+    }
     if args.stats {
         summary["stored_triangles"] = json!(catalog.triangles);
         summary["colliders"] = json!(
@@ -608,7 +639,7 @@ pub(crate) fn execute(
             if !same {
                 files.prototypes(catalog, models)?;
             }
-            let staging = studio
+            let staging = plain
                 .as_ref()
                 .filter(|_| s.staged)
                 .map(|look| (look, bounds));
@@ -623,7 +654,7 @@ pub(crate) fn execute(
                 &batches,
                 !delta,
                 staging,
-                (actors.as_ref(), ground.as_ref(), s.zones),
+                (actors.as_ref(), ground.as_ref(), s.zones, &lamps),
             )?;
             if let Some((look, _)) = staging {
                 summary["stage"] = json!({"camera":"TheoCamera","lights":look.lights.len(),"size":look.size,"full_detail":true,"lighting":"approximate"});
@@ -700,7 +731,7 @@ pub(crate) fn execute(
             &batches,
             true,
             None,
-            (actors.as_ref(), ground.as_ref(), zones),
+            (actors.as_ref(), ground.as_ref(), zones, &lamps),
         )?;
         Some("world.tscn")
     } else {

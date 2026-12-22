@@ -236,7 +236,7 @@ pub(crate) fn studio_limits(look: &Look, device: Option<crate::Device>) -> Resul
                     .saturating_mul(look.lights.iter().filter(|l| l.volume > 0.).count())
             });
         let per_primary = steps
-            .saturating_mul(look.lights.len() + 1)
+            .saturating_mul(crate::world::lamp_rays(look) + 1)
             .saturating_add(scattering)
             .saturating_add(usize::from(look.indirect.sky_exit) * look.indirect.paths as usize)
             .saturating_add(usize::from(look.bounces == 0 && look.occlusion > 0.));

@@ -1,7 +1,7 @@
 //! The scene embeds the compact numerical data. No JSON or binary file
 //! inclusion rules are required when the Godot project itself is exported.
 mod ground;
-mod studio;
+pub(super) mod studio;
 mod water;
 use super::{Batch, Bounds, Job, Model, Path, Result, Value, Zone, fs, json, point};
 use crate::game::collision::{godot_size, godot_vec};
@@ -115,11 +115,12 @@ fn places(scene: &mut String, zones: &[Zone]) {
     }
 }
 
-/// Further contents of a scene: figures, the ground and rooms.
+/// Further contents of a scene: figures, the ground, rooms and lamps.
 type Extras<'a> = (
     Option<&'a Actors>,
     Option<&'a super::ground::Ground>,
     &'a [Zone],
+    &'a super::lamps::Lamps,
 );
 
 pub(super) fn save(
@@ -129,7 +130,7 @@ pub(super) fn save(
     batches: &[Batch],
     write_script: bool,
     staged: Option<(&theo_render::Look, Bounds)>,
-    (actors, dressed, zones): Extras<'_>,
+    (actors, dressed, zones, lamps): Extras<'_>,
 ) -> Result<Vec<&'static str>> {
     let soils = ground::Soils::new(job, dressed);
     if let Some(s) = &soils {
@@ -152,6 +153,7 @@ pub(super) fn save(
         + usize::from(staged.is_some())
         + 2 * usize::from(water)
         + 2 * usize::from(actors.is_some())
+        + usize::from(!lamps.is_empty())
         + soils.as_ref().map_or(0, |s| s.steps());
     writeln!(
         scene,
@@ -179,6 +181,9 @@ pub(super) fn save(
         studio::resources(&mut scene, look, water);
     }
     live.resources(&mut scene, staged.map(|(look, _)| look));
+    if !lamps.is_empty() {
+        lamps.resource(&mut scene);
+    }
     for (i, m) in models.iter().enumerate() {
         for (j, b) in m.boxes.iter().enumerate() {
             if m.ramp {
@@ -275,6 +280,9 @@ shape = SubResource("{id}")"#,
         }
     }
     live.nodes(&mut scene);
+    if !lamps.is_empty() {
+        lamps.nodes(&mut scene, job, models);
+    }
     if let Some(actors) = actors {
         actors.node(&mut scene);
     }

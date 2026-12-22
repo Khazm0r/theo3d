@@ -108,7 +108,7 @@ lighting golden_morning shaft=false
 | `canyon W,D,H` | `W` is the way at the bottom. `bends=0..12`, `sway` for their width, `slope=0..1.5` how far the walls lean back, `ledges=0..12`, `rough=0..1`, `stones=0..48`. Both ends are open. |
 | `landscape W,D` | Ground with collision for open country. `relief` for hills, `edge=mountains\|hills\|open` with `height`, `cover=fir\|oak\|none`, `density=0..3`, `clearing` for a flat middle. A lane along Y stays free. Once per script, instead of `biome` or `ground`. |
 
-The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon` accept `at=x,y,z yaw=degrees`, and `id=East` for a second one. [The canyon with a cave behind it](../examples/script/gorge.ths) joins two of them. All lengths follow `unit cm`. Without your own `camera` the first space puts one at its entrance at eye height. Several spaces share six lamps by default, since a scene has at most eight lights.
+The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon` accept `at=x,y,z yaw=degrees`, and `id=East` for a second one. [The canyon with a cave behind it](../examples/script/gorge.ths) joins two of them. All lengths follow `unit cm`. Without your own `camera` the first space puts one at its entrance at eye height. Several spaces share six lamps by default. `lamps=N` sets the number for one of them.
 
 ### One word for the character
 
@@ -246,6 +246,40 @@ var here := world.water_at(player.global_position)
 if here and player.global_position.y < here.level:
     velocity += here.flow * delta  # also here.depth and here.area
 ```
+
+## Lamps in the game
+
+```text
+world Tavern seed=4
+hall 8,12,4 style=timber lamps=2
+mat Wax e8dcc0 rough=.5
+mat Flame ffb050 glow=9,5,2
+model Taper
+ cylinder Wax 0,0,.1 .02 .2
+ orb Flame 0,0,.23 .01,.01,.03
+ glow 0,0,.24 power=.4 range=3 color=ffc070 flicker=.2
+end
+put Taper 1,2,.8
+prefab Post lamp at=-2,2 lit=true
+light at=0,3,3 power=20 range=9 flicker=.05
+```
+
+`glow POINT` inside a model is a light that every placed copy carries. Defaults are `power=.4`, a `range` that fits the power, `color=ffc070`, `radius=.05` and `flicker=0`. A model takes eight. A copy at twice the size has four times the power and twice the range. The shapes of a flame or glass stay as they are, so give them a material with `glow`. The catalog `lamp` lights up with `lit=true`.
+
+`--godot` and `--godot-only` write the `at` lamps of a script, those of `hall`, `cave` and `canyon` and every glow into the node `Lights`. An `area` light becomes a wide spot. Suns, the sky and `shaft` stay in the preview. `game=false` on a `light` keeps it there too, `game=true` sends a shaft along. `--no-lights` writes the scene without lamps, as before version 1.4.
+
+| Property of `Lights` | Meaning |
+| --- | --- |
+| `enabled` | All lamps on or off. `switch(position, on)` does it for the nearest one. |
+| `energy` | Factor for all of them. |
+| `limit` | Lamps that are lit at the same time, those that matter most to the camera first. 0 means 64 in Forward+ and 8 in Mobile and Compatibility. The others keep their glowing material. |
+| `shadows` | Lamps that cast shadows. -1 means the nearest 4, and none in Compatibility, where a shadow makes a lamp too bright. |
+| `distance` | Metres after which a lamp is dark. |
+| `flicker` | The calm flicker, the same after every start. |
+
+Lamps fade in and out over a quarter of a second. Mobile and Compatibility light one mesh with 8 lamps at most, so a long hall full of candles is much darker there. Add some ambient light to your game. The body of a model with a glow casts no shadow from these lamps. It moves to render layer 20 for that, which a camera sees unless its cull mask was changed.
+
+A picture takes 256 lights. Up to eight, each one is traced at every point. Beyond that, eight are chosen per point by how much light they can bring, so more samples make the picture calmer. `clear=.1` on a `light` lets it shine through its own glass or flame for that many metres. If the glows exceed the limit, the strongest ones seen from the camera remain, and `lamps.seen` in the receipt gives their number.
 
 ## Keep the parts that fit the reference
 

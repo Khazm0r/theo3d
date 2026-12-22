@@ -41,6 +41,9 @@ pub(super) const PREFABS: [&str; 17] = [
     "leaves",
 ];
 
+/// Closes the options of a prefab that carries its own light.
+pub(super) const LIT: &str = " lit=true";
+
 impl Area {
     pub(super) fn materials(&mut self) -> Result<()> {
         for line in MATERIALS.lines() {
@@ -81,6 +84,9 @@ impl Area {
                 | "paving"
                 | "bridge"
         );
+        let (options, lit) = options
+            .strip_suffix(LIT)
+            .map_or((options, false), |s| (s, true));
         let mut settings = options.to_string();
         let has = |k: &str| options.split_ascii_whitespace().any(|s| s.starts_with(k));
         if close && q != Quality::Blockout && !has("bake=") {
@@ -269,7 +275,8 @@ impl Area {
             "lamp"=>self.emit(&format!("  lathe ThSlate 0,0,0 .02,-.05 .31,-.05 .31,.18 .19,.27 .11,.32 .09,2.1 .18,2.14 .18,2.24 .02,2.24 sides={round}
   hoop ThGilt 0,0,.26 .2 .029
   hoop ThGilt 0,0,2.11 .16 .021
-  lantern ThEmber .88 at=0,0,2.19 ribs=7 trim=Bronze"))?,
+  lantern ThEmber .88 at=0,0,2.19 ribs=7 trim=Bronze{}",
+                if lit {"\n  glow 0,0,2.6 power=6 range=11 color=ffbe78 radius=.29 flicker=.06"}else{""}))?,
             _=>return Err(error(format!("unknown prefab {kind}, use theo spec areas"))),
         }
         self.emit("end")

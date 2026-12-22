@@ -368,6 +368,13 @@ impl Area {
                     let v = w.unit.metric(k, v)?;
                     options.push_str(&format!(" {k}={v}"));
                 }
+                if w.flag("lit")? {
+                    if kind != "lamp" {
+                        let why = "lit=true is for lamp, give other models a glow line";
+                        return Err(error(why).detail("option", "lit"));
+                    }
+                    options.push_str(pieces::LIT);
+                }
                 let style = w.pop("style");
                 match goods::find(kind) {
                     Some(thing) => self.good(name, thing, style, &options)?,

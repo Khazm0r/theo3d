@@ -39,6 +39,9 @@ func _initialize() -> void:
     var area := scene.instantiate()
     # Nothing is drawn here.
     area.set_script(null)
+    # Lamps and grass belong to that script, a walk needs neither.
+    for part in area.get_children():
+        part.set_script(null)
     root.add_child(area)
     run.call_deferred(area)
 

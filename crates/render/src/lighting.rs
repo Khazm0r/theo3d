@@ -241,50 +241,57 @@ impl<T: Shading> Lighting<'_, T> {
             // next path segment. A back-facing BRDF can diverge here.
             return (radiance, source);
         }
-        for (i, light) in self.world.lights.iter().enumerate() {
-            let Some((l, intensity, distance)) = light.sample(point.p, self.world.unit, stream)
-            else {
-                continue;
-            };
-            let layer = |d| {
-                let base = point.material.eval(d);
-                coating.map_or(base, |(coat, w)| base.lerp(coat.eval(d), w))
-            };
-            let mut replace = 0.;
-            let mut value = Vec3::ZERO;
-            // A refracted path can reach a point in geometric shadow.
-            if let Some(map) = self
-                .world
-                .caustics
-                .as_ref()
-                .filter(|m| m.spec.light == i && point.optics.glass.is_none())
-            {
-                let beam = map.gather(point);
-                replace = beam.replace;
-                if point.ng.dot(beam.light) > 0. && point.material.n.dot(beam.light) > 0. {
-                    value = layer(beam.light) * intensity * beam.flux;
-                }
-            }
-            if point.ng.dot(l) > 0. && point.material.n.dot(l) > 0. {
-                let ray = point.spawn(l);
-                if !self.floor(ray).is_some_and(|(t, _)| t < distance) {
-                    let visibility = self.trace.visibility(ray, distance, replace);
-                    if visibility != Vec3::ZERO {
-                        if albedo != Vec3::ZERO {
-                            source += intensity
-                                * visibility
-                                * (point.ng.dot(l) * std::f64::consts::FRAC_1_PI);
-                        }
-                        value += layer(l) * intensity * visibility;
+        let sides = [point.material.n, point.ng];
+        let unit = self.world.unit;
+        self.world
+            .lamps(point.p, sides, stream, |i, share, stream| {
+                let light = &self.world.lights[i];
+                let Some((l, intensity, distance)) = light.sample(point.p, unit, stream) else {
+                    return;
+                };
+                let layer = |d| {
+                    let base = point.material.eval(d);
+                    coating.map_or(base, |(coat, w)| base.lerp(coat.eval(d), w))
+                };
+                let mut replace = 0.;
+                let mut value = Vec3::ZERO;
+                // A refracted path can reach a point in geometric shadow.
+                if let Some(map) = self
+                    .world
+                    .caustics
+                    .as_ref()
+                    .filter(|m| m.spec.light == i && point.optics.glass.is_none())
+                {
+                    let beam = map.gather(point);
+                    replace = beam.replace;
+                    if point.ng.dot(beam.light) > 0. && point.material.n.dot(beam.light) > 0. {
+                        value = layer(beam.light) * intensity * beam.flux;
                     }
                 }
-            }
-            let limit = self.world.direct_limit;
-            if limit > 0. && value.max_element() > limit {
-                value *= limit / value.max_element();
-            }
-            radiance += value;
-        }
+                if point.ng.dot(l) > 0. && point.material.n.dot(l) > 0. {
+                    let ray = point.spawn(l);
+                    if !self.floor(ray).is_some_and(|(t, _)| t < distance) {
+                        let mut reach = distance;
+                        if light.clear > 0. {
+                            reach = (distance - light.clear / unit).max(1e-6);
+                        }
+                        let visibility = self.trace.visibility(ray, reach, replace);
+                        if visibility != Vec3::ZERO {
+                            if albedo != Vec3::ZERO {
+                                source += intensity
+                                    * visibility
+                                    * (point.ng.dot(l) * std::f64::consts::FRAC_1_PI * share);
+                            }
+                            value += layer(l) * intensity * visibility;
+                        }
+                    }
+                }
+                let limit = self.world.direct_limit;
+                if limit > 0. && value.max_element() > limit {
+                    value *= limit / value.max_element();
+                }
+                radiance += value * share;
+            });
         (radiance, albedo * source)
     }
 

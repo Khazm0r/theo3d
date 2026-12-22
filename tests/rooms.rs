@@ -302,5 +302,6 @@ fn many_rooms_stay_within_the_lights_of_a_scene() {
     }
     let plain = unpack(&script("style=timber", &rooms)) + "";
     let lights = plain.lines().filter(|l| l.starts_with("light ")).count();
-    assert!((1..=6).contains(&lights), "{lights}");
+    // Every room has light, and a picture takes 256 lamps.
+    assert!((9..=160).contains(&lights), "{lights}");
 }
