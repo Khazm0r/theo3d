@@ -48,7 +48,7 @@ Fels ist feiner und weicher geformt. Säulen und Zapfen in Höhlen haben Rillen 
 
 In Höhlen und Schluchten bleibt mehr vom sichtbaren Boden begehbar, vor allem in den Ecken. Berge beginnen mit einer steilen Felskante, genau dort, wo man stehen bleibt. Ziegelwände sehen auch aus der Ferne sauber aus.
 
-Stein, Erde, Rinde und rostiges Metall behalten in Godot ihre feine Struktur. Bisher kam dort nur die einfache Farbe an. Die Struktur erscheint kurz nach dem Start. Mit `surfaces = false` am Weltknoten schaltest du das ab.
+Stein, Erde, Rinde und rostiges Metall behalten in Godot ihre feine Struktur. Bisher kam dort nur die einfache Farbe an. Die Struktur erscheint kurz nach dem Start. Sie kostet auf einer RTX 4080 SUPER in 2560 × 1440 rund 0,1 ms je Bild. Mit `surfaces = false` am Weltknoten schaltest du das ab.
 
 ## Aktualisieren
 

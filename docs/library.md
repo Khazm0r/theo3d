@@ -18,7 +18,7 @@ python tools/theo.py library list examples/library/sun.thlib --find bea --detail
 python tools/theo.py script examples/library/terrace.ths --library sun=examples/library/sun.thlib -o Terrasse01 --review --brief --focus Dial --device auto
 ```
 
-Beide Rechner sollten dieselbe `source_id` und jeweils `check.library = true` und `check.brief = true` melden. Die Versionsnummer allein reicht dafür nicht aus. Die Referenz in diesem Paket wurde mit `9ada606d1add5641` erzeugt. Wenn bei `doctor` das Feld `path_binary_differs` gesetzt ist, verwende weiter den Projektstarter oder den Pfad aus `python tools/theo.py path`. Ein global installiertes Theo kann älter sein.
+Beide Rechner sollten dieselbe `source_id` und jeweils `check.library = true` und `check.brief = true` melden. Die Versionsnummer allein reicht dafür nicht aus. Die Referenz in diesem Paket wurde mit `847851b9a40ed1f2` erzeugt. Wenn bei `doctor` das Feld `path_binary_differs` gesetzt ist, verwende weiter den Projektstarter oder den Pfad aus `python tools/theo.py path`. Ein global installiertes Theo kann älter sein.
 
 [Die Terrasse](../examples/library/terrace.ths) hat vier Modelltypen, zwölf Instanzen und 39.428 Dreiecke. Öffne `Terrasse01/world.png` und `Terrasse01/angle.png`. Achte auf die zwei unterschiedlich hohen und gefärbten Leuchtenreihen und die Ringe der Armillarsphäre.
 

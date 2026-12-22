@@ -17,7 +17,7 @@ python tools/theo.py library check examples/library/sun.thlib
 python tools/theo.py script examples/library/terrace.ths --library sun=examples/library/sun.thlib -o Terrasse01 --review --brief --focus Dial --device auto
 ```
 
-Erwartet werden `source_id` `9ada606d1add5641`, `check.library` und `check.brief` auf `true`, zwei geprüfte Bibliothekseinträge und zwölf Instanzen in der Terrasse. Eine ältere Theo-Version kann diese Befehle nicht kennen. Verwende deshalb `python tools/theo.py` direkt in diesem Ordner. Die Vorschau im Paket hat mehr Samples als die kurze Prüfung. Zwischen Grafikkarten sind kleine Bildabweichungen möglich.
+Erwartet werden `source_id` `847851b9a40ed1f2`, `check.library` und `check.brief` auf `true`, zwei geprüfte Bibliothekseinträge und zwölf Instanzen in der Terrasse. Eine ältere Theo-Version kann diese Befehle nicht kennen. Verwende deshalb `python tools/theo.py` direkt in diesem Ordner. Die Vorschau im Paket hat mehr Samples als die kurze Prüfung. Zwischen Grafikkarten sind kleine Bildabweichungen möglich.
 
 ## Die erste einzelne Datei zum Teilen
 
