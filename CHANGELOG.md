@@ -6,6 +6,8 @@ This file follows the command line and file formats. Earlier measurements and de
 
 [Patch Notes auf Deutsch](docs/patchnotes-1.4.0.md)
 
+The finished download is for Windows only.
+
 ### Buildings and furniture
 
 * `building` ... `end` joins halls to a house: `room Kitchen 8,8,4 right=Hall`, also `above` and `under` with stairs, `corridor`, `link` and `entrance`. Walls, doorways and stairs come by themselves, equal parts are shared. `put table 2,1 in=Kitchen` places things in a room. [Rooms that belong together](docs/areas.md#rooms-that-belong-together)

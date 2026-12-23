@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         rust: [stable]
         include:
           - os: ubuntu-latest
@@ -50,8 +50,6 @@ jobs:
       - run: mkdir -p out/v05 out/v10
       - run: target/release/theo info --check
       - run: python3 -B tools/measure/check_examples.py target/release/theo
-      - run: python3 -B tools/package.py build linux-x64 --exe target/release/theo
-      - run: python3 -B tools/measure/check_package.py out/packages/theo3d-*-linux-x64.tar.gz
       - run: python3 -B tools/measure/check_v13_render.py target/release/theo
       - run: python3 -B tools/measure/check_sculpt.py target/release/theo
       - run: node tools/validate/brushes.cjs target/release/theo
