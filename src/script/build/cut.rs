@@ -23,12 +23,16 @@ impl Body {
         if self.parts.is_empty() {
             return Err(error("put cut after the shapes it cuts"));
         }
-        let tool = Primitive::Cuboid { size };
         let moves = [Transform::Rotate(angle), Transform::Translate(at)];
-        let tool = tool.mesh().and_then(|m| m.transformed(&moves));
-        let tool = tool
-            .and_then(theo_geom::Mesh::validate)
-            .map_err(Diagnostic::construction)?;
+        let tool = |more: f64| {
+            let size = size + Vec3::splat(more);
+            let mesh = Primitive::Cuboid { size }.mesh();
+            let mesh = mesh.and_then(|m| m.transformed(&moves));
+            mesh.and_then(theo_geom::Mesh::validate)
+                .map_err(Diagnostic::construction)
+        };
+        // Edges that nearly meet spoil a cut. One millimetre more helps.
+        let tools = [tool(0.)?, tool(0.001)?];
         let mut parts = Vec::with_capacity(self.parts.len());
         for piece in std::mem::take(&mut self.parts) {
             // Leaves and cloth are not solid enough for a clean cut.
@@ -44,9 +48,10 @@ impl Body {
                     piece.mat
                 ))
             };
-            let rest = body
-                .boolean(BooleanOp::Difference, &tool)
-                .map_err(|_| fail("move the cut a little"))?;
+            let rest = tools
+                .iter()
+                .find_map(|t| body.boolean(BooleanOp::Difference, t).ok())
+                .ok_or_else(|| fail("move the cut a little"))?;
             for c in rest.components() {
                 if !c.cavities().is_empty() {
                     return Err(fail("the box lies inside it, let it reach the surface"));

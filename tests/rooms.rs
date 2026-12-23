@@ -300,6 +300,73 @@ fn stairs_lead_through_the_ceiling() {
     assert!(plain.contains(" ramp=true"));
 }
 
+/// Stairs to a smaller room keep the line from the door through the larger one
+/// free, whether they lead down or up.
+#[test]
+fn stairs_stay_out_of_the_line_from_the_door() {
+    for (style, rooms) in [
+        (
+            "castle",
+            "room Hall 14,22,9\nroom Side 8,9,4 right=Hall\nroom Cellar 9,9,4 under=Hall",
+        ),
+        ("elven", "room Hall 13,20,7\nroom Cellar 8,8,3.4 under=Hall"),
+        ("stone", "room Hall 12,18,4\nroom Cellar 8,8,4 under=Hall"),
+        (
+            "timber",
+            "room Hall 12,16,3.4\nroom Chamber 8,8,3 above=Hall",
+        ),
+    ] {
+        let (walls, _) = Walls::of(&script(&format!("style={style}"), rooms));
+        for y in -60..=60 {
+            for x in [-0.6, 0., 0.6] {
+                let at = [x, y as f64 * 0.1, 0.];
+                assert!(walls.free(at), "{style} {at:?}");
+            }
+        }
+    }
+}
+
+/// A width in the script is never made smaller for a better place.
+#[test]
+fn stairs_keep_the_width_of_the_script() {
+    let rooms = "room Hall 14,22,9\nroom Cellar 9,9,4 under=Hall";
+    let width = |door: &str| {
+        let plain = unpack(&script("style=castle", &format!("{rooms}{door}")));
+        let flight = model(&plain, "Flight").to_owned();
+        let size = flight.lines().find_map(|l| l.trim().strip_prefix("box "));
+        let size = size.unwrap().split(' ').nth(2).unwrap();
+        size.split(',').next().unwrap().parse::<f64>().unwrap()
+    };
+    assert_eq!(width(""), 1.);
+    assert_eq!(width(" door=1.2"), 1.2);
+}
+
+/// The better place for the stairs of one floor may not take the only one of
+/// the next, and an opening that nearly meets a slab still gets cut.
+#[test]
+fn better_stairs_never_break_a_building() {
+    for (seed, head, rooms) in [
+        (
+            6678,
+            "style=castle yaw=7",
+            "room R0 8.4,6.9,5.7\nroom R1 10.3,10.9,4 under=R0 windows=none along=x\n\
+             room R2 10.9,6,5.8 under=R1\nroom R3 10.2,10.3,5.8 left=R0 shift=-2.3\n\
+             room R4 8.1,11.9,3.4 right=R0 roof=open\nentrance R1 front",
+        ),
+        (
+            1794,
+            "style=castle yaw=270",
+            "room R0 6.5,6,5.5 roof=open\nroom R1 8.7,8.7,5.9 behind=R0 shift=1.3\n\
+             room R3 5,7,3.4 left=R0 gap=3.2\nroom R4 6.1,5.1,3 under=R0 shift=.1",
+        ),
+    ] {
+        let text = script(head, rooms)
+            .replace("seed=4", &format!("seed={seed}"))
+            .replace("quality blockout", "quality standard");
+        assert_eq!(check(&text)["ok"], true, "{seed}");
+    }
+}
+
 #[test]
 fn furniture_and_the_whole_house_turn_together() {
     let text = "world T\nbuilding B at=10,20,1 yaw=90\nroom A 6,6,3\nroom C 6,4,3 right=A\nend\nmodel Box\nbox Stone 0,0,.5 1,1,1\nend\nput Box 1,2 in=C yaw=10\n";

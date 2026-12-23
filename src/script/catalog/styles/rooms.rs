@@ -11,6 +11,10 @@ pub(super) const STOREY: f64 = 0.6;
 const CORRIDOR: f64 = 3.;
 const CLEAR: f64 = 1.2;
 const DOOR: f64 = 1.4;
+/// Half the width of the free line from a door across a room, and how much
+/// better another place for stairs has to be.
+const SIGHT: f64 = 1.2;
+const BETTER: f64 = 1.;
 /// The pieces of a corridor, and side and place of its two doorways.
 type Legs<'a> = Vec<Room<'a>>;
 type Ends = [(usize, f64); 2];
@@ -80,6 +84,7 @@ pub(super) struct Opening {
 }
 /// An own style by its name in the script.
 pub(super) type Look<'a> = Option<(&'a str, &'a Arc<Own>)>;
+#[derive(Clone)]
 pub(super) struct Room<'a> {
     pub name: String,
     pub line: usize,
@@ -319,6 +324,7 @@ struct Hall<'a> {
     vaulted: bool,
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct Stairs {
     pub lower: usize,
     pub upper: usize,
@@ -362,6 +368,60 @@ impl Stairs {
         } else {
             [self.width, self.run()]
         }
+    }
+    fn floor(&self) -> Rect {
+        let [w, long] = self.footprint();
+        self.rect(Rect([0., w, 0., long]))
+    }
+    /// Where people step on below and off above.
+    fn ends(&self) -> [[f64; 2]; 2] {
+        let w = self.width;
+        let top = if self.turns {
+            [1.5 * w + GAP, -0.55]
+        } else {
+            [0.5 * w, self.run() + 0.55]
+        };
+        [[0.5 * w, -0.55], top].map(|p| self.place(p))
+    }
+}
+/// The larger of two rooms with stairs between them, seen by people who come
+/// in.
+struct Outlook {
+    room: Rect,
+    /// The stairs lead down from it and leave a hole with rails.
+    down: bool,
+    /// From the door to the wall across, and the side of that door.
+    line: Option<(Rect, usize)>,
+    /// The half of the room across the first doorway, where a throne stands.
+    court: Option<(Rect, usize)>,
+    /// What a metre in that half costs. Without a throne it only decides
+    /// between places that are equally good.
+    grace: f64,
+}
+impl Outlook {
+    /// Less is better: metres of the stairs in the line from the door and
+    /// before the throne, their breadth from there, and how far they stand
+    /// from the nearest wall.
+    fn cost(&self, s: &Stairs) -> f64 {
+        let body = if self.down { s.rect(s.well) } else { s.floor() };
+        let breadth = |r: Rect, side: usize| {
+            let [a, b] = r.side(side).1;
+            (b - a).max(0.)
+        };
+        let meets = |l: Option<(Rect, usize)>| {
+            l.map_or(0., |(l, side)| {
+                let shared = l.meet(body);
+                if shared.hits(body) {
+                    breadth(shared, side)
+                } else {
+                    0.
+                }
+            })
+        };
+        let broad = self.line.map_or(0., |l| breadth(body, l.1));
+        let ([a, b, c, d], [e, f, g, h]) = (self.room.0, body.0);
+        let wall = (e - a).min(b - f).min(g - c).min(d - h);
+        3. * meets(self.line) + self.grace * meets(self.court) + 0.5 * broad + wall
     }
 }
 /// Between two flights.
@@ -607,8 +667,15 @@ impl<'a> Plan<'a> {
                 .map_err(|e| at_line(e, line))?,
             None => plan.enter_somewhere()?,
         }
-        for l in steep {
-            plan.climb(&l).map_err(|e| at_line(e, l.line))?;
+        // A better place for some stairs may leave none for the next ones.
+        let (rooms, doors) = (plan.rooms.clone(), plan.links.len());
+        if steep.iter().any(|l| plan.climb(l, true).is_err()) {
+            plan.rooms = rooms;
+            plan.links.truncate(doors);
+            plan.stairs.clear();
+            for l in steep {
+                plan.climb(&l, false).map_err(|e| at_line(e, l.line))?;
+            }
         }
         plan.reach()?;
         Ok(plan)
@@ -1323,8 +1390,49 @@ impl<'a> Plan<'a> {
         Some((vec![first, second, last(m - away(sb) * out)?], at))
     }
 
-    /// Stairs between two rooms above each other.
-    fn climb(&mut self, l: &Link) -> Result<()> {
+    /// What people see of new stairs between two rooms.
+    fn outlook(&self, lower: usize, upper: usize) -> Outlook {
+        let area = |i: usize| self.rooms[i].size[0] * self.rooms[i].size[1];
+        let down = area(upper) >= area(lower);
+        let i = if down { upper } else { lower };
+        let r = &self.rooms[i];
+        let room = r.inner();
+        let [a, b, c, d] = room.0;
+        let line = |o: Opening, share: f64| {
+            let across = (o.side + 2) % 4;
+            let deep = share * if o.side % 2 == 0 { d - c } else { b - a };
+            let range = [o.at - SIGHT, o.at + SIGHT];
+            (ahead(across, room.side(across).0, -deep, range), o.side)
+        };
+        let first = r.openings.first().copied();
+        let way_in = self.entrance.filter(|e| e.0 == i).map(|e| e.1);
+        Outlook {
+            room,
+            down,
+            line: way_in.or(first).map(|o| line(o, 1.)),
+            court: first.map(|o| line(o, 0.5)),
+            grace: if r.furnish == Some("throne") {
+                0.5
+            } else {
+                0.1
+            },
+        }
+    }
+    /// Another place for stairs that stand in the open middle of a large room,
+    /// if one is clearly better and takes neither a column nor a way.
+    fn aside(&self, s: Stairs, cost: f64, mut others: Vec<(f64, Stairs)>) -> Stairs {
+        others.retain(|o| o.0 < cost - BETTER);
+        others.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let better = others.into_iter().map(|o| o.1).find(|s| {
+            let [foot, top] = s.ends();
+            self.rooms[s.lower].passes(s.floor(), foot, &[])
+                && self.rooms[s.upper].passes(s.rect(s.well), top, &[])
+        });
+        better.unwrap_or(s)
+    }
+
+    /// Stairs between two rooms above each other, out of the way if `aside`.
+    fn climb(&mut self, l: &Link, aside: bool) -> Result<()> {
         let [p, q] = l.pair;
         let (lower, upper) = if self.rooms[p].at[2] < self.rooms[q].at[2] {
             (p, q)
@@ -1356,6 +1464,8 @@ impl<'a> Plan<'a> {
             busy.extend(holes.iter().map(|h| h.grow(0.8)));
             busy.extend(r.free.iter().copied());
         }
+        let view = self.outlook(lower, upper);
+        let mut others = vec![];
         let mut best: Option<(f64, Stairs)> = None;
         for (k, (width, tread)) in [(width, 0.28), (width, 0.25), (width.min(1.), 0.23)]
             .into_iter()
@@ -1407,9 +1517,6 @@ impl<'a> Plan<'a> {
                             s.at = [a0 - x0 + dx, b0 - y0 + dy];
                             let edge = dx.min(space[0] - dx) + dy.min(space[1] - dy);
                             let cost = edge + 4. * k as f64 + if turns { 3. } else { 0. };
-                            if best.as_ref().is_some_and(|b| b.0 <= cost + 1e-9) {
-                                continue;
-                            }
                             let r = s.rect(whole);
                             if busy.iter().any(|o| o.hits(r)) {
                                 continue;
@@ -1421,20 +1528,17 @@ impl<'a> Plan<'a> {
                             let e = long;
                             let rails =
                                 [strip([u - 0.6, u, o, e]), strip([v, v + 0.6, o, e]), true];
-                            best = Some((
-                                cost,
-                                Stairs {
-                                    rails,
-                                    well: s.well,
-                                    ..s
-                                },
-                            ));
+                            let s = Stairs { rails, ..s };
+                            if best.as_ref().is_none_or(|b| cost < b.0 - 1e-9) {
+                                best = Some((cost, s));
+                            }
+                            others.push((view.cost(&s) + 0.1 * cost, s));
                         }
                     }
                 }
             }
         }
-        let Some((_, s)) = best else {
+        let Some((usual, s)) = best else {
             let n = (rise / 0.18).ceil() / 2.;
             return Err(error(format!(
                 "no place for stairs between {} and {}, they need about {} x {} m free in both. Make the rooms larger, use shift= or door=none",
@@ -1444,6 +1548,15 @@ impl<'a> Plan<'a> {
                 ((n * 0.25 + width + 1.7) * 10.).ceil() / 10.
             )));
         };
+        // A width from the script stays.
+        if l.door != Door::Usual {
+            others.retain(|o| o.1.width == s.width);
+        }
+        let s = if aside {
+            self.aside(s, view.cost(&s) + 0.1 * usual, others)
+        } else {
+            s
+        };
         let (well, body) = (s.rect(s.well), s.footprint());
         let lane = s.rect(Rect([
             0.,
@@ -1451,22 +1564,16 @@ impl<'a> Plan<'a> {
             -1.1,
             body[1] + if s.turns { 0. } else { 1.1 },
         ]));
-        let [foot, top] = if s.turns {
-            [[0.5 * s.width, -0.55], [1.5 * s.width + GAP, -0.55]]
-        } else {
-            [[0.5 * s.width, -0.55], [0.5 * s.width, s.run() + 0.55]]
-        };
-        let floor = s.rect(Rect([0., body[0], 0., body[1]]));
-        for (i, solid, end) in [(lower, floor, foot), (upper, well, top)] {
-            let end = s.place(end);
+        let [foot, top] = s.ends();
+        for (i, solid, end) in [(lower, s.floor(), foot), (upper, well, top)] {
             let bare = self.rooms[i].crowd(solid, end);
             self.rooms[i].bare.extend(bare);
         }
         self.rooms[lower].up.push(well);
         self.rooms[upper].down.push(well);
         self.rooms[lower].free.push(lane);
-        self.rooms[lower].feet.push(s.place(foot));
-        self.rooms[upper].feet.push(s.place(top));
+        self.rooms[lower].feet.push(foot);
+        self.rooms[upper].feet.push(top);
         self.rooms[upper].free.push(lane);
         self.stairs.push(s);
         self.links.push([lower, upper]);
