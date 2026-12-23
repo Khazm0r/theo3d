@@ -13,6 +13,11 @@ const HEIGHT := 1.8
 const SPEED := 3.0
 const STEP := 1.0 / 60.0
 const LIMIT := 1200000
+const ASIDE: Array[Vector2] = [Vector2.ZERO,
+    Vector2(0.06, 0), Vector2(0, 0.06), Vector2(0.06, 0.06), Vector2(0.06, -0.06),
+    Vector2(-0.06, 0), Vector2(0, -0.06), Vector2(-0.06, -0.06), Vector2(-0.06, 0.06),
+    Vector2(0.12, 0), Vector2(0, 0.12), Vector2(0.12, 0.12), Vector2(0.12, -0.12),
+    Vector2(-0.12, 0), Vector2(0, -0.12), Vector2(-0.12, -0.12), Vector2(-0.12, 0.12)]
 
 var cell := 0.25
 var radius := 0.35
@@ -232,12 +237,8 @@ func flood(begin: Vector3, spot: Vector2i) -> void:
             var s: Vector2i = spots[i] + d
             if maxi(absi(s.x), absi(s.y)) * cell > reach or seen.has(key(s.x, p.y, s.y)):
                 continue
-            var q = ground(Vector3(origin.x + s.x * cell, p.y + 0.6, origin.z + s.y * cell), 1.2)
-            if q == null or absf(q.y - p.y) > cell + 0.03 or seen.has(key(s.x, q.y, s.y)):
-                continue
-            # A slope passes through the middle of both, the edge of a step does not.
-            var mid = ground((p + q) * 0.5 + Vector3.UP * 0.6, 1.2)
-            if mid == null or absf(mid.y - (p.y + q.y) * 0.5) > 0.06 or not fits(q):
+            var q = tread(p, Vector3(origin.x + s.x * cell, 0, origin.z + s.y * cell))
+            if q == null or seen.has(key(s.x, q.y, s.y)):
                 continue
             seen[key(s.x, q.y, s.y)] = true
             nodes.append(q)
@@ -245,6 +246,21 @@ func flood(begin: Vector3, spot: Vector2i) -> void:
             depth.append(depth[i] + 1)
             spots.append(s)
         i += 1
+
+# The next place to stand from here, at most a hand's breadth beside the grid,
+# so that no gap wide enough for a body is missed.
+func tread(p: Vector3, to: Vector3):
+    for off in ASIDE:
+        var x: float = to.x + off.x
+        var z: float = to.z + off.y
+        var q = ground(Vector3(x, p.y + 0.6, z), 1.2)
+        if q == null or absf(q.y - p.y) > cell + 0.03:
+            continue
+        # A slope passes through the middle of both, the edge of a step does not.
+        var mid = ground((p + q) * 0.5 + Vector3.UP * 0.6, 1.2)
+        if mid != null and absf(mid.y - (p.y + q.y) * 0.5) <= 0.06 and fits(q):
+            return q
+    return null
 
 # Along the tree of the flood fill, over the last common place.
 func path(a: int, b: int) -> Array[int]:

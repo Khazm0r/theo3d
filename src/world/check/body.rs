@@ -9,6 +9,8 @@ pub(super) const RADIUS: f64 = 0.35;
 pub(super) const TALL: f64 = 1.8;
 /// Between two places to stand.
 pub(super) const CELL: f64 = 0.25;
+/// Between two of them, for a gap that the grid just misses.
+const ASIDE: [f64; 4] = [0.06, -0.06, 0.12, -0.12];
 /// The feet float this much above the ground, as on a slope.
 const LIFT: f64 = 0.12;
 /// Places of one search. Beyond that the answer stays open.
@@ -203,6 +205,12 @@ pub(super) struct Hall<'a> {
 fn cell(v: f64) -> i32 {
     (v / HASH).floor() as i32
 }
+/// Places close to one of the grid: along both axes and across.
+fn aside(x: f64, y: f64) -> impl Iterator<Item = [f64; 2]> {
+    ASIDE
+        .into_iter()
+        .flat_map(move |d| [[x + d, y], [x, y + d], [x + d, y + d], [x + d, y - d]])
+}
 
 impl<'a> Hall<'a> {
     pub fn new(input: &Input<'a>, loose: Vec<bool>) -> Self {
@@ -291,8 +299,12 @@ impl<'a> Hall<'a> {
     pub fn fits(&self, foot: Vec3, g: Gait) -> bool {
         self.touch(foot, g).is_none()
     }
-    /// The next place to stand from here, or why there is none.
+    /// The next place to stand from here, at most a hand's breadth aside.
     fn step(&self, p: Vec3, x: f64, y: f64, g: Gait) -> Option<Vec3> {
+        self.tread(p, x, y, g)
+            .or_else(|| aside(x, y).find_map(|[x, y]| self.tread(p, x, y, g)))
+    }
+    fn tread(&self, p: Vec3, x: f64, y: f64, g: Gait) -> Option<Vec3> {
         let climb = g.climb.max(CELL + 0.03);
         let up = climb.max(0.6);
         let z = self.ground(Vec3::new(x, y, p.z + up), 2. * up, false)?;

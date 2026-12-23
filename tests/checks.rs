@@ -326,3 +326,13 @@ fn stairs_beside_a_column_keep_the_way_open() {
         room C 10,9.6,3.5 left=A shift=2.1 style=elven\nroom D 5.7,7.4,5 front=B\nend\n";
     silent("below", text);
 }
+
+/// A way wide enough for a person counts, even where no point of the grid
+/// lies in its middle.
+#[test]
+fn a_gap_between_two_grid_points_is_wide_enough() {
+    let text = "world Grid seed=618\nquality hero\n\
+        building H0 style=temple at=-20,-5,0.51 yaw=45\nroom R0 8.8,8,4 windows=tall\n\
+        room R1 6.6,12,5.4 under=R0 style=desert\nend\n";
+    silent("grid", text);
+}
