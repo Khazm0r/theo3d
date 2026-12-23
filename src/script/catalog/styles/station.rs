@@ -100,6 +100,19 @@ impl Field {
         rings.push(ring(-bevel, front));
         loft(mat, &rings)
     }
+    /// A plate whose sides are nothing but its bevel from `back` to `front`, for
+    /// places where only a narrow joint shows them.
+    fn cover(&self, mat: &str, line: &[Flat], [back, front]: Flat, bevel: f64) -> String {
+        let ring = |off: f64, d: f64| {
+            let line = shift(line, off, true);
+            line.into_iter().map(|p| self.at(p, d)).collect::<Vec<_>>()
+        };
+        loft(mat, &[ring(0., back), ring(-bevel, front)])
+    }
+    /// A strip on a wall that hides its back, which is only an edge.
+    fn inlay(&self, mat: &str, u: Flat, v: Flat, d: Flat) -> String {
+        self.rail(mat, u, &wedge(v, d))
+    }
     /// A strip with square edges.
     fn strip(&self, mat: &str, u: Flat, v: Flat, d: Flat) -> String {
         self.plate(mat, &tile(u, v, [0.; 4]), d, 0.)
@@ -129,6 +142,10 @@ impl Field {
 /// A box in U and V of a moulding.
 fn bar([a, b]: Flat, [c, d]: Flat) -> [Flat; 4] {
     [[a, c], [a, d], [b, d], [b, c]]
+}
+/// The same without the side that a wall hides.
+fn wedge([a, b]: Flat, [c, d]: Flat) -> [Flat; 3] {
+    [[0.5 * (a + b), c], [a, d], [b, d]]
 }
 fn pipe(mat: &str, points: &[[f64; 3]], r: f64, sides: usize) -> String {
     let r = neat(r);
@@ -391,6 +408,8 @@ struct Hull {
     /// The step between layers, wide enough to stay clear from afar.
     lift: f64,
     fine: bool,
+    /// Plates whose edges are seen from the side.
+    edges: bool,
     panel: String,
     shade: String,
     frame: String,
@@ -492,6 +511,7 @@ impl Kit<'_> {
             },
             lift: (0.0006 * module).clamp(0.007, 0.02),
             fine,
+            edges: false,
             panel: self.mat("Panel"),
             shade: self.mat("Shade"),
             frame: self.mat("Frame"),
@@ -511,6 +531,9 @@ impl Kit<'_> {
         }
         let cells = cells(u, v, size, 0.5 * h.joint);
         let bolts = self.q == Quality::Hero && cells.len() < 5;
+        // From below one looks into the joints of a ceiling. On a wall the fine
+        // edge of light around a plate counts more.
+        let above = f.u[2] == 0. && f.v[2] == 0.;
         for (even, u, v) in cells {
             let small = (u[1] - u[0]).min(v[1] - v[0]);
             let cut = |k: f64| if even { [0., k, 0., k] } else { [k, 0., k, 0.] };
@@ -518,7 +541,12 @@ impl Kit<'_> {
             let bevel = h.bevel.min(k);
             let kind = self.rng.unit();
             let mat = if kind < 0.14 { &h.shade } else { &h.panel };
-            s += &f.plate(mat, &tile(u, v, cut(1.2 * k)), [-0.05, 0.], bevel);
+            let line = tile(u, v, cut(1.2 * k));
+            s += &if h.fine && !h.edges {
+                f.cover(mat, &line, [if above { -0.05 } else { -bevel }, 0.], bevel)
+            } else {
+                f.plate(mat, &line, [-0.05, 0.], bevel)
+            };
             if !h.fine || e < 0.05 {
                 continue;
             }
@@ -529,13 +557,17 @@ impl Kit<'_> {
             } else if kind > 0.3 {
                 s += &f.plate(&h.frame, &tile(p, q, cut(k)), [-0.01, h.lift], 0.);
                 let [p, q] = inner(0.6 * h.joint);
-                let d = [-0.01, 2. * h.lift + bevel];
-                s += &f.plate(mat, &tile(p, q, cut(k)), d, bevel);
+                let top = 2. * h.lift + bevel;
+                // One slant from the plate below up to the front.
+                s += &f.cover(mat, &tile(p, q, cut(k)), [h.lift, top], bevel);
                 let r = 0.09 * e;
                 for [a, b] in corners(p, q).into_iter().filter(|_| bolts) {
                     let [a, b] = [a, b].map(|[x, side]| x + side * 0.9 * e);
-                    let line = tile([a - r, a + r], [b - r, b + r], [0.6 * r; 4]);
-                    s += &f.plate(&h.metal, &line, [0., d[1] + 0.3 * r + h.lift], 0.);
+                    let line: [Flat; 6] = std::array::from_fn(|i| {
+                        let (q, p) = libm::sincos(std::f64::consts::FRAC_PI_3 * i as f64);
+                        [a + r * p, b + r * q]
+                    });
+                    s += &f.plate(&h.metal, &line, [0., top + 0.3 * r + h.lift], 0.);
                 }
             }
         }
@@ -557,7 +589,7 @@ impl Kit<'_> {
         let high = (0.14 * step).max(1.5 * h.lift);
         for i in 0..n as usize {
             let z = v[0] + (i as f64 + 0.5) * step;
-            let blade = [[-0.3, 0.], [0.12, 0.], [0.3, high], [-0.12, high]];
+            let blade = [[-0.3, 0.], [0.3, high], [-0.12, high]];
             s += &f.rail(
                 &h.shade,
                 u,
@@ -572,7 +604,7 @@ impl Kit<'_> {
         let mut s = String::new();
         for piece in p.corners([u[0] + j, u[1] - j], [v[0] + j, v[1] - j]) {
             let ring = |[p, q]: &[Flat; 2]| {
-                let line = [(p, -0.05), (p, 0.), (q, 0.), (q, -0.05)];
+                let line = [(p, -0.05), (p, 0.), (q, 0.)];
                 line.map(|(p, d)| f.at(*p, d)).to_vec()
             };
             s += &loft(&h.shade, &piece.iter().map(ring).collect::<Vec<_>>());
@@ -701,7 +733,7 @@ impl Kit<'_> {
             (&h.soft, [0.25, 0.8], 0.006),
             (&h.light, [0.4, 0.65], 0.012),
         ] {
-            s += &toe.strip(mat, x, k.map(|k| k * h.toe), [-0.01, d]);
+            s += &toe.inlay(mat, x, k.map(|k| k * h.toe), [-0.03, d]);
         }
         let half = 0.5 * clear;
         let (foot, l) = Field::slope([-h.reach, h.toe], [h.recess, h.foot]);
@@ -723,7 +755,9 @@ impl Kit<'_> {
                 [rim, 0.2 * rim],
                 [rim, out],
             ];
-            s += &wall.mould(&h.frame, &line, &section, true);
+            // The last corner only shows outside of a single hall.
+            let n = if blind || self.housed() { 5 } else { 6 };
+            s += &wall.mould(&h.frame, &line, &section[..n], true);
             if !blind {
                 // A lighter reveal catches the light from outside.
                 let (a, b) = (-0.75 * depth, -0.3 * rim);
@@ -907,22 +941,21 @@ impl Kit<'_> {
                 [p, w - 0.25 * p],
                 [p, slot],
                 [deep, 0.7 * slot],
-                [-0.05, 0.7 * slot],
             ];
             s += &ring(&h.frame, &section.map(|[d, y]| [d, k * y]));
         }
         for (mat, y, d) in [(&h.soft, 0.75 * slot, 0.74), (&h.light, 0.26 * slot, 0.85)] {
-            s += &ring(mat, &bar([deep - 0.01, d * p], [-y, y]));
+            s += &ring(mat, &[[deep - 0.01, 0.], [d * p, -y], [d * p, y]]);
         }
         if h.fine {
             // Clips divide the light and give it a scale.
-            let x = [deep, 0.96 * p].map(|d| line[2][0] - d);
+            let x = [0.2 * p, 0.96 * p].map(|d| line[2][0] - d);
             for k in [0.12, 0.38, 0.62, 0.88] {
                 let z = h.foot + k * (h.neck - h.foot);
                 let z = [z - 0.4 * slot, z + 0.4 * slot];
                 for side in [-1., 1.] {
-                    let u = x.map(|x| [side * x, z[0]]);
-                    let line = [u[0], u[1], [side * x[1], z[1]], [side * x[0], z[1]]];
+                    let [back, front] = x.map(|x| side * x);
+                    let line = [[back, 0.5 * (z[0] + z[1])], [front, z[0]], [front, z[1]]];
                     s += &plate(&h.frame, &line, [-slot, slot]);
                 }
             }
@@ -1304,11 +1337,11 @@ impl Kit<'_> {
         // Faint lines behind the signs.
         for z in [0.26, 0.5, 0.74] {
             let z = at(0., z)[1];
-            s += &f.strip(
+            s += &f.inlay(
                 &h.soft,
                 [at(0.07, 0.)[0], at(0.93, 0.)[0]],
                 [z - 0.3 * thin, z + 0.3 * thin],
-                [-0.01, 0.004],
+                [-0.02, 0.004],
             );
         }
         let start = if curve {
@@ -1343,7 +1376,7 @@ impl Kit<'_> {
             let mat = if i == 3 { &h.accent } else { &h.light };
             let [a, low] = at(start + i as f64 * step, 0.18);
             let [b, top] = at(start + (i as f64 + 0.55) * step, z);
-            s += &f.strip(mat, [a, b], [low, top], d);
+            s += &f.inlay(mat, [a, b], [low, top], [-0.025, d[1]]);
         }
         s
     }
@@ -1360,8 +1393,8 @@ impl Kit<'_> {
             ..UPRIGHT
         };
         let y = [1.3 * h.rib, bay - 1.3 * h.rib];
-        let mut s = f.strip(&h.frame, [-half, half], [0., y[0]], [-0.05, 0.]);
-        s += &f.strip(&h.frame, [-half, half], [y[1], bay], [-0.05, 0.]);
+        let mut s = f.inlay(&h.frame, [-half, half], [0., y[0]], [-0.05, 0.]);
+        s += &f.inlay(&h.frame, [-half, half], [y[1], bay], [-0.05, 0.]);
         let wide = (0.035 * width).clamp(0.25, 1.4);
         let x = [0.2 * width, 0.2 * width + wide];
         let grate = width >= 5.;
@@ -1374,23 +1407,24 @@ impl Kit<'_> {
         for zone in zones {
             for (_, u, v) in cells(zone, y, [size; 2], 0.35 * h.joint) {
                 let line = tile(u, v, [0.8 * h.joint; 4]);
-                s += &f.plate(&floor, &line, [-0.05, 0.], 0.5 * h.bevel);
+                s += &f.cover(&floor, &line, [-0.5 * h.bevel, 0.], 0.5 * h.bevel);
             }
         }
         if grate {
             let n = ((y[1] - y[0]) / 0.1).round().clamp(6., 60.);
             let step = (y[1] - y[0]) / n;
             for side in [-1., 1.] {
-                s += &format!(
-                    "  box {} {} {} repeat={n} by={}\n",
-                    h.shade,
-                    show([side * 0.5 * (x[0] + x[1]), y[0] + 0.5 * step, -0.011]),
-                    show([wide - 0.04, 0.35 * step, 0.018]),
-                    show([0., step, 0.])
-                );
+                // Bars whose lower side ends as an edge in the floor.
+                let mid = side * 0.5 * (x[0] + x[1]);
+                let u = [mid - 0.5 * wide + 0.02, mid + 0.5 * wide - 0.02];
+                let v = [y[0] + 0.325 * step, y[0] + 0.675 * step];
+                let bar = f.inlay(&h.shade, u, v, [-0.08, -0.002]);
+                s += &bar.replace('\n', &format!(" repeat={n} by={}\n", show([0., step, 0.])));
                 for x in x.map(|x| side * x) {
                     let u = [x - 0.02, x + 0.02];
-                    s += &f.strip(&h.accent, u, [0., bay], [-0.03, 0.004]);
+                    s += &f
+                        .turned()
+                        .inlay(&h.accent, [0., bay], [-u[1], -u[0]], [-0.05, 0.004]);
                 }
             }
         }
@@ -1404,17 +1438,19 @@ impl Kit<'_> {
         let e = 0.05 * w;
         // The outer blades cover the ends of the rest.
         let u = [u[0] + e, u[1] - e];
-        let mut s = f.strip(&h.soft, u, v, [-0.055, -0.045]);
+        let mut s = f.inlay(&h.soft, u, v, [-0.055, -0.045]);
         let n = (w / 0.4).round().clamp(2., 5.);
         for i in 0..n as usize {
             let v = [-0.09, 0.09].map(|k| v[0] + (i as f64 + 0.5 + k) * w / n);
-            s += &f.strip(&h.light, u, v, [-0.05, -0.02]);
+            s += &f.inlay(&h.light, u, v, [-0.09, -0.02]);
         }
         let most = self.q.pick(2., 9., 14.);
         let n = ((u[1] - u[0]) / (0.8 * w)).round().clamp(2., most);
         for i in 0..=n as usize {
             let a = u[0] + (u[1] - u[0]) * i as f64 / n;
-            s += &f.strip(&h.frame, [a - e, a + e], v, [-0.07, 0.02]);
+            // Blades that taper above the light.
+            let across = [-a - e, e - a];
+            s += &f.turned().inlay(&h.frame, v, across, [-0.12, 0.02]);
         }
         for a in v {
             s += &f.strip(&h.shade, u, [a - e, a + e], [-0.065, 0.03]);
@@ -1444,7 +1480,7 @@ impl Kit<'_> {
         for side in [-1., 1.] {
             let span = |a: f64, b: f64| if side > 0. { [a, b] } else { [-b, -a] };
             let u = span(half - 0.8 * cove, half - 0.3 * cove);
-            s += &f.strip(&h.light, y, u, [-0.05, -0.01]);
+            s += &f.inlay(&h.light, y, u, [-0.05, -0.01]);
             // Between the shoulders of the rings.
             let lamp = [1.75 * h.rib, bay - 1.75 * h.rib];
             s += &self.station_tubes(&f, lamp, span(rows[0], rows[1]), h);
@@ -1576,13 +1612,18 @@ impl Kit<'_> {
                     ([0., g], [g, l])
                 };
                 v = rest;
-                s += &f.strip(&h.soft, u, dark, [-0.06, -0.045]);
+                s += &f.inlay(&h.soft, u, dark, [-0.06, -0.045]);
                 let lit = [dark[0] + 0.27 * g, dark[1] - 0.27 * g];
-                s += &f.strip(&h.light, u, lit, [-0.06, -0.03]);
+                s += &f.inlay(&h.light, u, lit, [-0.06, -0.03]);
             }
             let mat = if step == 0 { &h.shade } else { &h.panel };
             for (_, u, v) in cells(u, v, [0.5 * self.bay, l], 0.5 * h.joint) {
-                s += &f.plate(mat, &tile(u, v, [0.; 4]), [-0.07, 0.], h.bevel);
+                let line = tile(u, v, [0.; 4]);
+                s += &if h.fine {
+                    f.cover(mat, &line, [-0.07, 0.], h.bevel)
+                } else {
+                    f.plate(mat, &line, [-0.07, 0.], 0.)
+                };
             }
         }
         self.model("Roof", true, &shell);

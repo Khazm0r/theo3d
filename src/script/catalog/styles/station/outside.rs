@@ -281,7 +281,7 @@ impl Kit<'_> {
                 (&h.soft, [0.25, 0.8], 0.006),
                 (&h.light, [0.4, 0.65], 0.012),
             ] {
-                t += &toe.strip(mat, u, k.map(|k| k * h.toe), [-0.01, d]);
+                t += &toe.inlay(mat, u, k.map(|k| k * h.toe), [-0.03, d]);
             }
             t += &self.station_tiles(&wall, u, [h.foot, h.neck], size, h);
         }
@@ -461,7 +461,7 @@ impl Kit<'_> {
             };
             for u in u {
                 let v = [z - 0.22 * line, z + 0.22 * line];
-                out.trim += &f.strip(&h.light, u, v, [0., d - 0.025]);
+                out.trim += &f.inlay(&h.light, u, v, [0., d - 0.025]);
             }
         }
         let size = [
@@ -656,7 +656,8 @@ impl Kit<'_> {
 
     /// A pylon with a line of light at each outer corner.
     pub(super) fn station_corner(&mut self, s: &Span) -> Drawn {
-        let (h, k) = (self.station_hull(), self.station_skin());
+        let (mut h, k) = (self.station_hull(), self.station_skin());
+        h.edges = true;
         let ground = s.low == 0.;
         let low = if ground { k.low } else { s.low };
         let out = 1.9 * k.deep;
