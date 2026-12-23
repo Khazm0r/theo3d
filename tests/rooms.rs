@@ -305,3 +305,39 @@ fn many_rooms_stay_within_the_lights_of_a_scene() {
     // Every room has light, and a picture takes 256 lamps.
     assert!((9..=160).contains(&lights), "{lights}");
 }
+
+#[test]
+fn deep_styles_have_an_outside_with_every_roof() {
+    for style in ["dwarven", "underworld"] {
+        for roof in ["beams", "vault", "pitched", "flat", "open"] {
+            let rooms = "room Hall 9,12,6\nroom East 5,6,3.4 right=Hall along=x\nroom Side 7,9,3 left=Hall shift=1 roof=beams\nroom Top 7,9,3 above=Side roof=beams\nentrance Hall front";
+            let head = format!("style={style} roof={roof} windows=tall");
+            let text = script(&head, rooms).replace("blockout", "standard");
+            let all = unpack(&text);
+            assert_eq!(all, unpack(&text), "{style} {roof}");
+            let has = |part: &str| {
+                all.lines()
+                    .any(|l| l.starts_with("model ") && l.contains(part))
+            };
+            assert!(has("Facade") && has("Corner"), "{style} {roof}");
+            // The tower is covered in any case.
+            assert!(has("RoofOut") && has("GableOut"), "{style} {roof}");
+            assert!(check(&text)["models"].as_u64().unwrap() < 256);
+        }
+    }
+}
+
+#[test]
+fn deep_styles_keep_doors_free_in_full_detail() {
+    for style in ["dwarven", "underworld"] {
+        let rooms = "room Mid 8,8,4\nroom East 6,6,4 right=Mid\nroom North 6,6,4 behind=Mid";
+        let text = script(&format!("style={style} roof=beams"), rooms);
+        let (walls, _) = Walls::of(&text.replace("blockout", "standard"));
+        for i in -80..=100 {
+            let y = i as f64 * 0.1;
+            assert!(walls.free([0., y, 0.]), "{style} y={y}");
+            let x = y.max(0.);
+            assert!(walls.free([x, 0., 0.]), "{style} x={x}");
+        }
+    }
+}

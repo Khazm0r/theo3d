@@ -678,6 +678,7 @@ impl Area {
                 door: c.hole.is_some(),
                 end,
                 outside: c.outside,
+                ends: [false; 2],
             };
             let drawn = kit.doorway(&span);
             let (at, yaw) = on_wall(&kit, c.side, c.from, 0.);
@@ -694,14 +695,18 @@ impl Area {
                 lines += &spot.put(&id, at, 0., yaw);
             }
         }
-        self.outside(
-            r,
-            &mut kit,
-            &cuts,
-            (&near, heights),
-            (&spot, shelf),
-            (&mut models, &mut lines),
-        );
+        // A cellar has no outside.
+        let ground = plan.entrance.map_or(0., |(i, _)| plan.rooms[i].at[2]);
+        if r.at[2] > ground - 0.5 {
+            self.outside(
+                r,
+                &mut kit,
+                &cuts,
+                (&near, heights),
+                (&spot, shelf),
+                (&mut models, &mut lines),
+            );
+        }
 
         // Floor below everything, and the ceiling between two storeys.
         let whole = r.within_rect(r.outer());
@@ -861,6 +866,7 @@ impl Area {
                 door: false,
                 end,
                 outside: true,
+                ends: [false; 2],
             };
             // Bays with their window, then the pieces around doorways.
             let long = if end {
@@ -924,6 +930,8 @@ impl Area {
                     );
                 }
                 marks.sort_by(f64::total_cmp);
+                // Two neighbours may end at the same place.
+                marks.dedup_by(|b, a| *b - *a < 0.02);
                 for m in marks.windows(2) {
                     let mid = 0.5 * (m[0] + m[1]);
                     let hides = |([c, d], _): &&([f64; 2], f64)| *c < mid && mid < *d;
@@ -961,6 +969,8 @@ impl Area {
                     let span = Span {
                         length: long,
                         low,
+                        door: r.openings.iter().any(|o| r.local(o.side) == side),
+                        ends: [side == 0, side == 2],
                         ..base
                     };
                     let (at, yaw) = on_wall(kit, side, 0., t);
@@ -977,6 +987,7 @@ impl Area {
             door: false,
             end: true,
             outside: true,
+            ends: [false; 2],
         };
         if let Some(draw) = hooks.corner {
             // Each corner with the sides that meet there.
@@ -1015,6 +1026,8 @@ impl Area {
             };
             for i in 0..kit.bays {
                 let y = i as f64 * kit.bay - kit.half[1];
+                let ends = [r.caps[0] && i == 0, r.caps[1] && i + 1 == kit.bays];
+                let span = Span { ends, ..span };
                 set(kit, draw, "RoofOut", &span, [0., y], 0., 0.);
             }
         }

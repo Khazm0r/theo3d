@@ -86,14 +86,14 @@ Where a style already models single boards, stones or tiles, use `wood`, `hewn` 
 | `stone` | Wall `hewn frequency=1.5`, floor `marble`, trim `hewn bump=.35` |
 | `castle` | Wall and stone `hewn age=.5`, floor `hewn bump=.4 dirt=.5`, trim `hewn bump=.4 edges=.4`, beams and planks `wood age=.3`, iron `metal rust=.3`, cloth `weave` |
 | `desert` | Wall `plaster age=.35`, tile and blue `tiles frequency=5`, floor `marble contrast=.3`, brass `metal edges=.4` |
-| `dwarven` | Wall and stone `hewn`, floor `granite rough=.35`, bronze `metal age=.4`, iron `metal rust=.3` |
+| `dwarven` (built in) | Wall and stone `hewn edges=.4 dirt=.3 streaks=.3`, trim the same with `bump=.3`, floor `granite rough=.35`, bronze `metal metal=.75 age=.35`, iron `metal metal=.35 rough=.6 rust=.3` |
 | `elven` | Wall and trim `marble contrast=.25`, floor `marble`, gold `metal bump=.2` |
 | `industrial` | Concrete `concrete age=.6`, floor `concrete frequency=4 dirt=.5 rough=.46`, steel, frame and pipe `metal age=.5` with their old `metal`, paint `plain edges=.7 rust=.3` |
 | `nordic` | Wall, post and carve `wood age=.3`, stone `hewn dirt=.4`, iron `metal rust=.3` |
 | `station` | Panel, shade and accent `plain edges=.3 dirt=.2`, floor `plain edges=.4`, metal `metal bump=.2` |
 | `temple` | Wall, trim and column `marble contrast=.3`, floor and inlay `marble`, gold `metal bump=.2` |
 | `timber` | Post, beams, walls, boards and floor `wood age=.3`, stone `hewn`, iron `metal rust=.3` |
-| `underworld` | Wall and stone `hewn cracks=.4`, floor `granite`, bone `plain cracks=.4 dirt=.5`, iron `metal rust=.6` |
+| `underworld` (built in) | Wall and stone `hewn cracks=.4 edges=.3 dirt=.3`, floor `hewn rough=.3 bump=.35 cracks=.4`, bone `hewn contrast=.4 bump=.3 cracks=.4 dirt=.5`, iron `metal metal=.5 rust=.5` |
 
 ### In Godot
 

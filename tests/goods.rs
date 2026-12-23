@@ -194,3 +194,28 @@ fn centimetres_give_the_same_furniture() {
     );
     assert_eq!(m, cm);
 }
+
+#[test]
+fn deep_styles_keep_their_goods_light() {
+    for style in ["dwarven", "underworld"] {
+        for (kind, most) in [
+            ("table", 3200),
+            ("chair", 1600),
+            ("bench", 3200),
+            ("bed", 6000),
+            ("shelf", 3200),
+            ("chest", 2000),
+            ("barrel", 2000),
+            ("crate", 2000),
+            ("jug", 1600),
+            ("candle", 1600),
+            ("tent", 6000),
+            ("fence", 2400),
+        ] {
+            let src =
+                format!("world A\nquality standard\nprefab X {kind} style={style} at=0,0,0\n");
+            let n = check(&src)["triangles"].as_u64().unwrap();
+            assert!(n <= most, "{style} {kind} has {n} triangles");
+        }
+    }
+}

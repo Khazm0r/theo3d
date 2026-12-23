@@ -1012,7 +1012,7 @@ fn jug_dwarven(g: &mut Good) -> String {
     s += &band(&bronze, 0.0845, [0.052, 0.07], 0.0018);
     s += &band(&bronze, 0.0845, [0.137, 0.154], 0.0018);
     s += &band(&bronze, 0.0625, [0.206, 0.218], 0.0015);
-    let sides = q.pick(4, 6, 10);
+    let sides = q.pick(4, 4, 10);
     let face = |i: usize| {
         // Middle and direction of a side of the octagon.
         let (a, b) = (outline[i], outline[(i + 1) % 8]);
@@ -1023,7 +1023,7 @@ fn jug_dwarven(g: &mut Good) -> String {
         let (m, out) = face(i);
         let along = cross(Z, out);
         for z in [0.061, 0.1455] {
-            for k in if i % 2 == 0 {
+            for k in if i % 2 == 0 && q == Quality::Hero {
                 vec![-0.026, 0., 0.026]
             } else {
                 vec![0.]
@@ -2490,7 +2490,7 @@ fn candle_dwarven(g: &mut Good) -> String {
                         go(go([0., 0., z], 0.0475, out), k, along),
                         out,
                         0.0028,
-                        q.pick(4, 5, 8),
+                        q.pick(4, 4, 8),
                     );
                 }
             }
@@ -2510,7 +2510,7 @@ fn candle_dwarven(g: &mut Good) -> String {
                 .collect();
             s += &sweep(
                 &bronze,
-                &rect([0.0022, 0.0095], q.pick(0., 0.0008, 0.0008)),
+                &rect([0.0022, 0.0095], q.pick(0., 0., 0.0008)),
                 &rows,
                 side,
                 "",
@@ -2886,7 +2886,8 @@ fn candle_underworld(g: &mut Good) -> String {
             .collect();
         skin(mat, &rings, "")
     };
-    let n = q.pick(4, 7, 9);
+    // An even number keeps the foot around its middle.
+    let n = q.pick(4, 6, 10);
     for i in 0..n {
         let t = i as f64 / n as f64 + g.rng.between(-0.015, 0.015);
         let h = g.rng.between(0.032, 0.056);
@@ -2906,7 +2907,7 @@ fn candle_underworld(g: &mut Good) -> String {
         ],
     );
     // Five talons, each with a pale keel and a thorn on its knuckle.
-    let claws = q.pick(4, 5, 5);
+    let claws = q.pick(4, 4, 6);
     let line = smooth(
         &[
             [0.02, 0.03, 0.009],
@@ -2917,7 +2918,7 @@ fn candle_underworld(g: &mut Good) -> String {
             [0.046, 0.218, 0.0038],
             [0.025, 0.247, 0.0008],
         ],
-        q.pick(1, 2, 4),
+        q.pick(1, 1, 4),
     );
     let last = line.len() - 1;
     for i in 0..claws {
@@ -2945,7 +2946,7 @@ fn candle_underworld(g: &mut Good) -> String {
             .collect();
         s += &sweep(&bone, &rect([1., 1.], 0.4), &keel, up, "");
         let k = last * 3 / 6;
-        for (k, l) in [(k, 0.022), (k + last / 4, 0.015)] {
+        for (k, l) in [(k, 0.022), (k + (last / 4).max(1), 0.015)] {
             let [r, z, w] = line[k];
             let spike = [
                 (polar(t, r, z), 0.8 * w),
@@ -4327,7 +4328,7 @@ fn fence_dwarven(g: &mut Good) -> String {
     let (stone, bronze) = (g.mat("Frame"), g.mat("Metal"));
     let pale = g.own(
         "FenceTrim",
-        "8f9495 detail=stone frequency=2.6 contrast=.26 bump=.06 rough=.66 smooth=20",
+        "8f9495 detail=hewn bump=.3 edges=.3 dirt=.35 streaks=.25 smooth=20",
     );
     let inlay = g.own(
         "FenceInlay",
@@ -4429,7 +4430,7 @@ fn fence_dwarven(g: &mut Good) -> String {
         }
         s += &frame(&bronze, 0.62, 0.11, 0.022);
         let gem: Vec<Flat> = ring(0.36).to_vec();
-        s += &board(q, &stone, &gem, [-0.026, 0.026], 0.012);
+        s += &board(q, &stone, &gem, [-0.026, 0.026], q.pick(0., 0., 0.012));
         s += &board(q, &inlay, &ring(0.19), [-0.031, 0.031], 0.006);
         // Spokes hold the inner shapes.
         for [u, v] in [[0., 1.], [1., 0.]] {
@@ -4449,7 +4450,7 @@ fn fence_dwarven(g: &mut Good) -> String {
             if i + 1 < n {
                 s += &board(q, &stone, &line, [-0.03, 0.03], 0.012);
                 let small = shrink(&line, 0.05);
-                s += &board(q, &bronze, &small, [-0.034, 0.034], 0.004);
+                s += &board(q, &bronze, &small, [-0.034, 0.034], q.pick(0., 0., 0.004));
             }
         }
     }
@@ -4470,7 +4471,7 @@ fn fence_dwarven(g: &mut Good) -> String {
                         [x + u, 0.063 * y, z],
                         [0., y, 0.],
                         0.0085,
-                        q.pick(4, 6, 9),
+                        q.pick(4, 4, 9),
                     );
                 }
             }
@@ -4489,7 +4490,7 @@ fn fence_dwarven(g: &mut Good) -> String {
                     [x - a, 0.505],
                 ];
                 let depth = if y > 0. { [0.05, d] } else { [-d, -0.05] };
-                s += &board(q, mat, &line, depth, 0.003);
+                s += &board(q, mat, &line, depth, q.pick(0., 0., 0.003));
             }
             let n = q.pick(4, 7, 9);
             for i in 0..n {
@@ -4499,7 +4500,7 @@ fn fence_dwarven(g: &mut Good) -> String {
                     [u, 0.06 * y, 0.845],
                     [0., y, 0.],
                     0.011,
-                    q.pick(4, 6, 9),
+                    q.pick(4, 5, 9),
                 );
             }
         }
@@ -4989,8 +4990,11 @@ fn fence_underworld(g: &mut Good) -> String {
     // Shards lean against each other around a cold light.
     let shard = |mat: &str, at: Flat, lean: Flat, w: Flat, h: f64| {
         let rows = [(1., 0.), (1.05, 0.12), (0.8, 0.62), (0.5, 0.86), (0.05, 1.)];
+        // Low splinters need no waist.
+        let low = h < 0.3 && q != Quality::Hero;
         let rings: Vec<_> = rows
             .iter()
+            .filter(|r| !low || ![0.12, 0.86].contains(&r.1))
             .map(|(k, f)| {
                 [
                     [-1., -0.5],
@@ -5059,7 +5063,7 @@ fn fence_underworld(g: &mut Good) -> String {
     let n = q.pick(6, 11, 11);
     let from = LEFT + 0.15;
     let step = (RIGHT - from) / n as f64;
-    let sides = q.pick(4, 5, 7);
+    let sides = q.pick(4, 4, 7);
     let fine = q.pick(1, 2, 3);
     for i in 0..n {
         let u = from + (i as f64 + 0.5) * step;
@@ -5080,7 +5084,7 @@ fn fence_underworld(g: &mut Good) -> String {
                 .iter()
                 .map(|[d, z, r]| ([u + d, 0., *z], [*r, 1.3 * r]))
                 .collect();
-            s += &sweep(&bone, &round(sides + 1), &rows, Y, "");
+            s += &sweep(&bone, &round(q.pick(5, 6, 8)), &rows, Y, "");
         } else {
             // Blades of black glass, each one leaning its own way.
             let top = g.rng.between(0.74, 1.);
@@ -5106,7 +5110,7 @@ fn fence_underworld(g: &mut Good) -> String {
     }
     // Brambles hold the row together.
     for (z, turn, r) in [(0.3, 0., 0.0145), (0.72, 0.37, 0.013)] {
-        let m = q.pick(6, 18, 36);
+        let m = q.pick(6, 15, 36);
         let at = |f: f64| {
             let u = mix(x, RIGHT + 0.03, f);
             // It winds from one side of the thorns to the other.
@@ -6423,11 +6427,11 @@ fn tent_dwarven(g: &mut Good) -> String {
     );
     let fur = g.own(
         "TentFur",
-        "3f342e detail=foliage frequency=10 contrast=.55 bump=.2 rough=.97 smooth=50",
+        "3f342e detail=moss frequency=40 contrast=.5 bump=.45 rough=.97 smooth=50",
     );
     let trim = g.own(
         "TentTrim",
-        "8f9495 detail=stone frequency=2.6 contrast=.26 bump=.06 rough=.66 smooth=20",
+        "8f9495 detail=hewn bump=.3 edges=.3 dirt=.35 streaks=.25 smooth=20",
     );
     let inlay = g.own(
         "TentInlay",
@@ -6518,7 +6522,13 @@ fn tent_dwarven(g: &mut Good) -> String {
                 [0., mid + 0.135 * k],
                 [-0.17 * k, mid],
             ];
-            s += &board(q, mat, &line, [-1.56 - d + 0.01, -1.54], 0.005);
+            s += &board(
+                q,
+                mat,
+                &line,
+                [-1.56 - d + 0.01, -1.54],
+                q.pick(0., 0., 0.005),
+            );
         }
         for x in [-1., 1.] {
             let bar = |a: f64, b: f64, z: Flat, d: f64| {
@@ -6564,10 +6574,10 @@ fn tent_dwarven(g: &mut Good) -> String {
             for i in 0..3 {
                 let mat = if (i + side) % 2 == 0 { &hide } else { &dark };
                 let u = [i as f64 / 3., (i + 1) as f64 / 3.];
-                s += &cloth(mat, q.pick([1, 1], [3, 2], [10, 6]), u, [0., 1.], 0.022, &f);
+                s += &cloth(mat, q.pick([1, 1], [2, 2], [10, 6]), u, [0., 1.], 0.022, &f);
             }
             // A ragged edge of fur hangs over the eaves.
-            let n = q.pick(6, 11, 44);
+            let n = q.pick(6, 8, 44);
             let rough: Vec<f64> = (0..=n).map(|_| g.rng.between(0.6, 1.)).collect();
             let f = |u: f64, v: f64| {
                 let p = turned(side, [(low + 0.012) * (2. * u - 1.), -low - 0.012, 0.]);
@@ -6582,9 +6592,9 @@ fn tent_dwarven(g: &mut Good) -> String {
             let (a, b) = ([a[0], a[1] + shift, a[2]], [b[0], b[1] + shift, b[2]]);
             s += &timber(q, &bronze, [a, b], Z, [0.035, 0.013], 0.006);
             if q != Quality::Blockout {
-                for k in [0.12, 0.5, 0.88] {
+                for k in q.pick(vec![], vec![0.15, 0.85], vec![0.12, 0.5, 0.88]) {
                     let p: Point = std::array::from_fn(|i| mix(a[i], b[i], k));
-                    s += &stud(&bronze, go(p, 0.012, Z), Z, 0.018, q.pick(4, 5, 9));
+                    s += &stud(&bronze, go(p, 0.012, Z), Z, 0.018, q.pick(4, 4, 9));
                 }
             }
         }
@@ -6634,7 +6644,7 @@ fn tent_dwarven(g: &mut Good) -> String {
         if q == Quality::Blockout {
             return String::new();
         }
-        let n = q.pick(2, 10, 14);
+        let n = q.pick(2, 9, 14);
         let line: Vec<_> = (0..=n)
             .map(|i| {
                 let v = mix(0.08, 0.9, i as f64 / n as f64);
@@ -6645,9 +6655,9 @@ fn tent_dwarven(g: &mut Good) -> String {
                 (go(p, 0.014, out), 0.0075)
             })
             .collect();
-        rod(&thong, &line, q.pick(3, 4, 6))
+        rod(&thong, &line, q.pick(3, 3, 6))
     };
-    let n = q.pick([2, 1], [6, 3], [14, 7]);
+    let n = q.pick([2, 1], [5, 2], [14, 7]);
     for side in [-1., 1.] {
         let f = |u: f64, v: f64| {
             let fold = 0.02 * (0.3 + v) * wave(3. * u) * (8. * u * (1. - u)).min(1.);
@@ -7517,16 +7527,13 @@ fn tent_underworld(g: &mut Good) -> String {
         "TentSkin",
         "5e1a2a detail=stone frequency=4 contrast=.5 bump=.1 rough=.7 smooth=70",
     );
-    let ash = g.own(
-        "TentAsh",
-        "332c38 detail=fabric frequency=70 contrast=.3 bump=.06 rough=.95 smooth=60",
-    );
+    let ash = g.own("TentAsh", "332c38 detail=weave smooth=60");
     let (black, stone, bone, glow) = (g.mat("Wood"), g.mat("Board"), g.mat("Frame"), g.mat("Glow"));
     let sinew = g.own(
         "TentSinew",
         "6b4a44 detail=fabric frequency=30 contrast=.4 bump=.1 rough=.8 smooth=60",
     );
-    let sides = q.pick(5, 6, 10);
+    let sides = q.pick(5, 5, 10);
     // Position, half width and height of each pair of claws.
     let ribs = [
         [-1.36, 1.42, 2.56],
@@ -7577,7 +7584,7 @@ fn tent_underworld(g: &mut Good) -> String {
                 big * (mix(0.062, 0.034, t) + 0.018 * knee + 0.02 * (1. - ease(0., 0.1, t)))
                     * mix(0.12, 1., last)
             };
-            let k = q.pick(3, 6, 14);
+            let k = q.pick(3, 5, 14);
             for (a, b) in [(0., cut), (cut, 1.)] {
                 let line: Vec<_> = (0..=k)
                     .map(|j| {
@@ -7637,12 +7644,12 @@ fn tent_underworld(g: &mut Good) -> String {
                 ]
             };
             let mat = if i == 1 { &ash } else { &skins };
-            let n = q.pick([2, 3], [5, 7], [11, 15]);
+            let n = q.pick([2, 3], [4, 6], [11, 15]);
             // The hem is torn, it ends in points above the ground.
             s += &cloth(mat, n, [0., 1.], [0.012, cut], 0.014, &f);
             s += &cloth(
                 mat,
-                q.pick([2, 2], [5, 5], [11, 10]),
+                q.pick([2, 2], [4, 4], [11, 10]),
                 [0., 1.],
                 [cut, 1.],
                 0.014,
@@ -7681,7 +7688,7 @@ fn tent_underworld(g: &mut Good) -> String {
             let mat = if i % 3 == 1 { &ash } else { &skins };
             s += &sheet(
                 mat,
-                q.pick([1, 2], [2, 4], [4, 9]),
+                q.pick([1, 2], [2, 3], [4, 9]),
                 [0., 1.],
                 [0., 1.],
                 &f,
@@ -7704,7 +7711,7 @@ fn tent_underworld(g: &mut Good) -> String {
         }
     }
     // The spine along the top.
-    let k = q.pick(3, 9, 24);
+    let k = q.pick(3, 8, 24);
     let line: Vec<_> = (0..=k)
         .map(|i| {
             let [y, _, h] = rib(3. * i as f64 / k as f64);
@@ -7759,7 +7766,7 @@ fn tent_underworld(g: &mut Good) -> String {
     };
     s += &cloth(
         &skins,
-        q.pick([6, 1], [22, 4], [44, 10]),
+        q.pick([6, 1], [18, 3], [44, 10]),
         [0., 1.],
         [0., 1.],
         0.014,

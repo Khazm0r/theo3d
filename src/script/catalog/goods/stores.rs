@@ -2995,7 +2995,7 @@ fn dwarven_shelf(g: &mut Good) -> String {
                 &trim,
                 [x[0], -b + 0.004 + 0.012 * (w - 0.07).abs() / 0.012, z[0]],
                 [x[1], -b + 0.09, z[1]],
-                0.008,
+                if w > 0.06 { 0.008 } else { 0. },
             );
         }
         for z in &levels[1..] {
@@ -3028,7 +3028,7 @@ fn dwarven_shelf(g: &mut Good) -> String {
                         b - 0.04,
                         z[0] + 0.012 - d[0] + 0.014,
                     ],
-                    0.006,
+                    g.q.pick(0., 0., 0.006),
                 );
             }
         }
@@ -3042,7 +3042,7 @@ fn dwarven_shelf(g: &mut Good) -> String {
                 &metal,
                 &lozenge(p, [0.026, 0.07]),
                 [-b + 0.012, -b + 0.03],
-                0.004,
+                g.q.pick(0., 0., 0.004),
             );
             s += &panel(
                 &dark,
@@ -3112,7 +3112,7 @@ fn dwarven_shelf(g: &mut Good) -> String {
                 FRONT,
                 0.01,
                 0.0018,
-                q,
+                g.q.pick(4, 4, 8),
             );
         }
     }
@@ -3121,10 +3121,10 @@ fn dwarven_shelf(g: &mut Good) -> String {
         g,
         &bays,
         &[
-            ". ingots6 . . geode . . box .",
+            ". ingots3 . . geode . . box .",
             ". . tablet . mugs3 . .",
             ". . books4 . ingots3 . .",
-            ". . mugs1 . geode . tablet . .",
+            ". . mugs1 . . tablet . .",
         ],
     )
 }
@@ -3803,7 +3803,7 @@ fn dark_shelf(g: &mut Good) -> String {
     let top = 1.64;
     let mut s = String::new();
     // A slab with a chipped front edge.
-    let steps = g.q.pick(2, 6, 9);
+    let steps = g.q.pick(2, 4, 9);
     let chipped = |g: &mut Good, x: f64, z: Flat, y: Flat, deep: f64| {
         let front: Vec<_> = (0..=steps)
             .map(|i| {
@@ -3874,12 +3874,12 @@ fn dark_shelf(g: &mut Good) -> String {
         g,
         [&dark, &slab],
         [-a + 0.035, a - 0.035],
-        g.q.pick(4, 7, 9),
+        g.q.pick(4, 6, 9),
         [0.07, top + 0.01],
         [b - 0.05, b - 0.016],
     );
     s += &back;
-    let (n, sides) = (g.q.pick(1, 1, 3), g.q.pick(4, 6, 10));
+    let (n, sides) = (g.q.pick(1, 1, 3), g.q.pick(4, 5, 10));
     // Splinters as sides, pillars of long bones in front of them.
     for m in [-1., 1.] {
         let x = m * (a - 0.034);
@@ -3932,7 +3932,7 @@ fn dark_shelf(g: &mut Good) -> String {
                 [m * (a - 0.145), -b + 0.066, z - 0.025, 0.0105],
                 [m * (a - 0.24), -b + 0.064, z - 0.004, 0.003],
             ];
-            s += &tube(&bone, &smooth(&rib, n), g.q.pick(4, 5, 8));
+            s += &tube(&bone, &smooth(&rib, n), g.q.pick(4, 4, 8));
         }
     }
     // A crown of thorns, the highest in the middle.
@@ -3952,7 +3952,7 @@ fn dark_shelf(g: &mut Good) -> String {
             [x + 0.6 * lean, y - 0.004, base + 0.68 * tall, 0.33 * r],
             [x + lean, y - 0.01, base + tall, 0.0015],
         ];
-        s += &tube(&dark, &smooth(&line, n), g.q.pick(3, 5, 6));
+        s += &tube(&dark, &smooth(&line, n), g.q.pick(3, 4, 6));
     }
     // A skull watches from the lintel.
     let size = 0.135;
@@ -3973,10 +3973,10 @@ fn dark_shelf(g: &mut Good) -> String {
         g,
         &bays,
         &[
-            ". skull . . shards . . box .",
-            ". books4 . flask9 flask6 . . skull .",
-            ". shards . pile3 . . flask8 .",
-            ". lean4 . . . flask7 . skull .",
+            ". . shards . . . box .",
+            ". books4 . flask9 . . skull .",
+            ". shards . pile3 . . . .",
+            ". lean4 . . . flask7 . .",
         ],
     )
 }
@@ -5349,7 +5349,7 @@ fn hoard(g: &mut Good) -> String {
     if g.q == Quality::Blockout {
         return s;
     }
-    let q = g.q.pick(4, 5, 8);
+    let q = g.q.pick(4, 4, 8);
     // Corner blocks in bronze shoes.
     for x in [-0.425, 0.425] {
         for y in [-0.205, 0.205] {
@@ -5357,14 +5357,14 @@ fn hoard(g: &mut Good) -> String {
                 &trim,
                 [x - 0.044, y - 0.044, 0.06],
                 [x + 0.044, y + 0.044, 0.4],
-                0.01,
+                g.q.pick(0., 0., 0.01),
             );
             for z in [[0.066, 0.116], [0.345, 0.392]] {
                 s += &hewn(
                     &metal,
                     [x - 0.05, y - 0.05, z[0]],
                     [x + 0.05, y + 0.05, z[1]],
-                    0.006,
+                    g.q.pick(0., 0., 0.006),
                 );
                 let mid = 0.5 * (z[0] + z[1]);
                 for d in g.q.pick(vec![], vec![0.], vec![-0.024, 0.024]) {
@@ -5494,8 +5494,8 @@ fn hoard(g: &mut Good) -> String {
         &metal,
         [0., -0.466, 0.278],
         [0.056, 0.0095, 0.012],
-        g.q.pick(8, 10, 24),
-        g.q.pick(4, 5, 8),
+        g.q.pick(8, 8, 24),
+        g.q.pick(4, 4, 8),
     );
     s += &with(&e, "rot=0,0,90");
     s + &with(&e, "rot=0,0,-90")
@@ -6243,7 +6243,7 @@ fn coffin(g: &mut Good) -> String {
         g,
         [&dark, &slab],
         [-x, x],
-        6,
+        g.q.pick(6, 5, 6),
         [0.055, low + 0.02],
         [-y, -y + 0.045],
     );
@@ -6251,7 +6251,7 @@ fn coffin(g: &mut Good) -> String {
         g,
         [&dark, &slab],
         [-x, x],
-        6,
+        g.q.pick(6, 5, 6),
         [0.055, low + 0.02],
         [-y, -y + 0.045],
     );
@@ -6292,7 +6292,7 @@ fn coffin(g: &mut Good) -> String {
         s += &loft(if i == 2 { &dark } else { &slab }, &rings);
     }
     // Ribs rise from the foot and close over the lid like fingers.
-    let sides = g.q.pick(4, 6, 9);
+    let sides = g.q.pick(4, 4, 9);
     let fine = g.q.pick(1, 1, 3);
     for (i, m) in [-1., 1.].into_iter().enumerate() {
         for (k, at) in [-0.41, -0.265, 0.265, 0.41].into_iter().enumerate() {
@@ -6318,7 +6318,7 @@ fn coffin(g: &mut Good) -> String {
                     [x + 0.028 * d, y + 0.004 * m, 0.385, 0.0085],
                     [x + 0.045 * d, y + 0.004 * m, 0.425, 0.0008],
                 ];
-                s += &tube(&dark, &thorn, g.q.pick(3, 4, 5));
+                s += &tube(&dark, &thorn, g.q.pick(3, 3, 5));
             }
         }
     }
@@ -7521,7 +7521,7 @@ fn cage(g: &mut Good) -> String {
         [0.01, 0.8],
     ];
     s += &lathe(&glow, [0.; 3], &line, n as usize);
-    let sides = g.q.pick(9, 18, 36);
+    let sides = g.q.pick(9, 12, 36);
     let ring = |mat: &str, r: f64, z: Flat, a: f64| {
         let c = (0.3 * (z[1] - z[0])).min(0.6 * a);
         let line = [
@@ -7592,7 +7592,7 @@ fn cage(g: &mut Good) -> String {
             [0.262, 0., 0.876, 0.018],
         ];
         let path = smooth(&line, g.q.pick(1, 1, 3));
-        let mut t = tube(&bone, &path, g.q.pick(4, 6, 10));
+        let mut t = tube(&bone, &path, g.q.pick(4, 4, 10));
         for (z, up) in [(0.3, 0.09), (0.6, 0.1)] {
             let x = 0.309;
             t += &tube(
@@ -7602,7 +7602,7 @@ fn cage(g: &mut Good) -> String {
                     [x + 0.013, 0.014, z + 0.5 * up, 0.009],
                     [x + 0.012, 0.03, z + up, 0.0008],
                 ],
-                g.q.pick(3, 4, 5),
+                g.q.pick(3, 3, 5),
             );
         }
         s += &with(&t, &turn);
@@ -8437,25 +8437,35 @@ fn vault(g: &mut Good) -> String {
             + &block(&metal, [-0.346, -0.346, 0.4], [0.346, 0.346, 0.46]);
     }
     for z in [[0.07, 0.125], [h - 0.125, h - 0.07]] {
-        corner += &hewn(&metal, [-0.347, -0.347, z[0]], [-0.23, -0.23, z[1]], 0.006);
+        corner += &hewn(
+            &metal,
+            [-0.347, -0.347, z[0]],
+            [-0.23, -0.23, z[1]],
+            g.q.pick(0., 0., 0.006),
+        );
         for x in if g.q == Quality::Hero {
             vec![-0.32, -0.255]
         } else {
             vec![-0.288]
         } {
             let mid = 0.5 * (z[0] + z[1]);
-            let n = g.q.pick(4, 5, 8);
+            let n = g.q.pick(4, 4, 8);
             corner += &stud(&metal, [x, -0.3465, mid], FRONT, 0.011, 0.006, n);
             corner += &stud(&metal, [-0.3465, x, mid], LEFT, 0.011, 0.006, n);
         }
     }
     let mut f = hewn(&stone, [-0.24, -0.336, 0.004], [0.24, -0.28, 0.085], 0.012);
-    f += &hewn(&trim, [-0.24, -0.324, 0.08], [0.24, -0.28, 0.115], 0.008);
+    f += &hewn(
+        &trim,
+        [-0.24, -0.324, 0.08],
+        [0.24, -0.28, 0.115],
+        g.q.pick(0., 0., 0.008),
+    );
     f += &hewn(
         &trim,
         [-0.24, -0.324, h - 0.115],
         [0.24, -0.28, h - 0.08],
-        0.008,
+        g.q.pick(0., 0., 0.008),
     );
     f += &hewn(
         &stone,
@@ -8515,8 +8525,8 @@ fn vault(g: &mut Good) -> String {
         &metal,
         [0., y - 0.034, mid + 0.012],
         [0.062, 0.009, 0.004],
-        g.q.pick(8, 12, 28),
-        g.q.pick(4, 5, 8),
+        g.q.pick(8, 8, 28),
+        g.q.pick(4, 4, 8),
     );
     let mut s = around(&corner, &[]) + &around(&f, &[]);
     for (i, t) in [&core, &ring, &core, &ring].into_iter().enumerate() {

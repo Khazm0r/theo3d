@@ -397,9 +397,9 @@ fn wood(g: &mut Good, role: &str, base: &str, axis: &str, shade: f64) -> String 
     let look = LOOKS.iter().find(|l| l.style == g.style).unwrap();
     let text = look.materials.iter().find(|m| m.0 == base).unwrap().1;
     let mut text = text.replace("[0,0,1]", axis);
-    // The newer pattern finds the grain by itself and starts with the colour.
-    let first = text.contains("detail=wood").then_some(0);
-    if let Some(i) = first.or(text.find("\"color\":\"").map(|i| i + 9)) {
+    // A plain line begins with its colour.
+    let plain = (!text.starts_with('{')).then_some(0);
+    if let Some(i) = text.find("\"color\":\"").map(|i| i + 9).or(plain) {
         let old = u32::from_str_radix(&text[i..i + 6], 16).unwrap_or(0);
         let part = |k: u32| ((old >> k & 255) as f64 * shade).min(255.) as u32;
         let new = format!("{:02x}{:02x}{:02x}", part(16), part(8), part(0));
@@ -431,6 +431,10 @@ fn cloth(g: &mut Good, role: &str, color: &str) -> String {
     )
 }
 
+/// Cloth of single threads.
+fn weave(g: &mut Good, role: &str, color: &str) -> String {
+    g.own(role, &format!("{color} detail=weave smooth=62"))
+}
 /// Fur whose hair lies along the bed.
 fn fur(g: &mut Good, role: &str, color: &str) -> String {
     let text = concat!(
@@ -3880,7 +3884,7 @@ fn dwarven_chair(g: &mut Good) -> String {
     let q = g.q;
     let fine = q != Quality::Blockout;
     let [upright, stone, bronze] = roles(g, ["Wood", "Frame", "Metal"]);
-    let violet = cloth(g, "ChairVelvet", "5a4468");
+    let violet = weave(g, "ChairVelvet", "5a4468");
     let y = -0.035;
     let mut s = pedestal(q, [&stone, &bronze], [0., y], [0.46, 0.47], 0.365);
     let [a, b, c] = [0.25, 0.24, 0.035];
@@ -4042,10 +4046,14 @@ fn dwarven_bed(g: &mut Good) -> String {
             }
         }
     }
-    let violet = cloth(g, "BedBlanket", "5a4468");
-    let ochre = cloth(g, "BedStripe", "a8783c");
-    let sheet = cloth(g, "BedSheet", "cfc4ae");
-    let pelt = fur(g, "BedPelt", "6a4c34");
+    let violet = weave(g, "BedBlanket", "5a4468");
+    let ochre = weave(g, "BedStripe", "a8783c");
+    let sheet = weave(g, "BedSheet", "cfc4ae");
+    let pelt = g.own(
+        "BedPelt",
+        // Soft tufts instead of the long furrows of bark.
+        "6a4c34 detail=moss frequency=40 contrast=.5 bump=.45 rough=.97 smooth=70",
+    );
     let bands = [(0.12, &violet), (0.2, &ochre), (1., &violet)];
     s += &Bedding {
         half: 0.445,
@@ -5701,7 +5709,7 @@ fn spine(q: Quality, mat: &str, [a, b]: Flat, z: f64, r: f64) -> String {
             s += &thorn(q, mat, at, [0.35, 0., 1.], 0.32 * r, 1.25 * r);
         }
     }
-    s + &turned_along(mat, [a, 0., z], [1., 0., 0.], &rows, q.pick(5, 6, 9))
+    s + &turned_along(mat, [a, 0., z], [1., 0., 0.], &rows, q.pick(5, 5, 9))
 }
 fn underworld_long(g: &mut Good, kind: &str) -> String {
     let [w, d, h] = g.size;
@@ -5742,8 +5750,10 @@ fn underworld_long(g: &mut Good, kind: &str) -> String {
                 ];
                 s += &stem(q, &bone, &line, [0.3 * r, 1.12 * r, 0.62 * r], 5);
                 if q != Quality::Blockout {
-                    let at = p(0., 0.5 * b, 0.5 * h);
-                    s += &thorn(q, &bone, at, [0., -0.5 * ky, 1.], 0.45 * r, 2.4 * r);
+                    if !bench || q == Quality::Hero {
+                        let at = p(0., 0.5 * b, 0.5 * h);
+                        s += &thorn(q, &bone, at, [0., -0.5 * ky, 1.], 0.45 * r, 2.4 * r);
+                    }
                     let at = p(0.01, 0.83 * b, 0.68 * h);
                     s += &thorn(q, &bone, at, [0.3 * kx, ky, -0.25], 0.42 * r, 1.9 * r);
                 }
@@ -5757,7 +5767,7 @@ fn underworld_chair(g: &mut Good) -> String {
     let fine = q != Quality::Blockout;
     let [dark, rock, glow] = roles(g, ["Wood", "Board", "Glow"]);
     let bone = smooth(g, "ChairBone", "Frame");
-    let red = cloth(g, "ChairVelvet", "6b1c2e");
+    let red = weave(g, "ChairVelvet", "6b1c2e");
     let mut s = moved(
         &cracked(q, [&rock, &dark, &glow], [0.49, 0.47], [0.375, 0.43], 0.004),
         [0., -0.035, 0.],
@@ -5914,9 +5924,9 @@ fn underworld_bed(g: &mut Good) -> String {
             [x, y, z]
         });
     }
-    let red = cloth(g, "BedBlanket", "6b1c2e");
-    let black = cloth(g, "BedStripe", "2d1a26");
-    let sheet = cloth(g, "BedSheet", "77707c");
+    let red = weave(g, "BedBlanket", "6b1c2e");
+    let black = weave(g, "BedStripe", "2d1a26");
+    let sheet = weave(g, "BedSheet", "77707c");
     let bands = [(0.08, &black), (0.86, &red), (1., &black)];
     s += &Bedding {
         half: 0.44,

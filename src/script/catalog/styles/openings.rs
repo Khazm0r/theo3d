@@ -26,6 +26,9 @@ pub(super) struct Span {
     pub end: bool,
     /// The other side lies outdoors.
     pub outside: bool,
+    /// For `roof`: the bay reaches the near or the far end wall, and the roof
+    /// goes on over it. For `gable`: which of both it is.
+    pub ends: [bool; 2],
 }
 /// Where a room stands. Hooks for the outside find it in `kit.place`.
 #[derive(Clone, Default)]

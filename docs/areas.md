@@ -128,7 +128,7 @@ The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon`
 | `nordic` | Dark staves between round posts with carved ribbons, ribs like those of a ship, beast heads, shields and weavings, benches, embers along the middle, a high seat at a closed end | `arch=round roof=pitched windows=high` |
 | `underworld` | Basalt shards above beds of embers, thorny piers and ribs that close like claws, glowing cracks, cages with cold flames, a throne of blades at a closed end | `arch=pointed roof=vault windows=none` |
 
-`roof=beams` is the usual ceiling of the style and lies above the named height, `roof=pitched` works in every style but `stone` and rises further. Every style but `stone` brings two rows of columns from a width of 9 m (`temple`, `elven`, `desert`), 10 m (`dwarven`, `underworld`), 11 m (`timber`), 12 m (`castle`), 16 m (`station`, `nordic`) or 18 m (`industrial`), if the room is at least a fifth as high as wide. `columns=0` leaves them out. `quality blockout` keeps the masses without joints and small parts. The outside is plain.
+`roof=beams` is the usual ceiling of the style and lies above the named height, `roof=pitched` works in every style but `stone` and rises further. Every style but `stone` brings two rows of columns from a width of 9 m (`temple`, `elven`, `desert`), 10 m (`dwarven`, `underworld`), 11 m (`timber`), 12 m (`castle`), 16 m (`station`, `nordic`) or 18 m (`industrial`), if the room is at least a fifth as high as wide. `columns=0` leaves them out. `quality blockout` keeps the masses without joints and small parts. Outside, a single hall is plain. A `building` in `castle`, `stone`, `dwarven` or `underworld` has facades and roofs.
 
 `cave` and `canyon` take `style=rock|ice|lava|moss|sandstone|limestone|dune|crystal|abyss`. This changes surfaces and lamp colour only. `dune` is red rock above pale sand, `crystal` has violet stones that glow faintly, `abyss` is dark rock with embers.
 
@@ -189,6 +189,35 @@ end
 * Rocks of a `landscape` do not know the building. Walk it with `walk.py` and take another `seed` if one blocks a doorway.
 * Materials start with `ThCastle` and `ThHouse`, such as `ThCastleSlate`, `ThCastleAshlar`, `ThHouseTile`, `ThHouseShutter` and `ThHouseStone`. A `mat` before the building replaces one.
 * In standard quality a room brings 25,000 to 40,000 triangles in `stone` and about 100,000 in `castle`, with its inside. Use `quality blockout` while you plan.
+
+### Dwarven and underworld halls from outside
+
+`dwarven` and `underworld` have an outside too, without any further line:
+
+```text
+world Forge seed=4
+ground size=150 cover=meadow
+building Forge style=dwarven at=0,0,.15
+  room Hall 14,24,9
+  room Smithy 8,8,4 right=Hall
+  room Tower 7,7,5 left=Hall shift=4 roof=beams
+  room Study 7,7,4 above=Tower
+end
+camera -14,-32,7 0,-4,5 fov=50
+lighting golden_morning
+```
+
+| Style | Outside |
+| --- | --- |
+| `dwarven` | Coursed stone on a stepped plinth, piers and tablets between barred slits with fire behind, corner towers with runes, a roof of stone steps between stepped gables, forge chimneys at closed ends, an entrance between two pylons with fire bowls |
+| `underworld` | Columns of basalt above embers, ribs of bone at every bay that run on over ragged slates to a ridge of spines, narrow windows with claws, spires at the corners, cracks in the gables, an entrance below crossed tusks |
+
+* Raise the building a little above a `ground`, `at=0,0,.15`, or grass shows on the floor.
+* `roof=` shapes the outside too. `flat` gives low roofs, `open` a parapet around the open room.
+* A room below or beside another one only shows what stands free. Cellars have no outside. A `ground` lies over the stairs to a cellar, so leave it out there.
+* `windows=tall` or `high` puts real windows into free walls. Without them the outside has blind ones that glow.
+* Walls, plinths and tusks stop a player up to head height, roofs, sills and thorns do not.
+* `quality blockout` keeps walls, corners and roofs without small parts.
 
 ### Your own style
 

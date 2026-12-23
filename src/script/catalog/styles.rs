@@ -42,7 +42,9 @@
 //! window or entrance of this bay. A window comes from `Kit::window`. A style
 //! that changes it afterwards stores the final one in `self.light`, its own
 //! entrance in `self.gate`. `self.place` tells what stands around the room. Equal
-//! spans get the same random numbers and share one model.
+//! spans get the same random numbers and share one model. For `gable`, `door`
+//! says that a door lies below it and `ends` which end it is. For `roof`,
+//! `ends` are the ends where the roof goes on over the end wall.
 use super::spaces::{Site, block, neat, pick_bays, show};
 use super::*;
 mod castle;
