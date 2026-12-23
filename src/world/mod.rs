@@ -9,13 +9,14 @@ mod layout;
 pub(crate) mod plan;
 mod reuse;
 mod review;
+mod rooms;
 use crate::{
     Diagnostic, Result,
     game::prototype::{Catalog, Model, Prototype},
     stage::Stage,
 };
 use layout::{Instance, Job};
-pub(crate) use layout::{MAX_PROTOTYPES, height};
+pub(crate) use layout::{MAX_PROTOTYPES, height, heights};
 pub(crate) use reuse::Built;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -144,18 +145,27 @@ impl Batch {
     }
 }
 
-fn partition(job: &Job, models: &[Model], instances: Vec<Instance>) -> Result<Vec<Batch>> {
-    let mut groups = BTreeMap::<([i32; 2], usize), (Bounds, Vec<Instance>)>::new();
+/// One batch per model in each chunk. The things of a room stay together.
+fn partition(
+    job: &Job,
+    models: &[Model],
+    instances: Vec<Instance>,
+    zones: &[Zone],
+) -> Result<Vec<Batch>> {
+    type Key = ([i32; 2], Option<usize>, usize);
+    let mut groups = BTreeMap::<Key, (Bounds, Vec<Instance>)>::new();
     let mut cells = BTreeSet::new();
     for p in instances {
         let bounds = p
             .bounds(models[p.model].bounds)
             .map_err(|e| e.detail("prototype", p.model))?;
         let center = (bounds.min + bounds.max) * 0.5;
+        let room = rooms::room(zones, center);
+        let center = room.map_or(center, |i| zones[i].at);
         let cell = [center.x, center.y].map(|v| (v / job.chunk).floor() as i32);
         cells.insert(cell);
         let pair = groups
-            .entry((cell, p.model))
+            .entry((cell, room, p.model))
             .or_insert_with(|| (bounds, vec![]));
         pair.0 = pair.0.union(bounds);
         pair.1.push(p);
@@ -168,7 +178,7 @@ fn partition(job: &Job, models: &[Model], instances: Vec<Instance>) -> Result<Ve
     }
     let mut first = 0;
     let mut result = vec![];
-    for ((cell, model), (bounds, items)) in groups {
+    for ((cell, _, model), (bounds, items)) in groups {
         let center = ((bounds.min + bounds.max) * 0.5).as_vec3();
         let delta = (bounds.max - center.as_dvec3()).max(center.as_dvec3() - bounds.min);
         let radius = (delta.length() * (1. + 2. * f32::EPSILON as f64)) as f32;
@@ -393,7 +403,7 @@ pub(crate) fn execute(
     let text = match &prepared {
         Some(s) => s.world,
         None => {
-            input = crate::read_source(None, Some(&args.job))?;
+            input = crate::read_world(&args.job)?;
             &input
         }
     };
@@ -511,7 +521,8 @@ pub(crate) fn execute(
     };
     let (catalog, models) = (&scene.catalog, &scene.models);
     let built = start.elapsed();
-    let batches = partition(&job, models, plan.instances)?;
+    let zones = prepared.as_ref().map_or(&[][..], |p| p.zones);
+    let batches = partition(&job, models, plan.instances, zones)?;
     let bounds = batches
         .iter()
         .map(|b| b.bounds)
@@ -538,7 +549,7 @@ pub(crate) fn execute(
             models
                 .iter()
                 .zip(&plan.counts)
-                .map(|(m, n)| n * (m.boxes.len() + usize::from(m.terrain.is_some())))
+                .map(|(m, n)| n * (m.boxes.len() + m.terrain.as_ref().map_or(0, |h| h.count())))
                 .sum::<usize>()
         );
         summary["mesh_bytes"] = json!(catalog.bytes);
@@ -740,7 +751,7 @@ pub(crate) fn execute(
     let colliders: usize = models
         .iter()
         .zip(&plan.counts)
-        .map(|(m, n)| n * (m.boxes.len() + usize::from(m.terrain.is_some())))
+        .map(|(m, n)| n * (m.boxes.len() + m.terrain.as_ref().map_or(0, |h| h.count())))
         .sum();
     let levels = models.iter().flat_map(|m| &m.levels);
     let sum = |key: &str| {

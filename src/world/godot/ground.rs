@@ -63,6 +63,9 @@ impl<'a> Soils<'a> {
     fn grows(&self) -> Option<&'a Ground> {
         self.ground.filter(|g| g.grass.iter().any(|&v| v > 0))
     }
+    pub fn blades(&self) -> bool {
+        self.grows().is_some()
+    }
     /// Number of files and resources of the scene.
     pub fn steps(&self) -> usize {
         2 + self.entries.len()
@@ -235,7 +238,7 @@ shader_parameter/flowers = {}
         let Some(g) = self.grows() else { return };
         let count = g.grid[0] * g.grid[1];
         let tiles: Vec<_> = (0..count)
-            .map(|i| format!("SubResource(\"H{}\")", self.first + i))
+            .map(|i| format!("SubResource(\"{}H{}\")", g.turf().0, self.first + i))
             .collect();
         write!(
             scene,
@@ -251,7 +254,7 @@ span = Vector2({}, {})
 "#,
             tiles.join(", "),
             g.grid[0],
-            g.step(),
+            g.turf().1,
             area(g),
             g.span[0],
             g.span[1],

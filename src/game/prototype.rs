@@ -8,6 +8,7 @@ use crate::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 use theo_geom::Bounds;
+use theo_geom::MAX_TRIANGLES;
 use theo_render::{AtlasOptions, GameMaterials, Library};
 
 #[derive(Debug, Deserialize)]
@@ -23,7 +24,8 @@ pub(crate) struct Bake {
     max_miss: Option<f64>,
 }
 
-pub(crate) const STORED: usize = 1_000_000;
+/// Triangles of all models of a world. One model keeps the limit of a part.
+pub(crate) const STORED: usize = 2_000_000;
 pub(crate) const PAYLOAD: usize = 160 * 1024 * 1024;
 pub(crate) const EXPANDED: u64 = 100_000_000;
 
@@ -107,7 +109,7 @@ pub(crate) fn solid(text: &str, used: usize) -> Result<theo_io::Scene> {
             .or_else(|| proto.model.as_deref().map(|m| m.get()))
             .ok_or_else(|| super::invalid("prototypes", "choose a recipe, model or program"))?;
         // Parts that a cut removes later do not count towards the world.
-        let built = crate::build_with_limit(text, Some(STORED), None)?.0;
+        let built = crate::build_with_limit(text, Some(MAX_TRIANGLES), None)?.0;
         built.scene.ok_or(theo_io::ExportError::EmptyResult)?
     };
     if scene.size().triangles > left {
@@ -164,7 +166,7 @@ impl Catalog {
             if program.combine.is_some() {
                 return None;
             }
-            let n = model::preflight(&program.parts, STORED).ok()?;
+            let n = model::preflight(&program.parts, MAX_TRIANGLES).ok()?;
             tris += n;
             expanded += (n as u64) * (copies as u64);
             let mut texels = 0u64;
@@ -219,6 +221,14 @@ impl Catalog {
     ) -> Result<()> {
         while models.len() < until {
             let start = models.len();
+            let tiles = protos[start..until]
+                .iter()
+                .take_while(|p| p.recipe.is_some())
+                .count();
+            if tiles > 1 {
+                self.recipes(models, protos, counts, start + tiles)?;
+                continue;
+            }
             let parallel = Self::independent(&protos[start]);
             let len = protos[start..until]
                 .iter()
@@ -232,6 +242,57 @@ impl Catalog {
             };
             self.append_run(models, &protos[..end], &counts[..end], plan)?;
         }
+        Ok(())
+    }
+
+    /// Recipes, for example all tiles of a terrain, in waves of one per
+    /// worker, so that memory and the first error stay as in a single row.
+    fn recipes(
+        &mut self,
+        models: &mut Vec<Model>,
+        protos: &[Prototype],
+        counts: &[usize],
+        until: usize,
+    ) -> Result<()> {
+        while models.len() < until {
+            let from = models.len();
+            let to = until.min(from + theo_geom::worker_budget());
+            let made = theo_geom::try_parts(
+                from..to,
+                usize::MAX,
+                |_| 1,
+                |_, i| {
+                    let mut local = Self::default();
+                    let model = local.add(&protos[i], i, counts[i], None);
+                    Ok::<_, Diagnostic>((model, local))
+                },
+            )?;
+            for ((model, chunk), i) in made.into_iter().zip(from..) {
+                let over = |e: Diagnostic| e.detail("prototype", protos[i].id.clone());
+                self.commit(models, model.map_err(over)?, chunk)
+                    .map_err(over)?;
+            }
+        }
+        Ok(())
+    }
+    fn commit(&mut self, models: &mut Vec<Model>, mut m: Model, chunk: Self) -> Result<()> {
+        self.bytes += chunk.bytes;
+        self.triangles += chunk.triangles;
+        self.expanded += chunk.expanded;
+        if self.expanded > EXPANDED {
+            return Err(Diagnostic::limit("expanded_triangles", EXPANDED as usize));
+        }
+        if self.triangles > STORED {
+            return Err(Diagnostic::limit("world_triangles", STORED));
+        }
+        if self.bytes > PAYLOAD {
+            return Err(Diagnostic::limit("world_mesh_bytes", PAYLOAD));
+        }
+        let base = self.library.append(chunk.library);
+        for l in &mut m.levels {
+            l.mesh += base;
+        }
+        models.push(m);
         Ok(())
     }
 
@@ -269,21 +330,9 @@ impl Catalog {
                     },
                 )?;
                 for (result, chunk) in chunks {
-                    let mut m = result?;
-                    let i = models.len();
-                    self.bytes += chunk.bytes;
-                    if self.bytes > PAYLOAD {
-                        return Err(Diagnostic::limit("world_mesh_bytes", PAYLOAD)
-                            .detail("prototype", protos[i].id.clone()));
-                    }
-                    self.triangles += chunk.triangles;
-                    self.expanded += chunk.expanded;
-                    debug_assert!(self.triangles <= STORED && self.expanded <= EXPANDED);
-                    let base = self.library.append(chunk.library);
-                    for l in &mut m.levels {
-                        l.mesh += base;
-                    }
-                    models.push(m);
+                    let id = &protos[models.len()].id;
+                    self.commit(models, result?, chunk)
+                        .map_err(|e| e.detail("prototype", id.clone()))?;
                 }
             }
         } else {
@@ -307,7 +356,7 @@ impl Catalog {
         let generated = proto.recipe.as_ref().map(Recipe::generate).transpose()?;
         let row_budget = prepared.as_ref().map(|(_, n)| *n);
         let source = if let Some((program, _)) = prepared {
-            model::evaluate(program, Some(STORED))?
+            model::evaluate(program, Some(MAX_TRIANGLES))?
                 .scene
                 .ok_or(theo_io::ExportError::EmptyResult)?
         } else if let Some(g) = &generated {
@@ -318,7 +367,9 @@ impl Catalog {
                 .as_deref()
                 .or_else(|| proto.model.as_deref().map(|m| m.get()))
                 .unwrap();
-            let cap = (STORED - self.triangles).min((EXPANDED - self.expanded) as usize / copies);
+            let cap = (STORED - self.triangles)
+                .min(MAX_TRIANGLES)
+                .min((EXPANDED - self.expanded) as usize / copies);
             if cap == 0 {
                 return Err(Diagnostic::limit("world_triangles", STORED));
             }
@@ -478,6 +529,9 @@ impl Catalog {
             .and_then(|g| g.terrain_cells)
             .filter(|_| args.colliders > 0)
             .map(|cells| {
+                if let Some(field) = generated.as_ref().and_then(|g| g.field.clone()) {
+                    return field;
+                }
                 collision::HeightField::from_terrain(&source, cells)
                     .on(generated.as_ref().and_then(|g| g.floor.as_ref()))
             });
@@ -505,7 +559,7 @@ mod tests {
     #[test]
     fn large_library_keeps_each_window_inside_the_parallel_budget() {
         let template = r#"{"id":"stone","model":{"v":1,"parts":[{"id":"rock","shape":{"icosphere":{"radius":1,"level":6}}}]}}"#;
-        let models: Vec<Prototype> = (0..13)
+        let models: Vec<Prototype> = (0..26)
             .map(|_| serde_json::from_str(template).unwrap())
             .collect();
         let plan = Catalog::default().planned(&models[..9], &[1; 9]).unwrap();
@@ -514,7 +568,7 @@ mod tests {
             plan.iter()
                 .all(|b| b.iter().map(|p| p.0).sum::<usize>() <= 400_000)
         );
-        assert!(Catalog::default().planned(&models, &[1; 13]).is_none());
+        assert!(Catalog::default().planned(&models, &[1; 26]).is_none());
         assert!(
             Catalog::default()
                 .planned(&models[..8], &[201; 8])

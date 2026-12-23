@@ -11,6 +11,7 @@ use crate::generate::{
 };
 use serde::Deserialize;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI32, AtomicU8, Ordering::Relaxed};
 use theo_geom::Vec3;
 use theo_render::{
     Cover, GroundMap, GroundSpec, Growth, LayoutGroup, LayoutNode, Look, Season, Soil, broad,
@@ -186,6 +187,9 @@ struct Heights {
     step: f64,
     side: [usize; 2],
     z: Vec<f32>,
+    split: bool,
+    /// Squares along split cells and their corners, by cell.
+    fine: std::collections::BTreeMap<usize, (usize, Vec<f32>)>,
 }
 impl Heights {
     fn new(site: &Site<'_>) -> Self {
@@ -199,11 +203,30 @@ impl Heights {
                 *z = t.sample(site.seed, first[0] + x as i32, first[1] + y as i32) as f32;
             }
         });
+        let mut fine = std::collections::BTreeMap::new();
+        if !t.plain() {
+            let net = crate::generate::net::Net::new(t, first, side.map(|n| n - 1));
+            for k in 0..(side[0] - 1) * (side[1] - 1) {
+                let (i, j) = (k % (side[0] - 1), k / (side[0] - 1));
+                let n = 1usize << net.split(i, j).0;
+                if n > 1 {
+                    let at =
+                        |a: usize, i: usize, o: i32| f64::from(o) + i as f64 + a as f64 / n as f64;
+                    let z = (0..(n + 1) * (n + 1)).map(|m| {
+                        let (x, y) = (at(m % (n + 1), i, first[0]), at(m / (n + 1), j, first[1]));
+                        t.height(site.seed, x, y, true) as f32
+                    });
+                    fine.insert(j * side[0] + i, (n, z.collect()));
+                }
+            }
+        }
         Self {
             origin: first.map(|v| f64::from(v) * step),
             step,
             side,
             z,
+            split: !t.plain(),
+            fine,
         }
     }
     /// Height on the surface of the mesh and its slope along X and Y.
@@ -214,7 +237,27 @@ impl Heights {
             (i, p - i as f64)
         };
         let ((i, u), (j, v)) = (place(x, 0), place(y, 1));
-        let z = |a: usize, b: usize| f64::from(self.z[(j + b) * self.side[0] + i + a]);
+        let cell = j * self.side[0] + i;
+        if let Some((n, z)) = self.fine.get(&cell) {
+            let part = |t: f64| {
+                let p = t * *n as f64;
+                let i = (p as usize).min(n - 1);
+                (i, p - i as f64)
+            };
+            let ((i, u), (j, v)) = (part(u), part(v));
+            let z = |a: usize, b: usize| f64::from(z[(j + b) * (n + 1) + i + a]);
+            return Self::slope(
+                [z(0, 0), z(1, 0), z(0, 1), z(1, 1)],
+                u,
+                v,
+                self.step / *n as f64,
+            );
+        }
+        let z = |a: usize, b: usize| f64::from(self.z[cell + b * self.side[0] + a]);
+        Self::slope([z(0, 0), z(1, 0), z(0, 1), z(1, 1)], u, v, self.step)
+    }
+    fn slope(z: [f64; 4], u: f64, v: f64, step: f64) -> [f64; 3] {
+        let z = |a: usize, b: usize| z[a + 2 * b];
         let (a, c) = (z(0, 0), z(1, 1));
         // The same diagonal as the mesh.
         let (dx, dy) = if u >= v {
@@ -222,7 +265,7 @@ impl Heights {
         } else {
             (c - z(0, 1), z(0, 1) - a)
         };
-        [a + dx * u + dy * v, dx / self.step, dy / self.step]
+        [a + dx * u + dy * v, dx / step, dy / step]
     }
 }
 
@@ -273,9 +316,9 @@ fn prints(
     instances: &[Instance],
 ) -> Prints {
     let [w, h] = map.size;
-    let mut taken = vec![false; w * h];
-    let mut large = vec![false; w * h];
-    let mut inside = vec![0i32; w * h];
+    // Sums and flags do not depend on the order of the workers.
+    let marks: Vec<AtomicU8> = (0..w * h).map(|_| AtomicU8::new(0)).collect();
+    let inside: Vec<AtomicI32> = (0..w * h).map(|_| AtomicI32::new(0)).collect();
     let mut order: Vec<_> = instances
         .iter()
         .filter(|p| p.model < models.len())
@@ -287,6 +330,7 @@ fn prints(
     // The largest first, in case the budget ends.
     order.sort_by(|a, b| size(b).total_cmp(&size(a)));
     let mut work = 60_000_000usize;
+    let mut near = vec![];
     for p in order {
         let m = &models[p.model];
         let Ok(b) = p.bounds(m.bounds) else { continue };
@@ -299,8 +343,12 @@ fn prints(
         if b.min.z > ground + 0.4 + reach * (0.5 + sx.abs() + sy.abs()) && reach < 20. {
             continue;
         }
-        let big = b.max.z - b.min.z > 0.6;
         work -= m.source.size().triangles;
+        near.push((p, b.max.z - b.min.z > 0.6));
+    }
+    let weight = |&(p, _): &(&Instance, bool)| models[p.model].source.size().triangles;
+    let print = |_, (p, big): (&Instance, bool)| {
+        let m = &models[p.model];
         let look = job.prototypes[p.model].look.as_ref();
         for part in m.source.parts() {
             let wet = look.is_some_and(|l| {
@@ -313,19 +361,28 @@ fn prints(
             let at: Vec<_> = mesh.vertices.iter().map(|&v| p.transform(v)).collect();
             for t in &mesh.triangles {
                 let q = t.map(|i| at[i as usize]);
-                below(map, &q, |i, turn| inside[i] += turn);
+                below(map, &q, |i, turn| {
+                    inside[i].fetch_add(turn, Relaxed);
+                });
                 stamp(map, &q, |i, lo, hi| {
                     let z = f64::from(map.heights[i]);
                     if hi > z - 0.04 && (lo < z + 0.35 || wet && lo < z + 40.) {
-                        taken[i] = true;
-                        large[i] |= big && !wet;
+                        marks[i].fetch_or(1 | u8::from(big && !wet) << 1, Relaxed);
                     }
                 });
             }
         }
-    }
+        Ok::<_, ()>(())
+    };
+    let _ = theo_geom::try_parts(near.into_iter(), 60_000_000 - work, weight, print);
+    let marked = |k: u8| marks.iter().map(move |m| m.load(Relaxed) & k != 0);
+    let (mut taken, mut large): (Vec<_>, Vec<_>) = (marked(1).collect(), marked(2).collect());
     // The ground inside of closed walls.
-    for (i, _) in inside.iter().enumerate().filter(|(_, n)| **n < 0) {
+    for (i, _) in inside
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| n.load(Relaxed) < 0)
+    {
         taken[i] = true;
         large[i] = true;
     }
@@ -537,7 +594,9 @@ impl Ground {
                     grass += 0.3 * dress.grass * beside * smooth(0.2, 0.6, fine[3]);
                 }
                 grass *= (1. - steep * 1.15).max(0.) * (1. - 1.9 * on).max(0.);
-                if prints.taken[at] || shore > -0.25 || site.terrain.water.wet(x, y, -0.15) {
+                let house = site.terrain.plots.covers(x, y, 0.1);
+                if prints.taken[at] || house || shore > -0.25 || site.terrain.water.wet(x, y, -0.15)
+                {
                     grass = 0.;
                 }
                 let byte = |v: f64| (v.clamp(0., 1.) * 255. + 0.5) as u8;
@@ -566,9 +625,14 @@ impl Ground {
             seed: site.seed,
         }
     }
-    /// Metres between two heights.
-    pub fn step(&self) -> f64 {
-        self.heights.step
+    /// Mark of the height maps for grass and metres between their heights.
+    pub fn turf(&self) -> (&'static str, f64) {
+        let step = self.heights.step;
+        if self.heights.split {
+            ("T", step / crate::generate::net::turf(step) as f64)
+        } else {
+            ("", step)
+        }
     }
     fn texel(&self, x: f64, y: f64) -> Option<usize> {
         let at = |v: f64, k: usize| {

@@ -3,6 +3,7 @@
 mod goods;
 mod pieces;
 mod places;
+mod plots;
 mod spaces;
 mod styles;
 mod waters;
@@ -84,6 +85,15 @@ struct Area {
     skin: Option<styles::own::Skin>,
     /// Rooms of buildings by name: the middle of the floor and the turn.
     spots: BTreeMap<String, (Vec3, f64)>,
+    /// Open ground, waters and spaces of the whole scene, for buildings.
+    grounded: bool,
+    lakes: Vec<waters::Later>,
+    floors: Vec<[[f64; 2]; 4]>,
+    houses: Vec<plots::House>,
+    /// A building follows, and the camera looks at it from outside.
+    overview: bool,
+    /// Half the size of a landscape with an edge.
+    valley: Option<[f64; 2]>,
 }
 
 pub(super) fn head(raw: &str) -> (&str, &str) {
@@ -218,8 +228,11 @@ impl Area {
     fn emit(&mut self, text: &str) -> Result<()> {
         let own = self.renamed(text);
         let text = own.as_deref().unwrap_or(text);
-        if self.text.len() + text.len() + 1 > crate::MAX_BYTES {
-            return Err(Diagnostic::limit("expanded_script_bytes", crate::MAX_BYTES));
+        if self.text.len() + text.len() + 1 > crate::MAX_EXPANDED {
+            return Err(Diagnostic::limit(
+                "expanded_script_bytes",
+                crate::MAX_EXPANDED,
+            ));
         }
         let text = text.trim_end();
         if !text.is_empty() {
@@ -252,6 +265,13 @@ impl Area {
         let (raw, tail) = if cmd == "put" && tail.contains(" in=") {
             inside = self.indoors(tail)?;
             (inside.as_str(), head(&inside).1)
+        } else {
+            (raw, tail)
+        };
+        let way;
+        let (raw, tail) = if cmd == "path" && (tail.contains(" to=") || tail.contains("from=")) {
+            way = self.approach(tail)?;
+            (way.as_str(), head(&way).1)
         } else {
             (raw, tail)
         };
@@ -448,12 +468,14 @@ pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
     }
     scene.styles = packs.clone();
     scene.styles.extend(own.clone());
+    scene.survey(raw);
     for line in raw.lines() {
         let (c, t) = head(line);
         match c {
             "camera" => scene.camera = true,
             "hall" | "cave" | "canyon" | "building" => {
                 scene.rooms = true;
+                scene.overview |= c == "building" && scene.grounded;
                 if scene.mood.is_empty() {
                     scene.mood = mood(c, t, &scene.styles).unwrap_or("").into();
                 }
@@ -487,6 +509,10 @@ pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
                 house = Some((start, name, lines));
                 continue;
             }
+            let all = lines.iter().map(|l| l.1).chain([name]);
+            linked |= all
+                .filter_map(style)
+                .any(|s| packs.contains_key(s) && !own.contains_key(s));
             scene.line = start;
             scene.mood = style(name).unwrap_or("stone").into();
             scene

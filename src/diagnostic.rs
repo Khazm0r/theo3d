@@ -48,7 +48,10 @@ impl Diagnostic {
         Self::new(
             "limit",
             json!({"resource":resource,"max":limit}),
-            format!("{resource} limit exceeded"),
+            match advice(resource) {
+                "" => format!("{resource} limit exceeded"),
+                a => format!("{resource} limit exceeded, at most {limit}: {a}"),
+            },
         )
     }
 
@@ -218,5 +221,26 @@ impl From<theo_render::Error> for Diagnostic {
             }
             _ => Self::new("render", json!({}), e.to_string()),
         }
+    }
+}
+
+/// The usual way out for limits that a large world can reach.
+fn advice(resource: &str) -> &'static str {
+    match resource {
+        "colliders" => {
+            "furniture and decoration rarely need collision, lower colliders= on models that are placed often"
+        }
+        "instances" => "use fewer or larger pieces in rows and scatter, or split the world",
+        "prototypes" => "give rooms of one style the same size, lower variants= or split the world",
+        "expanded_bytes" | "expanded_script_bytes" | "shape_bytes" => {
+            "use quality standard, build repeated things once and place them with put, or split the world"
+        }
+        "world_triangles" | "world_mesh_bytes" => {
+            "use quality standard or lower sides= and cells= of the largest models. In buildings use fewer room sizes, equal rooms share their models"
+        }
+        "expanded_triangles" => "place the models with the most triangles less often",
+        "materials" => "reuse materials, rooms of one style share theirs",
+        "chunks" | "batches" => "use a larger chunk= or split the world",
+        _ => "",
     }
 }

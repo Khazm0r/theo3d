@@ -1,5 +1,7 @@
 //! Heights depend on global integer grid samples. Neighbours evaluate the
 //! identical arithmetic, including at the origin and at negative tile ids.
+use super::net::{Patches, Surface, turf};
+use super::plots::Plots;
 use super::relief::Relief;
 use super::{
     Result,
@@ -7,9 +9,11 @@ use super::{
     craft::{Craft, hash, quad, v},
     range,
 };
+use crate::game::collision::HeightField;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::Arc;
+use theo_geom::Mesh;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -23,6 +27,9 @@ pub(crate) struct Terrain {
     pub plaza: f64,
     #[serde(default, skip_serializing_if = "Waters::is_empty")]
     pub water: Waters,
+    /// Level ground for buildings.
+    #[serde(default, skip_serializing_if = "Plots::is_empty")]
+    pub plots: Plots,
     /// Paths and hollows, all in metres of the world.
     #[serde(default, skip_serializing_if = "flat", with = "super::relief::shared")]
     pub shape: Arc<Relief>,
@@ -59,20 +66,60 @@ impl Terrain {
         range("relief", self.relief, 0., self.size)?;
         range("base", self.base, 0.01, 100.)?;
         range("plaza", self.plaza, 0., 4096.)?;
+        self.plots.check()?;
         self.shape.check()
     }
 
     /// Ground to stand on. The bed of a lake or river counts as ground.
     pub fn sample(&self, seed: u32, gx: i32, gy: i32) -> f64 {
-        self.carve(self.relief(seed, gx, gy), gx, gy, true)
+        self.height(seed, f64::from(gx), f64::from(gy), true)
     }
-    fn carve(&self, h: f64, gx: i32, gy: i32, walk: bool) -> f64 {
-        if self.water.is_empty() {
-            return h;
-        }
+    /// The same between the samples, or below the bed for the mesh.
+    pub fn height(&self, seed: u32, gx: f64, gy: f64, walk: bool) -> f64 {
+        let mut h = self.relief(seed, gx, gy);
         let step = self.size / self.cells as f64;
-        let at = [gx, gy].map(|v| f64::from(v) * step);
-        self.water.shape(h, at, step, self.relief, walk)
+        let at = [gx, gy].map(|v| v * step);
+        if !self.water.is_empty() {
+            h = self.water.shape(h, at, step, self.relief, walk);
+        }
+        if !self.plots.is_empty() {
+            h = self.plots.shape(h, at, step, &self.water);
+        }
+        h
+    }
+    /// Whether all cells are whole.
+    pub fn plain(&self) -> bool {
+        self.plots.is_empty()
+    }
+    /// How often a cell of the whole ground splits.
+    pub(super) fn power(&self, x: i32, y: i32) -> u8 {
+        let step = self.size / self.cells as f64;
+        let [x, y] = [x, y].map(|v| (f64::from(v) + 0.5) * step);
+        self.plots.power(x, y, step)
+    }
+    /// Collision of a ground with buildings. Their cellars change the mesh.
+    pub(super) fn field(&self, seed: u32) -> Option<HeightField> {
+        let n = self.cells as i32;
+        let [x, y] = self.tile.map(|i| i * n);
+        let rows = (0..=n).rev().flat_map(|j| (0..=n).map(move |i| (i, j)));
+        let mid = self.tile.map(|i| (f64::from(i) + 0.5) * self.size);
+        (!self.plain()).then(|| HeightField {
+            side: self.cells + 1,
+            step: self.size / self.cells as f64,
+            center: v(mid[0], mid[1], 0.),
+            heights: rows.map(|(i, j)| self.sample(seed, x + i, y + j)).collect(),
+            patches: Patches::new(self, seed),
+            turf: {
+                let k = turf(self.size / self.cells as f64) as i32;
+                let at = |v: i32| f64::from(v) / f64::from(k);
+                let rows = (0..=n * k).rev();
+                let list = rows.flat_map(|j| (0..=n * k).map(move |i| (i, j)));
+                list.map(|(i, j)| {
+                    self.height(seed, f64::from(x) + at(i), f64::from(y) + at(j), true)
+                })
+                .collect()
+            },
+        })
     }
     /// Collision heights in rows of growing Godot Z.
     pub(super) fn floor(&self, seed: u32) -> Option<Vec<f64>> {
@@ -87,9 +134,9 @@ impl Terrain {
         })
     }
 
-    fn relief(&self, seed: u32, gx: i32, gy: i32) -> f64 {
-        let x = gx as f64 / self.cells as f64;
-        let y = gy as f64 / self.cells as f64;
+    fn relief(&self, seed: u32, gx: f64, gy: f64) -> f64 {
+        let x = gx / self.cells as f64;
+        let y = gy / self.cells as f64;
         let fade = if self.plaza > 0. {
             smooth(
                 ((libm::hypot(x, y) * self.size - self.plaza) / (self.size * 0.45)).clamp(0., 1.),
@@ -119,11 +166,8 @@ impl Terrain {
         for y in 0..=n {
             for x in 0..=n {
                 let (gx, gy) = (ix + x as i32, iy + y as i32);
-                points.push(v(
-                    gx as f64 * step,
-                    gy as f64 * step,
-                    self.carve(self.relief(seed, gx, gy), gx, gy, false),
-                ));
+                let [gx, gy] = [gx, gy].map(f64::from);
+                points.push(v(gx * step, gy * step, self.height(seed, gx, gy, false)));
                 if x < n && y < n {
                     quad(
                         &mut triangles,
@@ -169,8 +213,15 @@ impl Terrain {
         }
         let mid = (points[0] + points[count - 1]) * 0.5;
         points.push(v(mid.x, mid.y, bottom));
+        let mut mesh = Mesh {
+            vertices: points,
+            triangles,
+        };
+        if !self.plain() {
+            mesh = Surface::new(self, seed, false).body(&self.plots, 1.45 * step, bottom);
+        }
         c.paint("Meadow", "89a459");
-        c.mesh("ground", "Meadow", points, triangles);
+        c.mesh("ground", "Meadow", mesh.vertices, mesh.triangles);
         Ok(
             json!({"tile":self.tile,"size":self.size,"cells":n,"step":step,"bottom":bottom,
             "height_edges":{"west":west,"east":east,"south":south,"north":north}}),

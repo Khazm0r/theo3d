@@ -29,6 +29,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const MAX_BYTES: usize = 8 * 1024 * 1024;
+/// A script after its catalog lines and models are written out.
+const MAX_EXPANDED: usize = 32 * 1024 * 1024;
 
 #[derive(Debug, Parser)]
 #[command(name = "theo", version, about, args_conflicts_with_subcommands = true)]
@@ -139,15 +141,31 @@ fn reference(topics: &[String]) -> Result<String> {
 }
 
 fn read_limited(input: impl Read) -> Result<String> {
+    read_up_to(input, MAX_BYTES)
+}
+fn read_up_to(input: impl Read, limit: usize) -> Result<String> {
     let mut buffer = Vec::new();
-    input.take(MAX_BYTES as u64 + 1).read_to_end(&mut buffer)?;
-    decode(buffer)
+    input.take(limit as u64 + 1).read_to_end(&mut buffer)?;
+    if buffer.len() > limit {
+        return Err(Diagnostic::limit("bytes", limit));
+    }
+    utf8(buffer)
+}
+/// An expanded world of a file or standard input.
+fn read_world(path: &Path) -> Result<String> {
+    if path == Path::new("-") {
+        return read_up_to(io::stdin().lock(), MAX_EXPANDED);
+    }
+    read_up_to(File::open(path)?, MAX_EXPANDED)
 }
 
 fn decode(buffer: Vec<u8>) -> Result<String> {
     if buffer.len() > MAX_BYTES {
         return Err(Diagnostic::limit("bytes", MAX_BYTES));
     }
+    utf8(buffer)
+}
+fn utf8(buffer: Vec<u8>) -> Result<String> {
     String::from_utf8(buffer).map_err(|e| {
         Diagnostic::new(
             "utf8",

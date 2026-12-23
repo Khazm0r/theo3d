@@ -79,7 +79,7 @@ pub(crate) struct Station {
     pub run: f64,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Plan {
     pub basin: Basin,
     /// Shore of a lake, counterclockwise.
@@ -525,6 +525,18 @@ impl Waters {
                 };
         }
         h
+    }
+    /// 0 on the banks of a water, 1 from `soft` metres beside them on.
+    pub fn dry(&self, x: f64, y: f64, soft: f64) -> f64 {
+        let near = |plan: &Plan| {
+            let p = plan.local(x, y);
+            let bank = plan.basin.bank;
+            if plan.basin.raised > 0. || plan.outside(p) > bank + soft {
+                return 1.;
+            }
+            smooth((-plan.spot(p).inside - bank) / soft)
+        };
+        self.0.iter().map(near).fold(1., f64::min)
     }
     /// True where nothing should grow or stand.
     pub fn wet(&self, x: f64, y: f64, margin: f64) -> bool {

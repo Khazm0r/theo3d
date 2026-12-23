@@ -1,5 +1,6 @@
 //! Deterministic greedy grouping of part bounds. Boxes are a conservative
 //! collision approximation. They may close holes or overlap each other.
+use crate::generate::net::Patches;
 use crate::{Diagnostic, Result};
 use serde_json::{Value, json};
 use std::fmt::Write as _;
@@ -155,6 +156,10 @@ pub(crate) struct HeightField {
     pub step: f64,
     pub center: Vec3,
     pub heights: Vec<f64>,
+    /// Used instead of the whole map where stairs lead below the ground.
+    pub patches: Option<Patches>,
+    /// Heights below grass on a ground with splits. Empty for others.
+    pub turf: Vec<f64>,
 }
 impl HeightField {
     pub fn from_terrain(source: &Scene, cells: usize) -> Self {
@@ -176,6 +181,8 @@ impl HeightField {
             step,
             center,
             heights,
+            patches: None,
+            turf: vec![],
         }
     }
     /// Stand on the bed of a lake, not on the terrain hidden below it.
@@ -196,6 +203,51 @@ impl HeightField {
             "triangles":2*(self.side-1)*(self.side-1),"file_bytes":bytes.len()}),
         )
     }
+    /// Shapes of an exported world: resources, then for each the name of its
+    /// resource, its centre and its scale.
+    pub(crate) fn shapes(&self, s: &mut String, id: &str, grass: bool) -> Vec<(String, Vec3, f64)> {
+        if grass && !self.turf.is_empty() {
+            let side = self.turf.len().isqrt();
+            let step = self.step * (self.side - 1) as f64 / (side - 1) as f64;
+            let data: Vec<_> = self.turf.iter().map(|h| short(h / step)).collect();
+            writeln!(s,"\n[sub_resource type=\"HeightMapShape3D\" id=\"T{id}\"]\nmap_width = {side}\nmap_depth = {side}\nmap_data = PackedFloat32Array({})",data.join(", ")).unwrap();
+        }
+        let Some(p) = &self.patches else {
+            self.resource(s, id);
+            return vec![(id.to_owned(), self.center, self.step)];
+        };
+        let mut list = vec![];
+        let n = self.side - 1;
+        for (k, [x, y, w, h]) in p.maps.iter().copied().enumerate() {
+            let name = format!("{id}_{k}");
+            let rows = (n - y - h..=n - y).flat_map(|r| (x..=x + w).map(move |c| (r, c)));
+            let data: Vec<_> = rows
+                .map(|(r, c)| short(self.heights[r * self.side + c] / self.step))
+                .collect();
+            writeln!(s,"\n[sub_resource type=\"HeightMapShape3D\" id=\"{name}\"]\nmap_width = {}\nmap_depth = {}\nmap_data = PackedFloat32Array({})",w+1,h+1,data.join(", ")).unwrap();
+            let off = |a: usize, b: usize| (a as f64 + 0.5 * b as f64 - 0.5 * n as f64) * self.step;
+            let at = self.center + Vec3::new(off(x, w), off(y, h), 0.);
+            list.push((name, at, self.step));
+        }
+        let name = format!("{id}_open");
+        let data: Vec<_> = p
+            .faces
+            .chunks(3)
+            // Fronts are clockwise in Godot.
+            .flat_map(|f| [f[0], f[2], f[1]])
+            .map(|v| {
+                let v = v - self.center;
+                [v.x, v.z, -v.y].map(short).join(", ")
+            })
+            .collect();
+        writeln!(s,"\n[sub_resource type=\"ConcavePolygonShape3D\" id=\"{name}\"]\ndata = PackedVector3Array({})",data.join(", ")).unwrap();
+        list.push((name, self.center, 1.));
+        list
+    }
+    /// Number of shapes in an exported world.
+    pub fn count(&self) -> usize {
+        self.patches.as_ref().map_or(1, |p| p.maps.len() + 1)
+    }
     pub(crate) fn resource(&self, s: &mut String, id: &str) {
         let data = self
             .heights
@@ -209,6 +261,11 @@ impl HeightField {
         let scale = self.step;
         writeln!(s,"\n[node name=\"Surface\" type=\"CollisionShape3D\" parent=\"Collision\"]\nposition = {}\nscale = Vector3({scale}, {scale}, {scale})\nshape = SubResource(\"Ground\")",godot_vec(self.center)).unwrap();
     }
+}
+
+/// A tenth of a millimetre is enough for feet and halves the text.
+fn short(v: f64) -> String {
+    ((v * 10_000.).round() / 10_000.).to_string()
 }
 
 pub(super) fn godot(

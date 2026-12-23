@@ -5,11 +5,14 @@ mod craft;
 pub(crate) use craft::hash;
 pub(crate) mod basin;
 mod flora;
+pub(crate) mod net;
+pub(crate) mod plots;
 pub(crate) mod relief;
 pub(crate) mod terrain;
 pub(crate) mod turf;
 
 use super::{Diagnostic, Result, read_limited, stage::Stage};
+use crate::game::collision::HeightField;
 use craft::Craft;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -92,6 +95,8 @@ pub(crate) struct Generated {
     pub terrain_cells: Option<usize>,
     /// Heights to stand on where water covers the terrain.
     pub floor: Option<Vec<f64>>,
+    /// The finished collision of a ground with buildings.
+    pub field: Option<HeightField>,
     recipe: String,
 }
 
@@ -185,6 +190,11 @@ impl Recipe {
             },
             floor: if let Make::Terrain(t) = &self.make {
                 t.floor(self.seed)
+            } else {
+                None
+            },
+            field: if let Make::Terrain(t) = &self.make {
+                t.field(self.seed)
             } else {
                 None
             },

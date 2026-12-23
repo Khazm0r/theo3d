@@ -1,0 +1,21 @@
+# A castle with a cellar and a lodge on the ground of a valley with a lake.
+world Hillside seed=4
+quality standard
+landscape 220,200 relief=9 ground=meadow
+
+building Keep style=castle at=0,10
+  room Hall 14,24,9
+  room Kitchen 8,8,4 right=Hall
+  room Tower 7,7,5 left=Hall shift=4
+  room Study 7,7,4 above=Tower
+  room Cellar 10,10,4 under=Hall style=dwarven
+end
+building Lodge style=nordic at=45,-20 yaw=30
+  room Main 8,10,4
+  room Loft 8,8,3 above=Main
+end
+
+lake 26,20 at=-45,-20
+path -10,-70 to=Keep
+path from=Keep 20,-40 to=Lodge kind=gravel
+lighting golden_morning shaft=false

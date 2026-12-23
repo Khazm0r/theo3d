@@ -116,6 +116,58 @@ fn every_built_in_style_can_be_the_base() {
 }
 
 #[test]
+fn a_building_takes_own_styles_with_all_their_options() {
+    let scene = |style: &str, own: &str| {
+        unpack(&format!(
+            "world A\nquality blockout\n{own}building B style={style}
+  room Hall 14,20,6
+  room Side 8,8,4 right=Hall
+  room Top 8,8,4 above=Side
+  room Cellar 9,9,4 under=Hall
+end"
+        ))
+    };
+    for name in ["stone", "castle", "temple", "station", "nordic"] {
+        let own = scene("Mine", &format!("style Mine from={name}\n"));
+        let own = shapes(&own);
+        for line in own.lines().filter(|l| l.starts_with("  ")) {
+            let mat = line.split_whitespace().nth(1).unwrap();
+            assert!(
+                mat.split('/').all(|m| m.starts_with("Mine_")),
+                "{name}: {line}"
+            );
+        }
+        let base = shapes(&scene(name, ""));
+        assert_eq!(own.lines().count(), base.lines().count(), "{name}");
+    }
+    // Two styles from one base share no model, and both keep their materials.
+    let two = "world A\nquality blockout\nstyle Red from=castle palette=802010 wall=1.1
+style Blue from=castle palette=103080
+building B style=Red
+  room Low 9,9,4
+  room Next 9,9,4 right=Low style=Blue
+  room Top 9,9,4 above=Low style=Blue
+end\nput table 0,0 in=Low";
+    let text = unpack(two);
+    for name in ["Red_Wall", "Blue_Wall", "Red_GoodWood"] {
+        assert!(text.contains(&format!("material {name} ")), "{name}");
+    }
+    let shapes = shapes(&text);
+    assert!(shapes.contains(" Red_Wall ") && shapes.contains(" Blue_Wall "));
+    assert!(!shapes.contains(" ThCastle"));
+    // wall= moves the neighbour outwards.
+    let zone = |t: &str| {
+        let l = t.lines().find(|l| l.starts_with("zone B Next ")).unwrap();
+        let at = l.split(' ').nth(3).unwrap();
+        at.split(',').next().unwrap().parse::<f64>().unwrap()
+    };
+    let usual = unpack(&two.replace(" wall=1.1", ""));
+    assert!((zone(&text) - zone(&usual)).abs() > 0.2);
+    let bad = two.replace("style=Red", "style=Green");
+    assert!(raw(&["script", "-", "--check"], &bad, false).contains("unknown style Green"));
+}
+
+#[test]
 fn a_role_keeps_what_the_line_does_not_say() {
     let text = unpack(&format!(
         "world A\nquality blockout\n{FROST}hall 14,24,9 style=Frost\nput table 0,0\ncave 9,9,4 style=Frost at=40,0"

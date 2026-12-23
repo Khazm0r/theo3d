@@ -1,0 +1,341 @@
+//! Buildings on open ground: how high they stand, what they take out of the
+//! ground, and the ways that lead to their doors.
+use super::spaces::{Site, neat};
+use super::*;
+use crate::generate::basin::Waters;
+use serde_json::Value;
+use std::collections::BinaryHeap;
+
+/// A finished building.
+pub(super) struct House {
+    pub name: String,
+    /// Middle of the door on the outer face and the direction outwards.
+    pub door: Option<([f64; 2], [f64; 2])>,
+    /// Corners of all rooms with their walls, in the world.
+    pub rooms: Vec<[[f64; 2]; 4]>,
+}
+/// What a building tells about itself, in its own frame.
+pub(super) struct Ask {
+    /// x0, x1, y0, y1 of all rooms.
+    pub rooms: Vec<[f64; 4]>,
+    /// Those below the ground, and openings of the ground above them.
+    pub cellars: Vec<[f64; 4]>,
+    pub holes: Vec<[f64; 4]>,
+    /// Floor behind the entrance.
+    pub floor: f64,
+}
+/// The ground of the scene as far as it is written.
+pub(super) struct Land {
+    ground: Value,
+    seed: u32,
+    waters: Waters,
+}
+
+fn list(v: &[f64]) -> String {
+    let v: Vec<_> = v.iter().map(|x| neat(*x).to_string()).collect();
+    v.join(",")
+}
+
+impl Land {
+    pub fn heights(&self, points: &[[f64; 2]]) -> Result<Vec<f64>> {
+        let points: Vec<_> = points
+            .iter()
+            .map(|p| [p[0] as f32, p[1] as f32, 0.])
+            .collect();
+        crate::world::heights(&self.ground, &self.waters, self.seed, &points)
+    }
+}
+
+/// Whether at= names a height.
+pub(super) fn high(tail: &str) -> bool {
+    tail.split_ascii_whitespace()
+        .find_map(|w| w.strip_prefix("at="))
+        .is_some_and(|s| s.matches(',').count() == 2)
+}
+
+impl Area {
+    /// The camera in front of a building, unless the script has one. No tree
+    /// grows between them.
+    pub(super) fn overview(&mut self, (land, mut line): (Land, String), site: &Site) -> Result<()> {
+        let Some(house) = self.houses.last().filter(|_| !self.camera) else {
+            return self.emit(&line);
+        };
+        let points = || house.rooms.iter().flatten();
+        let ends = |k: usize| {
+            let lo = points().map(|p| p[k]).fold(f64::INFINITY, f64::min);
+            (lo, points().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max))
+        };
+        let ((x0, x1), (y0, y1)) = (ends(0), ends(1));
+        let mid = [0.5 * (x0 + x1), 0.5 * (y0 + y1)];
+        let (door, out) = house.door.unwrap_or((mid, [0., -1.]));
+        let far = 0.8 * libm::hypot(x1 - x0, y1 - y0) + 6.;
+        let eye = [0, 1].map(|k| door[k] + far * out[k] + 0.3 * far * [out[1], -out[0]][k]);
+        let floor = site.at.z;
+        let ground = land.heights(&[eye]).map_or(floor, |h| h[0]);
+        let z = (ground + 2.5).max(floor + 0.16 * far);
+        let blank = Site {
+            id: String::new(),
+            at: Vec3::ZERO,
+            yaw: 0.,
+        };
+        let aim = [0, 1].map(|k| 0.5 * (mid[k] + door[k]));
+        line += &format!(" view={},{}", list(&eye), list(&door));
+        self.emit(&line)?;
+        self.stand(
+            &blank,
+            [eye[0], eye[1], z],
+            [aim[0], aim[1], floor + 0.12 * far],
+            55.,
+        )
+    }
+
+    /// The ground above this line. A wrong one is reported later.
+    fn land(&self, own: &dyn Fn([f64; 2]) -> bool) -> Option<Land> {
+        let mut unit = Unit::default();
+        let mut inside = false;
+        let mut found = None;
+        for line in self.text.lines() {
+            let (cmd, tail) = head(line);
+            match cmd {
+                "model" => inside = true,
+                "end" => inside = false,
+                "unit" if !inside => unit = Unit::parse(tail).unwrap_or(unit),
+                "ground" if !inside => found = Some((tail, unit)),
+                _ => {}
+            }
+        }
+        let (tail, unit) = found?;
+        let ground = if tail.starts_with('{') {
+            serde_json::from_str(tail).ok()?
+        } else {
+            let mut w = Words::parse(tail, unit).ok()?;
+            super::super::compile::ground::settings(&mut w).ok()?
+        };
+        let world = self.text.lines().map(head).find(|l| l.0 == "world")?.1;
+        let words = world.split_ascii_whitespace();
+        let seed = words
+            .filter_map(|w| w.strip_prefix("seed="))
+            .next()
+            .map_or(Some(1), |s| s.parse().ok())?;
+        let cell = self.grain().unwrap_or(1.);
+        let waters = self.lakes.iter().filter_map(|w| self.lake(w, cell));
+        // A pond in a hall stands on its floor and leaves the ground alone.
+        let waters = waters.filter(|p| {
+            let [w, d] = p.basin.size.map(|v| 0.35 * v);
+            let ends = [[0., 0.], [w, d], [-w, d], [w, -d], [-w, -d]];
+            !ends.iter().all(|e| own(p.world(*e)))
+        });
+        Some(Land {
+            waters: Waters(Arc::new(waters.collect())),
+            ground,
+            seed,
+        })
+    }
+
+    /// Put a building on the ground: its height, unless the script names one,
+    /// and a line that makes the ground fit. None without a ground.
+    pub(super) fn settle(
+        &mut self,
+        site: &mut Site,
+        high: bool,
+        ask: &Ask,
+    ) -> Result<Option<(Land, String)>> {
+        let name = site.id.clone();
+        let world = |[x, y]: [f64; 2]| {
+            let [a, b] = site.turn(x, y);
+            [site.at.x + a, site.at.y + b]
+        };
+        let own = |p: [f64; 2]| {
+            let (s, c) = libm::sincos(site.yaw.to_radians());
+            let [x, y] = [p[0] - site.at.x, p[1] - site.at.y];
+            let [x, y] = [c * x + s * y, c * y - s * x];
+            ask.rooms
+                .iter()
+                .any(|r| r[0] < x && x < r[1] && r[2] < y && y < r[3])
+        };
+        let Some(land) = self.land(&own) else {
+            if self.grounded {
+                return Err(error(format!(
+                    "put the ground, biome or landscape above building {name}, so that it stands on the terrain"
+                )));
+            }
+            return Ok(None);
+        };
+        let mut points = vec![];
+        for [a, b, c, d] in ask.rooms.iter().copied() {
+            let n = [b - a, d - c].map(|v| (v / 2.).ceil().clamp(1., 40.) as usize);
+            for j in 0..=n[1] {
+                for i in 0..=n[0] {
+                    let at =
+                        |lo: f64, hi: f64, i: usize, n: usize| lo + (hi - lo) * i as f64 / n as f64;
+                    points.push(world([at(a, b, i, n[0]), at(c, d, j, n[1])]));
+                }
+            }
+        }
+        if let Some([x, y]) = self.valley {
+            if points.iter().any(|p| p[0].abs() > x || p[1].abs() > y) {
+                return Err(error(format!(
+                    "{name} reaches into the edge of the landscape, move it with at= or use a larger landscape"
+                )));
+            }
+        }
+        for plan in land.waters.0.iter().filter(|p| p.basin.raised == 0.) {
+            let shore = -plan.basin.bank;
+            let one = Waters(Arc::new(vec![plan.clone()]));
+            if points.iter().any(|p| one.wet(p[0], p[1], shore)) {
+                return Err(error(format!(
+                    "{name} stands in the {}, move one of them with at=",
+                    plan.basin.water
+                )));
+            }
+        }
+        let heights = land.heights(&points).map_err(|_| {
+            error(format!(
+                "{name} reaches beyond the ground, move it with at= or use a larger ground"
+            ))
+        })?;
+        if !high {
+            let mean = heights.iter().sum::<f64>() / heights.len() as f64;
+            site.at.z = neat((mean * 100.).round() / 100. - ask.floor);
+        }
+        let level = site.at.z + ask.floor;
+        let mut line = format!(
+            "plot {name} at={} yaw={} level={}",
+            list(&[site.at.x, site.at.y]),
+            neat(site.yaw),
+            neat(level)
+        );
+        for (key, rects) in [
+            ("rooms", &ask.rooms),
+            ("cellars", &ask.cellars),
+            ("holes", &ask.holes),
+        ] {
+            if !rects.is_empty() {
+                let rects: Vec<_> = rects.iter().map(|r| list(r)).collect();
+                line += &format!(" {key}={}", rects.join("|"));
+            }
+        }
+        Ok(Some((land, line)))
+    }
+
+    /// `path -30,-20 to=Keep` ends at the door of a building.
+    pub(super) fn approach(&self, tail: &str) -> Result<String> {
+        let mut words: Vec<_> = tail.split_ascii_whitespace().collect();
+        let mut take = |key: &str| {
+            let i = words.iter().position(|w| w.starts_with(key))?;
+            Some(&words.remove(i)[key.len()..])
+        };
+        let ends = [("from", take("from=")), ("to", take("to="))];
+        let width = words.iter().find_map(|w| w.strip_prefix("width="));
+        let width = width.map_or(Ok(2.), |s| self.unit.len(s))?;
+        let (mut points, rest): (Vec<_>, Vec<_>) = words.iter().partition(|w| !w.contains('='));
+        let mut line: Vec<[f64; 2]> = points
+            .drain(..)
+            .map(|p| self.unit.list(p))
+            .collect::<Result<_>>()?;
+        for (key, name) in ends {
+            let Some(name) = name else { continue };
+            let house = self.houses.iter().find(|h| h.name == name);
+            let Some(house) = house else {
+                return Err(error(format!(
+                    "unknown building {name:.48}, {key}= names a building above this line"
+                ))
+                .detail("option", key));
+            };
+            let Some((door, out)) = house.door else {
+                return Err(error(format!("{name} has no entrance")).detail("option", key));
+            };
+            let ahead = |d: f64| [door[0] + out[0] * d, door[1] + out[1] * d];
+            let far = 0.5 * width + 2.5;
+            if key == "from" {
+                line.splice(0..0, [ahead(0.3), ahead(far)]);
+            } else {
+                line.extend([ahead(far), ahead(0.3)]);
+            }
+        }
+        if line.len() < 3 {
+            return Err(error(
+                "a path needs a start, for example path -20,-30 to=Keep",
+            ));
+        }
+        let mut way = vec![line[0]];
+        for p in line.windows(2) {
+            way.extend(self.around(p[0], p[1], 0.5 * width + 0.6));
+            way.push(p[1]);
+        }
+        way.dedup_by(|a, b| libm::hypot(a[0] - b[0], a[1] - b[1]) < 0.3);
+        let k = 1. / self.unit.metres();
+        let mut text: Vec<_> = way.iter().map(|p| list(&p.map(|v| neat(v) * k))).collect();
+        text.extend(rest.iter().map(|s| (*s).to_owned()));
+        Ok(format!("path {}", text.join(" ")))
+    }
+    /// Corners to pass on the shortest way that keeps `gap` from all houses.
+    fn around(&self, a: [f64; 2], b: [f64; 2], gap: f64) -> Vec<[f64; 2]> {
+        let grown = |q: &[[f64; 2]; 4], d: f64| -> [[f64; 2]; 4] {
+            let mid = [0, 1].map(|k| 0.25 * q.iter().map(|p| p[k]).sum::<f64>());
+            let axis = |i: usize, j: usize| {
+                let v = [q[j][0] - q[i][0], q[j][1] - q[i][1]];
+                let l = libm::hypot(v[0], v[1]);
+                (v.map(|c| c / l), 0.5 * l + d)
+            };
+            let ((u, w), (v, h)) = (axis(0, 1), axis(1, 2));
+            [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)]
+                .map(|(s, t)| [0, 1].map(|k| mid[k] + s * w * u[k] + t * h * v[k]))
+        };
+        let all = || self.houses.iter().flat_map(|h| &h.rooms);
+        let walls: Vec<_> = all().map(|q| grown(q, gap - 0.1)).collect();
+        // The part of a segment inside of a convex outline.
+        let blocked = |a: [f64; 2], b: [f64; 2]| {
+            walls.iter().any(|q| {
+                let (mut lo, mut hi) = (0_f64, 1_f64);
+                for i in 0..4 {
+                    let (p, r) = (q[i], q[(i + 1) % 4]);
+                    let side =
+                        |c: [f64; 2]| (r[0] - p[0]) * (c[1] - p[1]) - (r[1] - p[1]) * (c[0] - p[0]);
+                    let (d, e) = (side(a), side(b));
+                    if d < 0. && e < 0. {
+                        return false;
+                    }
+                    if d < 0. {
+                        lo = lo.max(d / (d - e));
+                    } else if e < 0. {
+                        hi = hi.min(d / (d - e));
+                    }
+                }
+                (hi - lo) * libm::hypot(b[0] - a[0], b[1] - a[1]) > 0.05
+            })
+        };
+        // The first and last metres before a door are always free.
+        if !blocked(a, b) || libm::hypot(b[0] - a[0], b[1] - a[1]) < gap + 3.5 {
+            return vec![];
+        }
+        let mut nodes = vec![a, b];
+        nodes.extend(all().flat_map(|q| grown(q, gap)));
+        let n = nodes.len();
+        let mut best = vec![(f64::INFINITY, 0); n];
+        best[0].0 = 0.;
+        // Micrometres as integers order the heap.
+        let mut heap = BinaryHeap::from([(std::cmp::Reverse(0_u64), 0)]);
+        while let Some((_, i)) = heap.pop() {
+            if i == 1 {
+                break;
+            }
+            for j in 1..n {
+                let (p, q) = (nodes[i], nodes[j]);
+                let long = best[i].0 + libm::hypot(p[0] - q[0], p[1] - q[1]);
+                if long < best[j].0 - 1e-6 && !blocked(p, q) {
+                    best[j] = (long, i);
+                    heap.push((std::cmp::Reverse((long * 1e6) as u64), j));
+                }
+            }
+        }
+        let mut way = vec![];
+        let mut i = 1;
+        while best[1].0.is_finite() && best[i].1 != 0 {
+            i = best[i].1;
+            way.push(nodes[i]);
+        }
+        way.reverse();
+        way
+    }
+}

@@ -21,6 +21,16 @@ extends Node3D
 @export var surface: Shader
 ## Only read by earlier versions of this file.
 @export var finishes: Dictionary
+## Nothing is drawn behind closed walls. Switches on the occlusion culling of
+## the viewport this scene is in, set it before the scene enters the tree.
+@export var hide_rooms := true
+## Large faces of walls and floors by the number of the model.
+@export var occluders: Dictionary
+## Batches between the walls of a room. Far away they cast no shadow.
+@export var indoor: PackedInt32Array
+## A thing disappears at this many times its own size, 0 never. 300 is about
+## four pixels in Full HD.
+@export var small := 300.0
 ## Moving water. Switch it off for the plain colours of the library.
 @export var water := true
 ## Your own material for all water, instead of the one of the scene.
@@ -35,6 +45,12 @@ var active := PackedInt32Array()
 var _models: Array = []
 var _centers := PackedVector3Array()
 var _last := Vector3.INF
+## Metres the camera can move before any batch changes, and for what.
+var _slack := 0.0
+var _rules := []
+var _calm := PackedByteArray()
+## Metres from which nobody sees the shadow of a chair in a house.
+const DARK := 24.0
 var _work: Array[int] = []
 
 func _ready() -> void:
@@ -102,6 +118,8 @@ func _ready() -> void:
                 instances.set_instance_custom_data(i, Color(p.x, -p.z, p.y, deg_to_rad(placements[k+3])))
         if full_detail:
             draw.lod_bias = 128.0
+        elif small > 0.0:
+            _fade(draw, instances, batch)
         if instances.mesh.has_meta("theo_water"):
             # Light passes through and waves leave the box of the mesh.
             draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -111,7 +129,46 @@ func _ready() -> void:
         draws.append(draw)
         _centers.append(Vector3(batch[3], batch[4], batch[5]))
         active.append(-2)
+    _calm.resize(draws.size())
+    for i in indoor:
+        # Water and lamps without a shadow stay as they are.
+        if draws[i].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+            _calm[i] = 1
+    if hide_rooms and not occluders.is_empty() and not OS.has_feature("web"):
+        _hide()
     select_local(eye)
+
+func _fade(draw: MultiMeshInstance3D, instances: MultiMesh, batch: Array) -> void:
+    var most := 0.0
+    for i in instances.instance_count:
+        most = maxf(most, placements[5 * (int(batch[1]) + i) + 4])
+    var size := instances.mesh.get_aabb().size.length() * most
+    var end := small * size + float(batch[6])
+    if end < cutoff:
+        draw.visibility_range_end = end
+
+## One occluder for all walls. It has the same faces as the walls themselves,
+## so doors and windows stay open.
+func _hide() -> void:
+    var points := PackedVector3Array()
+    for batch in batches:
+        var list: Array = occluders.get(str(batch[0]), [])
+        if list.is_empty():
+            continue
+        var faces := PackedVector3Array()
+        for i in range(0, list.size(), 3):
+            faces.append(Vector3(list[i], list[i + 1], list[i + 2]))
+        for i in int(batch[2]):
+            var k := 5 * (int(batch[1]) + i)
+            var turn := Basis(Vector3.UP, deg_to_rad(placements[k+3])).scaled(Vector3.ONE * placements[k+4])
+            points.append_array(Transform3D(turn, Vector3(placements[k], placements[k+1], placements[k+2])) * faces)
+    var walls := ArrayOccluder3D.new()
+    walls.set_arrays(points, PackedInt32Array(range(points.size())))
+    var node := OccluderInstance3D.new()
+    node.name = "Walls"
+    node.occluder = walls
+    add_child(node)
+    get_viewport().use_occlusion_culling = true
 
 func _soil(mesh: Mesh) -> Mesh:
     var own := mesh
@@ -317,14 +374,22 @@ func _exit_tree() -> void:
     _work.clear()
 
 func select_local(camera: Vector3) -> void:
-    if camera == _last or draws.size() != batches.size():
+    if draws.size() != batches.size():
         return
+    var rules := [cutoff, full_detail]
+    if rules == _rules and (camera == _last or camera.distance_to(_last) < _slack):
+        return
+    _rules = rules
     _last = camera
+    _slack = INF
     for i in batches.size():
         var batch: Array = batches[i]
         var model := int(batch[0])
         var distance := maxf(camera.distance_to(_centers[i]) - float(batch[6]), 0.0)
         var level := -1
+        _slack = minf(_slack, absf(distance - cutoff))
+        for limit in levels[model]:
+            _slack = minf(_slack, absf(distance - float(limit)) if float(limit) > 0.0 else INF)
         if full_detail:
             level = 0
         elif distance < cutoff:
@@ -332,6 +397,10 @@ func select_local(camera: Vector3) -> void:
             var limits: Array = levels[model]
             while level + 1 < limits.size() and distance >= float(limits[level + 1]):
                 level += 1
+        if _calm[i]:
+            _slack = minf(_slack, absf(distance - DARK))
+            draws[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if distance < DARK or full_detail \
+                else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         if active[i] == level:
             continue
         if level >= 0:

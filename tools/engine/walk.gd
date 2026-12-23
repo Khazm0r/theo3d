@@ -5,6 +5,7 @@ extends SceneTree
 # Goals are the rooms of a building (markers below "Rooms"), the start is its
 # entrance. Arguments after "--" for other areas, in metres as in TheoScript:
 #   start=x,y,z goal=x,y,z [goal=...] cell=0.25
+# reach=60 keeps the search within these metres of the start.
 
 const RADIUS := 0.35
 const HEIGHT := 1.8
@@ -13,6 +14,7 @@ const STEP := 1.0 / 60.0
 const LIMIT := 1200000
 
 var cell := 0.25
+var reach := INF
 var space: PhysicsDirectSpaceState3D
 var body: CharacterBody3D
 var capsule := CapsuleShape3D.new()
@@ -60,6 +62,7 @@ func run(area: Node) -> void:
             "start": start = theo(pair[1])
             "goal": goals.append([pair[1], theo(pair[1]), Vector3(0.6, 0, 0.6), 0.0])
             "cell": cell = float(pair[1])
+            "reach": reach = float(pair[1])
     if goals.is_empty() and area.has_node("Rooms"):
         for building in area.get_node("Rooms").get_children():
             for room in building.get_children():
@@ -189,7 +192,7 @@ func flood(begin: Vector3, spot: Vector2i) -> void:
         var p := nodes[i]
         for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
             var s: Vector2i = spots[i] + d
-            if seen.has(key(s.x, p.y, s.y)):
+            if maxi(absi(s.x), absi(s.y)) * cell > reach or seen.has(key(s.x, p.y, s.y)):
                 continue
             var q = ground(Vector3(origin.x + s.x * cell, p.y + 0.6, origin.z + s.y * cell), 1.2)
             if q == null or absf(q.y - p.y) > cell + 0.03 or seen.has(key(s.x, q.y, s.y)):

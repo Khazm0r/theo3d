@@ -18,6 +18,8 @@ const HEAD: f64 = 2.05;
 /// Finished models of one building by their content.
 struct Shelf {
     name: String,
+    /// Own style of the current room. Its models have other materials.
+    look: String,
     models: BTreeMap<String, String>,
     taken: BTreeMap<String, usize>,
 }
@@ -109,6 +111,11 @@ fn extents(body: &str) -> Vec<[[f64; 3]; 2]> {
             "box" if points.len() > 1 && points[1].len() == 3 => {
                 let s = &points[1];
                 cover(&points[..1], [0.5 * s[0], 0.5 * s[1], 0.5 * s[2]]);
+            }
+            // Middle and radii.
+            "orb" if points.len() > 1 && points[1].len() == 3 => {
+                let s = &points[1];
+                cover(&points[..1], [s[0], s[1], s[2]]);
             }
             "loft" => {
                 let rings: Vec<Vec<_>> = words[2..]
@@ -211,7 +218,7 @@ fn slabs(mat: &str, rects: &[Rect], z: [f64; 2]) -> String {
 impl Shelf {
     /// The name of a model with this content. New ones go to `text`.
     fn share(&mut self, part: &str, options: &str, body: &str, text: &mut String) -> String {
-        let key = format!("{options}\n{body}");
+        let key = format!("{} {options}\n{body}", self.look);
         if let Some(name) = self.models.get(&key) {
             return name.clone();
         }
@@ -375,12 +382,16 @@ impl Area {
         if name.len() > 20 {
             return Err(error("use a name of at most 20 characters for a building"));
         }
-        let site = Site::parse(&mut w, name)?;
-        let plan = Plan::parse(&mut w, lines)?;
+        let high = super::super::plots::high(tail);
+        let mut site = Site::parse(&mut w, name)?;
+        let styles = self.styles.clone();
+        let plan = Plan::parse(&mut w, lines, &styles)?;
         w.finish()?;
         let header = self.line;
+        let land = self.settle(&mut site, high, &plan.ask())?;
         let mut shelf = Shelf {
             name: name.to_owned(),
+            look: String::new(),
             models: BTreeMap::new(),
             taken: BTreeMap::new(),
         };
@@ -395,6 +406,10 @@ impl Area {
         }
         self.line = header;
         self.zones(&site, &plan)?;
+        self.houses.push(plan.house(&site));
+        if let Some(land) = land {
+            return self.overview(land, &site);
+        }
         // Look into the building from its entrance.
         let (i, side) = plan.entrance.map_or((0, 0), |(i, o)| (i, o.side));
         let r = &plan.rooms[i];
@@ -460,14 +475,7 @@ impl Area {
         shelf: &mut Shelf,
     ) -> Result<()> {
         let r = &plan.rooms[index];
-        if r.style.name == "stone" {
-            self.rocks()?;
-        }
-        self.dress(r.style.name, r.style.prefix, r.style.materials)?;
-        let more = r.style.hooks.materials;
-        if !more.is_empty() {
-            self.dress(&format!("{} outside", r.style.name), r.style.prefix, more)?;
-        }
+        self.enter(r, shelf)?;
         let spot = Spot {
             site,
             at: r.at,
@@ -796,7 +804,26 @@ impl Area {
             yaw: site.yaw + spot.yaw,
         };
         let lamp = r.style.lamp;
-        self.lamps(lit, &place, r.size, LAMP * r.size[2], lamp.0, lamp.1)
+        self.lamps(lit, &place, r.size, LAMP * r.size[2], lamp.0, lamp.1)?;
+        self.skin = None;
+        Ok(())
+    }
+    /// Define the materials of a room, in its own style if it has one.
+    fn enter(&mut self, r: &Room<'_>, shelf: &mut Shelf) -> Result<()> {
+        shelf.look.clear();
+        if let Some((name, own)) = r.own {
+            self.wear(name, Some(own.clone()), "hall")?;
+            shelf.look.push_str(name);
+        }
+        if r.style.name == "stone" {
+            self.rocks()?;
+        }
+        self.dress(r.style.name, r.style.prefix, r.style.materials)?;
+        let more = r.style.hooks.materials;
+        if more.is_empty() {
+            return Ok(());
+        }
+        self.dress(&format!("{} outside", r.style.name), r.style.prefix, more)
     }
 
     /// Doorways of a hall and the piece of wall that goes with each: whole
@@ -1107,6 +1134,7 @@ impl Area {
         shelf: &mut Shelf,
     ) -> Result<()> {
         let r = &plan.rooms[s.lower];
+        self.enter(r, shelf)?;
         let blank = Site {
             id: String::new(),
             at: Vec3::ZERO,
@@ -1162,11 +1190,11 @@ impl Area {
         // Rails: along both sides and before the start of the opening. They
         // stand on the upper floor and look like it.
         let o = &plan.rooms[s.upper];
-        if o.style.name == "stone" {
-            self.rocks()?;
-        } else {
-            self.dress(o.style.name, o.style.prefix, o.style.materials)?;
+        for text in [&mut models, &mut lines] {
+            *text = self.renamed(text).unwrap_or(std::mem::take(text));
         }
+        self.skin = None;
+        self.enter(o, shelf)?;
         let above = Kit::new(&blank, o.style, self.quality, o.size, o.set)?;
         let p = above.plain();
         let prefix = &o.style.prefix[2..];
@@ -1207,7 +1235,9 @@ impl Area {
             };
             lines += &spot.put(&id, p0, s.rise, yaw);
         }
-        self.emit(&(models + &lines))
+        self.emit(&(models + &lines))?;
+        self.skin = None;
+        Ok(())
     }
 
     /// Named places for games and checks: all rooms and the way in.
@@ -1352,6 +1382,8 @@ pub(super) mod tests {
         assert_eq!([b[0][2], b[1][2], b[1][0]], [6.8, 7.2, 3.]);
         let b = extents("  loft M 0,0,0|1,0,0|1,1,0 0,0,2|1,0,2|1,1,2\n");
         assert_eq!(b, [[[0., 0., 0.], [1., 1., 2.]]]);
+        let b = extents("  orb M 1,2,4 0.2,0.2,0.1 sides=12\n")[0];
+        assert_eq!([b[0][2], b[1][0]], [3.9, 1.2]);
         assert!(extents("  paving M 1 2 3\n").is_empty());
     }
 }

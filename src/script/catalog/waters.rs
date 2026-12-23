@@ -79,6 +79,41 @@ struct Body {
 }
 
 impl Area {
+    /// What the whole script says about its ground, before the first line.
+    pub(super) fn survey(&mut self, raw: &str) {
+        let mut unit = Unit::default();
+        for (i, line) in raw.lines().enumerate() {
+            let (cmd, tail) = head(line);
+            match cmd {
+                "unit" => unit = Unit::parse(tail).unwrap_or(unit),
+                "ground" | "biome" | "landscape" => self.grounded = true,
+                _ if natural(cmd, tail) => self.lakes.push(Later {
+                    line: i + 1,
+                    cmd: cmd.to_owned(),
+                    tail: tail.to_owned(),
+                    unit,
+                }),
+                _ => {}
+            }
+        }
+    }
+    /// The plan of a water in open ground. A wrong line is reported later.
+    pub(super) fn lake(&self, later: &Later, cell: f64) -> Option<Plan> {
+        let mut basin = self.read(later, cell).ok()?.basin;
+        basin.water = later.cmd.clone();
+        basin.plan().ok()
+    }
+    /// Whether a position lies on the floor of a hall or building.
+    fn indoor(&self, x: f64, y: f64) -> bool {
+        let inside = |q: &[[f64; 2]; 4]| {
+            (0..4).all(|i| {
+                let (a, b) = (q[i], q[(i + 1) % 4]);
+                (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) > 0.
+            })
+        };
+        let rooms = self.houses.iter().flat_map(|h| &h.rooms);
+        self.floors.iter().chain(rooms).any(inside)
+    }
     pub(super) fn later(&mut self, cmd: &str, tail: &str) {
         if !self.camera && !self.rooms {
             self.camera = true;
@@ -93,7 +128,7 @@ impl Area {
     }
 
     /// Metres between two samples of the ground, if there is one.
-    fn grain(&self) -> Option<f64> {
+    pub(super) fn grain(&self) -> Option<f64> {
         let tail = self
             .text
             .lines()
@@ -257,8 +292,10 @@ impl Area {
         };
         at = w.position("at", at)?;
         yaw = w.opt("yaw", yaw)?;
-        let raised = self.rooms && !matches!(kind, Kind::Sea | Kind::River);
-        if self.rooms && !raised {
+        // Beside open ground only waters within the walls stand on a floor.
+        let rooms = self.rooms && (!self.grounded || self.indoor(at.x, at.y));
+        let raised = rooms && !matches!(kind, Kind::Sea | Kind::River);
+        if rooms && !raised {
             return Err(error(format!(
                 "{cmd} needs open ground, use pond, basin or canal beside hall, cave and canyon"
             )));
@@ -463,10 +500,21 @@ end"
         self.emit(&format!(
             "model {id}Water at={at} yaw={yaw}\n  pool {id}Water {words} cells={cells}\nend"
         ))?;
-        if b.falls > 0 {
+        let drops = q.pick(12, 60, 140);
+        let sheet = format!("cascade {id}Fall {words} cells={cells} drops={drops} foam=Foam");
+        let far = plan.frame().iter().flatten().any(|v| v.abs() > 90.);
+        if b.falls > 0 && !far {
             self.emit(&format!(
-                "model {id}Falls at={at} yaw={yaw}\n  cascade {id}Fall {words} cells={cells} drops={} foam=Foam\nend",
-                q.pick(12, 60, 140)
+                "model {id}Falls at={at} yaw={yaw}\n  {sheet}\nend"
+            ))?;
+        }
+        // Thin sheets keep their shape only near the origin of a model.
+        for (i, lip) in plan.lips.iter().enumerate().filter(|_| far) {
+            let n = i + 1;
+            let [x, y] = plan.world(pool::station(&plan, lip - 0.01).at);
+            self.emit(&format!(
+                "model {id}Falls{n} at={} yaw={yaw}\n  {sheet} fall={n}\nend",
+                show([x, y, b.at[2]])
             ))?;
         }
         self.plants(&body, &plan)?;

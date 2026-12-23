@@ -5,6 +5,7 @@ use crate::generate::{
     Make, Recipe,
     basin::Waters,
     hash,
+    plots::Plots,
     relief::{Dip, Relief},
     terrain::Terrain,
 };
@@ -17,7 +18,7 @@ pub(super) const MAX_INSTANCES: usize = 50_000;
 // A 256-part group can expand into several fragments. Keep the aggregate
 // triangle, placement, memory, source and work budgets independent of this cap.
 pub(crate) const MAX_PROTOTYPES: usize = 1024;
-pub(super) const MAX_COLLIDERS: usize = 8192;
+pub(super) const MAX_COLLIDERS: usize = 32_768;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -114,6 +115,9 @@ struct Ground {
         deserialize_with = "crate::document::value::bounded::<_,_,64>"
     )]
     dips: Vec<Dip>,
+    /// Level places for buildings.
+    #[serde(default)]
+    plots: Plots,
     #[serde(skip)]
     shape: OnceLock<Arc<Relief>>,
 }
@@ -146,6 +150,7 @@ impl Ground {
             base: self.base,
             plaza: self.plaza,
             water: self.water.clone(),
+            plots: self.plots.clone(),
         }
     }
     fn check(&self) -> Result<usize> {
@@ -197,6 +202,9 @@ impl Ground {
         let [x, y] = cell;
         let [u, v] = frac;
         let t = self.tile(seed, self.first);
+        if !t.plain() {
+            return Ok(t.mesh_height(seed, cell, frac));
+        }
         let a = t.sample(seed, x, y);
         let c = t.sample(seed, x + 1, y + 1);
         // Same diagonal as the two top triangles. Not bilinear interpolation.
@@ -214,10 +222,19 @@ pub(crate) fn height(
     seed: u32,
     at: [f32; 3],
 ) -> Result<f64> {
+    Ok(heights(ground, water, seed, &[at])?[0])
+}
+/// The same for many positions.
+pub(crate) fn heights(
+    ground: &serde_json::Value,
+    water: &Waters,
+    seed: u32,
+    list: &[[f32; 3]],
+) -> Result<Vec<f64>> {
     let mut ground: Ground = crate::generate::parse_job(&ground.to_string())?;
     ground.water = water.clone();
     ground.check()?;
-    ground.height(seed, at)
+    list.iter().map(|&at| ground.height(seed, at)).collect()
 }
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Instance {

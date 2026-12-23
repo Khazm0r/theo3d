@@ -13,6 +13,7 @@ mod distribution;
 mod glow;
 pub(in crate::script) mod ground;
 mod lighting;
+mod plot;
 mod relation;
 mod water;
 use distribution::{Layout, Placement};
@@ -371,8 +372,8 @@ impl State {
             return Err(error(format!("duplicate model {}", from.id)));
         }
         self.prototype_bytes += data.get().len();
-        if self.prototype_bytes > crate::MAX_BYTES {
-            return Err(Diagnostic::limit("expanded_bytes", crate::MAX_BYTES));
+        if self.prototype_bytes > crate::MAX_EXPANDED {
+            return Err(Diagnostic::limit("expanded_bytes", crate::MAX_EXPANDED));
         }
         self.prototypes.push(data);
         self.locations.models.push(from);
@@ -630,8 +631,8 @@ impl State {
                 super::library::substitute(s, &group.params)?
             };
             self.shape_bytes += shape.len();
-            if self.shape_bytes > crate::MAX_BYTES {
-                return Err(Diagnostic::limit("shape_bytes", crate::MAX_BYTES));
+            if self.shape_bytes > crate::MAX_EXPANDED {
+                return Err(Diagnostic::limit("shape_bytes", crate::MAX_EXPANDED));
             }
             group.input.lines.push((line - group.line, shape));
             return Ok(());
@@ -678,7 +679,7 @@ impl State {
         }
         match cmd {
             // Read before all placements, see water::find.
-            "dig" => return Ok(()),
+            "dig" | "plot" => return Ok(()),
             // Applies to the lines below. Generated blocks switch to metres
             // and back, so an unpacked script remains complete on its own.
             "unit" => {
@@ -758,6 +759,7 @@ impl State {
                     return Err(error("duplicate ground"));
                 }
                 self.job["ground"] = object(tail)?;
+                self.settle();
                 return Ok(());
             }
             _ => {}
@@ -799,6 +801,7 @@ impl State {
                     return Err(error("duplicate ground"));
                 }
                 self.job["ground"] = ground::settings(&mut w)?;
+                self.settle();
             }
             "path" => ground::wear(&mut self.job, &mut w)?,
             "mat" => {
@@ -945,6 +948,7 @@ pub(super) fn compile(
     scene.materials = default_materials();
     scene.layout.water = water::find(source)?;
     scene.layout.ways = ground::ways(&source.text);
+    scene.layout.plots = plot::find(source)?;
     for (index, s) in source
         .text
         .trim_start_matches('\u{feff}')
@@ -986,6 +990,7 @@ pub(super) fn compile(
     if !scene.layout.water.is_empty() {
         scene.job["water"] = json!(scene.layout.water);
     }
+    scene.prune();
     let studio = (!scene.studio.as_object().unwrap().is_empty()).then(|| scene.studio.to_string());
     let keys = if cache {
         scene
@@ -1019,8 +1024,8 @@ pub(super) fn compile(
         Field::Prototypes(scene.prototypes.iter().map(AsRef::as_ref).collect()),
     );
     let world = serde_json::to_string(&fields).map_err(|e| error(e.to_string()))?;
-    if world.len() > crate::MAX_BYTES {
-        return Err(Diagnostic::limit("expanded_bytes", crate::MAX_BYTES));
+    if world.len() > crate::MAX_EXPANDED {
+        return Err(Diagnostic::limit("expanded_bytes", crate::MAX_EXPANDED));
     }
     Ok(Compiled {
         animation: scene.animation.lower()?,

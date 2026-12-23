@@ -808,6 +808,17 @@ impl Own {
         }
         Ok(v)
     }
+    /// The built-in style that draws the halls.
+    pub(super) fn base(&self) -> &'static str {
+        self.hall
+    }
+    pub(super) fn fit(&self, style: &Style) -> (f64, f64, [f64; 3]) {
+        (
+            self.bay.unwrap_or(style.bay),
+            self.aisles.unwrap_or(style.columns),
+            self.wall.map_or(style.thick, |t| [t; 3]),
+        )
+    }
     /// Whether it is a style of caves, whose halls are plain stone.
     pub fn rocky(&self) -> bool {
         self.cave
@@ -854,30 +865,35 @@ pub(in crate::script::catalog) struct Skin {
     names: BTreeMap<String, String>,
 }
 
-impl Area {
-    /// The own style meant by a line, if it is one.
-    pub(in crate::script::catalog) fn chosen(&self, name: &str) -> Result<Option<Arc<Own>>> {
-        if let Some(own) = self.styles.get(name) {
-            return Ok(Some(own.clone()));
-        }
-        // `Castle` gets the usual list of names, not advice on own styles.
-        if known(&name.to_ascii_lowercase()) || name.is_empty() {
-            return Ok(None);
-        }
-        let named = name.contains(':') || name.bytes().any(|b| b.is_ascii_uppercase());
-        if !named && self.styles.is_empty() {
-            return Ok(None);
-        }
-        let all: Vec<_> = self.styles.keys().map(String::as_str).collect();
-        let more = if all.is_empty() {
-            String::new()
-        } else {
-            format!(", or use {}", all.join(", "))
-        };
-        Err(error(format!(
+/// The own style of this name. A mistake gets the list of all names.
+pub(super) fn chosen<'a>(styles: &'a Styles, name: &str) -> Result<Option<&'a Arc<Own>>> {
+    if let Some(own) = styles.get(name) {
+        return Ok(Some(own));
+    }
+    // `Castle` gets the usual list of names, not advice on own styles.
+    if known(&name.to_ascii_lowercase()) || name.is_empty() {
+        return Ok(None);
+    }
+    let named = name.contains(':') || name.bytes().any(|b| b.is_ascii_uppercase());
+    if !named && styles.is_empty() {
+        return Ok(None);
+    }
+    let all: Vec<_> = styles.keys().map(String::as_str).collect();
+    let more = if all.is_empty() {
+        String::new()
+    } else {
+        format!(", or use {}", all.join(", "))
+    };
+    Err(error(format!(
             "unknown style {name:.97}, define it with style NAME from=castle or supply --library FILE.thlib{more}"
         ))
         .detail("option", "style"))
+}
+
+impl Area {
+    /// The own style meant by a line, if it is one.
+    pub(in crate::script::catalog) fn chosen(&self, name: &str) -> Result<Option<Arc<Own>>> {
+        chosen(&self.styles, name).map(|o| o.cloned())
     }
     /// From here on the materials of the built-in style get own names.
     pub(in crate::script::catalog) fn wear(
@@ -963,11 +979,7 @@ impl Area {
     /// Bay length and columns as in the style, then the wall thickness.
     pub(super) fn fit(&self, style: &Style) -> (f64, f64, [f64; 3]) {
         let own = self.skin.as_ref().map(|s| &s.own);
-        (
-            own.and_then(|o| o.bay).unwrap_or(style.bay),
-            own.and_then(|o| o.aisles).unwrap_or(style.columns),
-            own.and_then(|o| o.wall).map_or(style.thick, |t| [t; 3]),
-        )
+        own.map_or((style.bay, style.columns, style.thick), |o| o.fit(style))
     }
     pub(in crate::script::catalog) fn thick(&self, usual: f64) -> f64 {
         let own = self.skin.as_ref().and_then(|s| s.own.wall);

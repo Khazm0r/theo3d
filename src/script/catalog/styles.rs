@@ -59,6 +59,7 @@ mod industrial;
 mod masonry;
 mod nordic;
 mod openings;
+mod outline;
 pub(in crate::script) mod own;
 mod rooms;
 mod station;

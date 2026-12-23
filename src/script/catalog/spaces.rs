@@ -176,9 +176,23 @@ impl Area {
         }
         Ok(())
     }
+    /// Remember the floor of a hall, cave or canyon.
+    fn inhabit(&mut self, site: &Site, [w, d]: [f64; 2]) {
+        let floor = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)].map(|(a, b)| {
+            let [x, y] = site.turn(0.5 * a * w, 0.5 * b * d);
+            [site.at.x + x, site.at.y + y]
+        });
+        self.floors.push(floor);
+    }
     /// Stand at the entrance unless the script has its own camera. The near
     /// target keeps the second review picture inside the space.
-    fn stand(&mut self, site: &Site, eye: [f64; 3], to: [f64; 3], fov: f64) -> Result<()> {
+    pub(super) fn stand(
+        &mut self,
+        site: &Site,
+        eye: [f64; 3],
+        to: [f64; 3],
+        fov: f64,
+    ) -> Result<()> {
         if self.camera {
             return Ok(());
         }
@@ -239,6 +253,7 @@ impl Area {
         let all = within(size, [3., 3., 2.4], [200., 600., 100.])?;
         let [width, depth, height] = all;
         let site = Site::parse(w, "ThHall")?;
+        self.inhabit(&site, [width, depth]);
         let style = w.pop("style").unwrap_or("stone");
         if style != "stone" {
             if w.pop("floor").is_some() {
@@ -549,6 +564,7 @@ impl Area {
         let all = within(size, [4., 4., 2.5], [300., 300., 120.])?;
         let [width, depth, height] = all;
         let site = Site::parse(w, "ThCave")?;
+        self.inhabit(&site, [width, depth]);
         let lamps = w.whole("lamps", self.spare_lamps(), 4)?;
         let mut more = String::new();
         for k in ["mouth", "clear", "passage"] {
@@ -595,6 +611,7 @@ end",
         let all = within(size, [3., 10., 3.], [400., 2000., 400.])?;
         let [width, depth, height] = all;
         let site = Site::parse(w, "ThCanyon")?;
+        self.inhabit(&site, [width, depth]);
         let mut more = String::new();
         if let Some(v) = w.pop("sway") {
             more += &format!(" sway={}", w.unit.len(v)?);
@@ -670,6 +687,7 @@ end",
             -nx, -ny, 2. * nx, 2. * ny, neat(tile), neat(relief), neat(clearing)
         ))?;
         if edge != "open" {
+            self.valley = Some([0.5 * width, 0.5 * depth]);
             let rough = if edge == "hills" { 0.25 } else { 0.6 };
             let band = if edge == "hills" { 3. } else { 1.7 } * tall;
             let mat = if edge == "hills" { "ThMoss" } else { "ThMount" };
@@ -719,6 +737,10 @@ end",
             at: Vec3::ZERO,
             yaw: 0.,
         };
+        if self.overview {
+            // A building shows itself from outside.
+            return Ok(());
+        }
         let eye = 0.5 * relief + 3.;
         self.stand(
             &site,

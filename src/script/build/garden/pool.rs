@@ -389,13 +389,21 @@ impl Builder<'_> {
         let cells = w.n("cells", 16, 64)?;
         let drops = w.whole("drops", 60, 640)?;
         let foam = w.pop("foam").unwrap_or("Foam");
+        // One fall with its lip at the origin, for rivers of great length.
+        let only = w.whole("fall", 0, 8)?;
         let plan = parse(w, self.rng.0, mat)?.plan()?;
         if plan.lips.is_empty() {
             return Err(error("cascade needs a river with falls=1 to 8"));
         }
         let b = plan.basin.clone();
         for (k, &lip) in plan.lips.iter().enumerate() {
-            let s = station(&plan, lip - 0.01);
+            if only > 0 && k + 1 != only {
+                continue;
+            }
+            let mut s = station(&plan, lip - 0.01);
+            if only > 0 {
+                s.at = [0.; 2];
+            }
             let salt = b.seed ^ (k as u32 + 1).wrapping_mul(0x9e37_79b9);
             let side = [-s.dir[1], s.dir[0]];
             let full = 0.93 * s.half;

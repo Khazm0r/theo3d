@@ -161,16 +161,54 @@ put table 0,-1 in=Kitchen
 
 The first room stands in the middle of `at`. A doorway is 1.4 to 2.4 m wide and lies in the middle of the shared wall. Stairs start where both floors have room for them, with an opening in the ceiling and a rail. A storey is as high as the lower room plus 0.6 m. `in=ROOM` after `put` counts from the middle of a room and turns with the house. Only rooms with the same floor height can touch in a doorway.
 
-Each room keeps the wall of its own style, both stand back to back. Windows are left out where a room lies behind the wall, columns and furniture of the style where a doorway or stairs need the place. If rooms overlap or no way leads to one, the message names both. A vault leaves low side walls, use `roof=beams` there if a doorway does not fit. A cellar below a `landscape` or `ground` lies under its surface, which stays closed. The rooms share the lamps of a scene and equal models, so twenty rooms need about 250 models. Largest rooms get their light first.
+Each room keeps the wall of its own style, both stand back to back. Windows are left out where a room lies behind the wall, columns and furniture of the style where a doorway or stairs need the place. If rooms overlap or no way leads to one, the message names both. A vault leaves low side walls, use `roof=beams` there if a doorway does not fit. The rooms share the lamps of a scene and equal models, so twenty rooms need about 250 models. Largest rooms get their light first.
 
-A Godot export contains a `Marker3D` for each room below `Rooms/ID`, with its size as metadata, and `entrance`. `python tools/engine/walk.py GODOT EXPORT` sends a real character body of 1.8 m through all doors and stairs and names each room it cannot reach. `start=x,y,z goal=x,y,z` checks other areas. [The whole keep](../examples/script/keep.ths).
+A Godot export contains a `Marker3D` for each room below `Rooms/ID`, with its size as metadata, and `entrance`. `python tools/engine/walk.py GODOT EXPORT` sends a real character body of 1.8 m through all doors and stairs and names each room it cannot reach. `start=x,y,z goal=x,y,z` checks other areas, `reach=60` limits the search in a landscape. [The whole keep](../examples/script/keep.ths).
+
+#### Large buildings in Godot
+
+A scene with rooms hides what lies behind closed walls. `world.gd` builds one `OccluderInstance3D` from the real wall and floor faces, so doors and windows stay open, and switches on `use_occlusion_culling` of its viewport. In a castle of 40 rooms this left 350 of 1,210 draw calls per view, shadows not counted. Web exports leave it out.
+
+| Setting of the scene | Effect |
+|---|---|
+| `hide_rooms` | `false` leaves the viewport and all walls alone. Set it before the scene enters the tree. |
+| `small` | A thing disappears at this many times its own size, 300 by default, 0 never. |
+
+Leaves of gates never hide anything, because a game may open them. If you remove or move walls in the game, free the node `Walls`.
+
+In such a scene `Collision` is a `Node3D` with one `StaticBody3D` per chunk below it, `Collision/Chunk_0_-1` for example. Set layers and masks on each of these bodies. Scenes without rooms keep one `StaticBody3D` named `Collision`.
+
+`python tools/engine/pace.py GODOT EXPORT` flies around the building and through all rooms and prints frame times and draw calls. With `compare=1` it looks for things that are hidden by mistake.
+
+### Buildings in a landscape
+
+A building below a `ground`, `biome` or `landscape` line stands on the terrain. Nothing has to be measured.
+
+```text
+world Hillside seed=4
+landscape 220,200 relief=9 ground=meadow
+building Keep style=castle at=0,10
+  room Hall 14,24,9
+  room Cellar 10,10,4 under=Hall style=dwarven
+end
+lake 26,20 at=-45,-20
+path -10,-70 to=Keep
+```
+
+* `at=x,y` puts the entrance floor at the mean height of the ground below the house. `at=x,y,z` sets that height yourself. The ground becomes level below all rooms and runs out into the hills with a slope that a person can climb.
+* Cellars leave no ground inside. Stairs open the ground and its collision, so a player walks down. The cells of the ground get finer along walls and openings, the rest keeps its size.
+* Scattered plants, rocks, grass and trees of `biome` keep out of the house. Things you `put` stay where you put them. Without a camera line the scene shows the first house from outside, with no tree in front of it.
+* `path -10,-70 to=Keep` ends at the door, `path from=Keep 20,-40 to=Lodge` leads from one house to another. A straight part that would cross a building goes around it. Paths need soils, for example `ground=meadow` in a `landscape`.
+* Several buildings and all waters of the next section fit into one world. Water within the walls stands on the floor, all other water is dug into the ground. A house in a lake or beyond the ground is an error that names both.
+
+The ground line comes first. [The whole valley](../examples/script/hillside.ths).
 
 ### Factories and stations
 
 `style=industrial` and `style=station` are finished outside as well, and a doorway keeps the end wall of the style around it.
 
 ```text
-building Works style=industrial glass=true at=0,0,.15
+building Works style=industrial glass=true
   room Hall 14,20,7
   room Office 8,10,4 right=Hall
   room Loft 14,12,4 above=Hall
@@ -180,7 +218,7 @@ end
 * `industrial`: brick piers with tall glazed bays, cornices, downpipes, a canopy over the entrance. The default roof is a saw tooth with glass, `roof=flat` brings skylights, `pitched` and `vault` sheet metal. Halls from 120 m² on get a chimney.
 * `station`: hull plates between ribs, lines of light, airlocks, coolers, dishes and masts. The underside is finished too, so a station may hang in space: `building Base style=station at=0,0,40`. A `corridor` or `gap=3` becomes a tube with windows.
 
-On a `landscape` or `ground` raise the building a little, `at=0,0,.15`, or soil shows on the floor. Both have stairs and rails of their own. The largest cost is outside: a station with ten rooms has about twice the triangles of its rooms alone.
+Both have stairs and rails of their own. The largest cost is outside: a station with ten rooms has about twice the triangles of its rooms alone.
 
 ### Castles and country houses from outside
 
@@ -188,7 +226,7 @@ Rooms of a `building` in `castle` or `stone` are finished outside as well. There
 
 ```text
 world Castle seed=4
-building Castle style=castle at=0,0,.15
+building Castle style=castle
   room Hall 12,18,8
   room Kitchen 7,8,4 right=Hall
   room Tower 6,6,12 left=Hall shift=4
@@ -202,8 +240,8 @@ end
 
 * Roofs follow the neighbours: a roof beside a higher room leans against its wall, equal rooms meet in hips, and a room below another one has none. `roof=open` leaves the room open, in a castle between battlements.
 * Height makes the silhouette. Give one room of a castle at least 3 m more than the rest. Rooms of a country house look right between 2.6 and 3.6 m.
-* On a `landscape` or `ground` raise the building a little, `at=0,0,.15`, or grass shows on the floor. The foot of the walls reaches 35 cm below the floor.
-* Rocks of a `landscape` do not know the building. Walk it with `walk.py` and take another `seed` if one blocks a doorway.
+* The foot of the walls reaches 35 cm below the floor. On a `landscape` or `ground` the terrain meets it by itself.
+* Rocks and trees of a `landscape` keep away from the building, if the building stands below that line in the script.
 * Materials start with `ThCastle` and `ThHouse`, such as `ThCastleSlate`, `ThCastleAshlar`, `ThHouseTile`, `ThHouseShutter` and `ThHouseStone`. A `mat` before the building replaces one.
 * In standard quality a room brings 25,000 to 40,000 triangles in `stone` and about 100,000 in `castle`, with its inside. Use `quality blockout` while you plan.
 
@@ -214,7 +252,7 @@ end
 ```text
 world Forge seed=4
 ground size=150 cover=meadow
-building Forge style=dwarven at=0,0,.15
+building Forge style=dwarven
   room Hall 14,24,9
   room Smithy 8,8,4 right=Hall
   room Tower 7,7,5 left=Hall shift=4 roof=beams
@@ -229,16 +267,15 @@ lighting golden_morning
 | `dwarven` | Coursed stone on a stepped plinth, piers and tablets between barred slits with fire behind, corner towers with runes, a roof of stone steps between stepped gables, forge chimneys at closed ends, an entrance between two pylons with fire bowls |
 | `underworld` | Columns of basalt above embers, ribs of bone at every bay that run on over ragged slates to a ridge of spines, narrow windows with claws, spires at the corners, cracks in the gables, an entrance below crossed tusks |
 
-* Raise the building a little above a `ground`, `at=0,0,.15`, or grass shows on the floor.
 * `roof=` shapes the outside too. `flat` gives low roofs, `open` a parapet around the open room.
-* A room below or beside another one only shows what stands free. Cellars have no outside. A `ground` lies over the stairs to a cellar, so leave it out there.
+* A room below or beside another one only shows what stands free. Cellars have no outside.
 * `windows=tall` or `high` puts real windows into free walls. Without them the outside has blind ones that glow.
 * Walls, plinths and tusks stop a player up to head height, roofs, sills and thorns do not.
 * `quality blockout` keeps walls, corners and roofs without small parts.
 
 ### Your own style
 
-One `style` line turns a built-in style into your own. Halls, caves, canyons and furniture then share its colours. The shapes stay those of `from=`.
+One `style` line turns a built-in style into your own. Halls, buildings, caves, canyons and furniture then share its colours. The shapes stay those of `from=`.
 
 ```text
 world Frosthall seed=1907
@@ -266,6 +303,15 @@ A style without `mat` lines needs no `end`. It may stand anywhere in the script,
 | `lamp=eaf2ff,1.2` | Colour of lamps and flames, then their power beside the built-in one. The colour alone makes a room neither brighter nor darker. A pale colour is enough. |
 
 A `mat` line inside a style names a role instead of a material and changes only what it says. `mat Wall 9fb2bd` keeps the stone, `mat Floor rough=.2` keeps the colour. Another `detail=` or `texture=` replaces the old one, and `material Wall {...}` replaces everything. `Wood` also covers `Board`, its twin with level grain. Things with a shade of `Wood`, `Cloth` or `Metal` of their own, such as a blanket, follow it. `theo library list --find castle --details` names all roles with their colours. In a style of halls `Floor` and `Stone` belong to the hall. Write `CaveFloor`, `CaveStone` or `GoodCloth` for one group only. Tint and palette do not touch roles you set yourself.
+
+Buildings take own styles as well, for the whole house or a single room. All options of the style work there, a thicker `wall=` moves the neighbours outwards. Options on the `building` or `room` line win.
+
+```text
+building Keep style=Frost
+  room Hall 14,24,9
+  room Kitchen 8,8,4 right=Hall style=castle
+end
+```
 
 In the scene the materials are called `Frost_Wall`, `Frost_GoodWood` or `Frost_CaveRock`, so `Frost` and `castle` can stand side by side.
 

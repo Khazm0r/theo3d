@@ -1,6 +1,7 @@
 //! `building` ... `end`: rooms find their place beside, above and below each
 //! other. This file reads the block and solves the floor plan, `house` builds
 //! it. X runs to the right, Y to the back, the front looks towards -Y.
+use super::own::Own;
 use super::*;
 use std::collections::VecDeque;
 
@@ -77,10 +78,13 @@ pub(super) struct Opening {
     /// The end wall of the style with its own door.
     pub own: bool,
 }
+/// An own style by its name in the script.
+pub(super) type Look<'a> = Option<(&'a str, &'a Arc<Own>)>;
 pub(super) struct Room<'a> {
     pub name: String,
     pub line: usize,
     pub style: &'static Style,
+    pub own: Look<'a>,
     pub set: Setup<'a>,
     /// Width, depth and height of a hall whose depth runs along Y, or along X
     /// if `turn` is set.
@@ -101,6 +105,31 @@ pub(super) struct Room<'a> {
     pub covered: bool,
     pub raised: bool,
     roofed: bool,
+}
+impl<'a> Hall<'a> {
+    /// A hall in a style, with the options of `w`.
+    fn named(name: &'a str, w: &mut Words<'a>, styles: &'a Styles, vaulted: bool) -> Result<Self> {
+        let (style, own) = styles_named(name, styles)?;
+        if let Some((_, own)) = own {
+            own.fill("hall", w);
+            w.pop("style");
+        }
+        let mut set = Setup::parse(w, style)?;
+        if let Some((_, own)) = own {
+            set.fit = own.fit(style);
+        }
+        Ok(Self {
+            style,
+            own,
+            set,
+            vaulted,
+        })
+    }
+}
+impl<'a> Room<'a> {
+    fn look(&self) -> &'a str {
+        self.own.map_or(self.style.name, |o| o.0)
+    }
 }
 impl Room<'_> {
     fn rect(&self, grow: bool) -> Rect {
@@ -204,6 +233,7 @@ struct Link {
 #[derive(Clone, Copy)]
 struct Hall<'a> {
     style: &'static Style,
+    own: Look<'a>,
     set: Setup<'a>,
     /// The script itself asks for a vault.
     vaulted: bool,
@@ -294,8 +324,13 @@ fn outline(arch: &str, width: f64, open: bool, height: f64) -> Hole {
 
 impl<'a> Plan<'a> {
     /// Read the lines of the block, already without comments.
-    pub fn parse(head: &mut Words<'a>, lines: &[(usize, &'a str)]) -> Result<Self> {
-        let usual = styles_named(head.pop("style").unwrap_or("stone"))?;
+    pub fn parse(
+        head: &mut Words<'a>,
+        lines: &[(usize, &'a str)],
+        styles: &'a Styles,
+    ) -> Result<Self> {
+        let usual = head.pop("style").unwrap_or("stone");
+        styles_named(usual, styles)?;
         let common = ["windows", "arch", "roof", "glass", "columns"].map(|k| (k, head.pop(k)));
         let unit = head.unit;
         let hall = |w: &mut Words<'a>| -> Result<Hall<'a>> {
@@ -304,13 +339,9 @@ impl<'a> Plan<'a> {
                     w.usual(k, v);
                 }
             }
-            let style = w.pop("style").map_or(Ok(usual), styles_named)?;
             let vaulted = w.has_key("roof");
-            Ok(Hall {
-                style,
-                set: Setup::parse(w, style)?,
-                vaulted,
-            })
+            let name = w.pop("style").unwrap_or(usual);
+            Hall::named(name, w, styles, vaulted)
         };
         let mut plan = Self {
             rooms: vec![],
@@ -425,14 +456,13 @@ impl<'a> Plan<'a> {
                                 w.limited_len("height", (1.05 * width).max(3.).min(low), 2.4, low)?;
                             let own = w.pop("style");
                             let mut hall = hall(&mut w)?;
+                            let plain = |name| {
+                                Hall::named(name, &mut Words::default(), styles, hall.vaulted)
+                            };
                             // Both rooms in one style give it to their corridor.
-                            let [a, b] = pair.map(|i| plan.rooms[i].style);
-                            if own.is_none() && a.name == b.name {
-                                hall.style = a;
-                                hall.set = Setup::parse(&mut Words::default(), a)?;
-                            } else if let Some(s) = own {
-                                hall.style = styles_named(s)?;
-                                hall.set = Setup::parse(&mut Words::default(), hall.style)?;
+                            let [a, b] = pair.map(|i| plan.rooms[i].look());
+                            if let Some(s) = own.or(Some(a).filter(|a| *a == b)) {
+                                hall = plain(s)?;
                             }
                             passages.push((pair, Some((hall, width, height)), door, line));
                         }
@@ -529,6 +559,7 @@ impl<'a> Plan<'a> {
             name: name.to_owned(),
             line,
             style: hall.style,
+            own: hall.own,
             set: hall.set,
             size,
             turn,
@@ -957,6 +988,7 @@ impl<'a> Plan<'a> {
         let (mut hall, mut width, height) = hall.unwrap_or((
             Hall {
                 style: a.style,
+                own: a.own,
                 set: a.set,
                 vaulted: false,
             },
@@ -1341,16 +1373,19 @@ fn at_line(e: Diagnostic, line: usize) -> Diagnostic {
         e
     }
 }
-fn styles_named(name: &str) -> Result<&'static Style> {
-    if name == "stone" {
-        return Ok(&stone::STYLE);
-    }
+fn styles_named<'a>(name: &'a str, own: &'a Styles) -> Result<(&'static Style, Look<'a>)> {
     #[cfg(test)]
     if name == "hooked" {
-        return Ok(&house::tests::HOOKED);
+        return Ok((&house::tests::HOOKED, None));
+    }
+    let look = own::chosen(own, name)?.map(|o| (name, o));
+    let name = look.map_or(name, |o| o.1.base());
+    if name == "stone" {
+        return Ok((&stone::STYLE, look));
     }
     STYLES
         .iter()
         .find(|s| s.name == name)
+        .map(|s| (s, look))
         .ok_or_else(|| error(UNKNOWN).detail("option", "style"))
 }

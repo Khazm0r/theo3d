@@ -202,8 +202,8 @@ impl Builder<'_> {
             return Err(Diagnostic::limit("parts", theo_io::MAX_PARTS * 64));
         }
         self.body.bytes += value.to_string().len() + mat.len() + 24;
-        if self.body.bytes > crate::MAX_BYTES {
-            return Err(Diagnostic::limit("expanded_bytes", crate::MAX_BYTES));
+        if self.body.bytes > crate::MAX_EXPANDED {
+            return Err(Diagnostic::limit("expanded_bytes", crate::MAX_EXPANDED));
         }
         self.body.parts.push(Piece {
             mat: mat.into(),

@@ -40,7 +40,7 @@ fn dress(cover: &str, w: &mut Words<'_>) -> Result<Value> {
 }
 
 /// `ground ... cover=meadow`: soils, grass and collision for paths.
-pub(super) fn settings(w: &mut Words<'_>) -> Result<Value> {
+pub(in crate::script) fn settings(w: &mut Words<'_>) -> Result<Value> {
     let pair = |s: &str| -> Result<[i32; 2]> {
         let (a, b) = s
             .split_once(',')

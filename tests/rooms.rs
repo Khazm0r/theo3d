@@ -341,3 +341,23 @@ fn deep_styles_keep_doors_free_in_full_detail() {
         }
     }
 }
+
+#[test]
+fn a_doorway_leaves_the_whole_ceiling() {
+    // Small ornaments of a ceiling once counted as things in the way.
+    for style in STYLES {
+        let rooms = "room A 8,8,4\nroom C 8,8,4 behind=A";
+        let text = unpack(&script(&format!("style={style}"), rooms));
+        let roof = |low: f64, high: f64| {
+            let puts = text.lines().filter_map(|l| l.strip_prefix("put "));
+            puts.filter(|l| l.split(' ').next().unwrap().contains("Roof"))
+                .filter(|l| {
+                    let at = l.split(' ').nth(1).unwrap();
+                    let y: f64 = at.split(',').nth(1).unwrap().parse().unwrap();
+                    low < y && y < high
+                })
+                .count()
+        };
+        assert_eq!(roof(-4.1, 3.9), roof(4.2, 14.), "{style}");
+    }
+}

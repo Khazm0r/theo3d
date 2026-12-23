@@ -1,0 +1,210 @@
+//! Buildings on generated ground.
+use serde_json::Value;
+use std::{
+    fs,
+    io::Write,
+    process::{Command, Stdio},
+};
+
+fn run(args: &[&str], text: &str, ok: bool) -> String {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_theo"))
+        .args(args)
+        .env("THEO_JOBS", "2")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut pipe = child.stdin.take().unwrap();
+    pipe.write_all(text.as_bytes()).unwrap();
+    drop(pipe);
+    let out = child.wait_with_output().unwrap();
+    let result = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(out.status.success(), ok, "{text}\n{result}");
+    result
+}
+fn unpack(text: &str) -> String {
+    run(&["script", "-", "--unpack"], text, true)
+}
+fn fails(text: &str, words: &str) -> Value {
+    let out = run(&["script", "-", "--check", "--draft"], text, false);
+    assert!(out.contains(words), "{out}");
+    serde_json::from_str(&out).unwrap()
+}
+fn line<'a>(text: &'a str, start: &str) -> &'a str {
+    text.lines().find(|l| l.starts_with(start)).expect(start)
+}
+fn option(line: &str, key: &str) -> Vec<f64> {
+    let mut words = line.split(' ');
+    let s = words.find_map(|w| w.strip_prefix(key)).expect(key);
+    s.split([',', '|']).map(|v| v.parse().unwrap()).collect()
+}
+
+const HEAD: &str = "world Hill seed=9\nquality blockout\n";
+const LAND: &str = "ground first=-1,-1 grid=2,2 size=40 cells=20 relief=8 cover=meadow\n";
+const HOUSE: &str = "building Keep at=3,4 yaw=20
+  room Hall 10,12,5
+  room Cellar 8,8,3.5 under=Hall
+end
+";
+
+#[test]
+fn a_house_settles_on_the_ground_and_a_path_finds_its_door() {
+    let more = "path -30,-30 to=Keep\npath from=Keep 3,30\n";
+    let text = unpack(&format!("{HEAD}{LAND}{HOUSE}{more}"));
+    let plot = line(&text, "plot Keep ");
+    assert_eq!(option(plot, "at="), [3., 4.]);
+    let level = option(plot, "level=")[0];
+    assert!(level.abs() < 5. && level != 0.);
+    // The floor of the hall lies at that height, the cellar below it.
+    let floor = |name: &str| {
+        let zone = line(&text, &format!("zone Keep {name} "));
+        let at = zone.split(' ').nth(3).unwrap();
+        at.split(',').nth(2).unwrap().parse::<f64>().unwrap()
+    };
+    assert_eq!(floor("Hall"), level);
+    assert!((floor("Cellar") - level + 4.1).abs() < 1e-6);
+    assert_eq!(option(plot, "cellars=").len(), 4);
+    assert_eq!(option(plot, "holes=").len(), 4);
+    let points = |l: &str| -> Vec<[f64; 2]> {
+        let words = l.split(' ').skip(1).filter(|w| !w.contains('='));
+        words
+            .map(|w| {
+                let (x, y) = w.split_once(',').unwrap();
+                [x.parse().unwrap(), y.parse().unwrap()]
+            })
+            .collect()
+    };
+    let paths: Vec<_> = text
+        .lines()
+        .filter(|l| l.starts_with("path "))
+        .map(points)
+        .collect();
+    let end = paths[0].last().unwrap();
+    let door = line(&text, "zone Keep entrance ")
+        .split(' ')
+        .nth(3)
+        .unwrap();
+    let door: Vec<f64> = door.split(',').map(|v| v.parse().unwrap()).collect();
+    assert!((end[0] - door[0]).hypot(end[1] - door[1]) < 1.);
+    // The second leads around the house to the other side.
+    assert!(paths[1].len() > 3, "{:?}", paths[1]);
+    // Lengths in centimetres mean the same.
+    let small = format!(
+        "{HEAD}{LAND}unit cm\nbuilding Keep at=300,400 yaw=20\n  room Hall 1000,1200,500\n  room Cellar 800,800,350 under=Hall\nend\npath -3000,-3000 to=Keep\n"
+    );
+    let small = unpack(&small);
+    assert_eq!(line(&small, "plot Keep "), plot);
+    let same = points(line(&small, "path "));
+    for (a, b) in same.iter().zip(&paths[0]) {
+        assert!((0..2).all(|k| (0.01 * a[k] - b[k]).abs() < 1e-6));
+    }
+    // A height in at= wins.
+    let high = HOUSE.replace("at=3,4", "at=3,4,7");
+    let text = unpack(&format!("{HEAD}{LAND}{high}"));
+    assert_eq!(option(line(&text, "plot Keep "), "level="), [7.]);
+}
+
+#[test]
+fn stairs_open_the_ground_and_nothing_grows_inside() {
+    let more = "asset Bush grass height=.3 blades=8 variants=1\nscatter Bush 500 -30,-30,30,30 snap=true\n";
+    let text = format!("{HEAD}{LAND}{HOUSE}{more}");
+    let plain = unpack(&text);
+    let plot = line(&plain, "plot Keep ");
+    let level = option(plot, "level=")[0];
+    let (s, c) = 20_f64.to_radians().sin_cos();
+    let inside = |rect: &[f64], x: f64, y: f64| {
+        let (x, y) = (x - 3., y - 4.);
+        let (x, y) = (c * x + s * y, c * y - s * x);
+        rect[0] < x && x < rect[1] && rect[2] < y && y < rect[3]
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("out");
+    run(
+        &["script", "-", "-o", out.to_str().unwrap(), "--godot-only"],
+        &text,
+        true,
+    );
+    let scene = fs::read_to_string(out.join("world.tscn")).unwrap();
+    // Bodies without height maps carry triangles in metres.
+    let list = |s: &str| -> Vec<f64> {
+        let s = s.split_once('(').unwrap().1.trim_end_matches(')');
+        s.split(", ").map(|v| v.parse().unwrap()).collect()
+    };
+    let hole = option(plot, "holes=");
+    let mut faces = 0;
+    let mut low = f64::INFINITY;
+    for (i, _) in scene.match_indices("[sub_resource type=\"ConcavePolygonShape3D\"") {
+        let mut rest = scene[i..].lines();
+        let id = rest.next().unwrap().split('"').nth(3).unwrap();
+        let points = list(rest.next().unwrap());
+        let end = scene.find(&format!("shape = SubResource(\"{id}\")"));
+        let node = &scene[scene[..end.unwrap()].rfind("[node").unwrap()..];
+        let at = list(line(node, "position = "));
+        for f in points.chunks(9) {
+            let mid = |k: usize| (f[k] + f[k + 3] + f[k + 6]) / 3.;
+            let (x, y) = (mid(0) + at[0], -mid(2) - at[2]);
+            assert!(!inside(&hole, x, y), "ground over the stairs at {x},{y}");
+            // Clockwise from above is the front.
+            let turn = (f[3] - f[0]) * (f[8] - f[2]) - (f[5] - f[2]) * (f[6] - f[0]);
+            assert!(turn > 0.);
+            if inside(&option(plot, "rooms=")[..4], x, y) {
+                low = low.min(mid(1) + at[1]);
+            }
+            faces += 1;
+        }
+    }
+    assert!(faces > 100);
+    // Below the floor, but not deep enough to fall over.
+    assert!((level - low - 0.04).abs() < 1e-4, "{level} {low}");
+    // Every bush of the export stands outside.
+    let args = ["script", "-", "--expand"];
+    let job: Value = serde_json::from_str(&run(&args, &text, true)).unwrap();
+    let bushes: Vec<_> = job["place"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["id"].as_str().unwrap_or("").starts_with("Bush"))
+        .map(|p| [0, 1].map(|k| p["at"][k].as_f64().unwrap()))
+        .collect();
+    assert!(bushes.len() > 300, "{}", bushes.len());
+    let rooms = option(plot, "rooms=");
+    assert!(bushes.iter().all(|p| !inside(&rooms, p[0], p[1])));
+}
+
+#[test]
+fn water_and_buildings_share_a_landscape() {
+    let land = "landscape 120,120 ground=meadow\n";
+    let lake = "lake 20,16 at=-30,0\nsea 120,40 at=0,60\n";
+    let pond = "basin 2,2 at=3,6\n";
+    let text = unpack(&format!("{HEAD}{land}{HOUSE}{lake}{pond}"));
+    let dig = |shape: &str| {
+        let l = line(&text, &format!("dig {shape} "));
+        option(l, "raised=")[0]
+    };
+    // Outside they are dug into the ground, indoors they stand on the floor.
+    assert_eq!(dig("lake 20,16"), 0.);
+    assert_eq!(dig("sea 120,40"), 0.);
+    assert!(dig("canal 2,2") > 0.);
+}
+
+#[test]
+fn faults_say_what_to_change() {
+    let e = fails(&format!("{HEAD}{HOUSE}{LAND}"), "above building Keep");
+    assert_eq!(e["line"], 3);
+    let far = HOUSE.replace("at=3,4", "at=36,4");
+    fails(&format!("{HEAD}{LAND}{far}"), "beyond the ground");
+    let lake = "lake 20,20 at=3,-6\n";
+    let e = fails(&format!("{HEAD}{lake}{LAND}{HOUSE}"), "stands in the lake");
+    assert_eq!(e["line"], 5);
+    let e = fails(
+        &format!("{HEAD}{LAND}{HOUSE}path 0,-30 to=Barn\n"),
+        "unknown building Barn",
+    );
+    assert_eq!((&e["line"], &e["option"]), (&8.into(), &"to".into()));
+    let shut = HOUSE.replace("end", "  entrance none\nend");
+    fails(
+        &format!("{HEAD}{LAND}{shut}path 0,-30 to=Keep\n"),
+        "no entrance",
+    );
+}

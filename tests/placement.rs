@@ -545,18 +545,19 @@ fn drums(count: usize) -> String {
 
 #[test]
 fn measured_models_share_the_triangles_of_a_world() {
-    // Either one is allowed, both together are more than a world may store.
-    // The finished world would notice this at the second definition, `Few`.
+    // Each one is allowed, all together are more than a world may store.
+    // The finished world would notice this at the last definition, `Few`.
     let src = format!(
-        "world Full\nmodel Many\n{}end\nmodel Few\n{}end\nput Few 0,0\nput Many on=Few",
+        "world Full\nmodel Many\n{}end\nmodel More\n{}end\nmodel Few\n{}end\nput Few 0,0\nput More on=Few\nput Many on=More",
         drums(121),
-        drums(2)
+        drums(121),
+        drums(4)
     );
     let v = raw(&["script", "-", "--expand"], &src, false);
     let v: Value = serde_json::from_str(&v).unwrap();
     assert_eq!(v["resource"], "world_triangles", "{v}");
     assert_eq!(v["model"], "Many", "{v}");
-    assert_eq!(v["max"], 1_000_000);
+    assert_eq!(v["max"], 2_000_000);
 }
 
 #[test]

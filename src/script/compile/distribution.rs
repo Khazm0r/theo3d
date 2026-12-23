@@ -3,7 +3,8 @@ use super::{
     BTreeMap, Diagnostic, Result, Rng, Unit, Value, Vec3, Words, count, error, json, point, seed,
     to_seed,
 };
-use crate::generate::basin::Waters;
+use crate::generate::{basin::Waters, plots::Plots};
+use std::collections::BTreeSet;
 type Names = BTreeMap<String, Vec<String>>;
 
 #[derive(Clone)]
@@ -55,6 +56,9 @@ pub(super) struct Layout {
     counts: BTreeMap<String, u32>,
     /// Nothing is scattered into lakes and rivers.
     pub water: Waters,
+    /// Nor into buildings. Names that lost a copy to them.
+    pub plots: Plots,
+    pub skipped: BTreeSet<String>,
 }
 fn inside([x0, y0, x1, y1]: [f64; 4], p: Vec3) -> bool {
     p.x >= x0 && p.y >= y0 && p.x <= x1 && p.y <= y1
@@ -86,6 +90,13 @@ impl Layout {
         }
         Ok(())
     }
+    fn built(&mut self, id: &str, at: Vec3, gap: f64) -> bool {
+        let hit = self.plots.covers(at.x, at.y, gap);
+        if hit && !self.skipped.contains(id) {
+            self.skipped.insert(id.to_owned());
+        }
+        hit
+    }
     pub fn put(&mut self, p: Placement) -> Result<()> {
         if self.members.len() >= 50000 {
             return Err(Diagnostic::limit("instances", 50000));
@@ -104,7 +115,14 @@ impl Layout {
         }
         let id = w.name()?;
         match cmd {
-            "put" => self.put(Placement::new(id, w.place()?, w)?),
+            "put" => {
+                let p = Placement::new(id, w.place()?, w)?;
+                // The old roots of a forest give way to a house.
+                if id == "ThVault" && self.built(id, p.at, 2. * p.scale) {
+                    return Ok(());
+                }
+                self.put(p)
+            }
             "row" => {
                 let n = w.length(50000)?;
                 let start = w.place()?;
@@ -235,7 +253,7 @@ impl Layout {
             let at = p.lerp(q, (t - start) / step) + side * rng.between(-jitter, jitter);
             let yaw = (q.y - p.y).atan2(q.x - p.x).to_degrees() + rng.between(a, b);
             let scale = rng.between(lo, hi);
-            if self.water.wet(at.x, at.y, 0.4 * scale) {
+            if self.water.wet(at.x, at.y, 0.4 * scale) || self.built(id, at, 1.5 * scale) {
                 continue;
             }
             self.put(Placement {
@@ -291,6 +309,10 @@ impl Layout {
                 continue;
             }
             if self.water.wet(at.x, at.y, 0.4 * lo) {
+                continue;
+            }
+            // Trees with a crown keep more distance than grass.
+            if self.built(id, at, (0.4 * hi).max(0.8 * spacing)) {
                 continue;
             }
             for way in &self.ways {

@@ -109,7 +109,22 @@ For procedural detail, emission and transmission, use the [material settings](pr
 
 ## Limits
 
-Up to 1,024 prototypes including ground tiles, 50,000 placements, 4,096 occupied chunks, 8,192 batches and 8,192 requested collision shapes. The complete library holds at most 1,000,000 triangles and 160 MiB of packed working payload. The total full-detail count including every placement is limited to 100,000,000 triangles. Preview textures are limited to 32 Mi texels for the selected mesh set. Counts, references and scatter constraints are checked before modeling. Bounds-dependent checks and exact geometry sizes follow as models become available.
+Up to 1,024 prototypes including ground tiles, 50,000 placements, 4,096 occupied chunks, 8,192 batches and 32,768 requested collision shapes. The complete library holds at most 2,000,000 triangles, a single model 1,000,000, and 160 MiB of packed working payload. The total full-detail count including every placement is limited to 100,000,000 triangles. Preview textures are limited to 32 Mi texels for the selected mesh set. Counts, references and scatter constraints are checked before modeling. Bounds-dependent checks and exact geometry sizes follow as models become available.
+
+### Large worlds
+
+A castle of 160 rooms in 600 x 600 m of meadow, a cave of 300 m and a landscape of 2 km with sea, lake and river fit into one script. `--stats` shows how much of each limit a world uses, an error at a limit says what to change.
+
+| World, `--godot-only` | Time | Memory | Files |
+|---|---|---|---|
+| Castle of 40 rooms, 400 x 400 m of meadow | 5 s | 220 MB | 52 MB |
+| Castle of 60 rooms, 400 x 400 m of meadow | 9 s | 230 MB | 57 MB |
+| Castle of 160 rooms, 600 x 600 m, `quality hero` | 10 s | 345 MB | 83 MB |
+| Hall of 40 x 80 m | 0.6 s | 25 MB | 2 MB |
+| Cave of 300 x 300 m, `quality hero` | 0.6 s | 50 MB | 3 MB |
+| Landscape of 1 x 1 km | 2 s | 57 MB | 12 MB |
+
+Measured with 16 workers on a busy desktop. Rooms of the same size and style share their models, so ten different sizes cost more than a hundred equal rooms.
 
 ## Optional Godot 4 import
 

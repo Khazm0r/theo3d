@@ -216,7 +216,7 @@ pub(crate) fn run(self_check: bool, devices: bool) -> Result<(Value, u8)> {
           "contracts":{"info":1,"agent":1,"asset":1,"recipe":1,"world":1,"script":1,"areas":1,"library":1,"brief":1},
         "formats":["glb","gltf","obj","stl","png"],
         "passes":["beauty","normal","mask","depth","albedo","id"],
-        "limits":{"input_bytes":crate::MAX_BYTES,"parts":theo_io::MAX_PARTS,"triangles":theo_geom::MAX_TRIANGLES,
+        "limits":{"input_bytes":crate::MAX_BYTES,"expanded_bytes":crate::MAX_EXPANDED,"parts":theo_io::MAX_PARTS,"triangles":theo_geom::MAX_TRIANGLES,
             "vertices":theo_geom::MAX_VERTICES,"world":crate::world::limits(),"agent":crate::agent::limits(),
             "sculpt":{"editor_triangles":crate::sculpt::EDITOR_TRIANGLES,"work":theo_geom::MAX_SCULPT_WORK,"subdivide":8,"strokes":256,"points":256},
             "image":{"side":theo_render::MAX_SIDE,"pixels":theo_render::MAX_PIXELS,"samples":theo_render::MAX_SAMPLES,

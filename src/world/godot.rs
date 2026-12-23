@@ -146,7 +146,7 @@ pub(super) fn save(
     }
     let shapes: usize = models
         .iter()
-        .map(|m| m.boxes.len() + usize::from(m.terrain.is_some()))
+        .map(|m| m.boxes.len() + m.terrain.as_ref().map_or(0, |h| h.count()))
         .sum();
     let mut scene = String::new();
     let water = staged.is_some() && studio::water(job);
@@ -191,6 +191,7 @@ pub(super) fn save(
     if !lamps.is_empty() {
         lamps.resource(&mut scene);
     }
+    let mut fields = std::collections::BTreeMap::new();
     for (i, m) in models.iter().enumerate() {
         for (j, b) in m.boxes.iter().enumerate() {
             if m.ramp {
@@ -205,7 +206,14 @@ pub(super) fn save(
             .unwrap();
         }
         if let Some(h) = &m.terrain {
-            h.resource(&mut scene, &format!("H{i}"));
+            fields.insert(
+                i,
+                h.shapes(
+                    &mut scene,
+                    &format!("H{i}"),
+                    soils.as_ref().is_some_and(|s| s.blades()),
+                ),
+            );
         }
     }
     let levels: Vec<_> = models
@@ -246,6 +254,16 @@ batches = {}"#,
     if let Some(text) = finishes(job, models) {
         writeln!(scene, "finishes = {text}").unwrap();
     }
+    if let Some(faces) = super::rooms::occluders(job, models, batches, zones) {
+        writeln!(scene, "occluders = {faces}").unwrap();
+        let list = super::rooms::indoor(models, batches, zones);
+        writeln!(
+            scene,
+            "indoor = PackedInt32Array{}",
+            json!(list).to_string().replace('[', "(").replace(']', ")")
+        )
+        .unwrap();
+    }
     live.properties(&mut scene);
     if let Some(s) = &soils {
         s.property(&mut scene);
@@ -260,17 +278,41 @@ batches = {}"#,
         s.node(&mut scene);
     }
     if shapes > 0 {
-        scene.push_str("\n[node name=\"Collision\" type=\"StaticBody3D\" parent=\".\"]\n");
+        // Large buildings get one body per chunk. A single body with
+        // thousands of shapes makes every step of a player slower.
+        let split = !zones.is_empty();
+        let kind = if split { "Node3D" } else { "StaticBody3D" };
+        writeln!(
+            scene,
+            "\n[node name=\"Collision\" type=\"{kind}\" parent=\".\"]"
+        )
+        .unwrap();
+        let mut bodies = std::collections::BTreeSet::new();
         let mut count = 0;
-        for inst in batches.iter().flat_map(|b| &b.items) {
+        for (cell, inst) in batches
+            .iter()
+            .flat_map(|b| b.items.iter().map(|p| (b.cell, p)))
+        {
             let i = inst.model;
             let m = &models[i];
+            let mut body = "Collision".to_owned();
+            if split && (!m.boxes.is_empty() || fields.contains_key(&i)) {
+                let name = format!("Chunk_{}_{}", cell[0], cell[1]);
+                body = format!("Collision/{name}");
+                if bodies.insert(cell) {
+                    writeln!(
+                        scene,
+                        "\n[node name=\"{name}\" type=\"StaticBody3D\" parent=\"Collision\"]"
+                    )
+                    .unwrap();
+                }
+            }
             let mut add = |id: String, center, step: f64| {
                 let scale = inst.scale as f64 * step;
                 writeln!(
                     scene,
                     r#"
-[node name="Shape{count}" type="CollisionShape3D" parent="Collision"]
+[node name="Shape{count}" type="CollisionShape3D" parent="{body}"]
 position = {}
 rotation = Vector3(0,{},0)
 scale = Vector3({scale},{scale},{scale})
@@ -284,8 +326,8 @@ shape = SubResource("{id}")"#,
             for (j, b) in m.boxes.iter().enumerate() {
                 add(format!("B{i}_{j}"), b.shape().0, 1.);
             }
-            if let Some(h) = &m.terrain {
-                add(format!("H{i}"), h.center, h.step);
+            for (id, center, step) in fields.get(&i).into_iter().flatten() {
+                add(id.clone(), *center, *step);
             }
         }
     }
