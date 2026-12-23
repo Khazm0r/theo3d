@@ -630,6 +630,20 @@ impl Good {
     }
 }
 
+/// The lines of a thing without points that nobody can see.
+fn slim(text: &str, materials: &[(String, String)]) -> String {
+    let smooth = |mat: &str| {
+        let own = materials.iter().find(|m| m.0 == mat);
+        own.map_or(40., |m| slim::smooth(&m.1))
+    };
+    let off = slim::NEAR;
+    slim::Slim {
+        off,
+        smooth: &smooth,
+    }
+    .lines(text)
+}
+
 impl Area {
     /// Define `kind` as model `name`. Without `style` it follows the hall.
     pub(super) fn good(
@@ -659,6 +673,9 @@ impl Area {
             .map(|(role, s)| (g.mat(role), (*s).to_owned()))
             .collect();
         all.append(&mut g.own);
+        if g.q != Quality::Blockout {
+            g.text = slim(&g.text, &all);
+        }
         for (mat, settings) in all {
             let used = g.text.split([' ', '/', '\n', '=']).any(|w| w == mat);
             let dyed = used && !mat.starts_with(COMMON);

@@ -267,7 +267,7 @@ impl Shelf {
         let n = self.taken.entry(part.clone()).or_default();
         *n += 1;
         let name = if *n == 1 { part } else { format!("{part}_{n}") };
-        *text += &format!("model {name}{options}\n{body}end\n");
+        *text += &format!("model {name}{options}\n{}end\n", slim(options, body));
         self.models.insert(key, name.clone());
         name
     }

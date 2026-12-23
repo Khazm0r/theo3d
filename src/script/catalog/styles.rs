@@ -284,7 +284,7 @@ impl Area {
         let mut text = String::new();
         for (name, body) in kit.models {
             if placed.contains(&format!(" {name} ")) {
-                text += &body;
+                text += &slim(body.lines().next().unwrap_or_default(), &body);
             }
         }
         self.emit(&(text + &placed))?;
@@ -603,6 +603,29 @@ fn boards(mat: &str, x: [f64; 2], y: [f64; 2], n: usize, face: f64, back: f64) -
     }
     rings.push(ring(y[1], face));
     loft(mat, &rings)
+}
+
+/// Styles whose shapes `slim` goes over.
+const SLIM: [&str; 6] = ["castle", "temple", "elven", "desert", "station", "nordic"];
+/// The shapes of a model without points that nobody can see. Those that carry
+/// boxes for collisions stay as they are.
+fn slim(options: &str, body: &str) -> String {
+    let style = STYLES.iter().find(|s| body.contains(s.prefix));
+    let Some(style) = style.filter(|s| SLIM.contains(&s.name) && !options.contains("colliders="))
+    else {
+        return body.to_owned();
+    };
+    let smooth = |mat: &str| {
+        let mut all = style.materials.lines().chain(style.hooks.materials.lines());
+        let own = all.find(|l| l.split(' ').nth(1) == Some(mat));
+        own.map_or(40., slim::smooth)
+    };
+    let off = slim::WALLS;
+    slim::Slim {
+        off,
+        smooth: &smooth,
+    }
+    .lines(body)
 }
 
 impl<'a> Kit<'a> {

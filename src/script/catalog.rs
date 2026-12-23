@@ -5,6 +5,7 @@ mod goods;
 mod pieces;
 mod places;
 mod plots;
+mod slim;
 mod spaces;
 mod styles;
 mod waters;

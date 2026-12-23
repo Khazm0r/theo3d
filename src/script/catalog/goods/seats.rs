@@ -523,26 +523,49 @@ impl Cover<'_> {
             let z = p[1].min(self.couch.top - (self.sink)(y));
             [p[0] + d * n[0], y, z + d * n[1]]
         };
-        // Below the cloth a few points are enough, except where it hangs.
         let share = |i: usize| i as f64 / nx as f64;
+        // The cloth needs its points only where it bends. Both outer rows on
+        // every side stay.
+        let surface: Vec<Vec<_>> = rows
+            .iter()
+            .map(|&[y, k]| {
+                let [s, e] = (self.span)(y);
+                let line = (0..=nx).map(|i| mix(s, e, share(i)));
+                line.map(|s| Vec3::from_array(place(s, y, k * (self.out)(s, y))))
+                    .collect()
+            })
+            .collect();
+        let [mut kept, mut columns] = super::super::slim::grid(&surface);
+        for (list, last) in [(&mut kept, rows.len() - 1), (&mut columns, nx)] {
+            list.extend([1, last - 1]);
+            list.sort_unstable();
+            list.dedup();
+        }
+        let rows: Vec<_> = kept.into_iter().map(|j| rows[j]).collect();
+        // Below the cloth a few points are enough, except where it hangs.
         let [s, e] = rows.iter().fold([f64::MIN, f64::MAX], |[a, b], row| {
             let [s, e] = (self.span)(row[0]);
             [a.max(s), b.min(e)]
         });
         let hangs = |i: &usize| *i == 0 || *i == nx || mix(s, e, share(*i)).abs() > hang + 0.012;
-        let (left, right): (Vec<_>, Vec<_>) = (0..=nx).filter(hangs).partition(|i| 2 * i < nx);
+        let (left, right): (Vec<_>, Vec<_>) = columns
+            .iter()
+            .copied()
+            .filter(hangs)
+            .partition(|i| 2 * i < nx);
         let keys = [-hang, -flat, flat, hang];
         let keys: Vec<_> = keys
             .into_iter()
             .filter(|k| s + 0.012 < *k && *k < e - 0.012)
             .collect();
+        let nx = columns.len() - 1;
         let (mut points, mut faces) = (vec![], vec![]);
         let mut width = 0;
         let mut first = vec![];
         for (j, &[y, k]) in rows.iter().enumerate() {
             let [s, e] = (self.span)(y);
             let at = |i: usize| mix(s, e, share(i));
-            let outer: Vec<_> = (0..=nx).map(at).collect();
+            let outer: Vec<_> = columns.iter().map(|i| at(*i)).collect();
             let mut inner: Vec<_> = left.iter().map(|i| at(*i)).collect();
             inner.extend(&keys);
             inner.extend(right.iter().map(|i| at(*i)));
