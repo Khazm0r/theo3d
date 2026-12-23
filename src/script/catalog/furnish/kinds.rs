@@ -798,7 +798,7 @@ impl Den<'_> {
             let court = [p[0] + q[0], p[1] + q[1]];
             self.keep.push(Quad::new(court, [2.6, 1.8], yaw, 0.));
             for k in 0..12 {
-                let q = turned(yaw, [0., -2.5 - 3.6 * k as f64]);
+                let q = turned(yaw, [0., -2.5 - 3.62 * k as f64]);
                 let mut r = Group::default();
                 r.rug("runner", [p[0] + q[0], p[1] + q[1]], yaw);
                 let q = quad(&r.rugs[0]);

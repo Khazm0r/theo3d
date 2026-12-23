@@ -6,7 +6,7 @@ Aus einzelnen Hallen werden ganze Häuser: mit mehreren Räumen, Möbeln, Licht 
 
 ![Eine nordische Schmiede, ein Gasthaus aus Fachwerk und ein Steinhaus hinter einem See, durch Wege verbunden](1.4.0/lakeside.png)
 
-[Dieser Weiler](../examples/script/lakeside.ths) besteht aus 25 Zeilen Text. Alle drei Häuser sind eingerichtet und begehbar.
+[Dieser Weiler](../examples/script/lakeside.ths) besteht aus 26 Zeilen Text. Alle drei Häuser sind eingerichtet und begehbar.
 
 ## Räume werden zu Gebäuden
 

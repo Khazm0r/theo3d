@@ -1,6 +1,7 @@
 # A furnished hamlet of three houses between hills, with a lake and paths.
 world Lakeside seed=5
 quality standard
+clear -19,-24,3,-2
 landscape 180,170 relief=6 edge=hills density=.7 ground=meadow
 camera -25,-46,8 -8,0,2 fov=46
 

@@ -348,9 +348,13 @@ impl Scene<'_> {
         let reach = TOUCH + 0.02 * height;
         let mut all: Vec<_> = points.to_vec();
         all.extend(feet);
+        // A board with pans hangs before the uneven face of a wall.
+        let side = if self.finished(item) { 0.08 } else { reach };
         let touches = |p: &Vec3| {
-            dirs.iter()
-                .any(|d| self.other(*p, *d, item.group, reach).is_some())
+            dirs.iter().any(|d| {
+                let reach = if d.z == 0. { side.max(reach) } else { reach };
+                self.other(*p, *d, item.group, reach).is_some()
+            })
         };
         if all.iter().any(touches) {
             return None;
