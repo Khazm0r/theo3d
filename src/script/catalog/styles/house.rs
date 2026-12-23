@@ -247,7 +247,7 @@ impl<'a> Sheet<'a> {
         room: &Room<'a>,
         quality: Quality,
         windows: &'a str,
-        (own, lamps, overhang): ([bool; 2], usize, f64),
+        (own, lamps, overhang, large): ([bool; 2], usize, f64, f64),
     ) -> Result<Self> {
         let set = Setup {
             windows,
@@ -259,6 +259,7 @@ impl<'a> Sheet<'a> {
         kit.doors = if busy { 2 } else { 1 };
         kit.entries = Some(own);
         kit.overhang = overhang;
+        kit.large = large;
         // A building of twenty rooms shares the boxes of a scene.
         kit.boxes = 240;
         kit.place = Place {
@@ -358,6 +359,9 @@ fn on_wall(kit: &Kit<'_>, side: usize, s: f64, out: f64) -> ([f64; 2], f64) {
     }
 }
 
+/// How far a roof may reach at its near and far end, and where it runs into
+/// the slope of another one.
+type Roofs = ([f64; 2], [Option<[f64; 2]>; 2]);
 /// Rooms behind each wall of a hall: their range along it and their height.
 type Near = [Vec<([f64; 2], f64)>; 4];
 /// A doorway in the frame of its wall and the piece of wall drawn with it.
@@ -368,6 +372,55 @@ struct Cut {
     /// None is a plain wall behind stairs.
     hole: Option<Hole>,
     outside: bool,
+}
+
+impl Plan<'_> {
+    /// Rooms that stand on this one.
+    fn over(&self, i: usize) -> Vec<Rect> {
+        let r = &self.rooms[i];
+        let stands = |o: &&Room<'_>| {
+            let space = o.at[2] - r.at[2] - r.size[2];
+            (0. ..2.).contains(&space) && r.outer().hits(o.outer())
+        };
+        let list = self.rooms.iter().filter(stands);
+        list.map(Room::outer).collect()
+    }
+    /// What the roof of a room meets at both ends.
+    fn roofs(&self, i: usize) -> Roofs {
+        let r = &self.rooms[i];
+        let mut out: Roofs = ([f64::INFINITY; 2], [None; 2]);
+        for side in 0..4 {
+            let l = r.local(side);
+            if l % 2 == 1 {
+                continue;
+            }
+            for (j, [a, b]) in self.neighbours(i, side, 0.05) {
+                let o = &self.rooms[j];
+                let top = o.at[2] - r.at[2] + o.size[2];
+                let level = top >= r.size[2] - 0.05;
+                // A lower room lets the roof hang over it.
+                if level || top + 1. > r.size[2] {
+                    let deep = if r.caps[l / 2] {
+                        r.thick
+                    } else {
+                        0.4 * o.thick
+                    };
+                    out.0[l / 2] = deep;
+                }
+                let [c, d] = {
+                    let [p, q, s, t] = r.outer().0;
+                    if side % 2 == 0 { [p, q] } else { [s, t] }
+                };
+                let across = o.local((side + 2) % 4) % 2 == 1;
+                let whole = a - 1e-3 <= c && d <= b + 1e-3;
+                let same = o.style.name == r.style.name && !o.covered && o.set.roof != "open";
+                if level && across && whole && same {
+                    out.1[l / 2] = Some([neat(top), neat(o.size[0])]);
+                }
+            }
+        }
+        out
+    }
 }
 
 impl Area {
@@ -500,7 +553,10 @@ impl Area {
             }
         }
         let own = [0, 2].map(|s| r.openings.iter().any(|o| o.own && r.local(o.side) == s));
-        let opts = (own, hung, overhang);
+        // Twenty rooms have to fit into one world, a cottage may be finer.
+        let ground: f64 = plan.rooms.iter().map(|r| r.size[0] * r.size[1]).sum();
+        let large = (ground / 350.).sqrt().clamp(1., 1.7);
+        let opts = (own, hung, overhang, large);
         let main = Sheet::new(&blank, r, self.quality, r.set.windows, opts)?;
         let closed = (r.set.windows != "none" && beside.iter().any(|b| !b.is_empty()))
             .then(|| Sheet::new(&blank, r, self.quality, "none", opts))
@@ -594,7 +650,17 @@ impl Area {
             let taken = cuts
                 .iter()
                 .any(|c| c.side == side && c.from < to - 1e-3 && from + 1e-3 < c.to);
-            if !taken && blocks(&extents(body), p, name) {
+            // Nor may the deep benches there narrow the way beside stairs.
+            let narrow = r.style.name == "nordic" && {
+                let deep = extents(body).into_iter();
+                let mut deep = deep.filter(|[a, b]| a[1] < -0.3 && a[2] < HEAD && b[2] > 0.15);
+                deep.any(|[a, b]| {
+                    let bench = p.rect(&a, &b);
+                    let mut lanes = r.free.iter().map(|z| r.within_rect(*z).grow(1.3));
+                    lanes.any(|z| z.hits(bench))
+                })
+            };
+            if !taken && (blocks(&extents(body), p, name) || narrow) {
                 cuts.push(Cut {
                     side,
                     from,
@@ -713,7 +779,6 @@ impl Area {
                 door: c.hole.is_some(),
                 end,
                 outside: c.outside,
-                ends: [false; 2],
                 at: [
                     c.from,
                     if end {
@@ -727,6 +792,13 @@ impl Area {
                     .find(|(side, w)| *side == c.side && w[0] < c.to && c.from < w[1])
                     .filter(|_| c.hole.is_some())
                     .map(|(_, [a, b, h])| [a.max(c.from) - c.from, b.min(c.to) - c.from, *h]),
+                from: neat(c.from),
+                whole: neat(if end {
+                    kit.end_length()
+                } else {
+                    2. * kit.half[1]
+                }),
+                ..Span::WALL
             };
             let drawn = kit.doorway(&span);
             let (at, yaw) = on_wall(&kit, c.side, c.from, 0.);
@@ -746,8 +818,9 @@ impl Area {
         // A cellar has no outside.
         let ground = plan.entrance.map_or(0., |(i, _)| plan.rooms[i].at[2]);
         if r.at[2] > ground - 0.5 {
+            let over = plan.over(index);
             self.outside(
-                r,
+                (r, &over, plan.roofs(index)),
                 &mut kit,
                 &cuts,
                 (&near, heights),
@@ -892,7 +965,7 @@ impl Area {
     /// Everything the style draws outdoors. By default it draws nothing.
     fn outside(
         &self,
-        r: &Room<'_>,
+        (r, over, roofs): (&Room<'_>, &[Rect], Roofs),
         kit: &mut Kit<'_>,
         cuts: &[Cut],
         (near, heights): (&Near, [f64; 2]),
@@ -924,25 +997,38 @@ impl Area {
                 continue;
             }
             let height = heights[usize::from(!end)];
-            let base = Span {
-                length: 0.,
-                height,
-                thick: t,
-                low: 0.,
-                hole: None,
-                door: false,
-                end,
-                outside: true,
-                ends: [false; 2],
-                at: [0.; 2],
-                way: None,
-            };
             // Bays with their window, then the pieces around doorways.
             let long = if end {
                 kit.end_length()
             } else {
                 2. * kit.half[1]
             };
+            let base = Span {
+                height,
+                thick: t,
+                end,
+                outside: true,
+                whole: neat(long),
+                raised: r.raised && r.at[2] > 0.,
+                covered: r.covered,
+                ..Span::WALL
+            };
+            // The range above which another room stands.
+            let above: Vec<_> = over
+                .iter()
+                .map(|o| r.within_rect(*o))
+                .filter(|o| {
+                    let ([x, y], _) = on_wall(kit, side, 0.5 * long, 0.5 * t);
+                    let [a, b, c, d] = o.0;
+                    let (v, lo, hi) = if end { (y, c, d) } else { (x, a, b) };
+                    lo < v && v < hi
+                })
+                .map(|o| {
+                    let [a, b, c, d] = o.0;
+                    let [p, q] = [[a, c], [b, d]].map(|p| along(kit, side, p));
+                    [p.min(q), p.max(q)]
+                })
+                .collect();
             let mut pieces: Vec<(f64, f64, Option<Hole>, bool)> = vec![];
             if end {
                 let gate = r
@@ -950,6 +1036,10 @@ impl Area {
                     .iter()
                     .find(|o| o.own && r.local(o.side) == side)
                     .and_then(|_| kit.gate.get());
+                // A free end wall may have a window of the style instead.
+                let view = kit.view.filter(|_| near[side].is_empty());
+                let door = gate.is_some();
+                let gate = gate.or(view);
                 let n = (long / kit.bay).round().max(1.);
                 match gate {
                     // The bay of the entrance lies in the middle.
@@ -962,7 +1052,7 @@ impl Area {
                             pieces.push((a, b, None, false));
                             pieces.push((long - b, long - a, None, false));
                         }
-                        pieces.push((rest, long - rest, Some(g), true));
+                        pieces.push((rest, long - rest, Some(g), door));
                     }
                     None => pieces.extend((0..n as usize).map(|i| {
                         let [a, b] = [i, i + 1].map(|i| long * i as f64 / n);
@@ -998,6 +1088,10 @@ impl Area {
                             .filter(|v| a + 0.02 < *v && *v < b - 0.02),
                     );
                 }
+                if r.covered {
+                    let ends = above.iter().flatten().copied();
+                    marks.extend(ends.filter(|v| a + 0.3 < *v && *v < b - 0.3));
+                }
                 marks.sort_by(f64::total_cmp);
                 // Two neighbours may end at the same place.
                 marks.dedup_by(|b, a| *b - *a < 0.02);
@@ -1026,13 +1120,23 @@ impl Area {
                         }),
                         door: door && whole,
                         at: [neat(m[0]), long],
+                        from: neat(m[0]),
+                        reach: [0, 1].map(|k| {
+                            let last = [m[0], long - m[1]][k] < 1e-6;
+                            // The right wall runs from the far end to the near one.
+                            let k = if side == 1 { 1 - k } else { k };
+                            if last && !end { roofs.0[k] } else { 0. }
+                        }),
+                        deck: r.covered && !above.iter().any(|[c, d]| *c < mid && mid < *d),
                         ..base
                     };
                     let (at, yaw) = on_wall(kit, side, m[0], t);
                     if let Some(draw) = hooks.facade {
                         set(kit, draw, "Facade", &span, at, 0., yaw);
                     }
-                    if let Some(draw) = hooks.eaves.filter(|_| !end && !r.covered) {
+                    // Beside a room of about this height two roofs meet instead.
+                    let hangs = !end && !r.covered && low < height - 0.6;
+                    if let Some(draw) = hooks.eaves.filter(|_| hangs) {
                         set(kit, draw, "Eaves", &span, at, 0., yaw);
                     }
                 }
@@ -1040,12 +1144,20 @@ impl Area {
             if let Some(draw) = hooks.gable.filter(|_| end && !r.covered) {
                 let low = near[side].iter().map(|n| n.1).fold(0., f64::max);
                 if low < height {
+                    let y = (kit.half[1] + t) * (side as f64 - 1.);
+                    let beside = [(side + 1) % 4, (side + 3) % 4].map(|next| {
+                        let v = along(kit, next, [0., y]);
+                        let near = near[next].iter();
+                        let near = near.filter(|([a, b], _)| *a - 0.1 < v && v < *b + 0.1);
+                        neat(near.map(|n| n.1).fold(0., f64::max))
+                    });
                     let span = Span {
                         length: long,
                         low,
                         door: r.openings.iter().any(|o| r.local(o.side) == side),
                         ends: [side == 0, side == 2],
                         at: [0., long],
+                        beside,
                         ..base
                     };
                     let (at, yaw) = on_wall(kit, side, 0., t);
@@ -1054,17 +1166,13 @@ impl Area {
             }
         }
         let base = Span {
-            length: 0.,
             height: heights[0],
             thick: t,
-            low: 0.,
-            hole: None,
-            door: false,
             end: true,
             outside: true,
-            ends: [false; 2],
-            at: [0.; 2],
-            way: None,
+            raised: r.raised && r.at[2] > 0.,
+            covered: r.covered,
+            ..Span::WALL
         };
         if let Some(draw) = hooks.corner {
             // Each corner with the sides that meet there.
@@ -1094,27 +1202,46 @@ impl Area {
                 }
             }
         }
-        for (draw, part) in [
-            (hooks.roof.filter(|_| !r.covered), "RoofOut"),
-            (hooks.below.filter(|_| !r.raised), "Below"),
-        ] {
-            let Some(draw) = draw else { continue };
+        if let Some(draw) = hooks.roof.filter(|_| !r.covered) {
+            let span = Span {
+                length: kit.bay,
+                height: kit.top,
+                end: false,
+                whole: 2. * kit.half[1],
+                ..base
+            };
+            for i in 0..kit.bays {
+                let y = i as f64 * kit.bay - kit.half[1];
+                let last = [i == 0, i + 1 == kit.bays];
+                let span = Span {
+                    from: neat(i as f64 * kit.bay),
+                    ends: [r.caps[0] && last[0], r.caps[1] && last[1]],
+                    at: [i as f64 * kit.bay, 2. * kit.half[1]],
+                    reach: [0, 1].map(|k| if last[k] { roofs.0[k] } else { 0. }),
+                    valley: [0, 1].map(|k| roofs.1[k].filter(|_| last[k])),
+                    beside: [3, 1].map(|side| {
+                        let [a, b] = [y, y + kit.bay].map(|y| along(kit, side, [0., y]));
+                        let [a, b] = [a.min(b), a.max(b)];
+                        let near = near[side].iter();
+                        let near = near.filter(|([c, d], _)| *c < b - 0.01 && a + 0.01 < *d);
+                        neat(near.map(|n| n.1).fold(0., f64::max))
+                    }),
+                    ..span
+                };
+                set(kit, draw, "RoofOut", &span, [0., y], 0., 0.);
+            }
+        }
+        if let Some(draw) = hooks.below.filter(|_| !r.raised) {
             for i in 0..kit.bays {
                 let y = i as f64 * kit.bay;
-                let ends = if part == "RoofOut" {
-                    [r.caps[0] && i == 0, r.caps[1] && i + 1 == kit.bays]
-                } else {
-                    [false; 2]
-                };
                 let span = Span {
                     length: kit.bay,
                     height: kit.top,
                     end: false,
-                    ends,
                     at: [y, 2. * kit.half[1]],
                     ..base
                 };
-                set(kit, draw, part, &span, [0., y - kit.half[1]], 0., 0.);
+                set(kit, draw, "Below", &span, [0., y - kit.half[1]], 0., 0.);
             }
         }
         if let Some(draw) = hooks.whole {

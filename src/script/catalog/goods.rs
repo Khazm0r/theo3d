@@ -118,6 +118,20 @@ macro_rules! wood {
         )
     };
 }
+/// The same with growth rings that follow each body, and traces of use.
+macro_rules! grown {
+    ($color:literal, $contrast:literal, $axis:literal) => {
+        concat!(
+            "{\"color\":\"",
+            $color,
+            "\",\"roughness\":0.7,\"smooth\":30,\"detail\":{\"pattern\":\"wood\",\"contrast\":",
+            $contrast,
+            ",\"bump\":0.14,\"axis\":",
+            $axis,
+            ",\"age\":{\"edges\":0.25,\"dirt\":0.2}}}"
+        )
+    };
+}
 const LOOKS: [Look; 11] = [
     Look {
         style: "stone",
@@ -183,17 +197,11 @@ const LOOKS: [Look; 11] = [
         style: "timber",
         prefix: "ThTimberGood",
         materials: [
-            ("Wood", wood!("9a7450", "6", "0.32", "[0,0,1]")),
-            ("Board", wood!("9a7450", "6", "0.32", "[1,0,0]")),
-            ("Frame", wood!("5a3f29", "6", "0.38", "[0,0,1]")),
-            (
-                "Metal",
-                "2c2a28 detail=oxide frequency=3 contrast=.4 bump=.1 rough=.55 metal=.7",
-            ),
-            (
-                "Cloth",
-                "a8553a detail=fabric frequency=9 contrast=.36 bump=.12 rough=.94",
-            ),
+            ("Wood", grown!("9a7450", "0.45", "[0,0,1]")),
+            ("Board", grown!("9a7450", "0.45", "[1,0,0]")),
+            ("Frame", grown!("5a3f29", "0.45", "[0,0,1]")),
+            ("Metal", "2c2a28 detail=metal metal=.7 rough=.55 rust=.2"),
+            ("Cloth", "a8553a detail=weave rough=.94"),
             ("Glow", "ffc466 glow=5,2.3,.5 rough=.4"),
         ],
     },
@@ -201,20 +209,17 @@ const LOOKS: [Look; 11] = [
         style: "elven",
         prefix: "ThElvenGood",
         materials: [
-            ("Wood", wood!("b7a98c", "4", "0.2", "[0,0,1]")),
-            ("Board", wood!("b7a98c", "4", "0.2", "[1,0,0]")),
+            ("Wood", grown!("b7a98c", "0.3", "[0,0,1]")),
+            ("Board", grown!("b7a98c", "0.3", "[1,0,0]")),
             (
                 "Frame",
-                "ccccc1 detail=stone frequency=1.6 contrast=.1 bump=.02 rough=.5 smooth=50",
+                "ccccc1 detail=marble contrast=.25 rough=.5 smooth=50",
             ),
             (
                 "Metal",
-                "d6c48c detail=oxide frequency=2.5 contrast=.18 bump=.03 rough=.34 metal=.85 smooth=40",
+                "d6c48c detail=metal bump=.2 rough=.34 metal=.85 smooth=40",
             ),
-            (
-                "Cloth",
-                "6f8f86 detail=fabric frequency=9 contrast=.2 bump=.06 rough=.8",
-            ),
+            ("Cloth", "6f8f86 detail=weave rough=.8"),
             ("Glow", "ffe0a0 glow=1.8,1.35,.45 rough=.4"),
         ],
     },
@@ -282,17 +287,14 @@ const LOOKS: [Look; 11] = [
         style: "nordic",
         prefix: "ThNordicGood",
         materials: [
-            ("Wood", wood!("74573a", "6", "0.34", "[0,0,1]")),
-            ("Board", wood!("74573a", "6", "0.34", "[1,0,0]")),
-            ("Frame", wood!("3e2c20", "6", "0.36", "[0,0,1]")),
+            ("Wood", grown!("74573a", "0.45", "[0,0,1]")),
+            ("Board", grown!("74573a", "0.45", "[1,0,0]")),
+            ("Frame", grown!("3e2c20", "0.45", "[0,0,1]")),
             (
                 "Metal",
-                "262423 detail=oxide frequency=3 contrast=.4 bump=.12 rough=.6 metal=.5 smooth=40",
+                "262423 detail=metal metal=.5 rough=.6 rust=.2 smooth=40",
             ),
-            (
-                "Cloth",
-                "3b5262 detail=fabric frequency=9 contrast=.34 bump=.12 rough=.93",
-            ),
+            ("Cloth", "3b5262 detail=weave rough=.93"),
             ("Glow", "ffb04a glow=3.6,1.35,.2 rough=.5"),
         ],
     },

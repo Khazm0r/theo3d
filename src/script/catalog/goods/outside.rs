@@ -1,4 +1,5 @@
 //! Jug, candle, tent and fence.
+use super::seats::HAIR;
 use super::*;
 use std::f64::consts::TAU;
 
@@ -818,10 +819,7 @@ fn jug_timber(g: &mut Good) -> String {
 /// A bud in its leaves, with a lip like a petal and a golden stem as handle.
 fn jug_elven(g: &mut Good) -> String {
     let q = g.q;
-    let glaze = g.own(
-        "JugGlaze",
-        "b4c4b4 detail=stone frequency=7 contrast=.14 bump=.006 rough=.18 smooth=50",
-    );
+    let glaze = g.own("JugGlaze", "b4c4b4 detail=plain rough=.18 smooth=50");
     let gold = g.mat("Metal");
     let line = smooth(
         &[
@@ -1322,14 +1320,8 @@ fn jug_station(g: &mut Good) -> String {
 /// Dark clay with a carved braid, a beast as spout and its tail as handle.
 fn jug_nordic(g: &mut Good) -> String {
     let q = g.q;
-    let clay = g.own(
-        "JugClay",
-        "4a3a30 detail=stone frequency=18 contrast=.36 bump=.06 rough=.6 smooth=50",
-    );
-    let pale = g.own(
-        "JugCarve",
-        "b48d5c detail=stone frequency=16 contrast=.26 bump=.04 rough=.6 smooth=44",
-    );
+    let clay = g.own("JugClay", "4a3a30 detail=plain rough=.6 smooth=50");
+    let pale = g.own("JugCarve", "b48d5c detail=plain rough=.6 smooth=44");
     let line = smooth(
         &[
             [0.05, 0.],
@@ -1407,7 +1399,7 @@ fn jug_nordic(g: &mut Good) -> String {
     };
     s += &(ring(0.06, 0.005) + &ring(0.116, 0.005) + &ring(0.2, 0.005));
     let braid = Braid {
-        strands: 3,
+        strands: q.pick(3, 2, 3),
         waves: 7,
         half: 0.0185,
         width: 0.0085,
@@ -2766,7 +2758,7 @@ fn candle_nordic(g: &mut Good) -> String {
     let (dark, iron) = (g.mat("Frame"), g.mat("Metal"));
     let pale = g.own(
         "CandleCarve",
-        "b28a58 detail=bark frequency=26 contrast=.24 bump=.05 rough=.6 smooth=44",
+        "b28a58 detail=wood contrast=.4 edges=.2 rough=.6 smooth=44",
     );
     let tallow = tallow(g, "ddcba0");
     let sides = q.pick(8, 14, 28);
@@ -2800,7 +2792,7 @@ fn candle_nordic(g: &mut Good) -> String {
             .iter()
             .map(|[r, z, a, b]| (polar(t, *r, *z), [*a, *b]))
             .collect();
-        let outline = q.pick(rect([1., 1.], 0.), rect([1., 1.], 0.5), round(10));
+        let outline = q.pick(rect([1., 1.], 0.), rect([1., 1.], 0.), round(10));
         s += &sweep(&dark, &outline, &rows, polar(t + 0.25, 1., 0.), "");
         s += &beast(
             q.pick(q, q, Quality::Standard),
@@ -2829,7 +2821,7 @@ fn candle_nordic(g: &mut Good) -> String {
             half: 0.0125,
             width: 0.0072,
             relief: 0.0016,
-            fine: q.pick(6, 8, 14),
+            fine: q.pick(6, 6, 14),
         };
         s += &braid.draw(&pale, 1., &|u, v, d| polar(u, 0.0168 + d, 0.1025 + v));
     }
@@ -2848,7 +2840,7 @@ fn candle_nordic(g: &mut Good) -> String {
     if q != Quality::Blockout {
         s += &ring(&iron, &[[0.022, 0.14], [0.022, 0.152], [0.0195, 0.1535]]);
         // A carved edge below the rim.
-        let n = q.pick(8, 12, 16);
+        let n = q.pick(8, 9, 16);
         for i in 0..n {
             let t = i as f64 / n as f64;
             let line = [[0.041, 0.1365], [0.0465, 0.1405], [0.052, 0.147]];
@@ -4068,7 +4060,7 @@ fn fence_timber(g: &mut Good) -> String {
     let (along, dark) = (g.mat("Board"), g.mat("Frame"));
     let brace = g.own(
         "FenceBrace",
-        "8a6643 detail=bark frequency=6 contrast=.3 bump=.08 rough=.76 smooth=30",
+        "8a6643 detail=wood contrast=.4 edges=.2 rough=.76 smooth=30",
     );
     let x = LEFT + 0.065;
     let c = q.pick(0., 0.012, 0.012);
@@ -4169,7 +4161,7 @@ fn fence_elven(g: &mut Good) -> String {
     let sides = q.pick(5, 7, 10);
     let mut s = String::new();
     // Three stems wind around each other and hold a bud.
-    let steps = q.pick(4, 12, 26);
+    let steps = q.pick(4, 9, 26);
     for i in 0..3 {
         let line: Vec<_> = (0..=steps)
             .map(|k| {
@@ -4218,9 +4210,9 @@ fn fence_elven(g: &mut Good) -> String {
     }
     // The rail swings once per section, so that every end meets the next post.
     let rail = |x: f64| 0.84 + 0.035 * libm::cos(0.5 * TAU * (x - LEFT) * 2.);
-    let line: Vec<_> = (0..=q.pick(8, 20, 40))
+    let line: Vec<_> = (0..=q.pick(8, 14, 40))
         .map(|k| {
-            let u = mix(x, RIGHT + 0.05, k as f64 / q.pick(8, 20, 40) as f64);
+            let u = mix(x, RIGHT + 0.05, k as f64 / q.pick(8, 14, 40) as f64);
             ([u, 0.012 * wave(u), rail(u)], 0.021)
         })
         .collect();
@@ -4230,7 +4222,7 @@ fn fence_elven(g: &mut Good) -> String {
     let n = q.pick(4, 6, 6);
     let first = LEFT + 0.13;
     let step = (RIGHT - first) / n as f64;
-    let fine = q.pick(3, 5, 12);
+    let fine = q.pick(3, 4, 12);
     for i in 0..=n {
         let foot = first + i as f64 * step;
         for side in [-1., 1.] {
@@ -4259,7 +4251,7 @@ fn fence_elven(g: &mut Good) -> String {
         s += &stack(
             &gold,
             [m, 0., 0.51 * top - 0.03],
-            &round(q.pick(5, 6, 12)),
+            &round(q.pick(5, 5, 12)),
             &[
                 [0.002, 0.],
                 [0.019, 0.022],
@@ -4276,7 +4268,7 @@ fn fence_elven(g: &mut Good) -> String {
         s += &stack(
             &gold,
             [m, 0., top - 0.16],
-            &round(q.pick(5, 6, 12)),
+            &round(q.pick(5, 5, 12)),
             &[
                 [0.001, 0.],
                 [0.014, 0.022],
@@ -4300,7 +4292,7 @@ fn fence_elven(g: &mut Good) -> String {
     }
     if q != Quality::Blockout {
         // Leaves on both sides of the rail.
-        let n = q.pick(8, 11, 22);
+        let n = q.pick(8, 9, 22);
         for i in 0..n {
             let u = mix(LEFT + 0.17, RIGHT - 0.03, i as f64 / (n - 1) as f64);
             let y = if i % 2 == 0 { -1. } else { 1. };
@@ -4845,15 +4837,15 @@ fn fence_nordic(g: &mut Good) -> String {
     let (dark, wood, iron) = (g.mat("Frame"), g.mat("Wood"), g.mat("Metal"));
     let pale = g.own(
         "FenceCarve",
-        "b28a58 detail=bark frequency=9 contrast=.24 bump=.06 rough=.6 smooth=44",
+        "b28a58 detail=wood contrast=.4 edges=.2 rough=.6 smooth=44",
     );
     let red = g.own(
         "FenceRed",
-        "77342a detail=stone frequency=7 contrast=.26 bump=.05 rough=.86 smooth=40",
+        "77342a detail=wood contrast=.3 age=.3 rough=.86 smooth=40",
     );
     let blue = g.own(
         "FenceBlue",
-        "3b5262 detail=stone frequency=7 contrast=.26 bump=.05 rough=.86 smooth=40",
+        "3b5262 detail=wood contrast=.3 age=.3 rough=.86 smooth=40",
     );
     let cord = g.own(
         "FenceCord",
@@ -5876,10 +5868,7 @@ fn tent_timber(g: &mut Good) -> String {
     let q = g.q;
     let sail = canvas(g, "TentSail", "a8553a");
     let pale = canvas(g, "TentPale", "cdb98c");
-    let fur = g.own(
-        "TentFur",
-        "b7a585 detail=foliage frequency=9 contrast=.5 bump=.2 rough=.97 smooth=50",
-    );
+    let fur = g.own("TentFur", &format!("b7a585 {HAIR}"));
     let (up, along, dark, rope) = (g.mat("Wood"), g.mat("Board"), g.mat("Frame"), cord(g));
     // The grain of everything that runs from front to back.
     let deep = grain(g, "TentBeam", "9a7450", [9., 0.22]);
@@ -6012,9 +6001,10 @@ fn tent_timber(g: &mut Good) -> String {
                 .collect();
             s += &rod(&pale, &line, q.pick(3, 4, 6));
         }
-        // Boards up to the hip, a rolled curtain above.
+        // Boards up to the hip, a rolled curtain above. Each one covers the
+        // edge of the next, so that no light gets through.
         for i in 0..q.pick(1, 4, 4) {
-            let h = q.pick(0.72, 0.176, 0.176);
+            let h = q.pick(0.72, 0.196, 0.196);
             let z = 0.004 + 0.186 * i as f64;
             let d = 0.004 * (i % 2) as f64;
             s += &hewn(
@@ -6073,7 +6063,7 @@ fn tent_timber(g: &mut Good) -> String {
         );
     }
     for i in 0..q.pick(1, 4, 4) {
-        let h = q.pick(0.72, 0.176, 0.176);
+        let h = q.pick(0.72, 0.196, 0.196);
         let z = 0.004 + 0.186 * i as f64;
         let d = 0.004 * (i % 2) as f64;
         s += &hewn(
@@ -6143,14 +6133,8 @@ fn tent_timber(g: &mut Good) -> String {
 /// One great leaf bends over the place and rests on curved stems.
 fn tent_elven(g: &mut Good) -> String {
     let q = g.q;
-    let leafy = g.own(
-        "TentLeaf",
-        "8fae92 detail=fabric frequency=70 contrast=.16 bump=.03 rough=.7 smooth=70",
-    );
-    let side_leaf = g.own(
-        "TentPetal",
-        "a9bfa0 detail=fabric frequency=70 contrast=.16 bump=.03 rough=.7 smooth=70",
-    );
+    let leafy = g.own("TentLeaf", "8fae92 detail=weave rough=.7 smooth=70");
+    let side_leaf = g.own("TentPetal", "a9bfa0 detail=weave rough=.7 smooth=70");
     let moss = g.own(
         "TentMoss",
         "6f7f58 detail=foliage frequency=9 contrast=.3 bump=.12 rough=.95 smooth=40",
@@ -6221,19 +6205,25 @@ fn tent_elven(g: &mut Good) -> String {
         );
         go(p, -d, unit(cross(b, a)))
     };
-    let vein = |mat: &str, a: Flat, b: Flat, r: Flat, n: usize| {
+    // `lift` is the part of its radius by which it lies above the cloth.
+    let rib = |mat: &str, a: Flat, b: Flat, r: Flat, n: usize, lift: f64| {
         let line: Vec<_> = (0..=n)
             .map(|i| {
                 let k = i as f64 / n as f64;
                 let r = mix(r[0], r[1], k);
-                (under(mix(a[0], b[0], k), mix(a[1], b[1], k), 0.7 * r), r)
+                (under(mix(a[0], b[0], k), mix(a[1], b[1], k), lift * r), r)
             })
             .collect();
         rod(mat, &line, sides)
     };
+    let vein = |mat: &str, a: Flat, b: Flat, r: Flat, n: usize| rib(mat, a, b, r, n, 0.7);
     let k = q.pick(3, 7, 16);
-    s += &vein(&pale, [0.012, 0.5], [low, 0.5], [0.05, 0.04], k);
-    s += &vein(&pale, [low, 0.5], [0.98, 0.5], [0.04, 0.009], 2 * k);
+    // It shows on both sides, like the ones where the back turns into the roof.
+    s += &rib(&pale, [0.012, 0.5], [low, 0.5], [0.05, 0.04], k, 0.2);
+    s += &rib(&pale, [low, 0.5], [0.98, 0.5], [0.04, 0.012], 2 * k, 0.2);
+    for v in [0.006, 0.994] {
+        s += &rib(&pale, [low, 0.5], [low, v], [0.026, 0.016], k, 0.);
+    }
     for i in 0..q.pick(3, 5, 6) {
         let u = q.pick(0.38, 0.37, 0.365) + 0.088 * i as f64 * q.pick(1.7, 1.15, 1.);
         for side in [-1., 1.] {
@@ -6315,7 +6305,7 @@ fn tent_elven(g: &mut Good) -> String {
             };
             s += &cloth(
                 &side_leaf,
-                q.pick([4, 4], [6, 7], [12, 16]),
+                q.pick([4, 4], [5, 6], [12, 16]),
                 [0., 1.],
                 [0., 1.],
                 0.012,
@@ -7211,26 +7201,20 @@ fn tent_nordic(g: &mut Good) -> String {
     let red = canvas(g, "TentRed", "7a3026");
     let pale = g.own(
         "TentCarve",
-        "b28a58 detail=bark frequency=9 contrast=.24 bump=.06 rough=.6 smooth=44",
+        "b28a58 detail=wood contrast=.4 edges=.2 rough=.6 smooth=44",
     );
     let paint = [
         g.own(
             "TentShieldRed",
-            "77342a detail=stone frequency=7 contrast=.26 bump=.05 rough=.86 smooth=40",
+            "77342a detail=wood contrast=.3 age=.3 rough=.86 smooth=40",
         ),
         g.own(
             "TentShieldBlue",
-            "3b5262 detail=stone frequency=7 contrast=.26 bump=.05 rough=.86 smooth=40",
+            "3b5262 detail=wood contrast=.3 age=.3 rough=.86 smooth=40",
         ),
     ];
-    let fur = g.own(
-        "TentFur",
-        "8b7c6a detail=foliage frequency=9 contrast=.5 bump=.2 rough=.97 smooth=50",
-    );
-    let brown = g.own(
-        "TentPelt",
-        "4d382a detail=foliage frequency=9 contrast=.5 bump=.2 rough=.97 smooth=50",
-    );
+    let fur = g.own("TentFur", &format!("8b7c6a {HAIR}"));
+    let brown = g.own("TentPelt", &format!("4d382a {HAIR}"));
     let (dark, wood, iron, rope) = (g.mat("Frame"), g.mat("Wood"), g.mat("Metal"), cord(g));
     let sides = q.pick(4, 7, 12);
     let c = q.pick(0., 0.01, 0.01);

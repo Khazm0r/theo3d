@@ -34,6 +34,46 @@ pub(super) struct Span {
     /// A passage behind this doorway shows the back of the wall: from, to and
     /// height.
     pub way: Option<[f64; 3]>,
+    /// Where the piece starts, and the length of its wall or roof.
+    pub from: f64,
+    pub whole: f64,
+    /// The room stands on another one above the ground.
+    pub raised: bool,
+    /// Another room stands on this one.
+    pub covered: bool,
+    /// Under a covered room: this edge of its ceiling lies free.
+    pub deck: bool,
+    /// How far a roof may go on before and behind this piece, 0 where another
+    /// piece follows.
+    pub reach: [f64; 2],
+    /// A roof there whose slope this one runs into: its walls, then its width.
+    pub valley: [Option<[f64; 2]>; 2],
+    /// Height of the rooms to the left and right of a gable or a bay of a roof.
+    pub beside: [f64; 2],
+}
+impl Span {
+    /// A plain wall. The rest is up to the caller.
+    pub const WALL: Self = Self {
+        length: 0.,
+        height: 0.,
+        thick: 0.,
+        low: 0.,
+        hole: None,
+        door: false,
+        end: false,
+        outside: false,
+        from: 0.,
+        whole: 0.,
+        raised: false,
+        covered: false,
+        deck: false,
+        reach: [0.; 2],
+        valley: [None; 2],
+        beside: [0.; 2],
+        ends: [false; 2],
+        at: [0.; 2],
+        way: None,
+    };
 }
 pub(super) type Steps = fn(&Kit<'_>, [f64; 3], usize) -> String;
 /// Where a room stands. Hooks for the outside find it in `kit.place`.

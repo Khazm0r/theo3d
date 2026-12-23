@@ -1,7 +1,9 @@
 //! Slender trunks of fused stems that part into curved ribs like the crown of
 //! a tree, tall openings with flowing tracery, vines in relief on pale walls,
 //! a floor of leaf-shaped slabs and lamps like seed pods.
+use super::openings::Hooks;
 use super::*;
+mod outside;
 
 pub(super) const STYLE: Style = Style {
     name: "elven",
@@ -13,16 +15,27 @@ pub(super) const STYLE: Style = Style {
     columns: 9.,
     thick: [0.04, 0.36, 2.4],
     lamp: ("fff3dc", 0.79),
-    materials: r#"mat ThElvenWall b8c2b8 detail=stone frequency=.7 contrast=.1 bump=.03 rough=.7 smooth=34
-mat ThElvenTrim ccccc1 detail=stone frequency=.9 contrast=.1 bump=.02 rough=.55 smooth=50
-mat ThElvenColumn caccc1 detail=bark frequency=2.2 contrast=.14 bump=.04 rough=.5 smooth=50
-mat ThElvenShell 98aea2 detail=stone frequency=.6 contrast=.12 bump=.04 rough=.75 smooth=40
-mat ThElvenFloor d2d6cb detail=stone frequency=.8 contrast=.18 bump=.015 rough=.26 smooth=30
-mat ThElvenInlay a2b4a3 detail=stone frequency=1.1 contrast=.26 bump=.015 rough=.24 smooth=30
+    materials: r#"mat ThElvenWall b8c2b8 detail=marble contrast=.25 rough=.7 smooth=34
+mat ThElvenTrim ccccc1 detail=marble contrast=.25 rough=.55 smooth=50
+mat ThElvenColumn caccc1 detail=marble contrast=.3 edges=.2 rough=.5 smooth=60
+mat ThElvenShell 98aea2 detail=marble contrast=.25 rough=.75 smooth=40
+mat ThElvenFloor d2d6cb detail=marble contrast=.35 rough=.26 smooth=30
+mat ThElvenInlay a2b4a3 detail=marble contrast=.35 rough=.24 smooth=30
 mat ThElvenLeaf 7d9469 detail=foliage frequency=3 contrast=.3 bump=.05 rough=.6 smooth=60
-mat ThElvenGold d6c48c detail=oxide frequency=2.5 contrast=.18 bump=.03 rough=.34 metal=.85 smooth=40
-mat ThElvenLight ffe0a0 glow=1.8,1.35,.45 rough=.4"#,
-    hooks: Hooks::NONE,
+mat ThElvenGold d6c48c detail=metal bump=.2 rough=.34 metal=.85 smooth=40
+mat ThElvenLight ffe0a0 glow=1.8,1.35,.45 rough=.4
+mat ThElvenFront d9d4c1 detail=plaster contrast=.3 age=.2 rough=.8 smooth=34
+mat ThElvenTile 5b7a69 detail=hewn bump=.3 edges=.2 rough=.6 smooth=24
+mat ThElvenMoss 72906f detail=hewn bump=.3 edges=.2 rough=.6 smooth=24"#,
+    hooks: Hooks {
+        doorway: Some(|k, s| k.elven_doorway(s)),
+        facade: Some(|k, s| k.elven_facade(s)),
+        corner: Some(|k, s| k.elven_corner(s)),
+        eaves: Some(|k, s| k.elven_eaves(s)),
+        gable: Some(|k, s| k.elven_gable(s)),
+        roof: Some(|k, s| k.elven_cover(s)),
+        ..Hooks::NONE
+    },
 };
 
 type Point = [f64; 3];
@@ -176,6 +189,10 @@ struct Grove {
 
 impl Kit<'_> {
     pub(super) fn elven(&mut self) {
+        // Ten rooms and their roofs have to fit into one world.
+        if self.housed() && self.q == Quality::Hero {
+            self.q = Quality::Standard;
+        }
         let [width, _, height] = self.size;
         let (t, half) = (self.thick, self.half);
         let [wall, trim, shell] = ["Wall", "Trim", "Shell"].map(|r| self.mat(r));
@@ -499,7 +516,7 @@ impl Kit<'_> {
                         .collect();
                     s += &stem(mat, &line, sides);
                     let line: Vec<_> = line[n / 3..].iter().map(|p| p.0).collect();
-                    s += &foliage(leaf, &line, [0., -1., 0.], size, leaves);
+                    s += &foliage(leaf, &line, [0., -1., 0.], size, self.few(leaves));
                 }
             }
         }
@@ -530,7 +547,7 @@ impl Kit<'_> {
         let way: Vec<_> = line.iter().map(|p| p.0).collect();
         let count = 6 * waves as usize + 1;
         stem(mat, &line, self.q.pick(5, 6, 10))
-            + &foliage(leaf, &way, [0., -1., 0.], 0.62 * wide, count)
+            + &foliage(leaf, &way, [0., -1., 0.], 0.62 * wide, self.few(count))
     }
     /// Stems that rise from one point and bend over like a fountain.
     fn elven_spray(
@@ -567,7 +584,7 @@ impl Kit<'_> {
                     .collect();
                 s += &stem(mat, &line, self.q.pick(5, 7, 10));
                 let size = 0.06 * (wide + tall);
-                s += &foliage(leaf, &way[n / 3..], [0., -1., 0.], size, 9);
+                s += &foliage(leaf, &way[n / 3..], [0., -1., 0.], size, self.few(9));
             }
         }
         s
@@ -584,6 +601,7 @@ impl Kit<'_> {
         let mid = 0.5 * l;
         let mut gate = self.door(0.2, 1.3, 5., 1.9);
         gate.half = gate.half.min(0.38 * width);
+        self.gate.set(Some(gate));
         let sill = if self.windows == "high" {
             0.48 * height
         } else {
@@ -592,6 +610,7 @@ impl Kit<'_> {
         // Wider ones would no longer count as a closed wall for `plan`.
         let wide = (0.28 * width).min(1.25 * (0.84 * height - sill));
         let view = Hole::new(self.arch, mid, wide, sill, 0.84 * height);
+        self.view = (self.windows != "none").then_some(view);
         let gates = self.gates();
         let foot = (0.07 * self.top.min(height)).clamp(0.16, 0.9);
         let inner = 0.45 * t;
@@ -747,7 +766,7 @@ impl Kit<'_> {
                     .collect();
                 s += &stem(mat, &line, self.q.pick(5, 8, 12));
                 let way: Vec<_> = line[n / 2..].iter().map(|p| p.0).collect();
-                s += &foliage(leaf, &way, [0., -1., 0.], size, 4);
+                s += &foliage(leaf, &way, [0., -1., 0.], size, self.few(4));
             }
         }
         s
@@ -764,7 +783,11 @@ impl Kit<'_> {
         let long = bay / waves as f64;
         let across = 2 * (width / (0.54 * long)).round().clamp(2., 20.) as usize;
         let a = 0.5 * width / across as f64;
-        let n = self.q.pick(4, 8, 12);
+        let n = if self.housed() {
+            self.few(5)
+        } else {
+            self.q.pick(4, 8, 12)
+        };
         let seam = (0.018 * long).clamp(0.006, 0.03);
         let mut s = block(&gold, [-half, 0.002, -0.1], [half, bay - 0.002, -0.004]);
         for i in 0..=across {
@@ -1158,7 +1181,7 @@ impl Kit<'_> {
                     s += &stem(&column, &way, sides);
                     if fine {
                         let way: Vec<_> = way[way.len() / 3..].iter().map(|p| p.0).collect();
-                        s += &foliage(&leaf, &way, [0., 0., -1.], 3.6 * q, 5);
+                        s += &foliage(&leaf, &way, [0., 0., -1.], 3.6 * q, self.few(5));
                     }
                 }
             }
@@ -1220,7 +1243,12 @@ impl Kit<'_> {
         } else {
             (
                 self.half[0] + t,
-                (0.02 * self.size[0] + 0.1).min(self.overhang),
+                // The roof of a building has eaves of its own.
+                if self.housed() {
+                    0.
+                } else {
+                    (0.02 * self.size[0] + 0.1).min(self.overhang)
+                },
             )
         };
         let cover = if vault {

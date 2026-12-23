@@ -1,7 +1,9 @@
 //! A great hall of the far north: rounded staves between carved round posts,
 //! ribs like those of a ship below a steep roof, beast heads on the beams,
 //! shields and weavings above the benches, and embers along the middle.
+use super::openings::Hooks;
 use super::*;
+mod outside;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 pub(super) const STYLE: Style = Style {
@@ -14,17 +16,29 @@ pub(super) const STYLE: Style = Style {
     columns: 16.,
     thick: [0.03, 0.3, 1.2],
     lamp: ("ffcb98", 1.7),
-    materials: r#"mat ThNordicWall 74573a detail=bark frequency=6 contrast=.34 bump=.13 rough=.78 smooth=40
-mat ThNordicPost 3e2c20 detail=bark frequency=6.5 contrast=.36 bump=.13 rough=.68 smooth=40
-material ThNordicPlank {"color":"a8947a","roughness":0.7,"smooth":30,"detail":{"pattern":"bark","scale":6,"contrast":0.32,"bump":0.09,"axis":[1,0,0],"seed":4}}
-material ThNordicRoof {"color":"46362a","roughness":0.8,"smooth":30,"detail":{"pattern":"bark","scale":5.5,"contrast":0.34,"bump":0.11,"axis":[0,1,0],"seed":9}}
-mat ThNordicCarve b28a58 detail=bark frequency=7 contrast=.24 bump=.07 rough=.6 smooth=44
-mat ThNordicStone 6f6b63 detail=stone frequency=1.7 contrast=.3 bump=.16 rough=.86 smooth=24
-mat ThNordicIron 262423 detail=oxide frequency=3 contrast=.4 bump=.12 rough=.6 metal=.5 smooth=40
-mat ThNordicRed 77342a detail=stone frequency=5 contrast=.26 bump=.05 rough=.88 smooth=40
-mat ThNordicBlue 3b5262 detail=stone frequency=5 contrast=.26 bump=.05 rough=.88 smooth=40
-mat ThNordicEmber 6a2405 detail=oxide frequency=9 contrast=.9 bump=.2 rough=.8 glow=.5,.125,.001"#,
-    hooks: Hooks::NONE,
+    materials: r#"mat ThNordicWall 74573a detail=wood age=.3 smooth=40
+mat ThNordicPost 3e2c20 detail=wood age=.3 smooth=40
+mat ThNordicPlank a8947a detail=wood age=.3 smooth=30 seed=4
+mat ThNordicRoof 46362a detail=wood age=.3 smooth=30 seed=9
+mat ThNordicCarve b28a58 detail=wood age=.2 smooth=44
+mat ThNordicStone 6f6b63 detail=hewn dirt=.4 smooth=24
+mat ThNordicIron 262423 detail=metal metal=.5 rough=.6 rust=.3 smooth=40
+mat ThNordicRed 77342a detail=wood contrast=.3 age=.4 rough=.88 smooth=40
+mat ThNordicBlue 3b5262 detail=wood contrast=.3 age=.4 rough=.88 smooth=40
+mat ThNordicEmber 6a2405 detail=oxide frequency=9 contrast=.9 bump=.2 rough=.8 glow=.5,.125,.001
+mat ThNordicShingle 5b4a3a detail=wood edges=.3 rough=.86 smooth=20
+mat ThNordicSlate 483a2e detail=wood edges=.3 rough=.86 smooth=20 seed=3
+mat ThNordicTurf 6d6a3c detail=moss frequency=2.6 contrast=.5 bump=.3 rough=1 smooth=60
+mat ThNordicGrass 8a8748 detail=moss frequency=2 contrast=.3 rough=1"#,
+    hooks: Hooks {
+        doorway: Some(|k, s| k.nordic_doorway(s)),
+        facade: Some(|k, s| k.nordic_facade(s)),
+        corner: Some(|k, s| k.nordic_corner(s)),
+        eaves: Some(|k, s| k.nordic_eaves(s)),
+        gable: Some(|k, s| k.nordic_gable(s)),
+        roof: Some(|k, s| k.nordic_cover(s)),
+        ..Hooks::NONE
+    },
 };
 
 /// A point of a timber: the way along, the height, then half its depth and
@@ -522,13 +536,19 @@ impl Kit<'_> {
     }
     /// A band whose ribbons continue from one copy to the next.
     fn nordic_braid_for(&self, half: f64, length: f64, strands: usize) -> Braid {
+        // A building has many of them, so they are calmer there.
+        let calm = if self.housed() { 1.4 } else { 1. };
         Braid {
             strands,
-            waves: (length / (6.4 * half)).round().clamp(1., 24.) as usize,
+            waves: (length / (calm * 6.4 * half)).round().clamp(1., 24.) as usize,
             half,
             width: 0.62 * half,
             relief: 0.17 * half,
-            fine: self.q.pick(6, 9, 16),
+            fine: if self.housed() {
+                6
+            } else {
+                self.q.pick(6, 9, 16)
+            },
         }
     }
     /// Upright boards with a round face, up to any outline and around an
@@ -560,6 +580,7 @@ impl Kit<'_> {
         let edges = hole.map_or([end; 2], |(o, off)| {
             [-1., 1.].map(|k| o.mid + k * (o.half + off))
         });
+        let few = self.housed();
         let mut s = String::new();
         for i in (0..n).step_by(group) {
             let mat = mats[(self.rng.unit() * mats.len() as f64) as usize % mats.len()];
@@ -570,10 +591,12 @@ impl Kit<'_> {
             };
             let mut xs = vec![];
             for k in i..(i + group).min(n) {
-                xs.extend(
-                    [0.004, 0.08, 0.26, 0.5, 0.74, 0.92, 0.996]
-                        .map(|u| start + (k as f64 + u) * step),
-                );
+                let bends: &[f64] = if few {
+                    &[0.004, 0.18, 0.5, 0.82, 0.996]
+                } else {
+                    &[0.004, 0.08, 0.26, 0.5, 0.74, 0.92, 0.996]
+                };
+                xs.extend(bends.iter().map(|u| start + (k as f64 + u) * step));
             }
             let (from, to) = (xs[0], xs[xs.len() - 1]);
             let mut parts = vec![];
@@ -624,10 +647,25 @@ impl Kit<'_> {
         for z in [z[0] - 0.02 * a, z[1] - 0.14 * a] {
             s += &block(&carve, [start, -1.25 * out, z], [end, 0.03, z + 0.12 * a]);
         }
-        let b = self.nordic_braid_for(0.25 * a, end - start, 3);
-        s + &braid(&carve, &b, end - start, false, &|x, v, k| {
+        let strands = if self.housed() { 2 } else { 3 };
+        let mut b = self.nordic_braid_for(0.25 * a, end - start, strands);
+        let mut long = end - start;
+        // The many plates of a building repeat one wave, which is much shorter.
+        let waves = b.waves;
+        if self.housed() && waves > 1 {
+            long /= waves as f64;
+            b.waves = 1;
+        }
+        let t = braid(&carve, &b, long, false, &|x, v, k| {
             [start + x, -out - k, 0.5 * (z[0] + z[1]) + v - 0.02 * a]
-        })
+        });
+        if waves == b.waves {
+            return s + &t;
+        }
+        for line in t.lines() {
+            s += &format!("{line} repeat={waves} by={},0,0\n", neat(long));
+        }
+        s
     }
     /// Turned bars that divide a window, in rows if it is tall.
     fn nordic_mullions(&self, mat: &str, o: Hole, y: f64) -> String {
@@ -730,7 +768,11 @@ impl Kit<'_> {
     fn nordic_pole(&self, at: [f64; 3], r: f64, h: f64, spring: f64, arc: [f64; 2]) -> String {
         let [post, carve, stone] = ["Post", "Carve", "Stone"].map(|r| self.mat(r));
         let whole = arc[1] == TAU;
-        let sides = self.q.pick(10, 18, 32);
+        let sides = if self.housed() {
+            14
+        } else {
+            self.q.pick(10, 18, 32)
+        };
         let base = (0.9 * r).min(0.1 * h);
         let head = (1.6 * r).min(0.12 * h);
         let up = h - head;
@@ -800,7 +842,11 @@ impl Kit<'_> {
     /// A carved beast head on a neck that rises from the end of a beam.
     fn nordic_head(&self, at: [f64; 3], dir: [f64; 2], s: f64) -> String {
         let [post, carve, iron] = ["Post", "Carve", "Iron"].map(|r| self.mat(r));
-        let n = self.q.pick(1, 2, 4);
+        let n = if self.housed() {
+            self.few(2)
+        } else {
+            self.q.pick(1, 2, 4)
+        };
         let part = |mat: &str, n: usize, line: &[[f64; 4]]| {
             let line: Vec<_> = line.iter().map(|p| p.map(|v| v * s)).collect();
             timber(mat, at, dir, &smooth(&line, n), 0.55)
@@ -1031,6 +1077,10 @@ impl Kit<'_> {
     }
     /// How far a steep roof reaches over the walls.
     fn nordic_eave(&self) -> f64 {
+        // The roof of a building has eaves of its own.
+        if self.housed() {
+            return 0.;
+        }
         (0.035 * self.size[0] + 0.12).min(self.overhang)
     }
     /// Overlapping boards on two steep slopes, and both gables.
@@ -1223,6 +1273,7 @@ impl Kit<'_> {
         };
         let mut gate = self.door(0.18, 1.3, 5., 1.75);
         gate.half = gate.half.min(0.34 * width);
+        self.gate.set(Some(gate));
         let gates = self.gates();
         for (part, faced, open) in [("Door", "Gate", true), ("End", "Back", false)] {
             if gates.iter().all(|g| *g != open) {
@@ -1263,7 +1314,8 @@ impl Kit<'_> {
                         s += &lathe(&post, [x, 0., 0.], &line, self.q.pick(8, 14, 24));
                         // Its core is solid.
                         let a = 0.62 * r;
-                        body += &block(&post, [x - a, -a, 0.], [x + a, a, edge(x) - 0.06]);
+                        let up = if self.housed() { high } else { edge(x) - 0.06 };
+                        body += &block(&post, [x - a, -a, 0.], [x + a, a, up]);
                     }
                 }
                 // A closed end carries a weaving between shields.
@@ -1300,7 +1352,7 @@ impl Kit<'_> {
                 }
                 s += &self.nordic_portal(o, rim, p, edge(0.5 * l - o.half).min(free - band));
             }
-            if gable && fine {
+            if gable && fine && !self.housed() {
                 // Crossed boards with heads on the outer face of the gable.
                 let k = (0.014 * width).clamp(0.05, 0.36);
                 for side in [-1., 1.] {
@@ -1331,7 +1383,8 @@ impl Kit<'_> {
             }
         }
     }
-    /// Broad jambs with ribbons, and crossed boards above the door.
+    /// Broad jambs with ribbons, and crossed boards above the door. Without
+    /// free wall above it only the edges are carved.
     fn nordic_portal(&self, o: Hole, rim: f64, p: f64, free: f64) -> String {
         let [post, carve] = ["Post", "Carve"].map(|r| self.mat(r));
         let t = self.thick;
@@ -1348,6 +1401,9 @@ impl Kit<'_> {
                 w * rim,
                 [front - 0.05 * rim - 0.01, t + 0.08],
             );
+        }
+        if free <= 0. {
+            return s;
         }
         // One run of ribbons up each side to the peak, so that they do not break
         // where the arch begins. A level lintel has its own.
@@ -1372,7 +1428,8 @@ impl Kit<'_> {
             if length < 1.5 * rim {
                 continue;
             }
-            let b = self.nordic_braid_for(0.27 * rim, length, 3);
+            let strands = if self.housed() { 2 } else { 3 };
+            let b = self.nordic_braid_for(0.27 * rim, length, strands);
             s += &braid(&carve, &b, length, false, &|x, v, out| {
                 let [x, z] = at(x.clamp(0., length), v);
                 [x, front - out, z]
@@ -1479,7 +1536,11 @@ impl Kit<'_> {
     /// A round shield of painted boards with an iron boss, facing -Y.
     fn nordic_shield(&self, c: [f64; 3], r: f64, kind: usize) -> String {
         let [red, blue, iron, carve] = ["Red", "Blue", "Iron", "Carve"].map(|r| self.mat(r));
-        let n = self.q.pick(8, 16, 32);
+        let n = if self.housed() {
+            self.few(12)
+        } else {
+            self.q.pick(8, 16, 32)
+        };
         // A slice between two radii, following the curve of the shield.
         let slice = |mat: &str, k: [f64; 2], a: [f64; 2], out: f64| {
             let whole = a[1] - a[0] >= TAU - 1e-9;
@@ -1539,7 +1600,12 @@ impl Kit<'_> {
         let [x, y, z] = at;
         let (teeth, bands) = WEAVINGS[pattern];
         // Fine enough for the folds, however few teeth there are.
-        let k = 8_usize.div_ceil(teeth) * self.q.pick(1, 1, 3);
+        let k = 8_usize.div_ceil(teeth)
+            * if self.housed() {
+                1
+            } else {
+                self.q.pick(1, 1, 3)
+            };
         let steps = 2 * teeth * k;
         let thin = (0.005 * tall).max(0.012);
         let edge = |i: usize, (f, tooth): (f64, f64)| {
@@ -1588,7 +1654,13 @@ impl Kit<'_> {
     fn nordic_hearth(&mut self, half: f64) -> String {
         let [stone, post, ember] = ["Stone", "Post", "Ember"].map(|r| self.mat(r));
         let bay = self.bay;
-        let y = [0.14 * bay, 0.86 * bay];
+        // In a house people pass between two fires.
+        let end = (0.14 * bay).max(if self.housed() {
+            (0.3 * bay).min(0.46)
+        } else {
+            0.
+        });
+        let y = [end, bay - end];
         let mut s = String::new();
         let edge = (0.34 * half).min(0.26);
         let mut kerb = |x: [f64; 2], y: [f64; 2]| {
@@ -1754,7 +1826,12 @@ impl Kit<'_> {
             [0.5 * r, z + 0.4 * r],
             [0.02 * r, z + 0.3 * r],
         ];
-        lathe(&iron, at, &line, self.q.pick(8, 16, 28))
+        let sides = if self.housed() {
+            10
+        } else {
+            self.q.pick(8, 16, 28)
+        };
+        lathe(&iron, at, &line, sides)
             + &format!(
                 "  orb {ember} {} {} sides=12\n",
                 show([at[0], at[1], at[2] + z + 0.56 * r]),
@@ -1768,7 +1845,11 @@ impl Kit<'_> {
         let r = (0.055 * width).min(0.12 * h).clamp(0.2, 1.9);
         // Well above the light, so that the ribbons do not turn white.
         let z = self.lamp() + 0.05 * h;
-        let sides = self.q.pick(12, 24, 48);
+        let sides = if self.housed() {
+            20
+        } else {
+            self.q.pick(12, 24, 48)
+        };
         let (tall, inner) = (0.2 * r, 0.9 * r);
         let line = [[inner, 0.], [r, 0.], [r, tall], [inner, tall]];
         let mut s = lathe(&iron, [0., 0., z], &line, sides);

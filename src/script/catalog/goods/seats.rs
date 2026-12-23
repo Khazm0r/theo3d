@@ -422,6 +422,9 @@ fn smooth(g: &mut Good, role: &str, base: &str) -> String {
 }
 /// Cloth with a fine weave.
 fn cloth(g: &mut Good, role: &str, color: &str) -> String {
+    if matches!(g.style, "timber" | "elven" | "nordic") {
+        return g.own(role, &format!("{color} detail=weave rough=.93 smooth=62"));
+    }
     if matches!(g.style, "stone" | "castle") {
         return g.own(role, &format!("{color} detail=weave smooth=62"));
     }
@@ -435,8 +438,14 @@ fn cloth(g: &mut Good, role: &str, color: &str) -> String {
 fn weave(g: &mut Good, role: &str, color: &str) -> String {
     g.own(role, &format!("{color} detail=weave smooth=62"))
 }
+/// Fine strands along Y: the look of combed hair.
+pub(super) const HAIR: &str =
+    "detail=metal metal=0 frequency=7 contrast=1 bump=1.5 rough=.95 smooth=80 axis=y tint=5a4632";
 /// Fur whose hair lies along the bed.
 fn fur(g: &mut Good, role: &str, color: &str) -> String {
+    if g.style == "nordic" {
+        return g.own(role, &format!("{color} {HAIR}"));
+    }
     let text = concat!(
         "{\"color\":\"COLOR\",\"roughness\":0.95,\"smooth\":70,\"detail\":{\"pattern\":\"bark\",",
         "\"scale\":60,\"contrast\":0.32,\"bump\":0.3,\"axis\":[0,1,0],\"grain\":0.5}}"
@@ -971,27 +980,43 @@ impl Bedding {
         let q = g.q;
         let couch = self.couch();
         let pile = 0.024;
+        // Combed fur is one soft body, only its hem ends in locks.
+        let soft = g.style == "nordic" && q != Quality::Blockout;
+        let tuft = |s: f64, y: f64| {
+            if soft {
+                0.004 * (libm::sin(31. * s + 9. * y) + libm::sin(23. * y - 17. * s))
+            } else {
+                0.
+            }
+        };
+        let [wide, long] = if soft { [0.1, 0.09] } else { [0.13, 0.15] };
         let mut s = Cover {
             couch,
             y: [a, b],
             span: &|y| reach(y, 0.03),
-            out: &|s, y| level(s, y) + pile,
+            out: &|s, y| level(s, y) + pile + tuft(s, y),
             thick: pile,
             round: [0.6 * pile, pile],
             sink: &|_| 0.,
-            n: [q.pick(1, 14, 32), count(b - a, q.pick(1., 0.16, 0.06))],
+            n: [
+                q.pick(1, if soft { 22 } else { 14 }, 32),
+                count(b - a, q.pick(1., if soft { 0.09 } else { 0.16 }, 0.06)),
+            ],
         }
         .draw(mat);
-        let rows = count(b - a, q.pick(1., 0.15, 0.07));
-        let step = (b - a) / rows as f64;
+        let size = q.pick([1., 1.], [long, wide], [0.07, 0.046]);
+        let size = if soft { [size[0], 0.5 * size[1]] } else { size };
+        let b = if soft { a + size[0] } else { b };
         let place = |s: f64, y: f64, d: f64| {
             let [p, n] = couch.at(s);
             [p[0] + d * n[0], y, p[1] + d * n[1]]
         };
+        let rows = count(b - a, size[0]);
+        let step = (b - a) / rows as f64;
         for i in 0..rows {
             let y = b - 0.35 * pile - i as f64 * step;
             let [from, to] = reach(y, 0.034);
-            let n = 2 * count(to - from, q.pick(1., 0.13, 0.046));
+            let n = 2 * count(to - from, size[1]);
             let shift = if i % 2 == 0 { 0.25 } else { -0.25 };
             let points: Vec<_> = (0..=n)
                 .flat_map(|j| {
@@ -5313,10 +5338,12 @@ fn hide(g: &mut Good, mat: &str, [w, d]: Flat, z: f64) -> String {
     ];
     let teeth: Vec<_> = (0..n)
         .map(|i| {
+            // The hair of the north is longer.
+            let long = if g.style == "nordic" { 0.07 } else { 0. };
             if i % 2 == 0 {
-                g.rng.between(0.98, 1.05)
+                g.rng.between(0.98, 1.05) + long
             } else {
-                g.rng.between(0.88, 0.94)
+                g.rng.between(0.88, 0.94) - 0.5 * long
             }
         })
         .collect();

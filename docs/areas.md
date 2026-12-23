@@ -273,6 +273,31 @@ lighting golden_morning
 * Walls, plinths and tusks stop a player up to head height, roofs, sills and thorns do not.
 * `quality blockout` keeps walls, corners and roofs without small parts.
 
+### Timber, nordic and elven houses from outside
+
+Rooms of a `building` in `timber`, `nordic` or `elven` are finished outside in the same way.
+
+```text
+world Lodge seed=4
+building Lodge style=nordic at=0,0,.15
+  room Hall 10,14,6
+  room Kitchen 7,8,4 right=Hall
+  room Store 6,6,4 behind=Hall
+end
+```
+
+| Style | Outside |
+| --- | --- |
+| `timber` | Timber framing with braces and pale plaster on a stone foot, windows with shutters, shingle roofs with attic windows and brick chimneys, and a small roof above the door. |
+| `nordic` | Upright staves between round posts, a carved portal, shields, and steep roofs with crossed dragon heads: shingles on the main room, turf on lower ones. |
+| `elven` | Pale walls between trunks that grow out of the ground, blind windows with trees, swinging leaf tiles, friezes, and a roof of leaves with two lamps at the door. |
+
+* Roofs follow the neighbours as those of a castle do, and `roof=open` leaves a room open.
+* Low rooms suit `timber` best, 2.8 to 4 m. `nordic` and `elven` gain from one hall that is clearly higher than the rest.
+* Beside stairs nordic rooms leave out the benches along the walls, so at least 0.9 m stays free.
+* Large buildings get larger shingles and tiles and fewer small parts. That keeps the export small.
+* Materials start with `ThTimber`, `ThNordic` and `ThElven`, such as `ThTimberPlaster`, `ThTimberShingle`, `ThNordicWall`, `ThNordicShingle`, `ThElvenFront` and `ThElvenLeaf`. A `mat` before the building replaces one.
+
 ### Your own style
 
 One `style` line turns a built-in style into your own. Halls, buildings, caves, canyons and furniture then share its colours. The shapes stay those of `from=`.

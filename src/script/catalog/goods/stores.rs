@@ -3636,12 +3636,12 @@ fn nordic_shelf(g: &mut Good) -> String {
     let y = -b + 0.05;
     let red = g.own(
         "ShelfRed",
-        "77342a detail=stone frequency=5 contrast=.26 bump=.05 rough=.88 smooth=40",
+        "77342a detail=wood contrast=.3 age=.3 rough=.88 smooth=40",
     );
     s += &plate(&red, &field, [y, y + 0.022]);
     let carve = g.own(
         "ShelfCarve",
-        "b28a58 detail=bark frequency=7 contrast=.24 bump=.07 rough=.6 smooth=44",
+        "b28a58 detail=wood contrast=.4 edges=.2 rough=.6 smooth=44",
     );
     // Crossed boards of the gable: one lies in front of the other.
     let slope = (0.27_f64).atan2(0.52);
@@ -5172,181 +5172,213 @@ fn framed(g: &mut Good) -> String {
     }
     s
 }
-
-/// Elven: a bud that lies on roots. Wooden leaves close over the body and
-/// the lid, a clasp of gold holds them together.
+/// Elven: a casket under a keel arch. Stems grow from curled roots up the
+/// corners and on over the lid, arches with sprays fill the sides.
 fn shell(g: &mut Good) -> String {
     let h = CHEST[2];
-    let [wood, frame, metal] = mats(g, ["Wood", "Frame", "Metal"]);
+    let [frame, metal] = mats(g, ["Frame", "Metal"]);
     let green = g.own(
         "ChestLeaf",
         "7d9469 detail=foliage frequency=3 contrast=.3 bump=.05 rough=.6 smooth=60",
     );
-    let pale = tone(g, "ChestPale", "Wood", 0.8, 2);
-    let sides = g.q.pick(12, 20, 48);
-    // A rounded rectangle, flatter along its sides than an ellipse.
-    let oval = |x: f64, y: f64, a: f64| {
-        let (s, c) = libm::sincos(a);
-        let k = |v: f64| v.abs().powf(0.66).copysign(v);
-        [x * k(c), y * k(s)]
+    let wood = tone(g, "ChestWood", "Wood", 1., 2);
+    let pale = tone(g, "ChestPale", "Wood", 0.8, 0);
+    let (w, d) = (0.42, 0.205);
+    let [low, seam] = [0.085, 0.372];
+    // Half of the lid from the seam to the ridge: round shoulders, then hollow.
+    let keel = [
+        [0.222, 0.38],
+        [0.224, 0.41],
+        [0.208, 0.448],
+        [0.172, 0.482],
+        [0.12, 0.507],
+        [0.07, 0.527],
+        [0.03, 0.55],
+        [0.008, 0.578],
+    ];
+    let keel: Vec<_> = if g.q == Quality::Blockout {
+        [0, 2, 4, 7].map(|i| keel[i]).to_vec()
+    } else {
+        keel.to_vec()
     };
-    let solid = |mat: &str, levels: &[Point]| {
-        let rings: Vec<_> = levels
-            .iter()
-            .map(|&[x, y, z]| {
-                (0..sides)
-                    .map(|i| {
-                        let [x, y] = oval(x, y, TAU * i as f64 / f64::from(sides));
-                        [x, y, z]
+    let lid = |mat: &str, x: Flat, grow: f64| {
+        let rings: Vec<Vec<Point>> = x
+            .map(|x| {
+                let side = |m: f64| {
+                    keel.iter().map(move |[y, z]| {
+                        [x, m * (y + grow), z + if *z > 0.4 { grow } else { 0. }]
                     })
-                    .collect()
+                };
+                side(-1.).chain(side(1.).rev()).collect()
             })
-            .collect();
-        loft(mat, &rings)
+            .to_vec();
+        loft(mat, &rings).replace('\n', " caps=strip\n")
     };
-    let body = [
-        [0.28, 0.11, 0.05],
-        [0.37, 0.165, 0.085],
-        [0.43, 0.208, 0.16],
-        [0.452, 0.227, 0.26],
-        [0.452, 0.227, 0.345],
-    ];
-    let lid = [
-        [0.454, 0.23, 0.385],
-        [0.446, 0.224, 0.44],
-        [0.419, 0.202, 0.5],
-        [0.364, 0.159, 0.552],
-        [0.29, 0.106, 0.58],
-        [0.22, 0.07, 0.588],
-    ];
-    let mut s = solid(&pale, &body) + &solid(&pale, &lid);
-    let rim = |z: f64, a: f64| {
-        solid(
-            &frame,
-            &[
-                [0.452, 0.227, z - a],
-                [0.474, 0.25, z - 0.5 * a],
-                [0.474, 0.25, z + 0.5 * a],
-                [0.452, 0.227, z + a],
-            ],
-        )
-    };
-    s += &rim(0.35, 0.0155);
-    s += &rim(0.38, 0.0155);
-    // Half length and half depth of the skin at a height.
-    let skin = |z: f64| {
-        let all: Vec<_> = body.iter().chain(&lid).collect();
-        let i = (1..all.len())
-            .find(|i| all[*i][2] >= z)
-            .unwrap_or(all.len() - 1);
-        let (p, q) = (all[i - 1], all[i]);
-        let t = (z - p[2]) / (q[2] - p[2]);
-        [0, 1].map(|k| p[k] + (q[k] - p[k]) * t)
-    };
-    // Angles at equal steps along the rim, so that all leaves are as wide.
-    let mut way = vec![0.];
-    for i in 1..=720_i32 {
-        let p = [i - 1, i].map(|i| oval(0.452, 0.227, TAU * f64::from(i) / 720.));
-        way.push(way[i as usize - 1] + (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]));
-    }
-    let round = way[720];
-    // A point on the skin: the way from the middle of the front, the height
-    // and the distance outwards.
-    let place = |u: f64, z: f64, out: f64| -> Point {
-        let u = (u + 0.75).rem_euclid(1.) * round;
-        let i = way.partition_point(|w| *w < u).clamp(1, 720);
-        let t = (u - way[i - 1]) / (way[i] - way[i - 1]);
-        let a = TAU * (i as f64 - 1. + t) / 720.;
-        let [x, y] = skin(z);
-        let [x, y] = oval(x + out, y + out, a);
-        [x, y, z]
-    };
-    let hug = |mat: &str, u: f64, [low, high]: Flat, wide: f64, out: f64, n: usize| {
-        let rings: Vec<_> = (0..=n)
-            .map(|i| {
-                let t = i as f64 / n as f64;
-                let z = low + (high - low) * t;
-                let w = wide * (0.5 + 2.1 * t * (1. - 0.62 * t)).min(1.1) * (1. - t.powi(3));
-                let w = w.max(0.008);
-                let rib = if i == 0 || i == n { 0.002 } else { 0.015 };
-                vec![
-                    place(u, z, out + rib),
-                    place(u + 0.5 * w, z, out + 0.3 * rib),
-                    place(u + w, z, out - 0.007),
-                    place(u + 0.6 * w, z, out - 0.013),
-                    place(u - 0.6 * w, z, out - 0.013),
-                    place(u - w, z, out - 0.007),
-                    place(u - 0.5 * w, z, out + 0.3 * rib),
-                ]
-            })
-            .collect();
-        loft(mat, &rings)
-    };
-    let n = g.q.pick(3, 4, 10);
-    let count = g.q.pick(0, 10, 10);
-    for i in 0..count {
-        let u = f64::from(i) / f64::from(count);
-        s += &hug(&wood, u, [0.075, 0.338], 0.056, 0.011, n);
-        s += &hug(&wood, u, [0.392, 0.586], 0.056, 0.011, n);
-        let u = u + 0.5 / f64::from(count);
-        s += &hug(&green, u, [0.07, 0.26], 0.028, 0.021, n - n / 3);
-    }
-    // Roots reach from below the body to the floor and up to the rim.
-    let steps = g.q.pick(1, 1, 3);
-    for k in 0..4 {
-        let (mx, my) = ([1., -1., -1., 1.][k], [1., 1., -1., -1.][k]);
-        let line = [
-            [0.43, 0.24, 0.0075, 0.008],
-            [0.355, 0.19, 0.024, 0.02],
-            [0.305, 0.152, 0.075, 0.023],
-            [0.346, 0.176, 0.16, 0.0185],
-            [0.364, 0.189, 0.26, 0.0155],
-            [0.372, 0.196, 0.345, 0.013],
-        ];
-        let line = line.map(|[x, y, z, r]| [mx * x, my * y, z, r]);
-        s += &tube(&frame, &smooth(&line, steps), g.q.pick(4, 6, 10));
-    }
+    // The box reaches a little into the lid.
+    let mut s = hewn(&pale, [-w, -d, low], [w, d, seam + 0.014], 0.008);
+    s += &lid(&pale, [-w - 0.004, w + 0.004], 0.);
     if g.q == Quality::Blockout {
-        return s + &solid(&metal, &[[0.2, 0.06, 0.58], [0.2, 0.06, h]]);
+        for x in [-w, w] {
+            for y in [-d, d] {
+                s += &tube(
+                    &frame,
+                    &[[x * 1.08, y * 1.15, 0., 0.02], [x, y, seam, 0.016]],
+                    4,
+                );
+            }
+        }
+        return s;
     }
-    // The level top is a flat leaf of gold.
-    s += &solid(
-        &metal,
-        &[
-            [0.225, 0.072, 0.582],
-            [0.225, 0.072, h - 0.004],
-            [0.218, 0.066, h],
-        ],
-    );
-    // The clasp hangs from the lid over the joint.
-    let c = -0.256;
-    s += &blade(
-        &metal,
-        [0., -0.226, 0.47],
-        [0., c - 0.014, 0.25],
-        [0., -0.026, 0.],
-        0.105,
-        g.q.pick(2, 4, 9),
-    );
-    for m in [-1., 1.] {
-        s += &blade(
-            &metal,
-            [0.01 * m, -0.226, 0.45],
-            [0.115 * m, c + 0.002, 0.342],
-            [0.01 * m, -0.026, 0.012],
-            0.06,
-            g.q.pick(2, 3, 6),
+    // A sill and the rims on both sides of the joint.
+    for (z, grow) in [
+        ([low - 0.012, low + 0.022], 0.012),
+        ([seam - 0.03, seam - 0.003], 0.014),
+    ] {
+        s += &hewn(
+            &frame,
+            [-w - grow, -d - grow, z[0]],
+            [w + grow, d + grow, z[1]],
+            0.007,
         );
-        // Loops for the hands at both ends.
+    }
+    s += &hewn(
+        &frame,
+        [-w - 0.014, -d - 0.024, seam + 0.001],
+        [w + 0.014, d + 0.024, seam + 0.026],
+        0.007,
+    );
+    let sides = g.q.pick(4, 6, 10);
+    let steps = g.q.pick(1, 1, 3);
+    // Ribs follow the lid and end in a bud on the ridge.
+    for x in [-w + 0.004, -0.14, 0.14, w - 0.004] {
+        let r = if x.abs() > 0.2 { 0.016 } else { 0.012 };
+        let rib = |m: f64| keel[1..].iter().map(move |[y, z]| [x, m * y, *z, r]);
+        let line: Vec<_> = rib(-1.).chain(rib(1.).rev()).collect();
+        s += &tube(&frame, &line, sides);
+    }
+    let ridge = h - 0.016;
+    s += &tube(
+        &frame,
+        &[
+            [-w - 0.045, 0., ridge + 0.004, 0.005],
+            [-w, 0., ridge, 0.011],
+            [w, 0., ridge, 0.011],
+            [w + 0.045, 0., ridge + 0.004, 0.005],
+        ],
+        sides,
+    );
+    // The front, the back is the same.
+    let y = -d - 0.006;
+    let mut f = String::new();
+    for m in [-1., 1.] {
+        // Roots curl away from the corners.
         let line = [
-            [0.436, -0.075, 0.3, 0.008],
-            [0.484, -0.065, 0.285, 0.009],
-            [0.49, 0., 0.258, 0.0095],
-            [0.484, 0.065, 0.285, 0.009],
-            [0.436, 0.075, 0.3, 0.008],
+            [0.485, -0.262, 0.012, 0.006],
+            [0.462, -0.245, 0.014, 0.013],
+            [0.428, -0.216, 0.045, 0.021],
+            [0.418, -0.206, 0.11, 0.018],
+            [0.418, -0.206, 0.22, 0.015],
+            [0.418, -0.206, seam - 0.01, 0.017],
         ];
         let line = line.map(|[x, y, z, r]| [m * x, y, z, r]);
-        s += &tube(&metal, &smooth(&line, steps), g.q.pick(4, 5, 8));
+        f += &tube(&frame, &smooth(&line, steps), sides);
+        let line = [[m * 0.14, y, low, 0.013], [m * 0.14, y, seam - 0.01, 0.011]];
+        f += &tube(&frame, &line, sides);
+    }
+    let [foot, top] = [low + 0.02, seam - 0.034];
+    for x in [-0.277, 0., 0.277] {
+        // A pointed arch with a lighter field behind it.
+        let half = 0.118;
+        let arch = |k: f64| -> [Flat; 7] {
+            let (a, t) = (half * k, top - foot);
+            [
+                [-a, 0.],
+                [-a, 0.45 * t],
+                [-0.72 * a, 0.75 * t],
+                [0., t * (0.93 + 0.07 * k)],
+                [0.72 * a, 0.75 * t],
+                [a, 0.45 * t],
+                [a, 0.],
+            ]
+        };
+        let field = |out: f64| -> Vec<Point> {
+            arch(0.96)
+                .iter()
+                .map(|[u, v]| [x + u, -d - out, foot + v])
+                .collect()
+        };
+        f += &loft(&wood, &[field(-0.004), field(0.005)]);
+        let line: Vec<_> = arch(1.)
+            .iter()
+            .map(|[u, v]| [x + u, y - 0.002, foot + v, 0.0085])
+            .collect();
+        f += &tube(&frame, &smooth(&line, g.q.pick(1, 2, 4)), sides - 1);
+        // A spray of leaves on a thin stalk.
+        let n = g.q.pick(2, 2, 6);
+        let stalk = [
+            [x, y - 0.002, foot, 0.006],
+            [x, y - 0.002, foot + 0.17, 0.003],
+        ];
+        f += &tube(&metal, &stalk, 4);
+        let mut leaf = |mat: &str, a: Flat, b: Flat, wide: f64| {
+            f += &blade(
+                mat,
+                [x + a[0], y - 0.003, foot + a[1]],
+                [x + b[0], y - 0.006, foot + b[1]],
+                [0., -0.009, 0.],
+                wide,
+                n,
+            );
+        };
+        for (z, l) in [(0.02, 0.08), (0.075, 0.07), (0.125, 0.045)] {
+            for m in [-1., 1.] {
+                leaf(&green, [0., z], [m * l, z + 0.75 * l], 0.4 * l);
+            }
+        }
+        leaf(&metal, [0., 0.155], [0., 0.225], 0.034);
+    }
+    s += &both_ends(&f);
+    // A leaf of gold falls from the lid over the joint.
+    let c = -d - 0.03;
+    for (x, a, b, wide) in [
+        (0., 0.465, 0.27, 0.085),
+        (-0.075, 0.44, 0.345, 0.05),
+        (0.075, 0.44, 0.345, 0.05),
+    ] {
+        s += &blade(
+            &metal,
+            [0.1 * x, -d - 0.004, a],
+            [x, c - 0.004, b],
+            [0., -0.024, 0.008],
+            wide,
+            g.q.pick(2, 4, 8),
+        );
+    }
+    // Each end has a handle and leaves in its gable.
+    for m in [-1., 1.] {
+        let line = [
+            [w, -0.08, 0.27, 0.007],
+            [w + 0.046, -0.066, 0.255, 0.008],
+            [w + 0.056, 0., 0.232, 0.0085],
+            [w + 0.046, 0.066, 0.255, 0.008],
+            [w, 0.08, 0.27, 0.007],
+        ];
+        let line = line.map(|[x, y, z, r]| [m * x, y, z, r]);
+        s += &tube(&metal, &smooth(&line, steps), sides - 1);
+        for (b, wide) in [
+            ([0., 0.545], 0.05),
+            ([-0.12, 0.468], 0.042),
+            ([0.12, 0.468], 0.042),
+        ] {
+            s += &blade(
+                &metal,
+                [m * (w + 0.003), 0.1 * b[0], 0.41],
+                [m * (w + 0.012), b[0], b[1]],
+                [m * 0.01, 0., 0.],
+                wide,
+                g.q.pick(2, 3, 6),
+            );
+        }
     }
     s
 }
@@ -5968,7 +6000,7 @@ fn ship(g: &mut Good) -> String {
     let [board, aged, _] = chest_boards(g, 0.8);
     let carve = g.own(
         "ChestCarve",
-        "b28a58 detail=bark frequency=7 contrast=.24 bump=.07 rough=.6 smooth=44",
+        "b28a58 detail=wood contrast=.4 edges=.2 rough=.6 smooth=44",
     );
     let half = 0.35;
     // The sides swing inwards at both ends.
@@ -6109,7 +6141,7 @@ fn ship(g: &mut Good) -> String {
     // A painted field with a carved ribbon on the upper planks.
     let red = g.own(
         "ChestRed",
-        "77342a detail=stone frequency=5 contrast=.26 bump=.05 rough=.88 smooth=40",
+        "77342a detail=wood contrast=.3 age=.3 rough=.88 smooth=40",
     );
     let (p, q) = (side[2], side[3]);
     let place = |u: f64, z: f64, out: f64| {
@@ -6700,7 +6732,7 @@ fn vat(g: &mut Good) -> String {
     let pale = tone(g, "BarrelPale", "Wood", 1.1, 2);
     let hazel = g.own(
         "BarrelHazel",
-        "b98d55 detail=bark frequency=9 contrast=.3 bump=.08 rough=.7 smooth=40",
+        "b98d55 detail=wood contrast=.4 edges=.2 rough=.7 smooth=40",
     );
     let n = 16;
     let line: Vec<_> = [0., 0.14, h].map(|z| [r(z), z]).to_vec();
@@ -8932,11 +8964,11 @@ fn logs(g: &mut Good) -> String {
     }
     let carve = g.own(
         "CrateCarve",
-        "b28a58 detail=bark frequency=7 contrast=.24 bump=.07 rough=.6 smooth=44",
+        "b28a58 detail=wood contrast=.4 edges=.2 rough=.6 smooth=44",
     );
     let red = g.own(
         "CrateRed",
-        "77342a detail=stone frequency=5 contrast=.26 bump=.05 rough=.88 smooth=40",
+        "77342a detail=wood contrast=.3 age=.3 rough=.88 smooth=40",
     );
     // The carved board, front and back. Rope handles on the other sides.
     let y = -r + 0.013;

@@ -43,8 +43,9 @@
 //! `low` is the height below which another room hides the wall, `hole` the
 //! window or entrance of this bay. A window comes from `Kit::window`. A style
 //! that changes it afterwards stores the final one in `self.light`, its own
-//! entrance in `self.gate`. `self.place` tells what surrounds the room,
-//! `Hooks::materials` adds materials that single halls do not need. Equal
+//! entrance in `self.gate` and a window in the end walls in `self.view`.
+//! `outdoors` and `masonry` have roofs, shingles and more. `self.place` tells
+//! what surrounds the room, `Hooks::materials` adds materials that single halls do not need. Equal
 //! spans get the same random numbers and share one model. For `gable`, `door`
 //! says that a door lies below it and `ends` which end it is. For `roof`,
 //! `ends` are the ends where the roof goes on over the end wall.
@@ -59,6 +60,7 @@ mod industrial;
 mod masonry;
 mod nordic;
 mod openings;
+mod outdoors;
 mod outline;
 pub(in crate::script) mod own;
 mod rooms;
@@ -459,10 +461,14 @@ struct Kit<'a> {
     text: String,
     /// End walls with a door of the style, if `doors` does not tell.
     entries: Option<[bool; 2]>,
+    /// How much coarser small parts are in a great building, 1 for most.
+    large: f64,
     /// The window of a bay.
     light: Option<Hole>,
     /// The entrance in an end wall.
     gate: std::cell::Cell<Option<Hole>>,
+    /// The window in the middle of a closed end wall.
+    view: Option<Hole>,
     /// What stands around a room of a building.
     place: openings::Place,
     /// Models that stand between two bays, and those of the end walls.
@@ -606,8 +612,10 @@ impl<'a> Kit<'a> {
             models: vec![],
             text: String::new(),
             entries: None,
+            large: 1.,
             light: None,
             gate: Default::default(),
+            view: None,
             place: Default::default(),
             between: vec![],
             across: vec![],
@@ -737,6 +745,14 @@ impl Kit<'_> {
         }
         self.gate.set(Some(hole));
         hole
+    }
+    /// The room belongs to a building, whose outside the hooks draw.
+    fn housed(&self) -> bool {
+        self.entries.is_some()
+    }
+    /// `n` small parts, fewer in a great building.
+    fn few(&self, n: usize) -> usize {
+        ((n as f64 / self.large).round() as usize).max(1)
     }
     /// A wall from x 0 to `l` and y `front` to `back`, around an opening that
     /// is wider by `splay` on the side of the room.

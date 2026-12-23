@@ -1,6 +1,8 @@
 //! Boards between posts, curved braces, a plank floor and an open pitched
 //! roof on king post trusses. The wood stands on a low stone sill.
+use super::openings::Hooks;
 use super::*;
+mod outside;
 
 pub(super) const STYLE: Style = Style {
     name: "timber",
@@ -12,16 +14,30 @@ pub(super) const STYLE: Style = Style {
     columns: 11.,
     thick: [0.02, 0.24, 0.6],
     lamp: ("ffdfba", 1.2),
-    materials: r#"material ThTimberWall {"color":"97704c","roughness":0.8,"smooth":30,"detail":{"pattern":"bark","scale":5.2,"contrast":0.32,"bump":0.12,"axis":[1,0,0]}}
-material ThTimberBoard {"color":"846043","roughness":0.82,"smooth":30,"detail":{"pattern":"bark","scale":5.8,"contrast":0.34,"bump":0.13,"axis":[1,0,0],"seed":7}}
-material ThTimberFloor {"color":"8f7253","roughness":0.62,"smooth":30,"detail":{"pattern":"bark","scale":6,"contrast":0.32,"bump":0.08,"axis":[0,1,0]}}
-material ThTimberPlank {"color":"7f6245","roughness":0.66,"smooth":30,"detail":{"pattern":"bark","scale":6.4,"contrast":0.32,"bump":0.08,"axis":[0,1,0],"seed":5}}
-mat ThTimberPost 5a3f29 detail=bark frequency=5 contrast=.4 bump=.13 rough=.8 smooth=30
-material ThTimberBeam {"color":"5a3f29","roughness":0.8,"smooth":30,"detail":{"pattern":"bark","scale":5,"contrast":0.4,"bump":0.13,"axis":[1,0,0],"seed":3}}
-mat ThTimberStone 8a8375 detail=stone frequency=2 contrast=.5 bump=.2 rough=.92 smooth=20
-mat ThTimberIron 2c2a28 detail=oxide frequency=3 contrast=.4 bump=.1 rough=.55 metal=.7
-mat ThTimberLight ffc466 glow=5,2.3,.5 rough=.4"#,
-    hooks: Hooks::NONE,
+    materials: r#"mat ThTimberWall 97704c detail=wood age=.3 smooth=30
+mat ThTimberBoard 846043 detail=wood age=.3 smooth=30 seed=7
+mat ThTimberFloor 8f7253 detail=wood age=.3 smooth=30
+mat ThTimberPlank 7f6245 detail=wood age=.3 smooth=30 seed=5
+mat ThTimberPost 5a3f29 detail=wood age=.3 smooth=30
+mat ThTimberBeam 5a3f29 detail=wood age=.3 smooth=30 seed=3
+mat ThTimberStone 8a8375 detail=hewn dirt=.4 smooth=20
+mat ThTimberIron 2c2a28 detail=metal metal=.7 rough=.55 rust=.3
+mat ThTimberLight ffc466 glow=5,2.3,.5 rough=.4
+mat ThTimberPlaster dccfb2 detail=plaster age=.3 smooth=20
+mat ThTimberShingle 6b5a49 detail=wood edges=.3 rough=.9 smooth=20
+mat ThTimberSlate 57483b detail=wood edges=.3 rough=.9 smooth=20 seed=3
+mat ThTimberPaint 4b6650 detail=wood contrast=.3 age=.5 rough=.7 smooth=20
+mat ThTimberBrick 8a4a35 958876 texture=brick texels=512 detail=stone frequency=2 contrast=.3 bump=.06 rough=.9
+mat ThTimberPane 2b3336 rough=.12"#,
+    hooks: Hooks {
+        doorway: Some(|k, s| k.timber_doorway(s)),
+        facade: Some(|k, s| k.timber_facade(s)),
+        corner: Some(|k, s| k.timber_corner(s)),
+        eaves: Some(|k, s| k.timber_eaves(s)),
+        gable: Some(|k, s| k.timber_gable(s)),
+        roof: Some(|k, s| k.timber_roof(s)),
+        ..Hooks::NONE
+    },
 };
 
 /// An upright post with chamfered corners.
@@ -73,7 +89,15 @@ impl Kit<'_> {
                 self.top = height + depth;
                 self.ceiling = height + depth;
             }
-            "pitched" => rise = self.pitched(&board, &beam_mat, &wall, depth),
+            "pitched" => {
+                // The roof of a building has eaves of its own.
+                let hang = self.overhang;
+                if self.housed() {
+                    self.overhang = 0.;
+                }
+                rise = self.pitched(&board, &beam_mat, &wall, depth);
+                self.overhang = hang;
+            }
             _ => {}
         }
         let top = self.top;
@@ -163,6 +187,7 @@ impl Kit<'_> {
         let high = self.ends_top();
         let mut gate = self.door(0.2, 1.3, 4.6, 1.35);
         gate.half = gate.half.min(0.38 * width);
+        self.gate.set(Some(gate));
         let gates = self.gates();
         for (part, faced, open) in [("Door", "Gate", true), ("End", "Back", false)] {
             if gates.iter().all(|g| *g != open) {
