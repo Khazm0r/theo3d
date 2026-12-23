@@ -1,6 +1,6 @@
 # Theo3D 1.4.0 · Patch Notes
 
-Dezember 2026 · [Änderungen auf Englisch](../CHANGELOG.md#140) · [Patch Notes 1.3.7](patchnotes-1.3.7.md)
+23. Dezember 2026 · [Änderungen auf Englisch](../CHANGELOG.md#140) · [Patch Notes 1.3.7](patchnotes-1.3.7.md)
 
 Aus einzelnen Hallen werden ganze Häuser: mit mehreren Räumen, Möbeln, Licht und einer Landschaft drumherum.
 
