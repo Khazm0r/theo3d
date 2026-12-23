@@ -127,6 +127,7 @@ library at, spacing and sizes on a use line follow the unit of the scene. p.NAME
 library No script filenames or includes. 'use' accepts only mounted names. Use --unpack for self-contained, editable TheoScript. See docs/library.md
 review script FILE.ths -o NEW --review --brief [--focus ID] [--device auto] writes review.short.json, review.json and two views. Read the short report first.
 review hints in every script receipt, also --check: why gap (line misses near, gap is the missing offset in the unit of the model), unattached (ivy off its wall, free is the loose share), through (root cuts through near, at is the middle of the hidden stretch). Advice only.
+review hints also check the finished area: unreachable blocked narrow low step hole dark floating sunken inside flicker heavy, each with at, line, fix. python tools/theo.py walk FILE.ths --godot EXE -o NEW walks through it. docs/check.md
 review review FOLDER_OR_REVIEW_JSON returns the short form of an existing report. triangles per copy, coarse flagged models, focus_pct in view order. Inspect both PNGs even when issues is empty.
 concept --review --concept PICTURE adds concept.png (concept, built, outlines, light) and concept.issues. theo concept CONCEPT PICTURE -o SHEET.png compares any PNG, JPEG or WebP.
 info info [--check] [--devices] JSON v1 capabilities, limits and in-memory tests. Together they compare an automatic render to the CPU.

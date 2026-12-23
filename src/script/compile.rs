@@ -29,6 +29,8 @@ pub(super) struct Compiled {
     pub tags: crate::world::lamps::Tags,
     pub locations: Locations,
     pub templates: Templates,
+    /// What the check of a finished scene reads.
+    pub check: crate::world::check::Facts,
 }
 // Cache the lowering separately from tessellation. Moving an object or
 // changing the camera does not require regenerating all procedural geometry.
@@ -592,6 +594,7 @@ impl State {
         Ok(())
     }
     fn instruction(&mut self, s: &str, line: usize) -> Result<()> {
+        self.layout.line = line;
         let (cmd, tail) = split(s);
         if self.current.is_some() {
             if cmd == "end" && tail.is_empty() {
@@ -879,6 +882,7 @@ impl State {
                     at: w.place()?,
                     size: w.point()?,
                     yaw: w.opt("yaw", 0.)?,
+                    line,
                 };
                 if self
                     .zones
@@ -947,7 +951,7 @@ pub(super) fn compile(
     };
     scene.materials = default_materials();
     scene.layout.water = water::find(source)?;
-    scene.layout.ways = ground::ways(&source.text);
+    scene.layout.ways = ground::ways(source);
     scene.layout.plots = plot::find(source)?;
     for (index, s) in source
         .text
@@ -1001,11 +1005,14 @@ pub(super) fn compile(
     } else {
         vec![]
     };
-    scene.job["place"] = Value::Array(scene.layout.expand(
-        &scene.aliases,
-        &scene.families,
-        scene.seed,
-    )?);
+    let digs = scene.layout.water.0.iter().zip(water::lines(source));
+    let shores = digs.map(|(w, line)| crate::world::check::route::Shore::new(line, w));
+    let shores = shores.collect();
+    let ways = scene.layout.ways.iter().map(ground::Way::course).collect();
+    let (place, lines) = scene
+        .layout
+        .expand(&scene.aliases, &scene.families, scene.seed)?;
+    scene.job["place"] = Value::Array(place);
     #[derive(serde::Serialize)]
     #[serde(untagged)]
     enum Field<'a> {
@@ -1038,5 +1045,16 @@ pub(super) fn compile(
         tags: scene.tags,
         locations: scene.locations,
         templates: scene.templates,
+        check: crate::world::check::Facts {
+            lines,
+            ways,
+            unit: scene.unit.metres(),
+            spaces: source.spaces.clone(),
+            frames: source.frames.clone(),
+            // For work on the catalog. An author cannot change its shapes.
+            all: std::env::var_os("THEO_CHECK_ALL").is_some(),
+            route: false,
+            shores,
+        },
     })
 }

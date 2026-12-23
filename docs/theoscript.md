@@ -239,7 +239,7 @@ Use `--check` for a full geometry build and studio validation in memory. Renderi
 
 ### Hints
 
-Every receipt, including `--check`, lists small modelling slips under `hints`. They are advice. They never fail a build and never change an exported file.
+Every receipt, including `--check`, lists small modelling slips under `hints`. They are advice. They never fail a build and never change an exported file. Findings about rooms, ways, holes and light come first, see [check a finished area](check.md).
 
 ```json
 {"model":"Table","line":4,"near":5,"why":"gap","gap":[0,0,-1.5]}

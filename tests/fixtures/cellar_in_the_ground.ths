@@ -1,0 +1,8 @@
+world Broken seed=3
+ground size=40 grid=2,2 relief=0 collision=true cover=meadow
+path -15,0 15,0 width=2 kind=gravel
+camera 6,-14,5 0,0,1
+building Inn style=stone at=0,10
+  room Hall 9,10,4
+  room Cellar 8,8,3 under=Hall
+end

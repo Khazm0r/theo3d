@@ -7,6 +7,7 @@
     python tools/theo.py script AREA.ths --library KIT.thlib --review --brief -o NEW
     python tools/theo.py review NEW
     python tools/theo.py godot AREA.ths --godot EXE -o NEW [--concept PICTURE]
+    python tools/theo.py walk AREA.ths --godot EXE -o NEW [--renderer all] [-- --screen 1]
     python tools/theo.py batch -o NEW --mode check [--library KIT.thlib] A.ths B.ths
     python tools/theo.py [--cpu-only] path
     python tools/theo.py [--cpu-only] <native Theo command ...>
@@ -329,7 +330,8 @@ def godot(exe, argv):
     p.add_argument("--concept", type=Path, help="Picture to compare with, PNG, JPEG or WebP")
     p.add_argument("--library", action="append", default=[], help="Load [NAME=]FILE.thlib. Repeatable.")
     p.add_argument("--renderer", choices=("forward_plus", "mobile", "gl_compatibility"), default="forward_plus")
-    args = p.parse_args(argv)
+    cut = argv.index("--") if "--" in argv else len(argv)
+    args, extra = p.parse_args(argv[:cut]), argv[cut + 1:]  # For the engine, such as --screen 1.
     engine = shutil.which(args.godot)
     if not engine:
         p.error("--godot needs the path of a Godot 4 executable")
@@ -345,13 +347,13 @@ def godot(exe, argv):
         w, h = receipt["stage"]["size"]
         size = [max(1, round(n * 1280 / max(w, h))) for n in (w, h)]
         (project / "project.godot").write_text(
-            'config_version=5\n[application]\nconfig/name="Theo picture"\n[display]\n'
+            'config_version=5\n[application]\nconfig/name="Theo picture"\n[audio]\ndriver/driver="Dummy"\n[display]\n'
             'window/size/viewport_width=320\nwindow/size/viewport_height=180\n'
             f'[rendering]\nrenderer/rendering_method="{args.renderer}"\n', encoding="utf-8")
         shutil.copyfile(ROOT / "tools/engine/picture.gd", project / "picture.gd")
         env = dict(os.environ)
         env.update({k: name for k in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME")})
-        shot = ["--rendering-method", args.renderer, "--script", "res://picture.gd", "--",
+        shot = ["--rendering-method", args.renderer, *extra, "--script", "res://picture.gd", "--",
                 *map(str, size), str(out / "godot.png")]
         for step in (["--headless", "--import"], shot):
             run = sp.run([engine, "--path", name, *step], env=env, stdout=sp.PIPE, stderr=sp.STDOUT, timeout=600)
@@ -449,6 +451,8 @@ def main(args):
         return doctor(exe, args[1:])
     if args[0] == "godot":
         return godot(exe, args[1:])
+    if args[0] == "walk":
+        return sp.run([sys.executable, "-B", ROOT / "tools/engine/tour.py", exe, *args[1:]]).returncode
     if args[0] == "batch":
         return batch(exe, args[1:])
     if args == ["path"]:

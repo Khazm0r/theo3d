@@ -1,0 +1,8 @@
+world Broken seed=3
+# expect blocked 8
+cave 7.5,18,5
+camera 0,-7,1.6 0,3,1.6
+model Bar colliders=1
+  box Bark 0,0,.6 7.8,.8,1.2
+end
+put Bar 0,0

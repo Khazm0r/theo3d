@@ -389,6 +389,8 @@ impl Area {
         w.finish()?;
         let header = self.line;
         let land = self.settle(&mut site, high, &plan.ask())?;
+        self.frames
+            .push([header, lines.last().map_or(header, |l| l.0)]);
         let mut shelf = Shelf {
             name: name.to_owned(),
             look: String::new(),
@@ -1242,7 +1244,7 @@ impl Area {
 
     /// Named places for games and checks: all rooms and the way in.
     fn zones(&mut self, site: &Site, plan: &Plan<'_>) -> Result<()> {
-        let mut text = String::new();
+        let header = self.line;
         for r in &plan.rooms {
             let [a, b, c, d] = r.inner().0;
             let [x, y] = [0.5 * (a + b), 0.5 * (c + d)];
@@ -1252,15 +1254,17 @@ impl Area {
                 r.name.clone(),
                 (site.at + Vec3::new(p[0], p[1], r.at[2]), site.yaw),
             );
-            text += &format!(
+            self.line = r.line;
+            self.emit(&format!(
                 "zone {} {} {} {} yaw={}\n",
                 site.id,
                 r.name,
                 site.point(x, y, r.at[2]),
                 show(size),
                 neat(site.yaw)
-            );
+            ))?;
         }
+        self.line = header;
         if let Some((i, o)) = &plan.entrance {
             let r = &plan.rooms[*i];
             let [a, b, c, d] = r.outer().0;
@@ -1271,14 +1275,14 @@ impl Area {
                 2 => ([o.at, d - t], 180.),
                 _ => ([a + t, o.at], 270.),
             };
-            text += &format!(
+            self.emit(&format!(
                 "zone {} entrance {} 0,0,0 yaw={}\n",
                 site.id,
                 site.point(p[0], p[1], r.at[2]),
                 neat((site.yaw + yaw).rem_euclid(360.))
-            );
+            ))?;
         }
-        self.emit(&text)
+        Ok(())
     }
 }
 

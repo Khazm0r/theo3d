@@ -1,0 +1,9 @@
+world Broken seed=3
+# expect step 9
+ground size=40 grid=2,2 relief=0 collision=true cover=meadow
+path -15,0 15,0 width=2 kind=gravel
+camera 6,-14,5 0,0,1
+model Deck colliders=1
+  box Bark 0,0,.25 14,40,.5
+end
+put Deck 8,0

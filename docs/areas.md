@@ -163,7 +163,7 @@ The first room stands in the middle of `at`. A doorway is 1.4 to 2.4 m wide and 
 
 Each room keeps the wall of its own style, both stand back to back. Windows are left out where a room lies behind the wall, columns and furniture of the style where a doorway or stairs need the place. If rooms overlap or no way leads to one, the message names both. A vault leaves low side walls, use `roof=beams` there if a doorway does not fit. The rooms share the lamps of a scene and equal models, so twenty rooms need about 250 models. Largest rooms get their light first.
 
-A Godot export contains a `Marker3D` for each room below `Rooms/ID`, with its size as metadata, and `entrance`. `python tools/engine/walk.py GODOT EXPORT` sends a real character body of 1.8 m through all doors and stairs and names each room it cannot reach. `start=x,y,z goal=x,y,z` checks other areas, `reach=60` limits the search in a landscape. [The whole keep](../examples/script/keep.ths).
+A Godot export contains a `Marker3D` for each room below `Rooms/ID`, with its size as metadata, and `entrance`. `python tools/engine/walk.py GODOT EXPORT` sends a real character body of 1.8 m through all doors and stairs and names each room it cannot reach. `start=x,y,z goal=x,y,z` checks other areas, `reach=60` limits the search in a landscape. [Check a finished area](check.md) adds pictures and frame times. [The whole keep](../examples/script/keep.ths).
 
 #### Large buildings in Godot
 

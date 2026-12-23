@@ -1,0 +1,47 @@
+# Check a finished area
+
+Theo looks at an area the way a player would and says what is wrong, where, and which line to change. The first step needs no engine and runs with every build. The second one walks through the area in Godot.
+
+## In every receipt
+
+`theo script AREA.ths --check` lists the findings under `hints`, before the [modelling slips](theoscript.md#hints).
+
+```json
+{"why":"narrow","line":49,"at":[0,-1.3,0],"size":0.48,"model":"Crate","room":"Rear","fix":"a person needs 0.75 m, move Crate 0.32 m aside or widen"}
+```
+
+| `why` | Meaning |
+| --- | --- |
+| `unreachable` `blocked` | No way from the entrance to a room or along a `path`. `blocked` names what stands in it. |
+| `narrow` `low` `step` | The only way is too tight, too low or too steep for a person of 1.8 m and 0.7 m width. |
+| `hole` | The sky shows through floor, roof or a slit in a wall of a closed room. |
+| `dark` | A room without window, lamp or `glow`. |
+| `floating` `sunken` `inside` | A thing hangs in the air, lies in the ground or in a wall, runs through another one or stands there twice. |
+| `flicker` | Two materials share one plane. |
+| `heavy` | More than 6 million triangles in one view or 6,000 collision boxes. |
+
+* `at` is the place in the unit of the scene, `size` the free width, height or gap there, `line` the line to change, `near` the other thing. Equal findings are one entry with a `count`.
+* Rooms are those of a `building`, every `hall`, `cave` and `canyon`, a `plan room`, and any `zone HOUSE NAME x,y,z W,D,H` of your own. `zone HOUSE entrance x,y,z 0,0,0` is where the walk begins. Only models with `colliders=` block the way and carry a person.
+* All findings are advice and change no file. In doubt the check stays silent, so an empty list is no proof. Things inside of plants, rocks and catalog pieces are not reported, nor are lamps that are only badly placed.
+
+## A walk through the engine
+
+```sh
+python tools/theo.py walk area.ths --godot PATH_TO_GODOT -o walk01
+```
+
+A real `CharacterBody3D` walks to every room, along every `path` and down to every water. The new folder gets `walk.json`, `sheet.jpg` with all pictures in one, and a picture of each room, each place where the body got stuck, the slowest stretch and the worst hitches.
+
+* `issues` adds `stuck`, `unreachable`, `mesh` (nothing to draw), `lamps` (none is lit), `black` (picture without light), `unsettled` and `engine` (errors of scripts and shaders) to the `hints` of the build.
+* `frames` measures every frame of a camera on the same way, without a frame limit: average, median, worst 1 percent, time of the graphics card and up to five hitches with their place. Other programs disturb it, so compare runs on a quiet computer. `--max-ms 8` turns a slower average into an issue.
+* `--renderer mobile`, `gl_compatibility` or `all`. `--size 1920x1080` sets the window.
+* Exit code 0 means nothing to report, 4 that something was found, 2 that it could not run.
+* It opens a window, without sound. Options for the engine follow after `--`, such as `-- --screen 1`. The project is temporary and removed afterwards. An area without lights of its own gets a plain sun and sky.
+
+`python tools/engine/settle.py GODOT EXPORT` only runs the scripts of an exported folder and needs no screen. Set `THEO_GODOT` to a Godot 4 executable to include it in `cargo test`.
+
+## The loop for an agent
+
+1. Run `theo script AREA.ths --check`. For each entry change `line` as `fix` says, the first entries first. Repeat until `hints` is empty.
+2. Run `walk`. Open `sheet.jpg`, one look is enough for all rooms. Fix `issues` in the same way and go back to 1.
+3. Stop when `walk` returns 0 and the pictures look right. If the same entry stays after two changes, look at its picture instead of trying a third number.

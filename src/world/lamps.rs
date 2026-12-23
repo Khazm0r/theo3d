@@ -117,6 +117,11 @@ impl Lamps {
         order.len()
     }
 
+    /// Position and range of every glow.
+    pub fn places(&self) -> impl Iterator<Item = (Vec3, f64)> {
+        self.flames.iter().map(|f| (f.at, f.range))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.flames.is_empty() && self.lights.is_empty()
     }

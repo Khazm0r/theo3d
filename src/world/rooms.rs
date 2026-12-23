@@ -137,6 +137,7 @@ mod tests {
             at: Vec3::new(x, 0., 0.),
             size: Vec3::new(10., 4., 3.),
             yaw,
+            line: 0,
         };
         let zones = [zone(0., 90.), zone(20., 0.)];
         let at = |x, y, z| room(&zones, Vec3::new(x, y, z));

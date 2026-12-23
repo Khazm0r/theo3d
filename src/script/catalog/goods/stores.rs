@@ -3854,7 +3854,7 @@ fn dark_shelf(g: &mut Good) -> String {
     s += &chipped(g, a - 0.004, [0., 0.102], [-b + 0.014, b], 0.02);
     for (i, z) in levels.into_iter().enumerate() {
         let x = a - 0.03 - 0.008 * f64::from(i as u8 % 2);
-        s += &chipped(g, x, [z - t, z], [-b + 0.03, b - 0.01], 0.034);
+        s += &chipped(g, x, [z - t, z], [-b + 0.03, b - 0.014], 0.034);
     }
     s += &chipped(g, a - 0.004, [top, top + 0.06], [-b + 0.014, b], 0.03);
     if g.q == Quality::Blockout {

@@ -1,0 +1,7 @@
+world Broken seed=3
+# expect heavy 6
+model Ball
+  orb Gold 0,0,1 1,1,1 sides=192
+end
+grid Ball 24,24 -23,0,0 2,2
+camera 0,-14,5 0,0,1

@@ -45,3 +45,19 @@ pub(super) fn find(source: &super::super::catalog::Source<'_>) -> Result<Waters>
     }
     Ok(Waters(Arc::new(plans)))
 }
+
+/// Line of each `dig`, in the order of `find`.
+pub(super) fn lines(source: &super::super::catalog::Source<'_>) -> Vec<usize> {
+    let text = source.text.trim_start_matches('\u{feff}');
+    let mut inside = false;
+    let mut list = vec![];
+    for (i, s) in text.lines().enumerate() {
+        match split(s.split('#').next().unwrap_or("").trim()).0 {
+            "model" => inside = true,
+            "end" => inside = false,
+            "dig" if !inside => list.push(source.line(i)),
+            _ => {}
+        }
+    }
+    list
+}

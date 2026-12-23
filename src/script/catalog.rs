@@ -22,6 +22,10 @@ pub(super) struct Source<'a> {
     pub quality: &'static str,
     /// Own styles this script defines or takes from a library.
     pub styles: Styles,
+    /// Free insides of halls, caves and canyons.
+    pub spaces: Vec<crate::world::Zone>,
+    /// First and last line of every space and building.
+    pub frames: Vec<[usize; 2]>,
 }
 
 impl Source<'_> {
@@ -94,6 +98,8 @@ struct Area {
     overview: bool,
     /// Half the size of a landscape with an edge.
     valley: Option<[f64; 2]>,
+    spaces: Vec<crate::world::Zone>,
+    frames: Vec<[usize; 2]>,
 }
 
 pub(super) fn head(raw: &str) -> (&str, &str) {
@@ -434,6 +440,8 @@ pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
             linked: false,
             quality: "custom",
             styles: Styles::new(),
+            spaces: vec![],
+            frames: vec![],
         });
     }
     let mut scene = Area {
@@ -572,5 +580,7 @@ pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
         linked,
         quality: scene.quality.name(),
         styles: own,
+        spaces: scene.spaces,
+        frames: scene.frames,
     })
 }

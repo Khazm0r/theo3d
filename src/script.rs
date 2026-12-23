@@ -88,6 +88,9 @@ pub(crate) struct Args {
     /// After revision 0 omit the fixed Godot script and unchanged library.
     #[arg(long,requires_all=["interactive","godot_only"])]
     delta: bool,
+    /// Add the way through all rooms, paths and shores for a walk in an engine.
+    #[arg(long, conflicts_with_all = ["expand", "unpack", "review"])]
+    route: bool,
     #[arg(short, long, conflicts_with = "expand")]
     stats: bool,
 }
@@ -141,12 +144,13 @@ fn execute_expanded(
     let concept = (args.concept.as_deref())
         .map(crate::concept::open)
         .transpose()?;
-    let scene = compile::compile(
+    let mut scene = compile::compile(
         expanded,
         args.interactive,
         prev.map(|v| &v.templates),
         args.draft,
     )?;
+    scene.check.route = args.route;
     if args.expand && scene.animation.is_some() {
         return Err(error(
             "world v1 cannot store animation instructions; use --unpack",
@@ -191,6 +195,7 @@ fn execute_expanded(
         delta: args.delta,
         check: args.check || args.expand || args.unpack,
         origins: &scene.locations.models,
+        facts: &scene.check,
     };
     let (mut value, built) = world::execute(&params, Some(data), prev.map(|v| &v.built))
         .map_err(|e| scene.locations.explain(e, args.look.is_none()))?;

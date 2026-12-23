@@ -1,0 +1,12 @@
+world Check seed=4
+quality standard
+ground size=70 grid=3,3 relief=0 collision=true cover=meadow grass=.4
+path 0,-28 0,-20 6,-14 6,-9 width=2 kind=gravel
+building Inn style=timber at=6,0
+  room Hall 9,12,5
+  room Side 7,7,4 right=Hall
+end
+lake 14,10 at=-16,4
+put table 1,1 in=Side
+put candle on=table
+camera -10,-26,7 0,0,1

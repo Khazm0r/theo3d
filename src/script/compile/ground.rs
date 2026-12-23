@@ -136,8 +136,17 @@ pub(super) struct Way {
     line: Vec<[f64; 2]>,
     half: f64,
     bounds: [f64; 4],
+    source: usize,
 }
 impl Way {
+    /// For the check: its line in the script, middle and width.
+    pub fn course(&self) -> crate::world::check::Course {
+        crate::world::check::Course {
+            line: self.source,
+            points: self.line.clone(),
+            width: 2. * self.half,
+        }
+    }
     /// Whether a point is on the way or less than `gap` beside it.
     pub fn covers(&self, x: f64, y: f64, gap: f64) -> bool {
         let reach = self.half + gap;
@@ -159,10 +168,11 @@ impl Way {
 }
 /// All paths of a script. `scatter` avoids them wherever they are written.
 /// Mistakes are reported later, together with their line.
-pub(super) fn ways(text: &str) -> Vec<Way> {
+pub(super) fn ways(source: &super::super::catalog::Source<'_>) -> Vec<Way> {
     let mut unit = Unit::default();
     let mut list = vec![];
-    for line in text.lines() {
+    let text = source.text.trim_start_matches('\u{feff}');
+    for (index, line) in text.lines().enumerate() {
         let (cmd, tail) = split(line.trim());
         if cmd == "unit" {
             unit = Unit::parse(tail).unwrap_or(unit);
@@ -183,6 +193,7 @@ pub(super) fn ways(text: &str) -> Vec<Way> {
                 ],
                 half: 0.5 * p.width,
                 line,
+                source: source.line(index),
             });
         }
     }

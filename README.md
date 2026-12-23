@@ -152,6 +152,7 @@ Theo compares the scene with your plan. Whether the plan suits your concept pict
 | Place animated figures and play them in Godot | [Figures from Anima](docs/theoscript.md#figures-from-anima) |
 | Compare the result with a concept picture | [Concept check](docs/concept.md) |
 | Find floating parts and gaps | [Hints](docs/theoscript.md#hints) |
+| Check rooms, doors, holes and light, walk through in Godot | [Check a finished area](docs/check.md) |
 | Water, roots, surfaces and light | [Natural scenes](docs/nature.md) |
 | Build sails, cloth, ropes, snow, fur and mountains, measure a concept picture | [Techniques](docs/techniques.md) |
 | Start from a finished example | [Example scripts](examples/script) |

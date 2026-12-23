@@ -295,6 +295,8 @@ impl Library {
             linked: true,
             quality: source.quality,
             styles: source.styles,
+            spaces: source.spaces,
+            frames: source.frames,
         })
     }
 

@@ -1,6 +1,7 @@
 //! A scene is a library plus placements. Do not copy tessellated models
 //! into the per-object array, even for static snapshot exports.
 pub(crate) mod brief;
+pub(crate) mod check;
 mod godot;
 pub(crate) mod ground;
 mod hints;
@@ -69,12 +70,14 @@ pub(crate) struct Args {
 
 /// A named place in a scene, such as a room. Its position is the middle of
 /// the floor.
+#[derive(Clone)]
 pub(crate) struct Zone {
     pub group: String,
     pub name: String,
     pub at: Vec3,
     pub size: Vec3,
     pub yaw: f64,
+    pub line: usize,
 }
 
 fn fail(field: &str, why: &str) -> Diagnostic {
@@ -389,6 +392,7 @@ pub(crate) struct Prepared<'a> {
     pub delta: bool,
     pub check: bool,
     pub origins: &'a [crate::script::compile::Located],
+    pub facts: &'a check::Facts,
 }
 
 pub(crate) fn execute(
@@ -471,6 +475,7 @@ pub(crate) fn execute(
         seen = lamps.show(look, point(job.view));
     }
     let glows = lamps.glows();
+    let flames: Vec<_> = lamps.places().collect();
     if args.no_lights {
         lamps = lamps::Lamps::default();
     } else if let Some(s) = prepared.as_ref().filter(|s| args.godot && !s.staged) {
@@ -521,6 +526,10 @@ pub(crate) fn execute(
     };
     let (catalog, models) = (&scene.catalog, &scene.models);
     let built = start.elapsed();
+    let lines = prepared
+        .as_ref()
+        .map(|p| p.facts.lines(&plan.instances))
+        .unwrap_or_default();
     let zones = prepared.as_ref().map_or(&[][..], |p| p.zones);
     let batches = partition(&job, models, plan.instances, zones)?;
     let bounds = batches
@@ -558,7 +567,27 @@ pub(crate) fn execute(
     }
     if let Some(s) = &prepared {
         let begin = Instant::now();
-        hints::inspect(s.origins, models, &batches).add(&mut summary);
+        let mut report = hints::inspect(s.origins, models, &batches);
+        let input = check::Input {
+            job: &job,
+            scene: &scene,
+            models,
+            batches: &batches,
+            bounds,
+            origins: s.origins,
+            lines,
+            zones: s.zones,
+            plan: s.plan,
+            facts: s.facts,
+            lights: studio.as_ref().map_or(&[], |l| &l.lights),
+            flames: &flames,
+        };
+        let (faults, route) = check::inspect(&input)?;
+        report.entries.splice(0..0, faults);
+        report.add(&mut summary);
+        if let Some(r) = route {
+            summary["route"] = r;
+        }
         if args.stats {
             summary["time_us"]["hints"] = json!(begin.elapsed().as_micros());
         }

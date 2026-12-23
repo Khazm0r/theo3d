@@ -18,6 +18,8 @@ pub(super) struct Placement {
     /// The member of a family, once it is drawn.
     pub variant: Option<String>,
     pub relation: Option<Relation>,
+    /// Line of the script, 0 until it is placed.
+    pub line: usize,
 }
 impl Placement {
     pub fn new(id: &str, at: Vec3, w: &mut Words<'_>) -> Result<Self> {
@@ -30,6 +32,7 @@ impl Placement {
             spacing: w.limited_len("spacing", 0., 0., 65536.)?,
             variant: None,
             relation: None,
+            line: 0,
         })
     }
     pub fn check(&self) -> Result<()> {
@@ -46,6 +49,8 @@ impl Placement {
 type Bag = (Rng, Vec<usize>, usize);
 #[derive(Default)]
 pub(super) struct Layout {
+    /// Line of the current instruction.
+    pub line: usize,
     pub members: Vec<Placement>,
     bags: BTreeMap<String, Bag>,
     assigned: usize,
@@ -97,11 +102,15 @@ impl Layout {
         }
         hit
     }
-    pub fn put(&mut self, p: Placement) -> Result<()> {
+    pub fn put(&mut self, mut p: Placement) -> Result<()> {
         if self.members.len() >= 50000 {
             return Err(Diagnostic::limit("instances", 50000));
         }
         p.check()?;
+        // A repeat copies placements of other lines.
+        if p.line == 0 {
+            p.line = self.line;
+        }
         self.members.push(p);
         Ok(())
     }
@@ -265,6 +274,7 @@ impl Layout {
                 spacing,
                 variant: None,
                 relation: None,
+                line: 0,
             })?;
         }
         Ok(())
@@ -349,6 +359,7 @@ impl Layout {
                 spacing,
                 variant: None,
                 relation: None,
+                line: 0,
             })?;
             accepted += 1;
             if accepted == n {
@@ -385,9 +396,16 @@ impl Layout {
         }
         self.assigned = self.members.len();
     }
-    pub fn expand(mut self, names: &Names, families: &Names, sd: u32) -> Result<Vec<Value>> {
+    /// All placements and the line of each.
+    pub fn expand(
+        mut self,
+        names: &Names,
+        families: &Names,
+        sd: u32,
+    ) -> Result<(Vec<Value>, Vec<usize>)> {
         self.assign(families, sd);
         let mut output = vec![];
+        let mut lines = vec![];
         for p in self.members {
             let id = p.variant.as_ref().unwrap_or(&p.id);
             let aliases = names
@@ -408,8 +426,9 @@ impl Layout {
                     v["snap"] = json!(true);
                 }
                 output.push(v);
+                lines.push(p.line);
             }
         }
-        Ok(output)
+        Ok((output, lines))
     }
 }
