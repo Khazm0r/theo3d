@@ -744,7 +744,7 @@ impl Map {
         let near = all().copied().fold(f32::INFINITY, f32::min);
         let far = all().copied().fold(f32::NEG_INFINITY, f32::max);
         // A little into plaster or logs, so that nothing hangs in the air.
-        (far - near < 0.08).then(|| f64::from(near) + 0.006)
+        (far - near < 0.06).then(|| f64::from(near) + 0.006)
     }
     /// Whether all ways stay open and all things in use can be reached.
     pub fn passes(&self, more: &[Quad], marks: &[([f64; 2], f64)]) -> bool {
