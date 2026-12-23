@@ -77,7 +77,7 @@ Wiese, Wald, Sand, Schnee, Moor, Pflaster und sechs weitere Böden gehen weich i
 
 ## Aktualisieren
 
-Neuen Download entpacken oder im Quellordner:
+Den fertigen Download gibt es nur für Windows. Neuen Download entpacken oder im Quellordner:
 
 ```sh
 git pull

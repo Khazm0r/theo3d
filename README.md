@@ -12,34 +12,19 @@ This courtyard is [seven lines of TheoScript](examples/script/court.ths), built 
 
 ### Download
 
-Get the file for your system from the [latest release](https://github.com/Khazm0r/theo3d/releases/latest). You do not need Rust or a compiler. `<version>` stands for the number in the file name.
+Get `theo3d-<version>-windows-x64.zip` for Windows 10 and 11 from the [latest release](https://github.com/Khazm0r/theo3d/releases/latest). You do not need Rust or a compiler. `<version>` stands for the number in the file name.
 
-| System | File |
-| --- | --- |
-| Windows 10 and 11, x64 | `theo3d-<version>-windows-x64.zip` |
-| macOS, Apple silicon and Intel | `theo3d-<version>-macos-universal.tar.gz` |
-| Linux, x64 with glibc 2.17 or newer | `theo3d-<version>-linux-x64.tar.gz` |
-
-**Windows:** right-click the ZIP and choose **Extract All**. Open the inner folder that contains `theo.exe`, right-click an empty spot, choose **Open in Terminal** and run:
+Right-click the ZIP and choose **Extract All**. Open the inner folder that contains `theo.exe`, right-click an empty spot, choose **Open in Terminal** and run:
 
 ```powershell
 .\theo.exe info --check
 ```
 
-**macOS and Linux:** open a terminal where you saved the file. Skip the `xattr` line on Linux.
+The file is not signed, so Windows warns about it. In the SmartScreen window choose **More info**, then **Run anyway**.
 
-```sh
-tar -xzf theo3d-*.tar.gz
-cd theo3d-*/
-xattr -d com.apple.quarantine theo
-./theo info --check
-```
+To check a download, compare its SHA256 with `SHA256SUMS.txt` from the same release. Use `Get-FileHash FILE` in PowerShell.
 
-The files are not signed, so Windows and macOS warn about them. In the SmartScreen window choose **More info**, then **Run anyway**. On macOS the `xattr` line removes the block. If it reports `No such xattr`, there was none.
-
-To check a download, compare its SHA256 with `SHA256SUMS.txt` from the same release. Use `Get-FileHash FILE` in PowerShell, `shasum -a 256 FILE` on macOS or `sha256sum FILE` on Linux.
-
-Below, `theo` means `.\theo.exe` or `./theo` in this folder. The folder also contains the examples and the instructions for Codex and Claude.
+Below, `theo` means `.\theo.exe` in this folder. The folder also contains the examples and the instructions for Codex and Claude.
 
 ### Build from source
 

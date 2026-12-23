@@ -33,8 +33,6 @@ REPOSITORY = "https://github.com/Khazm0r/theo3d"
 # name: (archive, executable, Rust targets)
 TARGETS = {
     "windows-x64": ("zip", "theo.exe", ["x86_64-pc-windows-msvc"]),
-    "macos-universal": ("tar.gz", "theo", ["aarch64-apple-darwin", "x86_64-apple-darwin"]),
-    "linux-x64": ("tar.gz", "theo", ["x86_64-unknown-linux-gnu"]),
 }
 FILES = ("LICENSE", "AGENTS.md", "CLAUDE.md", "KI-ANLEITUNG.md", "CHANGELOG.md", "docs/*.md", "docs/schema/*",
          "docs/*/doctor.json", "examples/*", "skills/*", "tools/theo.py", "tools/mcp/*", "tools/engine/*")
@@ -79,10 +77,6 @@ Theo3D is available under the [MIT license](LICENSE). The libraries inside the e
 WARNINGS = {
     "windows": ("Windows may warn because the file is not signed. If you got it from the project page, choose **More info** and **Run anyway**.",
                 "Windows warnt eventuell, weil die Datei nicht signiert ist. Stammt sie von der Projektseite, wähle **Weitere Informationen** und **Trotzdem ausführen**."),
-    "macos": ("macOS blocks the file because it is not signed by a registered developer. If you got it from the project page, run `xattr -d com.apple.quarantine theo` once.",
-              "macOS blockiert die Datei, weil sie nicht von einem registrierten Entwickler signiert ist. Stammt sie von der Projektseite, gib einmal `xattr -d com.apple.quarantine theo` ein."),
-    "linux": ("It runs on x64 systems with glibc 2.17 or newer. For the GPU you need a Vulkan driver, without one Theo uses the CPU.",
-              "Theo läuft auf x64-Systemen mit glibc ab 2.17. Für die GPU brauchst du einen Vulkan-Treiber, sonst rechnet Theo auf der CPU."),
 }
 
 
