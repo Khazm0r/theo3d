@@ -1,6 +1,6 @@
-# Theo 1.3.7 auf zwei Rechnern abgleichen
+# Theo 1.4.0 auf zwei Rechnern abgleichen
 
-[Patch Notes für 1.3.7](patchnotes-1.3.7.md) · [Referenzbericht](1.3.7/doctor.json) · [Erste Ansicht](1.3.7/world.png) · [Zweite Ansicht](1.3.7/angle.png)
+[Patch Notes für 1.4.0](patchnotes-1.4.0.md) · [Referenzbericht](1.4.0/doctor.json) · [Erste Ansicht](1.4.0/world.png) · [Zweite Ansicht](1.4.0/angle.png)
 
 Ihr könnt völlig verschiedene Konzeptbilder verwenden. Ein gemeinsames Testmotiv hilft dabei, Werkzeug, Modellierung und Licht getrennt zu beurteilen. Zwei Agenten können dasselbe Konzept unterschiedlich interpretieren. Für den direkten Vergleich eines Gebiets braucht ihr dieselbe `.ths`-Datei und denselben Stand der Bauteile.
 
@@ -33,7 +33,7 @@ Wenn dir schon ein Bericht vorliegt, prüfe ihn gleich beim ersten Start mit `py
 
 | Abweichung | Womit du anfangen solltest |
 | --- | --- |
-| `source_id` | Dieselbe Quellfassung entpacken und den Test erneut ausführen. Die aktuelle Ausgabe meldet `1.3.7`. Vergleiche zusätzlich die Quellkennung. Fehlen `script` oder `areas` in `theo info --check`, ist das Programm zu alt für diesen Ablauf. |
+| `source_id` | Dieselbe Quellfassung entpacken und den Test erneut ausführen. Die aktuelle Ausgabe meldet `1.4.0`. Vergleiche zusätzlich die Quellkennung. Fehlen `script` oder `areas` in `theo info --check`, ist das Programm zu alt für diesen Ablauf. |
 | `script_id` oder `seed` | Originaldatei austauschen. Auch Kommentare verändern die Textkennung. Prüfe, ob die Modellkennungen gleich geblieben sind. |
 | `calibration` oder `library` | Öffne das Feld `issues` der betreffenden Diagnose. Prüfe bei `godot` den Import und bei `library` die Anzahl der Modelle und Texturen. |
 | `quality` oder `counts` | Für feine Gebiete in beiden Quellen `quality hero` setzen. `blockout` reduziert Flächen und Bauteile. `--draft` überspringt das automatische Backen und behält die Geometrie. |

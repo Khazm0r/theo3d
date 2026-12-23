@@ -94,7 +94,7 @@ fn a_sound_house_and_the_examples_stay_silent() {
     let cellar = root().join("tests/fixtures/cellar_in_the_ground.ths");
     assert_eq!(faults(&cellar), Vec::<Value>::new());
     for name in [
-        "hall", "brook", "hillside", "keep", "pass", "study", "valley",
+        "hall", "brook", "hillside", "keep", "lakeside", "pass", "study", "valley",
     ] {
         let list = faults(&root().join(format!("examples/script/{name}.ths")));
         assert!(list.is_empty(), "{name}: {list:?}");

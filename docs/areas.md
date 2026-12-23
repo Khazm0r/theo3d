@@ -2,7 +2,7 @@
 
 For your own components see [sharing model libraries](library.md). The operator can supply `--library kit=FILE.thlib`. Use `use kit:Name as=LocalName` to load a definition by name. Add placements as usual. Keep using the same library snapshot while reviewing, editing and exporting. A pack of model recipes is separate from the baked Godot file `library.glb`.
 
-Theo 1.3.7 expands short instructions to ordinary [TheoScript](theoscript.md). The same native compiler handles both forms. The catalog is compiled into the binary. A script cannot import files or run programs. Use Codex or Claude to interpret the artwork, select dimensions, edit the model and inspect the resulting pictures. No local language model or service is required.
+Theo 1.4.0 expands short instructions to ordinary [TheoScript](theoscript.md). The same native compiler handles both forms. The catalog is compiled into the binary. A script cannot import files or run programs. Use Codex or Claude to interpret the artwork, select dimensions, edit the model and inspect the resulting pictures. No local language model or service is required.
 
 ## Try it in a fresh checkout
 
@@ -15,7 +15,7 @@ python tools/theo.py script examples/script/court.ths --check --draft
 python tools/theo.py script examples/script/court.ths -o review01 --review --focus ThLandmark --device auto
 ```
 
-Open `review01/world.png` and `review01/angle.png`. Compare both against the concept. Run `python tools/theo.py path` for the native executable to use directly during frequent edits. `python tools/theo.py --cpu-only doctor` builds a separate CPU-only copy. Each build uses this checkout's own target directory. `theo info --check` on the selected binary must report `check.areas` and `contracts.areas = 1`. The Rust-only path in [AGENTS.md](../AGENTS.md) works without Python. On 1.3.7, `python tools/theo.py doctor -o comparison --against docs/1.3.7/doctor.json` compares against a [CPU reference](1.3.7/doctor.json). See [both](1.3.5/world.png) [views](1.3.5/angle.png).
+Open `review01/world.png` and `review01/angle.png`. Compare both against the concept. Run `python tools/theo.py path` for the native executable to use directly during frequent edits. `python tools/theo.py --cpu-only doctor` builds a separate CPU-only copy. Each build uses this checkout's own target directory. `theo info --check` on the selected binary must report `check.areas` and `contracts.areas = 1`. The Rust-only path in [AGENTS.md](../AGENTS.md) works without Python. On 1.4.0, `python tools/theo.py doctor -o comparison --against docs/1.4.0/doctor.json` compares against a [CPU reference](1.4.0/doctor.json). See [both](1.3.5/world.png) [views](1.3.5/angle.png).
 
 ## Plan the space first
 
@@ -27,8 +27,9 @@ A picture has no scale. The same hall can be a chamber or a cathedral, and an ag
 4. Note where the foreground, the middle and the background end.
 5. The result stays an estimate. If two sizes fit equally well, for example 20 or 60 m, **ask the user** before building.
 
+These lines go below the `world` line. The gauges name models that the script places.
+
 ```text
-world Hall
 plan room 24,60,18 eye=1.7 layers=12,30
 gauge Door door
 gauge Stair step count=12
@@ -128,7 +129,7 @@ The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon`
 | `nordic` | Dark staves between round posts with carved ribbons, ribs like those of a ship, beast heads, shields and weavings, benches, embers along the middle, a high seat at a closed end | `arch=round roof=pitched windows=high` |
 | `underworld` | Basalt shards above beds of embers, thorny piers and ribs that close like claws, glowing cracks, cages with cold flames, a throne of blades at a closed end | `arch=pointed roof=vault windows=none` |
 
-`roof=beams` is the usual ceiling of the style and lies above the named height, `roof=pitched` works in every style but `stone` and rises further. Every style but `stone` brings two rows of columns from a width of 9 m (`temple`, `elven`, `desert`), 10 m (`dwarven`, `underworld`), 11 m (`timber`), 12 m (`castle`), 16 m (`station`, `nordic`) or 18 m (`industrial`), if the room is at least a fifth as high as wide. `columns=0` leaves them out. `quality blockout` keeps the masses without joints and small parts. Outside, a single hall is plain. A `building` in `castle`, `stone`, `dwarven` or `underworld` has facades and roofs.
+`roof=beams` is the usual ceiling of the style and lies above the named height, `roof=pitched` works in every style but `stone` and rises further. Every style but `stone` brings two rows of columns from a width of 9 m (`temple`, `elven`, `desert`), 10 m (`dwarven`, `underworld`), 11 m (`timber`), 12 m (`castle`), 16 m (`station`, `nordic`) or 18 m (`industrial`), if the room is at least a fifth as high as wide. `columns=0` leaves them out. `quality blockout` keeps the masses without joints and small parts. Outside, a single hall is plain. A [`building`](#rooms-that-belong-together) has facades and roofs in every style.
 
 `cave` and `canyon` take `style=rock|ice|lava|moss|sandstone|limestone|dune|crystal|abyss`. This changes surfaces and lamp colour only. `dune` is red rock above pale sand, `crystal` has violet stones that glow faintly, `abyss` is dark rock with embers.
 
@@ -161,7 +162,7 @@ put table 0,-1 in=Kitchen
 
 The first room stands in the middle of `at`. A doorway is 1.4 to 2.4 m wide and lies in the middle of the shared wall. Stairs start where both floors have room for them, with an opening in the ceiling and a rail. The slabs or boards of the upper floor are cut along the opening. A storey is as high as the lower room plus 0.6 m. `in=ROOM` after `put` counts from the middle of a room and turns with the house. Only rooms with the same floor height can touch in a doorway.
 
-Each room keeps the wall of its own style, both stand back to back. Windows are left out where a room lies behind the wall, columns and furniture of the style where a doorway or stairs need the place. If rooms overlap or no way leads to one, the message names both. A vault leaves low side walls, use `roof=beams` there if a doorway does not fit. The rooms share the lamps of a scene and equal models, so twenty rooms need about 250 models. Largest rooms get their light first.
+Each room keeps the wall of its own style, both stand back to back. Windows are left out where a room lies behind the wall, columns and furniture of the style where a doorway or stairs need the place. If rooms overlap or no way leads to one, the message names both. A vault leaves low side walls, use `roof=beams` there if a doorway does not fit. The rooms share the lamps of a scene and equal models, so twenty rooms need between 40 and 250 models, depending on the style and the number of different sizes. Furniture adds 30 to 40. Largest rooms get their light first.
 
 A Godot export contains a `Marker3D` for each room below `Rooms/ID`, with its size as metadata, and `entrance`. `python tools/engine/walk.py GODOT EXPORT` sends a real character body of 1.8 m through all doors and stairs and names each room it cannot reach. With `--script AREA.ths` it also walks to every doorway and seat of [furnished rooms](#furnish-a-room). `start=x,y,z goal=x,y,z` checks other areas, `reach=60` limits the search in a landscape. [Check a finished area](check.md) adds pictures and frame times. [The whole keep](../examples/script/keep.ths).
 
@@ -203,7 +204,9 @@ path -10,-70 to=Keep
 * `path -10,-70 to=Keep` ends at the door, `path from=Keep 20,-40 to=Lodge` leads from one house to another. A straight part that would cross a building goes around it. Paths need soils, for example `ground=meadow` in a `landscape`.
 * Several buildings and all waters of the next section fit into one world. Water within the walls stands on the floor, all other water is dug into the ground. A house in a lake or beyond the ground is an error that names both.
 
-The ground line comes first. [The whole valley](../examples/script/hillside.ths).
+The ground line comes first. [The whole valley](../examples/script/hillside.ths). [Three furnished houses by a lake](../examples/script/lakeside.ths):
+
+![A nordic smithy, a timber inn and a stone cottage behind a lake, joined by paths](1.4.0/lakeside.png)
 
 ### Furnish a room
 
@@ -225,7 +228,7 @@ furnish 0,-30,0 camp size=18,18
 | --- | --- |
 | `furnish=KIND` on `building` | All rooms, `furnish=` on a `room` line wins, `none` leaves one empty |
 | `furnish=KIND` on `hall` or `cave` | This hall or cave |
-| `furnish ROOM [KIND]` | A room, a hall or cave by its `id`, or all rooms of a building. Replaces the word on the line above. Settings: `density=.1..2`, `seed=`, `style=` |
+| `furnish ROOM [KIND]` | A room, a hall or cave by its `id` (`ThHall` and `ThCave` without one), or all rooms of a building. Replaces the word on the line above. Settings: `density=.1..2`, `seed=`, `style=` |
 | `furnish x,y,z KIND size=W,D` | A free rectangle, also outside. `yaw=` turns it. On a `ground` the pieces follow its height |
 
 Kinds are `tavern kitchen bedroom dormitory dining study library store treasury throne guard workshop camp passage empty`. `empty` leaves a few things behind. `auto`, the default, goes by the name of the room (`Kitchen`, `Cellar`, `Guardroom`, `Smithy`) and otherwise by its size.
@@ -263,7 +266,7 @@ end
 * `industrial`: brick piers with tall glazed bays, cornices, downpipes, a canopy over the entrance. The default roof is a saw tooth with glass, `roof=flat` brings skylights, `pitched` and `vault` sheet metal. Halls from 120 m² on get a chimney.
 * `station`: hull plates between ribs, lines of light, airlocks, coolers, dishes and masts. The underside is finished too, so a station may hang in space: `building Base style=station at=0,0,40`. A `corridor` or `gap=3` becomes a tube with windows.
 
-Both have stairs and rails of their own. The largest cost is outside: a station with ten rooms has about twice the triangles of its rooms alone.
+Their roofs do not lean on a higher neighbour, so give rooms side by side the same height or a `gap`. Both have stairs and rails of their own. The largest cost is outside: a station with ten rooms has about twice the triangles of its rooms alone.
 
 ### Temples and desert houses
 
@@ -306,7 +309,7 @@ end
 * The foot of the walls reaches 35 cm below the floor. On a `landscape` or `ground` the terrain meets it by itself.
 * Rocks and trees of a `landscape` keep away from the building, if the building stands below that line in the script.
 * Materials start with `ThCastle` and `ThHouse`, such as `ThCastleSlate`, `ThCastleAshlar`, `ThHouseTile`, `ThHouseShutter` and `ThHouseStone`. A `mat` before the building replaces one.
-* In standard quality a room brings 25,000 to 40,000 triangles in `stone` and about 100,000 in `castle`, with its inside. Use `quality blockout` while you plan.
+* In standard quality a room brings 25,000 to 60,000 triangles in `stone` and 70,000 to 120,000 in `castle`, with its inside but without furniture. Rooms with many free walls need most. Use `quality blockout` while you plan.
 
 ### Dwarven and underworld halls from outside
 
@@ -360,6 +363,7 @@ end
 * Beside stairs nordic rooms leave out the benches along the walls, so at least 0.9 m stays free.
 * Large buildings get larger shingles and tiles and fewer small parts. That keeps the export small.
 * Materials start with `ThTimber`, `ThNordic` and `ThElven`, such as `ThTimberPlaster`, `ThTimberShingle`, `ThNordicWall`, `ThNordicShingle`, `ThElvenFront` and `ThElvenLeaf`. A `mat` before the building replaces one.
+
 ### Your own style
 
 One `style` line turns a built-in style into your own. Halls, buildings, caves, canyons and furniture then share its colours. The shapes stay those of `from=`.
@@ -435,7 +439,7 @@ Each line lowers the ground, builds a bed that gets deeper, a bare wet bank and 
 | `canal W,L`, `basin W,D` | Straight walls with a coping, `wall=Material`, `rim`. In a `hall`, `cave` or `canyon` it stands on the floor with a rim of 0.45 m |
 | `river stream\|mountain course=x,y\|x,y\|...` | Runs from the first to the last point. A third number is the width there. `width=4`, `waterfalls=0..8`, `step=1.1` metres each, `speed`. The upper end lies higher by all falls |
 
-Common options are `at=x,y,z yaw id seed depth`, `bank` for the width of the shore, `water=clear|green|dark|turquoise|blue` or a hex colour, `shore=gravel|sand|mud|rock`, `stones=0..3` and `reeds=0..3`. The materials are named after the line, for example `LakeWater`, `LakeShore` and `LakeBed`. A `river` with neither `course` nor `depth` still builds the raised brook of earlier versions, byte for byte. Add `depth=.6` to switch such a line to the new river.
+Common options are `at=x,y,z yaw id seed depth`, `bank` for the width of the shore, `water=clear|green|dark|turquoise|blue` or a hex colour, `shore=gravel|sand|mud|rock`, `stones=0..3` and `reeds=0..3`. The materials are named after the line, for example `LakeWater`, `LakeShore` and `LakeBed`. A `river` with neither `course` nor `depth` still builds the raised brook of earlier versions, with the same shapes and places. Add `depth=.6` to switch such a line to the new river.
 
 The ground gets finer along a shore by itself, so a river keeps narrow banks on a large landscape too, and the grass ends in a smooth line. The shore changes between narrow parts and broad bars, `rough=0` keeps it even. Beside a waterfall the banks slope down past the lip. All waters of a scene share a budget of fine squares: with many or very long ones the squares stay larger and the shore gets wider, at least 2.6 squares. `--unpack` shows both as `bank` and `fine` on the `dig` line.
 

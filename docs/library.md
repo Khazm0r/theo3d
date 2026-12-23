@@ -11,7 +11,7 @@ Eine `.thlib` ist eine Textdatei mit Bauanweisungen. Ihr könnt verschiedene Kon
 Entpacke den Quellstand in einen eigenen Ordner und öffne dort das Terminal. Du brauchst Python ab 3.10, Rust mit Cargo ab 1.85 und einen passenden Linker. Beim ersten Start holt Cargo bei Bedarf die in `Cargo.lock` festgelegten Abhängigkeiten und baut Theo. Der erstmalige Build kann länger dauern. Auf manchen Systemen heißt der Python-Befehl `python3`. Verwende für jede Ausgabe einen neuen Namen.
 
 ```sh
-python tools/theo.py doctor -o Abgleich01 --against docs/1.3.7/doctor.json
+python tools/theo.py doctor -o Abgleich01 --against docs/1.4.0/doctor.json
 python tools/theo.py info --check
 python tools/theo.py library check examples/library/sun.thlib
 python tools/theo.py library list examples/library/sun.thlib --find bea --details
@@ -145,7 +145,7 @@ Zum Nachmessen der Werkstatt nutze die drei Befehle unter „Ein ganzes Gebiet n
 
 ## Format und Grenzen
 
-Eine `.thlib` beginnt mit `theolib 1`, mit eigenen Stilen `theolib 2`. Die Datei enthält ausschließlich Definitionen von Modellen, Assets und Stilen, keine verschachtelten Importe. Bei Modellen sind Parameter und lokale Materialien vor der ersten Form erlaubt. Eine Szene kann nur auf explizit bereitgestellte Namen zugreifen. Halte pro Aufruf insgesamt höchstens 32 Bibliotheken mit zusammen 8 MiB und 1.024 unterschiedlichen Einträgen bereit. Pro Modell sind bis zu 32 Parameter und 16 Varianten möglich. Für die gebaute Szene gilt weiterhin die Obergrenze von 128 Prototypen einschließlich Varianten und aufgeteilter Modelle.
+Eine `.thlib` beginnt mit `theolib 1`, mit eigenen Stilen `theolib 2`. Die Datei enthält ausschließlich Definitionen von Modellen, Assets und Stilen, keine verschachtelten Importe. Bei Modellen sind Parameter und lokale Materialien vor der ersten Form erlaubt. Eine Szene kann nur auf explizit bereitgestellte Namen zugreifen. Halte pro Aufruf insgesamt höchstens 32 Bibliotheken mit zusammen 8 MiB und 1.024 unterschiedlichen Einträgen bereit. Pro Modell sind bis zu 32 Parameter und 16 Varianten möglich. Für die gebaute Szene gilt weiterhin die Obergrenze von 1.024 Prototypen einschließlich Varianten und aufgeteilter Modelle.
 
 ## Auftrag für Codex oder Claude
 

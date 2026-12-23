@@ -1,10 +1,10 @@
-# TheoScript · Theo3D 1.3.7
+# TheoScript · Theo3D 1.4.0
 
 [Reusable models and short reviews](library.md) · [Working source](../examples/library/workbench.ths) · [Reused in another scene](../examples/library/terrace.ths)
 
 In the library edition, `param height 2` before the shapes in a `model` block declares a numeric default. Use `$height` in numeric positions. Mount `--library sun=examples/library/sun.thlib`, then `use sun:Beacon as=Lamp p.height=1.8 color.Enamel=397c89 at=0,0,0` after the world line. Each imported model has its own palette. `--unpack` embeds the definitions for editing without the external pack. For a concise report use `--review --brief`. The original two images and full report are still written.
 
-[Patch notes in German](patchnotes-1.3.7.md) · [Source-token comparisons](results.md#135) · [Agent instructions](../AGENTS.md)
+[Patch notes in German](patchnotes-1.4.0.md) · [Source-token comparisons](results.md#135) · [Agent instructions](../AGENTS.md)
 
 For [catalog commands, reusable prefabs, full-detail reviews and Godot staging](areas.md), run `theo spec areas`. Expand a starting point with `theo script examples/script/court.ths --unpack`. To [compare two installations](abgleich.md) use the project launcher. For a close inspection use `--review --focus ThLandmark`. Export the matching inspection scene with `--godot-stage` into another directory.
 
@@ -55,7 +55,7 @@ mat Chalk c8b299 rough=.79 detail=stone
 model Porch at=-2,0,0
   paving Chalk/Stone 4 3 1,1,.25
   arcade Chalk 2 2 1.5 tracery=true at=0,.4,0
-  roof Copper 4.4 1.8 .86 at=-.2,0,3.41
+  roof Copper 4.4 1.8 .86 at=-.2,0,3.38
 end
 asset Tree oak autumn=true height=4
 trail Tree 4 -4,1,0 -4,5,0 3,6,0 jitter=.2 scale=.7,1

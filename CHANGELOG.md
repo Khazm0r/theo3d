@@ -2,27 +2,45 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
-## Unreleased
+## 1.4.0
 
-* The ground gets finer along rivers, lakes and sea, so coarse landscapes no longer show their grid at the shore. River banks are narrower and change in width, the ground slopes down beside waterfalls, and wide waterfalls no longer fail with `intersection`. Scenes with these waters look different, all others stay the same. [Water in one line](docs/areas.md#water-in-one-line)
-* `cut CENTER SIZE` in a model takes a box out of the shapes above it. Floors with a stair keep their slabs up to the opening, in every style. [Shapes](docs/theoscript.md#shapes)
-* `--device auto` and `gpu` render grounds with soils and grass on the graphics card, with pictures that match the CPU. [Grounds with soils and grass](docs/world.md#grounds-with-soils-and-grass)
-* Buildings stay fluent in Godot: nothing is drawn behind closed walls, batches follow the rooms, lamps keep their finished shadows while you walk, and `Collision` of a scene with rooms is now a `Node3D` with one body per chunk. [Large buildings in Godot](docs/areas.md#large-buildings-in-godot)
-* Larger worlds: 2,000,000 stored triangles, 32 MiB of expanded script, 32,768 collision shapes and waterfalls far from the origin. Landscapes with soils build in less than half the time, and a reached limit says what to change. [Large worlds](docs/world.md#large-worlds)
-* `style Frost from=castle` defines an own style for halls, buildings, single rooms, caves and furniture with `palette=`, `tint=`, defaults and single materials by role. Collections (`.thlib`) carry styles, `library sheet` draws one and `library list` without a file names the built-in ones. Collections also accept models with `cavern`, `gorge` and `ridge`. [Your own style](docs/areas.md#your-own-style)
-* Water in one line: `lake`, `pond`, `sea`, `canal`, `basin` and `river … course=x,y|x,y`. Each digs its own bed, and in Godot the game export gets moving water with depth, current, foam, spray and `water_at(point)`. [Water in one line](docs/areas.md#water-in-one-line)
-* `ground ... cover=meadow` and eleven more covers bring blended soils, grass, flowers and loose stones, `path` lays ways of earth, gravel, cobbles, slabs or planks, and rooms take `floor=straw`. Godot gets matching shaders and grass with wind. [Grounds with soils and grass](docs/world.md#grounds-with-soils-and-grass)
-* `building` ... `end` joins halls to a house: `room Kitchen 8,8,4 right=Hall`, also `above` and `under` with stairs, `corridor`, `link` and `entrance`. Walls, doorways and stairs come by themselves, equal parts are shared, and a scene may have 1,024 models instead of 128. `put table 2,1 in=Kitchen` places things in a room. `tools/engine/walk.py` walks through the Godot export. [Rooms that belong together](docs/areas.md#rooms-that-belong-together)
-* Buildings in `industrial` and `station` are finished outside, with facades, roofs, entrances, stairs and rails of their own, and doorways keep the end wall of the style. Shelves and chests of both are lighter at standard quality. Both styles use the new surface patterns, so existing halls look different, their shapes do not change. [Factories and stations](docs/areas.md#factories-and-stations)
-* A `building` below a `ground`, `biome` or `landscape` line stands on the terrain. The ground becomes level around it, cellars and stairs open it for the picture and for collision, plants keep out, and `path -10,-70 to=Keep` ends at the door. Sea, river and lakes work beside buildings and halls on open ground. [Buildings in a landscape](docs/areas.md#buildings-in-a-landscape)
-* Light arrives in the game. `--godot` and `--godot-only` now write the lamps of a script as Godot lights, so exports of scenes with lamps change. `--no-lights` writes the earlier files. `glow` inside a model lights every placed copy, `prefab ID lamp lit=true` lights the catalog lamp, `flicker` moves a flame calmly. A look takes 256 lights instead of 8. [Lamps in the game](docs/areas.md#lamps-in-the-game)
+[Patch Notes auf Deutsch](docs/patchnotes-1.4.0.md)
+
+### Buildings and furniture
+
+* `building` ... `end` joins halls to a house: `room Kitchen 8,8,4 right=Hall`, also `above` and `under` with stairs, `corridor`, `link` and `entrance`. Walls, doorways and stairs come by themselves, equal parts are shared. `put table 2,1 in=Kitchen` places things in a room. [Rooms that belong together](docs/areas.md#rooms-that-belong-together)
+* Buildings are finished outside in all eleven styles, with facades, roofs, entrances and doorways of their own: [castles and country houses](docs/areas.md#castles-and-country-houses-from-outside), [timber, nordic and elven houses](docs/areas.md#timber-nordic-and-elven-houses-from-outside), [dwarven and underworld halls](docs/areas.md#dwarven-and-underworld-halls-from-outside), [temples and desert houses](docs/areas.md#temples-and-desert-houses), [factories and stations](docs/areas.md#factories-and-stations). `base=1.2` puts a temple or desert house on a base with steps.
+* A `building` below a `ground`, `biome` or `landscape` line stands on the terrain. The ground becomes level around it, cellars and stairs open it for the picture and for collision, plants keep out, and `path -10,-70 to=Keep` ends at the door. [Buildings in a landscape](docs/areas.md#buildings-in-a-landscape)
+* 33 pieces of furniture such as `table`, `bed`, `shelf`, `stove`, `jug` and `tent`, each in all eleven styles. A single piece follows the style of its room, and `put chair front=table` faces the table.
+* `furnish Hall tavern` or `furnish=auto` on a building fills rooms, halls, caves and camps with furniture and keeps doors, stairs and seats within reach. [Furnish a room](docs/areas.md#furnish-a-room)
+* `style Frost from=castle` defines an own style for halls, buildings, single rooms, caves and furniture with `palette=`, `tint=`, defaults and single materials by role. Collections (`.thlib`) carry styles, `library sheet` draws one and `library list` without a file names the built-in ones. [Your own style](docs/areas.md#your-own-style)
+
+### Landscape, water and surfaces
+
+* `ground ... cover=meadow` and eleven more covers bring blended soils, grass, flowers and loose stones, `path` lays ways of earth, gravel, cobbles, slabs or planks, and rooms take `floor=straw`. Godot gets matching shaders and grass with wind. The graphics card and the CPU render the same picture. [Grounds with soils and grass](docs/world.md#grounds-with-soils-and-grass)
+* Water in one line: `lake`, `pond`, `sea`, `canal`, `basin` and `river … course=x,y|x,y`. Each digs its own bed with a shore that varies, and the ground gets finer along it. In Godot the game export gets moving water with depth, current, foam, spray and `water_at(point)`. [Water in one line](docs/areas.md#water-in-one-line)
 * Twelve new surface patterns such as `detail=wood`, `planks`, `tiles`, `plaster`, `marble` and `metal`, and `age=.5` for worn edges, dirt, streaks, rust, dust and cracks. Godot shows all patterns without baking, complete in the first frame. [Patterns and traces of use](docs/surfaces.md#patterns-and-traces-of-use)
-* `furnish Hall tavern` or `furnish=auto` on a building fills rooms, halls, caves and camps with furniture in their style and keeps doors, stairs and seats within reach. 21 new pieces such as `stove`, `counter`, `wardrobe`, `desk`, `rug` and `rack` in all eleven styles, single pieces follow the style of their room, and `put chair front=table` faces the table. `tools/engine/walk.py --script` walks to every doorway and seat. [Furnish a room](docs/areas.md#furnish-a-room)
-* Buildings in `castle` and `stone` have an outside: battlements, turrets, buttresses and slate roofs, or field stone, gables, shutters and chimneys. Both styles use the new surface patterns, which changes the look of their halls and furniture but not the shapes of the halls. Castle furniture is lighter, its crate closes, and the stone barrel now holds apples. [From outside](docs/areas.md#castles-and-country-houses-from-outside)
-* Buildings in `dwarven` and `underworld` are finished outside: stepped stone roofs, rune pylons, lit slits and forge chimneys, or basalt shards, bone ribs, ragged slates and spires, with doorways to match inside. Both styles use the new surface patterns, so their halls and furniture look different, and their furniture needs fewer triangles. [From outside](docs/areas.md#dwarven-and-underworld-halls-from-outside)
-* Every receipt now also checks the finished area: rooms nobody reaches, tight or low passages, steps, holes, dark rooms, things in the air or in a wall, flickering faces and heavy scenes, each with place, line and advice. `python tools/theo.py walk AREA.ths --godot EXE -o NEW` walks through it with a real body, takes pictures and measures frames. Tests in Godot are silent. [Check a finished area](docs/check.md)
-* Buildings in `timber`, `nordic` and `elven` have an outside: framing with plaster and shingles, staves with a carved portal, or trunks, leaf tiles and lamps at the door. The three styles use the new surface patterns, which changes the look of their halls but not the shapes. Nordic furs, the elven chest and the tents of timber and elven are drawn anew. [From outside](docs/areas.md#timber-nordic-and-elven-houses-from-outside)
-* Buildings of the styles `temple` and `desert` are finished outside: portico, gables and tiled roofs, or portal, wooden bays, parapets and a dome. Both styles and their furniture use the new surface patterns, so their halls look different, and the furniture has fewer triangles. [Temples and desert houses](docs/areas.md#temples-and-desert-houses)
+* `cut CENTER SIZE` in a model takes a box out of the shapes above it. [Shapes](docs/theoscript.md#shapes)
+
+### Light and Godot
+
+* Light arrives in the game. `--godot` and `--godot-only` write the lamps of a script as Godot lights. `glow` inside a model lights every placed copy, `prefab ID lamp lit=true` lights the catalog lamp, `flicker` moves a flame calmly. A look takes 256 lights instead of 8. [Lamps in the game](docs/areas.md#lamps-in-the-game)
+* Buildings stay fluent in Godot: nothing is drawn behind closed walls, batches follow the rooms, and lamps keep their finished shadows while you walk. [Large buildings in Godot](docs/areas.md#large-buildings-in-godot)
+* Every receipt also checks the finished area: rooms nobody reaches, tight or low passages, steps, holes, dark rooms, things in the air or in a wall, flickering faces and heavy scenes, each with place, line and advice. [Check a finished area](docs/check.md)
+* `python tools/theo.py walk AREA.ths --godot EXE -o NEW` walks through an area with a real body, takes pictures and measures frames. `tools/engine/walk.py`, `pace.py` and `settle.py` do single parts of it for an export. Tests in Godot are silent.
+
+### Limits and guides
+
+* Larger worlds: 1,024 models instead of 128, 2,000,000 stored triangles, 32 MiB of expanded script, 32,768 collision shapes and waterfalls far from the origin. A reached limit says what to change. [Large worlds](docs/world.md#large-worlds)
+* Collections also accept models with `cavern`, `gorge` and `ridge`.
+* Tested recipes for sails, cloth, ropes, snow, fur, mountains and for measuring a concept picture. [Techniques](docs/techniques.md)
+* New examples: [a keep](examples/script/keep.ths), [a castle in a valley](examples/script/hillside.ths), [a furnished hamlet by a lake](examples/script/lakeside.ths) and [three own styles](examples/styles).
+
+### What changes for existing scripts
+
+* Halls in all eleven styles use the new surface patterns and look different. Their size and shapes stay the same, only the domes and lamps in the ceiling of `temple` are drawn anew.
+* Exports of scenes with lamps contain these lamps. `--no-lights` writes the earlier files.
+* A `river` with `course` or `depth` is the new river. All other `river` lines build the same models as before.
 
 ## 1.3.7
 

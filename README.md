@@ -1,6 +1,6 @@
-# Theo3D 1.3.7
+# Theo3D 1.4.0
 
-[Deutsch](README.de.md) · [TheoScript](#theoscript) · [Examples](examples) · [Changelog](CHANGELOG.md#137) · [MIT](LICENSE)
+[Deutsch](README.de.md) · [TheoScript](#theoscript) · [Examples](examples) · [Changelog](CHANGELOG.md#140) · [MIT](LICENSE)
 
 Theo3D turns short text files into checked 3D models and complete scenes. Describe a place in a few lines, look at the pictures Theo renders, change a line and export the result for Godot or any program that reads glTF. It runs locally on the CPU or a Vulkan GPU and is made for people as well as for coding agents such as Codex and Claude.
 
@@ -125,6 +125,27 @@ One word changes the character: `hall 14,34,10 style=castle`, also `temple`, `in
 
 [All settings](docs/areas.md#large-spaces-in-one-line)
 
+### Houses with furniture
+
+`building` joins rooms to a house. Doorways, stairs, facades and roofs come by themselves, in all eleven styles. `furnish=auto` puts fitting furniture into every room and keeps the ways free.
+
+```text
+world Lodge seed=4
+landscape 160,150 relief=6 ground=meadow
+building Inn style=timber furnish=auto
+  room Taproom 9,11,3.6 furnish=tavern
+  room Kitchen 6,7,3 right=Taproom
+  room Attic 7,8,2.8 above=Taproom furnish=bedroom
+end
+lake 26,18 at=-26,-18
+path -4,-60 to=Inn
+lighting golden_morning shaft=false
+```
+
+<img src="docs/1.4.0/lakeside.png" alt="A nordic smithy, a timber inn and a stone cottage behind a lake, joined by paths" width="800">
+
+The picture shows [three such houses](examples/script/lakeside.ths). The export for Godot brings lamps that shine, moving water and grass in the wind. [Rooms](docs/areas.md#rooms-that-belong-together) · [Furniture](docs/areas.md#furnish-a-room) · [Landscape](docs/areas.md#buildings-in-a-landscape) · [Water](docs/areas.md#water-in-one-line) · [Your own style](docs/areas.md#your-own-style)
+
 ### Get the size right
 
 A picture has no scale, so a hall easily ends up as a small room. Write down the size you want and Theo measures what was built.
@@ -197,7 +218,7 @@ theo world examples/world/hamlet.json -o village --preview --look examples/world
 ## Documentation
 
 * **Agents:** [instructions](AGENTS.md) · [modelling skill](skills/theo/SKILL.md) · [optional MCP adapter](tools/mcp/README.md) · [comparing two computers (German)](docs/abgleich.md)
-* **Versions:** [changelog](CHANGELOG.md) · [patch notes 1.3.7 (German)](docs/patchnotes-1.3.7.md)
+* **Versions:** [changelog](CHANGELOG.md) · [patch notes 1.4.0 (German)](docs/patchnotes-1.4.0.md)
 * **Background:** [measurements and limits](docs/results.md) · [compact GLB files](docs/meshopt.md) · [project history](docs/roadmap.md)
 
 To work on Theo itself, run `cargo test --workspace --locked` and read [Contributing](CONTRIBUTING.md). Maintainers find the release steps in [docs/release.md](docs/release.md).

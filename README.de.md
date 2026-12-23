@@ -1,6 +1,6 @@
-# Theo3D 1.3.7
+# Theo3D 1.4.0
 
-[English](README.md) · [TheoScript](#theoscript) · [Beispiele](examples) · [Neuerungen](docs/patchnotes-1.3.7.md) · [MIT](LICENSE)
+[English](README.md) · [TheoScript](#theoscript) · [Beispiele](examples) · [Neuerungen](docs/patchnotes-1.4.0.md) · [MIT](LICENSE)
 
 Theo3D baut aus kurzen Textdateien geprüfte 3D-Modelle und ganze Szenen. Du beschreibst einen Ort in wenigen Zeilen, siehst dir Theos Bilder an, änderst eine Zeile und exportierst das Ergebnis für Godot oder jedes Programm, das glTF liest. Theo läuft lokal auf der CPU oder einer Vulkan-GPU und ist für Menschen ebenso gedacht wie für KI-Agenten, etwa Codex oder Claude.
 
@@ -125,6 +125,27 @@ Ein Wort ändert den Charakter: `hall 14,34,10 style=castle`, auch `temple` (Tem
 
 [Alle Einstellungen (englisch)](docs/areas.md#large-spaces-in-one-line)
 
+### Häuser mit Möbeln
+
+`building` verbindet Räume zu einem Haus. Durchgänge, Treppen, Fassaden und Dächer entstehen von selbst, in allen elf Stilen. `furnish=auto` stellt passende Möbel in jeden Raum und hält die Wege frei.
+
+```text
+world Lodge seed=4
+landscape 160,150 relief=6 ground=meadow
+building Inn style=timber furnish=auto
+  room Taproom 9,11,3.6 furnish=tavern
+  room Kitchen 6,7,3 right=Taproom
+  room Attic 7,8,2.8 above=Taproom furnish=bedroom
+end
+lake 26,18 at=-26,-18
+path -4,-60 to=Inn
+lighting golden_morning shaft=false
+```
+
+<img src="docs/1.4.0/lakeside.png" alt="Eine nordische Schmiede, ein Gasthaus aus Fachwerk und ein Steinhaus hinter einem See, durch Wege verbunden" width="800">
+
+Das Bild zeigt [drei solche Häuser](examples/script/lakeside.ths). In Godot leuchten die Lampen, das Wasser bewegt sich und das Gras weht im Wind. Die Anleitungen sind englisch: [Räume](docs/areas.md#rooms-that-belong-together) · [Möbel](docs/areas.md#furnish-a-room) · [Landschaft](docs/areas.md#buildings-in-a-landscape) · [Wasser](docs/areas.md#water-in-one-line) · [Eigener Stil](docs/areas.md#your-own-style)
+
 ### Die richtige Größe
 
 Ein Bild hat keinen Maßstab. Aus einer Halle wird deshalb leicht ein kleines Zimmer. Schreib die gewünschte Größe auf, und Theo misst nach, was gebaut wurde.
@@ -152,6 +173,7 @@ Theo vergleicht die Szene mit deinem Plan. Ob der Plan zum Konzeptbild passt, en
 | Animierte Figuren einsetzen und in Godot abspielen | [Figuren aus Anima (englisch)](docs/theoscript.md#figures-from-anima) |
 | Das Ergebnis mit einem Konzeptbild vergleichen | [Bildvergleich (englisch)](docs/concept.md) |
 | Schwebende Teile und Lücken finden | [Hinweise (englisch)](docs/theoscript.md#hints) |
+| Räume, Türen, Löcher und Licht prüfen, in Godot durchlaufen | [Gebiet prüfen (englisch)](docs/check.md) |
 | Wasser, Wurzeln, Oberflächen und Licht | [Naturszenen (englisch)](docs/nature.md) |
 | Segel, Stoff, Seile, Schnee, Fell und Berge bauen, ein Konzeptbild ausmessen | [Techniken (englisch)](docs/techniques.md) |
 | Mit einem fertigen Beispiel beginnen | [Beispielskripte](examples/script) |
@@ -197,7 +219,7 @@ theo world examples/world/hamlet.json -o village --preview --look examples/world
 
 * **Agenten:** [Anleitung](AGENTS.md) · [Skill zum Modellieren](skills/theo/SKILL.md) · [optionaler MCP-Adapter](tools/mcp/README.md) · [zwei Rechner abgleichen](docs/abgleich.md) · [lokale Nutzung](docs/lokal.md)
 * **Sprache und Formate:** [Kurzsprache](skills/theo/references/sprache.md) · [Einheiten und Parameter](skills/theo/references/v3.md) · [JSON und Sitzungen](skills/theo/references/protokoll.md) · [Kamera und Bilder](skills/theo/references/bilder.md)
-* **Versionen:** [Patch Notes 1.3.7](docs/patchnotes-1.3.7.md) · [alle Änderungen](CHANGELOG.md)
+* **Versionen:** [Patch Notes 1.4.0](docs/patchnotes-1.4.0.md) · [alle Änderungen](CHANGELOG.md)
 * **Hintergrund:** [Messwerte](docs/ergebnisse-1.3.md) · [Messprotokoll](docs/benchmarks.md) · [Architektur](docs/architektur.md) · [Projektgeschichte](docs/roadmap.md)
 
 Wenn du an Theo selbst arbeitest, starte `cargo test --workspace --locked` und lies die [Entwickleranleitung](CONTRIBUTING.md).

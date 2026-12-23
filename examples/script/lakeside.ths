@@ -1,0 +1,25 @@
+# A furnished hamlet of three houses between hills, with a lake and paths.
+world Lakeside seed=5
+quality standard
+landscape 180,170 relief=6 edge=hills density=.7 ground=meadow
+camera -25,-46,8 -8,0,2 fov=46
+
+building Inn style=timber at=-9,2 furnish=auto
+  room Taproom 9,11,3.6 furnish=tavern
+  room Kitchen 6,7,3 right=Taproom
+  room Attic 7,8,2.8 above=Taproom furnish=bedroom
+end
+building Cottage style=stone at=17,-8 yaw=-35 furnish=auto
+  room Parlour 7,8,3 furnish=dining
+  room Bedroom 5,6,2.8 right=Parlour
+end
+building Smithy style=nordic at=-32,15 yaw=35 furnish=auto
+  room Forge 8,10,4.4 furnish=workshop
+  room Store 5,6,3 left=Forge
+end
+
+lake 28,20 at=-22,-20
+path -4,-70 -3,-30 to=Inn
+path from=Inn 4,-14 to=Cottage kind=gravel
+path from=Inn -16,-7 to=Smithy
+lighting golden_morning shaft=false
