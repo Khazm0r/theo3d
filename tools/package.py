@@ -251,6 +251,10 @@ def sums(folder):
 def notes(path):
     page = f"docs/patchnotes-{version()}.md"
     text = (ROOT / page).read_text(encoding="utf-8")
+    # Everyone compares with this report. One that failed itself fails for all.
+    reference = ROOT / f"docs/{version()}/doctor.json"
+    if not json.loads(reference.read_text(encoding="utf-8"))["ok"]:
+        raise ValueError(f"{reference} is not ok, write it with doctor and without --against")
     # The release already carries the title.
     text = re.sub(r"\A# .*\n+", "", text)
     path.write_text(link_online(text, page, set()), encoding="utf-8", newline="\n")

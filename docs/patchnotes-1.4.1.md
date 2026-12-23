@@ -27,6 +27,7 @@ Räume, die du mit 1.4.0 eingerichtet hast, können deshalb an einigen Stellen e
 ## Prüfung
 
 * Theo meldet jetzt mit Namen, wenn zwei Häuser ineinander stehen.
+* Der Vergleich zweier Rechner mit `doctor --against` meldet wieder `"ok":true`, wenn alles passt. Bei 1.4.0 kam wegen einer falsch gespeicherten Referenz immer `false`.
 * Falsche Hinweise zu engen Stellen, zu Dingen auf Brettern und zu bemalten Böden sind weg.
 
 ## Bekannte Grenzen

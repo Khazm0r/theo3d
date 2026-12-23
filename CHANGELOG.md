@@ -22,6 +22,7 @@ This file follows the command line and file formats. Earlier measurements and de
 
 ### Check
 
+* `doctor --against docs/1.4.1/doctor.json` reports `"ok":true` on a matching computer. The reference of 1.4.0 always gave `false` with `calibration`, although models and pictures matched.
 * Buildings that stand in each other are reported with their names.
 * Gaps that a person fits through, things on boards and painted floors, and the tops of beds and chests are no longer reported.
 
