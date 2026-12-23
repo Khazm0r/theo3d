@@ -38,10 +38,32 @@ impl Plan<'_> {
         Ask {
             rooms,
             cellars,
+            porch: self.porch(base),
             holes,
             floor,
             base,
         }
+    }
+    /// Level ground before the entrance for its porch and steps.
+    fn porch(&self, base: f64) -> Option<[f64; 4]> {
+        let (i, o) = self.entrance.as_ref()?;
+        let r = &self.rooms[*i];
+        let [a, b, c, d] = r.outer().0;
+        let across = if o.side % 2 == 0 { b - a } else { d - c };
+        let (half, deep) = if r.style.name == "temple" {
+            let deep = (0.35 * across).clamp(2., 6.) + 0.6;
+            (0.5 * across + 0.6, deep)
+        } else {
+            (3f64.min(0.5 * across), 2.6)
+        };
+        // Steps of 17 by 33 cm.
+        let deep = deep + base / 0.17 * 0.33;
+        Some(match o.side {
+            0 => [o.at - half, o.at + half, c - deep, c],
+            1 => [b, b + deep, o.at - half, o.at + half],
+            2 => [o.at - half, o.at + half, d, d + deep],
+            _ => [a - deep, a, o.at - half, o.at + half],
+        })
     }
     pub fn house(&self, site: &Site) -> House {
         let world = |x: f64, y: f64| {

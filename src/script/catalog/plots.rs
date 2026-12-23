@@ -18,6 +18,8 @@ pub(super) struct House {
 pub(super) struct Ask {
     /// x0, x1, y0, y1 of all rooms.
     pub rooms: Vec<[f64; 4]>,
+    /// Level ground before the entrance.
+    pub porch: Option<[f64; 4]>,
     /// Those below the ground, and openings of the ground above them.
     pub cellars: Vec<[f64; 4]>,
     pub holes: Vec<[f64; 4]>,
@@ -164,7 +166,7 @@ impl Area {
             return Ok(None);
         };
         let mut points = vec![];
-        for [a, b, c, d] in ask.rooms.iter().copied() {
+        let grid = |[a, b, c, d]: [f64; 4], points: &mut Vec<[f64; 2]>| {
             let n = [b - a, d - c].map(|v| (v / 2.).ceil().clamp(1., 40.) as usize);
             for j in 0..=n[1] {
                 for i in 0..=n[0] {
@@ -173,7 +175,10 @@ impl Area {
                     points.push(world([at(a, b, i, n[0]), at(c, d, j, n[1])]));
                 }
             }
-        }
+        };
+        ask.rooms.iter().for_each(|r| grid(*r, &mut points));
+        let mut front = vec![];
+        ask.porch.iter().for_each(|r| grid(*r, &mut front));
         if let Some([x, y]) = self.valley {
             if points.iter().any(|p| p[0].abs() > x || p[1].abs() > y) {
                 return Err(error(format!(
@@ -201,6 +206,24 @@ impl Area {
             site.at.z = neat((mean * 100.).round() / 100. - ask.floor + ask.base);
         }
         let level = site.at.z + ask.floor - ask.base;
+        // The porch follows the house, but not into water or beyond the ground.
+        let edge = |p: &[f64; 2]| {
+            self.valley
+                .is_some_and(|[x, y]| p[0].abs() > x || p[1].abs() > y)
+        };
+        let wet = |p: &[f64; 2]| {
+            land.waters.0.iter().any(|w| {
+                let one = Waters(Arc::new(vec![w.clone()]));
+                one.wet(p[0], p[1], -w.basin.bank)
+            })
+        };
+        let fits = !front.iter().any(|p| edge(p) || wet(p)) && land.heights(&front).is_ok();
+        let level_ground: Vec<_> = ask
+            .rooms
+            .iter()
+            .copied()
+            .chain(ask.porch.filter(|_| fits))
+            .collect();
         let mut line = format!(
             "plot {name} at={} yaw={} level={}",
             list(&[site.at.x, site.at.y]),
@@ -208,7 +231,7 @@ impl Area {
             neat(level)
         );
         for (key, rects) in [
-            ("rooms", &ask.rooms),
+            ("rooms", &level_ground),
             ("cellars", &ask.cellars),
             ("holes", &ask.holes),
         ] {

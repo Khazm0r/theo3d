@@ -311,6 +311,8 @@ impl Layout {
                 map.entry(cell(p.at)).or_default().push(i);
             }
         }
+        // Trunks may stand closer than the wide boulders of a landscape.
+        let foot = hi * if id == "ThBoulder" { 1.2 } else { 0.4 };
         let mut accepted = 0;
         'trial: for _ in 0..(32 * n + 16) {
             self.spend(1 + self.clear.len())?;
@@ -322,12 +324,12 @@ impl Layout {
                 continue;
             }
             // Trees with a crown keep more distance than grass.
-            if self.built(id, at, (0.4 * hi).max(0.8 * spacing)) {
+            if self.built(id, at, foot.max(0.8 * spacing)) {
                 continue;
             }
             for way in &self.ways {
                 self.work += way.len() / 16;
-                if way.covers(at.x, at.y, 0.4 * hi) {
+                if way.covers(at.x, at.y, foot) {
                     continue 'trial;
                 }
             }

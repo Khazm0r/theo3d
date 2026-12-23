@@ -236,3 +236,34 @@ fn a_base_lifts_the_floor_and_not_the_ground() {
     fails(&bad, "leave it out");
     fails(&house(" base=5"), "0 to 3");
 }
+
+#[test]
+fn boulders_of_a_landscape_keep_off_the_way() {
+    let text = "world T seed=23\nquality blockout\nlandscape 180,160 ground=meadow cover=none\n\
+        path 0,-70 0,70\npath -80,0 80,0\n";
+    let job: Value = serde_json::from_str(&run(&["script", "-", "--expand"], text, true)).unwrap();
+    let list = job["place"].as_array().unwrap();
+    let rocks = list
+        .iter()
+        .filter(|p| p["id"].as_str().unwrap_or("").starts_with("ThBoulder"));
+    let mut n = 0;
+    for p in rocks {
+        let [x, y] = [0, 1].map(|k| p["at"][k].as_f64().unwrap().abs());
+        assert!(x.min(y) > 3.1, "a boulder on the way at {x},{y}");
+        n += 1;
+    }
+    assert!(n > 10, "{n}");
+}
+
+#[test]
+fn the_ground_before_a_porch_is_level() {
+    // Steps down to a slope were too high for a walker.
+    let text = "world T seed=22\nquality blockout\n\
+        landscape 220,200 ground=meadow relief=6 edge=hills cover=none\n\
+        building Shrine style=temple base=1.4 at=0,46\nroom Hall 13,20,8\nend\n\
+        building Court style=desert base=1.2 at=-34,20 yaw=20\nroom Yard 14,22,6\nend\n";
+    let out = run(&["script", "-", "--check"], text, true);
+    assert!(!out.contains("\"why\":\"step\""), "{out}");
+    let rooms = option(line(&unpack(text), "plot Shrine "), "rooms=");
+    assert_eq!(rooms.len(), 8, "a room and its porch");
+}
