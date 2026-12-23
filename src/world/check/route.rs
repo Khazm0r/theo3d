@@ -91,20 +91,22 @@ pub(super) fn plan(scene: &Scene<'_>, rooms: &[Zone]) -> Value {
             "start":neat(stand(&front)),"goals":goals}));
     }
     // Along the ground below the sky, not through a cellar.
-    let floor = |p: [f64; 2]| {
+    // Steps before a raised house lead on from the last point.
+    let floor = |p: [f64; 2], last: f64| {
         let land = hall.land_at(p)?;
-        let from = Vec3::new(p[0], p[1], land + 1.);
+        let from = Vec3::new(p[0], p[1], (land + 1.).max(last + 0.6));
         Some(from.with_z(hall.ground(from, 3., true)?))
     };
     let along = |list: &[[f64; 2]]| -> Vec<[f64; 3]> {
-        let mut points = vec![];
+        let mut points: Vec<[f64; 3]> = vec![];
         for pair in list.windows(2) {
             let [a, b] = [pair[0], pair[1]];
             let n = ((b[0] - a[0]).hypot(b[1] - a[1]) / 0.5).ceil().max(1.) as usize;
             for i in usize::from(!points.is_empty())..=n {
                 let t = i as f64 / n as f64;
                 let at = [0, 1].map(|k| a[k] + t * (b[k] - a[k]));
-                points.extend(floor(at).map(neat));
+                let last = points.last().map_or(f64::NEG_INFINITY, |p| p[2]);
+                points.extend(floor(at, last).map(neat));
             }
         }
         points

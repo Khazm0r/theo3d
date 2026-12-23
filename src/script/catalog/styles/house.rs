@@ -2,7 +2,7 @@
 //! hall of its own. Here its parts are sorted: walls beside another room come
 //! from a drawing without windows, the pieces around doorways and stairs are
 //! replaced, and equal models are shared by all rooms.
-use super::openings::{Draw, Place, Plain};
+use super::openings::{Around, Draw, Edge, Place, Plain};
 use super::rooms::{GAP, Plan, Rect, Room, STOREY, Stairs};
 use super::*;
 use std::collections::BTreeMap;
@@ -437,11 +437,27 @@ impl Area {
         }
         let high = super::super::plots::high(tail);
         let mut site = Site::parse(&mut w, name)?;
+        let base = match w.pop("base") {
+            Some(s) => self.unit.len(s)?,
+            None => 0.,
+        };
         let styles = self.styles.clone();
         let plan = Plan::parse(&mut w, lines, &styles)?;
         w.finish()?;
+        if !(0. ..=3.).contains(&base) {
+            return Err(error("base takes 0 to 3 metres"));
+        }
+        let door = plan.entrance.as_ref().map_or(0, |e| e.0);
+        if base > 0. && !plan.rooms[door].style.hooks.terrace {
+            return Err(error(
+                "only temple and desert have steps for base=, leave it out",
+            ));
+        }
         let header = self.line;
-        let land = self.settle(&mut site, high, &plan.ask())?;
+        let ask = plan.ask(base);
+        site.at.z += base;
+        let land = self.settle(&mut site, high, &ask)?;
+        self.lift = if land.is_some() { base } else { site.at.z };
         self.frames
             .push([header, lines.last().map_or(header, |l| l.0)]);
         let mut shelf = Shelf {
@@ -815,6 +831,24 @@ impl Area {
                 lines += &spot.put(&id, at, 0., yaw);
             }
         }
+        // What the outside has to know about the rest of the building.
+        let place = Around {
+            lift: self.lift,
+            main: plan.main() == Some(index),
+            ..Around::default()
+        };
+        let mut porch = [0.; 4];
+        for o in r.openings.iter().filter(|o| o.outside) {
+            let half = if o.own { 0.5 * kit.end_length() } else { 2.4 };
+            let range = [o.at - half, o.at + half];
+            porch[r.local(o.side)] = plan.open_ground(index, o.side, range, 12.);
+        }
+        let upper: Vec<_> = plan
+            .rooms
+            .iter()
+            .filter(|o| r.covered && o.at[2] > r.at[2] && o.at[2] < r.at[2] + r.size[2] + 2.)
+            .map(|o| r.within_rect(o.outer()))
+            .collect();
         // A cellar has no outside.
         let ground = plan.entrance.map_or(0., |(i, _)| plan.rooms[i].at[2]);
         if r.at[2] > ground - 0.5 {
@@ -822,7 +856,7 @@ impl Area {
             self.outside(
                 (r, &over, plan.roofs(index)),
                 &mut kit,
-                &cuts,
+                (place, porch, &upper, &cuts),
                 (&near, heights),
                 (&spot, shelf),
                 (&mut models, &mut lines),
@@ -852,6 +886,14 @@ impl Area {
         }
         if r.covered {
             let h = r.size[2];
+            // The floor of a terrace beside the upper storey.
+            let bare = around(whole, &upper);
+            if kit.style.hooks.terrace && !bare.is_empty() {
+                let top = h + 0.5 * STOREY;
+                let body = slabs(&plain.floor, &bare, [top - 0.01, top + 0.02]);
+                let id = shelf.share(&format!("{prefix}Terrace"), "", &body, &mut models);
+                lines += &spot.put(&id, [0.; 2], 0., 0.);
+            }
             let z = [h, h + 0.5 * STOREY];
             let body = slabs(&plain.ceiling, &around(whole, &wells), z);
             let id = shelf.solid(&format!("{prefix}Ceiling"), &body, &mut models);
@@ -967,36 +1009,75 @@ impl Area {
         &self,
         (r, over, roofs): (&Room<'_>, &[Rect], Roofs),
         kit: &mut Kit<'_>,
-        cuts: &[Cut],
+        (place, porch, upper, cuts): (Around, [f64; 4], &[Rect], &[Cut]),
         (near, heights): (&Near, [f64; 2]),
         (spot, shelf): (&Spot<'_>, &mut Shelf),
         (models, lines): (&mut String, &mut String),
     ) {
         let hooks = kit.style.hooks;
         let prefix = &r.style.prefix[2..];
-        let mut set = |kit: &mut Kit<'_>, draw: Draw, part: &str, span: &Span, at, z, yaw| {
-            let drawn = kit.hook(draw, span);
-            for (end, body, solid) in [("", drawn.solid, true), ("Trim", drawn.trim, false)] {
-                if body.is_empty() {
-                    continue;
+        let mut set =
+            |kit: &mut Kit<'_>, draw: Draw, part: &str, span: &Span, at: [f64; 2], z, yaw| {
+                let drawn = kit.hook(draw, span);
+                // Steps rise towards the wall, seen from its other end.
+                let steps = std::mem::take(&mut kit.steps);
+                if !steps.is_empty() {
+                    let options = " colliders=1 ramp=true";
+                    let id = shelf.share(&format!("{prefix}Steps"), options, &steps, models);
+                    let (s, c) = libm::sincos(f64::to_radians(yaw));
+                    let at = [at[0] + c * span.length, at[1] + s * span.length];
+                    *lines += &spot.put(&id, at, z, yaw + 180.);
                 }
-                let part = format!("{prefix}{part}{end}");
-                let id = if solid {
-                    shelf.solid(&part, &body, models)
-                } else {
-                    shelf.share(&part, "", &body, models)
-                };
-                *lines += &spot.put(&id, at, z, yaw);
-            }
-        };
+                for (end, body, solid) in [("", drawn.solid, true), ("Trim", drawn.trim, false)] {
+                    if body.is_empty() {
+                        continue;
+                    }
+                    let part = format!("{prefix}{part}{end}");
+                    let id = if solid {
+                        shelf.solid(&part, &body, models)
+                    } else {
+                        shelf.share(&part, "", &body, models)
+                    };
+                    *lines += &spot.put(&id, at, z, yaw);
+                }
+            };
         let t = kit.thick;
         let out = kit.half[0] + t;
+        // Rooms at a corner: the highest one hides its hook.
+        let corner = |kit: &Kit<'_>, [e, s]: [usize; 2]| {
+            let at = [
+                if s == 1 { out } else { -out },
+                (kit.half[1] + t) * if e == 2 { 1. } else { -1. },
+            ];
+            [s, e].map(|side| {
+                let v = along(kit, side, at);
+                let list = near[side].iter();
+                list.filter(|([a, b], _)| *a - 0.1 < v && v < *b + 0.1)
+                    .map(|n| n.1)
+                    .fold(0., f64::max)
+            })
+        };
+        let edge = |kit: &Kit<'_>, e: usize, s: usize| {
+            let [a, b] = corner(kit, [e, s]);
+            match r.caps[e / 2] {
+                false => Edge::Inside,
+                true if a.max(b) < heights[0] => Edge::Corner,
+                true => Edge::Blunt,
+            }
+        };
         for side in 0..4 {
             let end = side % 2 == 0;
             if end && !r.caps[side / 2] {
                 continue;
             }
             let height = heights[usize::from(!end)];
+            // The corners at the start and at the end of this wall.
+            let ends = match side {
+                0 => [edge(kit, 0, 1), edge(kit, 0, 3)],
+                1 => [edge(kit, 2, 1), edge(kit, 0, 1)],
+                2 => [edge(kit, 2, 3), edge(kit, 2, 1)],
+                _ => [edge(kit, 0, 3), edge(kit, 2, 3)],
+            };
             // Bays with their window, then the pieces around doorways.
             let long = if end {
                 kit.end_length()
@@ -1011,6 +1092,7 @@ impl Area {
                 whole: neat(long),
                 raised: r.raised && r.at[2] > 0.,
                 covered: r.covered,
+                around: place,
                 ..Span::WALL
             };
             // The range above which another room stands.
@@ -1029,6 +1111,7 @@ impl Area {
                     [p.min(q), p.max(q)]
                 })
                 .collect();
+            let bays = (long / kit.bay).round().max(1.);
             let mut pieces: Vec<(f64, f64, Option<Hole>, bool)> = vec![];
             if end {
                 let gate = r
@@ -1128,6 +1211,27 @@ impl Area {
                             if last && !end { roofs.0[k] } else { 0. }
                         }),
                         deck: r.covered && !above.iter().any(|[c, d]| *c < mid && mid < *d),
+                        around: Around {
+                            porch: if door && whole { neat(porch[side]) } else { 0. },
+                            ends: [
+                                if m[0] < 1e-6 { ends[0] } else { Edge::Inside },
+                                if m[1] > long - 1e-6 {
+                                    ends[1]
+                                } else {
+                                    Edge::Inside
+                                },
+                            ],
+                            bay: [
+                                ((mid / long * bays) as usize).min(bays as usize - 1),
+                                bays as usize,
+                            ],
+                            over: {
+                                let ([x, y], _) = on_wall(kit, side, mid, t - 0.4);
+                                let p = Rect([x - 0.01, x + 0.01, y - 0.01, y + 0.01]);
+                                upper.iter().any(|u| u.hits(p))
+                            },
+                            ..place
+                        },
                         ..base
                     };
                     let (at, yaw) = on_wall(kit, side, m[0], t);
@@ -1158,6 +1262,15 @@ impl Area {
                         ends: [side == 0, side == 2],
                         at: [0., long],
                         beside,
+                        around: Around {
+                            porch: neat(porch[side]),
+                            beside: if side == 0 {
+                                [corner(kit, [0, 1])[0], corner(kit, [0, 3])[0]]
+                            } else {
+                                [corner(kit, [2, 3])[0], corner(kit, [2, 1])[0]]
+                            },
+                            ..place
+                        },
                         ..base
                     };
                     let (at, yaw) = on_wall(kit, side, 0., t);
@@ -1172,6 +1285,7 @@ impl Area {
             outside: true,
             raised: r.raised && r.at[2] > 0.,
             covered: r.covered,
+            around: place,
             ..Span::WALL
         };
         if let Some(draw) = hooks.corner {
@@ -1186,18 +1300,23 @@ impl Area {
                 if !r.caps[e / 2] {
                     continue;
                 }
-                let low = [e, s]
-                    .into_iter()
-                    .flat_map(|side| {
-                        let v = along(kit, side, at);
-                        near[side]
-                            .iter()
-                            .filter(move |([a, b], _)| *a - 0.1 < v && v < *b + 0.1)
-                    })
-                    .map(|n| n.1)
-                    .fold(0., f64::max);
+                let [a, b] = corner(kit, [e, s]);
+                let low = a.max(b);
                 if low < base.height {
-                    let span = Span { low, ..base };
+                    // X of the corner runs along the end wall or the side wall.
+                    let beside = if yaw % 180. == 0. { [a, b] } else { [b, a] };
+                    let [x, y] = at.map(|v| v - v.signum() * 0.4);
+                    let p = Rect([x - 0.01, x + 0.01, y - 0.01, y + 0.01]);
+                    let place = Around {
+                        beside,
+                        over: upper.iter().any(|u| u.hits(p)),
+                        ..place
+                    };
+                    let span = Span {
+                        low,
+                        around: place,
+                        ..base
+                    };
                     set(kit, draw, "Corner", &span, at, 0., yaw);
                 }
             }
@@ -1210,8 +1329,31 @@ impl Area {
                 whole: 2. * kit.half[1],
                 ..base
             };
+            // An end wall below the roof, with its gable or behind a higher room.
+            let end = |e: usize| {
+                let tops = near[e].iter().map(|n| n.1);
+                match r.caps[e / 2] {
+                    false => Edge::Inside,
+                    true if tops.fold(0., f64::max) < heights[0] => Edge::Corner,
+                    true => Edge::Blunt,
+                }
+            };
+            let [first, last] = [end(0), end(2)];
             for i in 0..kit.bays {
                 let y = i as f64 * kit.bay - kit.half[1];
+                let edges = [
+                    if i == 0 { first } else { Edge::Inside },
+                    if i + 1 == kit.bays {
+                        last
+                    } else {
+                        Edge::Inside
+                    },
+                ];
+                let place = Around {
+                    ends: edges,
+                    bay: [i, kit.bays],
+                    ..place
+                };
                 let last = [i == 0, i + 1 == kit.bays];
                 let span = Span {
                     from: neat(i as f64 * kit.bay),
@@ -1226,6 +1368,7 @@ impl Area {
                         let near = near.filter(|([c, d], _)| *c < b - 0.01 && a + 0.01 < *d);
                         neat(near.map(|n| n.1).fold(0., f64::max))
                     }),
+                    around: place,
                     ..span
                 };
                 set(kit, draw, "RoofOut", &span, [0., y], 0., 0.);

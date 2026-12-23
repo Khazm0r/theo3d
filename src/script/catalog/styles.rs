@@ -49,9 +49,15 @@
 //! spans get the same random numbers and share one model. For `gable`, `door`
 //! says that a door lies below it and `ends` which end it is. For `roof`,
 //! `ends` are the ends where the roof goes on over the end wall.
+//!
+//! `Span::around` tells about corners, free ground before an entrance
+//! and the largest room. `outwards` turns a part drawn for the room, such as a
+//! frame or courses, to the outside. Steps go to `self.steps`, materials of
+//! the outside to `Hooks::materials`.
 use super::spaces::{Site, block, neat, pick_bays, show};
 use super::*;
 mod castle;
+mod covers;
 mod desert;
 mod dwarven;
 mod elven;
@@ -474,6 +480,9 @@ struct Kit<'a> {
     /// Models that stand between two bays, and those of the end walls.
     between: Vec<String>,
     across: Vec<String>,
+    /// Steps before an entrance, drawn by a hook beside its other parts. They
+    /// rise along +Y and end at the wall, Y = 0. X runs from the end of the span.
+    steps: String,
     /// Longest overhang of a roof. A neighbour may stand there.
     overhang: f64,
     /// Collision boxes for one row of bays.
@@ -619,6 +628,7 @@ impl<'a> Kit<'a> {
             place: Default::default(),
             between: vec![],
             across: vec![],
+            steps: String::new(),
             overhang: f64::INFINITY,
             boxes: BOXES,
         })

@@ -157,6 +157,7 @@ areas Godot export with rooms: hidden rooms are not drawn (hide_rooms), Collisio
 areas building style=dwarven|underworld is finished outside too: roofs, spires or chimneys, entrance. windows=tall for real windows.
 areas building style=industrial|station is finished outside: saw-tooth roof and chimney, or a hull that also hangs in space, e.g. building Base style=station at=0,0,40. roof=flat|pitched|vault change it.
 areas building style=timber|nordic|elven is finished outside too: framing, staves or trunks, roofs and a way in.
+areas building style=temple|desert is finished outside too: columns and gables, or portal and dome. base=1.2 lifts the floor above the ground onto a base with steps.
 areas cave or canyon style=rock|ice|lava|moss|sandstone|limestone|dune|crystal|abyss changes materials only.
 areas Own style: style Frost from=castle [rock=ice palette=WALLS,WOOD,CLOTH,METAL tint=HEX,.6 shade=1 lamp=HEX roof=vault] / mat Wall 9fb2bd rough=.7 / end, then hall W,D,H style=Frost, also building ID and room. No mat, no end. Roles: library list. Picture: library sheet FILE -o F.png. From a .thlib: style=kit:Frost.
 areas cave W,D,H [rough=.5 openings=0..4 mouth=4 pillars=0 drops=20 lamps=3] / canyon W,D,H [bends=2 slope=.22 ledges=4]. All three take at=V yaw=0 id=East.

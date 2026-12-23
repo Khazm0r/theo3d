@@ -7,6 +7,7 @@ use super::*;
 mod outside;
 mod seats;
 mod stores;
+mod worked;
 
 /// One thing of the catalog: centred on the floor at height 0, front towards
 /// -Y. Its size is the same in every style, so a plan fits all of them.
@@ -103,22 +104,7 @@ struct Look {
     prefix: &'static str,
     materials: [(&'static str, &'static str); 6],
 }
-macro_rules! wood {
-    ($color:literal, $scale:literal, $contrast:literal, $axis:literal) => {
-        concat!(
-            "{\"color\":\"",
-            $color,
-            "\",\"roughness\":0.74,\"smooth\":30,\"detail\":{\"pattern\":\"bark\",\"scale\":",
-            $scale,
-            ",\"contrast\":",
-            $contrast,
-            ",\"bump\":0.1,\"axis\":",
-            $axis,
-            "}}"
-        )
-    };
-}
-/// The same with growth rings that follow each body, and traces of use.
+/// Wood with growth rings that follow each body, and traces of use.
 macro_rules! grown {
     ($color:literal, $contrast:literal, $axis:literal) => {
         concat!(
@@ -129,6 +115,18 @@ macro_rules! grown {
             ",\"bump\":0.14,\"axis\":",
             $axis,
             ",\"age\":{\"edges\":0.25,\"dirt\":0.2}}}"
+        )
+    };
+}
+/// The newer pattern with growth rings.
+macro_rules! grain {
+    ($color:literal, $axis:literal) => {
+        concat!(
+            "{\"color\":\"",
+            $color,
+            "\",\"roughness\":0.62,\"smooth\":30,\"detail\":{\"pattern\":\"wood\",\"axis\":",
+            $axis,
+            "}}"
         )
     };
 }
@@ -161,20 +159,14 @@ const LOOKS: [Look; 11] = [
         style: "temple",
         prefix: "ThTempleGood",
         materials: [
-            ("Wood", wood!("7b4e33", "4", "0.26", "[0,0,1]")),
-            ("Board", wood!("7b4e33", "4", "0.26", "[1,0,0]")),
+            ("Wood", grain!("7b4e33", "[0,0,1]")),
+            ("Board", grain!("7b4e33", "[1,0,0]")),
             (
                 "Frame",
-                "eee7d9 detail=stone frequency=1.6 contrast=.14 bump=.02 rough=.42 smooth=34",
+                "eee7d9 detail=marble contrast=.3 rough=.42 smooth=34",
             ),
-            (
-                "Metal",
-                "d3a14a detail=oxide frequency=2.5 contrast=.25 bump=.04 rough=.32 metal=.85",
-            ),
-            (
-                "Cloth",
-                "6d2f4e detail=fabric frequency=9 contrast=.28 bump=.08 rough=.86",
-            ),
+            ("Metal", "d3a14a detail=metal bump=.2 edges=.3 rough=.32"),
+            ("Cloth", "6d2f4e detail=weave"),
             ("Glow", "ffcf80 glow=5,2.5,.7 rough=.4"),
         ],
     },
@@ -242,20 +234,14 @@ const LOOKS: [Look; 11] = [
         style: "desert",
         prefix: "ThDesertGood",
         materials: [
-            ("Wood", wood!("6b4027", "4", "0.38", "[0,0,1]")),
-            ("Board", wood!("6b4027", "4", "0.38", "[1,0,0]")),
+            ("Wood", grain!("6b4027", "[0,0,1]")),
+            ("Board", grain!("6b4027", "[1,0,0]")),
             (
                 "Frame",
-                "f1e3c8 detail=stone frequency=2 contrast=.12 bump=.03 rough=.66 smooth=34",
+                "f1e3c8 detail=marble contrast=.2 rough=.6 smooth=34",
             ),
-            (
-                "Metal",
-                "c98f3d detail=oxide frequency=3 contrast=.3 bump=.04 rough=.34 metal=.85 smooth=30",
-            ),
-            (
-                "Cloth",
-                "a5352c detail=fabric frequency=9 contrast=.36 bump=.1 rough=.9",
-            ),
+            ("Metal", "c98f3d detail=metal edges=.4 rough=.34 smooth=30"),
+            ("Cloth", "a5352c detail=weave"),
             ("Glow", "ffb866 glow=1.9,.86,.24 rough=.5"),
         ],
     },
@@ -382,7 +368,8 @@ impl Good {
     fn own(&mut self, role: &str, settings: &str) -> String {
         let name = self.mat(role);
         if !self.own.iter().any(|(n, _)| *n == name) {
-            self.own.push((name.clone(), settings.into()));
+            self.own
+                .push((name.clone(), worked::worked(self.style, settings)));
         }
         name
     }

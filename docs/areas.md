@@ -220,6 +220,24 @@ end
 
 Both have stairs and rails of their own. The largest cost is outside: a station with ten rooms has about twice the triangles of its rooms alone.
 
+### Temples and desert houses
+
+`style=temple` and `style=desert` are finished outside as well, without further options. `base=1.2` lifts the floor above the ground, so that the base shows.
+
+```text
+building Shrine style=temple base=1.2
+  room Hall 9,12,6
+  room Side 6,6,4 right=Hall
+end
+```
+
+| Style | Outside |
+| --- | --- |
+| `temple` | A stepped base, a portico of two to eight columns before the entrance, half columns along the walls, an architrave with teeth and shields, gables and a low tiled roof |
+| `desert` | Thick plaster with a painted foot, a tall tiled portal with a horseshoe arch, lattice windows, wooden bays on upper floors, a tile band and a parapet with merlons, a dome over the largest room |
+
+`base=1.2` puts 1.2 m of base below the floor and steps with a smooth ramp before the entrance, up to 3 m. It works on a flat ground, in a landscape and with a cellar. Without it the base stays in the ground. The portico becomes a small porch where the wall is too narrow. `roof=pitched`, `vault` and `open` change the roof. `mat ThTempleRoof` and `mat ThDesertPlaster` before the building replace the tiles and the outer plaster.
+
 ### Castles and country houses from outside
 
 Rooms of a `building` in `castle` or `stone` are finished outside as well. There is nothing to switch on.

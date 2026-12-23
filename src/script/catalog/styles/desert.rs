@@ -1,6 +1,7 @@
 //! Thick clay walls with deep arched recesses and pierced screens, star tiles
 //! at the foot, paired columns below lobed arches and a ceiling of cedar.
 use super::*;
+mod outside;
 
 pub(super) const STYLE: Style = Style {
     name: "desert",
@@ -12,16 +13,25 @@ pub(super) const STYLE: Style = Style {
     columns: 9.,
     thick: [0.06, 0.6, 2.2],
     lamp: ("ffdca8", 0.9),
-    materials: r#"mat ThDesertWall d4a47c detail=stone frequency=.5 contrast=.1 bump=.05 rough=.92 smooth=40
-mat ThDesertTrim f1e3c8 detail=stone frequency=1.2 contrast=.12 bump=.03 rough=.7 smooth=34
-mat ThDesertClay a34a30 detail=stone frequency=1.4 contrast=.24 bump=.04 rough=.7 smooth=34
-mat ThDesertTile 2592c6 detail=stone frequency=2.6 contrast=.24 bump=.012 rough=.27 smooth=20
-mat ThDesertBlue 27509c detail=stone frequency=2.6 contrast=.3 bump=.012 rough=.3 smooth=20
-mat ThDesertFloor cfa67c detail=stone frequency=.9 contrast=.2 bump=.015 rough=.34 smooth=30
-material ThDesertWood {"color":"6b4027","roughness":0.7,"smooth":34,"detail":{"pattern":"bark","scale":3.2,"contrast":0.4,"bump":0.1,"axis":[1,0,0]}}
-mat ThDesertBrass c98f3d detail=oxide frequency=3 contrast=.3 bump=.04 rough=.34 metal=.85 smooth=30
+    materials: r#"mat ThDesertWall d4a47c detail=plaster age=.35 smooth=40
+mat ThDesertTrim f1e3c8 detail=plaster bump=.15 rough=.7 smooth=34
+mat ThDesertClay a34a30 detail=plaster bump=.2 rough=.7 smooth=34
+mat ThDesertTile 2592c6 detail=marble contrast=.25 rough=.27 smooth=20
+mat ThDesertBlue 27509c detail=marble contrast=.25 rough=.3 smooth=20
+mat ThDesertFloor cfa67c detail=marble contrast=.3 rough=.34 smooth=30
+mat ThDesertWood 6b4027 detail=wood age=.2 smooth=34
+mat ThDesertBrass c98f3d detail=metal metal=.55 edges=.4 rough=.34 smooth=30
 mat ThDesertFlame ffb866 glow=1.9,.86,.24 rough=.5"#,
-    hooks: Hooks::NONE,
+    hooks: Hooks {
+        doorway: Some(|kit, s| kit.desert_doorway(s)),
+        facade: Some(|kit, s| kit.desert_facade(s)),
+        corner: Some(|kit, s| kit.desert_corner(s)),
+        roof: Some(|kit, s| kit.desert_roof(s)),
+        rail: Some(|kit, long| kit.desert_rail(long)),
+        materials: outside::MATERIALS,
+        terrace: true,
+        ..Hooks::NONE
+    },
 };
 
 /// Half the height of a motif along its length, both from -1 to 1.

@@ -50,6 +50,7 @@ pub(super) struct Span {
     pub valley: [Option<[f64; 2]>; 2],
     /// Height of the rooms to the left and right of a gable or a bay of a roof.
     pub beside: [f64; 2],
+    pub around: Around,
 }
 impl Span {
     /// A plain wall. The rest is up to the caller.
@@ -73,7 +74,77 @@ impl Span {
         ends: [false; 2],
         at: [0.; 2],
         way: None,
+        around: Around {
+            lift: 0.,
+            over: false,
+            porch: 0.,
+            ends: [Edge::Inside; 2],
+            beside: [0.; 2],
+            bay: [0; 2],
+            main: false,
+        },
     };
+}
+/// How the outside of a wall or roof ends on one side.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(super) enum Edge {
+    /// The next piece goes on.
+    #[default]
+    Inside,
+    /// A corner that the hook `corner` draws, or an end with a `gable`.
+    Corner,
+    /// The same place where a higher room hides that hook.
+    Blunt,
+}
+/// What the outside of a building looks like around one span.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Around {
+    /// How far the floor of the entrance stands above the ground.
+    pub lift: f64,
+    /// The storey above the room stands on this wall as well.
+    pub over: bool,
+    /// Free ground before an entrance in this wall, 0 without one.
+    pub porch: f64,
+    /// Start and end of the span. Only for `facade`, `eaves` and `roof`.
+    pub ends: [Edge; 2],
+    /// Height of the rooms at a corner, in the direction of X and of Y. For
+    /// `gable` those that stand beside its start and its end.
+    pub beside: [f64; 2],
+    /// Number of the bay and of all bays.
+    pub bay: [usize; 2],
+    /// The largest room below the sky.
+    pub main: bool,
+}
+/// Parts of a wall drawn for the room, turned to the outside of a facade.
+/// `y` of the drawing lies at `shift - y`.
+pub(super) fn outwards(text: &str, shift: f64) -> String {
+    let turn = |p: &str| {
+        let mut v: Vec<_> = p.split(',').map(str::to_owned).collect();
+        if let Some(y) = v.get(1).and_then(|y| y.parse::<f64>().ok()) {
+            v[1] = neat(shift - y).to_string();
+        }
+        v.join(",")
+    };
+    let mut out = String::new();
+    for line in text.lines() {
+        let words: Vec<_> = line.split_ascii_whitespace().collect();
+        out += " ";
+        for (i, w) in words.iter().enumerate() {
+            out += " ";
+            // Both ends of a beam are points, other shapes start with one.
+            let point = i == 2 || i == 3 && words[0] == "beam";
+            out += &if words[0] == "loft" && i > 1 {
+                let ring: Vec<_> = w.split('|').rev().map(turn).collect();
+                ring.join("|")
+            } else if point {
+                turn(w)
+            } else {
+                (*w).to_owned()
+            };
+        }
+        out += "\n";
+    }
+    out
 }
 pub(super) type Steps = fn(&Kit<'_>, [f64; 3], usize) -> String;
 /// Where a room stands. Hooks for the outside find it in `kit.place`.
@@ -103,6 +174,8 @@ pub(super) struct Hooks {
     pub eaves: Option<Draw>,
     pub gable: Option<Draw>,
     pub roof: Option<Draw>,
+    /// Lay a floor where a storey is smaller than the room below it.
+    pub terrace: bool,
     pub whole: Option<Draw>,
     /// The underside of one bay, unless another room lies below.
     pub below: Option<Draw>,
@@ -122,6 +195,7 @@ impl Hooks {
         eaves: None,
         gable: None,
         roof: None,
+        terrace: false,
         whole: None,
         below: None,
         rail: None,

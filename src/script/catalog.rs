@@ -99,6 +99,8 @@ struct Area {
     /// Half the size of a landscape with an edge.
     valley: Option<[f64; 2]>,
     spaces: Vec<crate::world::Zone>,
+    /// How far the building of this line stands above the ground.
+    lift: f64,
     frames: Vec<[usize; 2]>,
 }
 

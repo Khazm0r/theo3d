@@ -1,6 +1,7 @@
 //! Pale marble: fluted columns on stepped bases below an entablature, niches
 //! between flat pilasters, a coffered ceiling and a dais at the far end.
 use super::*;
+mod outside;
 
 pub(super) const STYLE: Style = Style {
     name: "temple",
@@ -12,15 +13,26 @@ pub(super) const STYLE: Style = Style {
     columns: 9.,
     thick: [0.04, 0.6, 1.8],
     lamp: ("fff0d6", 0.7),
-    materials: r#"mat ThTempleWall e4dccb detail=stone frequency=.7 contrast=.13 bump=.03 rough=.5 smooth=34
-mat ThTempleTrim f0eadd detail=stone frequency=.9 contrast=.1 bump=.02 rough=.42 smooth=34
-mat ThTempleColumn eee7d9 detail=stone frequency=.8 contrast=.12 bump=.025 rough=.44 smooth=24
-mat ThTempleFloor ded4c1 detail=stone frequency=.8 contrast=.22 bump=.02 rough=.24 smooth=30
-mat ThTempleInlay a07c6b detail=stone frequency=1.1 contrast=.36 bump=.02 rough=.22 smooth=30
-mat ThTempleCoffer 5d7f8c detail=stone frequency=1.3 contrast=.24 bump=.04 rough=.6 smooth=30
-mat ThTempleGold d3a14a detail=oxide frequency=2.5 contrast=.25 bump=.04 rough=.32 metal=.85
+    materials: r#"mat ThTempleWall e4dccb detail=marble contrast=.3 rough=.5 smooth=34
+mat ThTempleTrim f0eadd detail=marble contrast=.25 rough=.42 smooth=34
+mat ThTempleColumn eee7d9 detail=marble contrast=.3 rough=.44 smooth=24
+mat ThTempleFloor ded4c1 detail=marble rough=.24 smooth=30
+mat ThTempleInlay a07c6b detail=marble rough=.22 smooth=30
+mat ThTempleCoffer 5d7f8c detail=plaster rough=.7 smooth=30
+mat ThTempleGold d3a14a detail=metal metal=.55 bump=.2 rough=.32
 mat ThTempleFlame ffcf80 glow=5,2.5,.7 rough=.4"#,
-    hooks: Hooks::NONE,
+    hooks: Hooks {
+        doorway: Some(|kit, s| kit.temple_doorway(s)),
+        facade: Some(|kit, s| kit.temple_facade(s)),
+        corner: Some(|kit, s| kit.temple_corner(s)),
+        eaves: Some(|kit, s| kit.temple_eaves(s)),
+        gable: Some(|kit, s| kit.temple_gable(s)),
+        roof: Some(|kit, s| kit.temple_roof(s)),
+        rail: Some(|kit, long| kit.temple_rail(long)),
+        materials: outside::MATERIALS,
+        terrace: true,
+        ..Hooks::NONE
+    },
 };
 
 impl Kit<'_> {
@@ -273,12 +285,8 @@ impl Kit<'_> {
                         }
                         let k = (0.13 * dx.min(bay)).max(0.03);
                         let at = [x + 0.5 * dx, 0.5 * bay, up - 0.08 * k];
-                        s += &format!(
-                            "  orb {gold} {} {} sides={}\n",
-                            show(at),
-                            show([k, k, 0.4 * k]),
-                            self.q.pick(8, 12, 20)
-                        );
+                        let sides = [self.q.pick(8, 12, 20), self.q.pick(6, 8, 10)];
+                        s += &pebble(&gold, at, [k, 0.4 * k], sides);
                     }
                 }
                 s += &block(&coffer, [-out, 0., up], [out, bay, up + 0.25]);
@@ -578,12 +586,8 @@ impl Kit<'_> {
             &line.map(|p| p.map(|v| v * r)),
             self.q.pick(10, 24, 40),
         );
-        s += &format!(
-            "  orb {} {} {} sides=14\n",
-            self.mat("Flame"),
-            show([0., 0., z + 0.36 * r]),
-            show([0.68 * r, 0.68 * r, 0.16 * r])
-        );
+        let at = [0., 0., z + 0.36 * r];
+        s += &pebble(&self.mat("Flame"), at, [0.68 * r, 0.16 * r], [14, 6]);
         let up = z + 2.4 * r;
         for i in 0..3 {
             let (b, a) = libm::sincos(std::f64::consts::TAU * i as f64 / 3.);
@@ -603,4 +607,15 @@ impl Kit<'_> {
             0.045 * r,
         )
     }
+}
+/// A round flat body, turned. The search for free doorways reads the size of an
+/// orb as a point near the floor and would take the whole part away.
+fn pebble(mat: &str, at: [f64; 3], [r, h]: [f64; 2], [sides, rings]: [usize; 2]) -> String {
+    let line: Vec<_> = (0..=rings)
+        .map(|i| {
+            let (s, c) = libm::sincos(std::f64::consts::PI * i as f64 / rings as f64);
+            [r * s.max(0.02), -h * c]
+        })
+        .collect();
+    lathe(mat, at, &line, sides)
 }

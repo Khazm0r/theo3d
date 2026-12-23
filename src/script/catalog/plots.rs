@@ -23,6 +23,8 @@ pub(super) struct Ask {
     pub holes: Vec<[f64; 4]>,
     /// Floor behind the entrance.
     pub floor: f64,
+    /// How far it lies above the ground.
+    pub base: f64,
 }
 /// The ground of the scene as far as it is written.
 pub(super) struct Land {
@@ -196,9 +198,9 @@ impl Area {
         })?;
         if !high {
             let mean = heights.iter().sum::<f64>() / heights.len() as f64;
-            site.at.z = neat((mean * 100.).round() / 100. - ask.floor);
+            site.at.z = neat((mean * 100.).round() / 100. - ask.floor + ask.base);
         }
-        let level = site.at.z + ask.floor;
+        let level = site.at.z + ask.floor - ask.base;
         let mut line = format!(
             "plot {name} at={} yaw={} level={}",
             list(&[site.at.x, site.at.y]),

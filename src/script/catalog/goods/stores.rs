@@ -2214,8 +2214,8 @@ fn temple_shelf(g: &mut Good) -> String {
         }
         return s;
     }
-    let (sides, lobes) = g.q.pick((8, 0), (20, 10), (64, 16));
-    let ring = g.q.pick(8, 10, 24);
+    let (sides, lobes) = g.q.pick((8, 0), (16, 8), (64, 16));
+    let ring = g.q.pick(8, 8, 24);
     for m in [-1., 1.] {
         let at = [m * x, y, 0.];
         // Base, shaft and capital.
@@ -2300,7 +2300,7 @@ fn temple_shelf(g: &mut Good) -> String {
         );
     }
     // Teeth of the cornice, a sun and leaves on the gable.
-    let n = g.q.pick(0, 15, 23);
+    let n = g.q.pick(0, 11, 23);
     let mut line = vec![[-a + 0.045, -b + 0.037]];
     let step = (2. * a - 0.09) / f64::from(n);
     for i in 0..n {
@@ -3212,7 +3212,7 @@ fn desert_shelf(g: &mut Good) -> String {
     s += &block(&blue, [-x0, b - 0.03, 0.1], [x0, b - 0.012, top]);
     let next = [levels[1] - t, levels[2] - t, levels[3] - t, top - 0.02];
     for (z, end) in levels.into_iter().zip(next) {
-        let n = 5;
+        let n = g.q.pick(4, 4, 5);
         let step = 2. * x0 / f64::from(n);
         let mid = 0.5 * (z + end);
         for i in 0..n {
@@ -3237,7 +3237,7 @@ fn desert_shelf(g: &mut Good) -> String {
         }
     }
     // Two arches per bay on a slender column.
-    let steps = g.q.pick(2, 4, 8);
+    let steps = g.q.pick(2, 3, 8);
     let y = [-b + 0.022, -b + 0.044];
     for (z, end) in levels.into_iter().zip(next) {
         let column = [
@@ -3303,7 +3303,7 @@ fn desert_shelf(g: &mut Good) -> String {
                 &metal,
                 &lozenge([x, z + 0.015], [0.016, 0.03]),
                 [-b + 0.013, -b + 0.03],
-                0.002,
+                g.q.pick(0., 0., 0.002),
             );
         }
     }
@@ -3329,14 +3329,14 @@ fn desert_shelf(g: &mut Good) -> String {
                 &white,
                 [x - k * w, -b + 0.016, base + z[0]],
                 [x + k * w, -b + 0.044, base + z[1]],
-                0.004,
+                g.q.pick(0., 0., 0.004),
             );
         }
         s += &panel(
             &blue,
             &lozenge([x, base + 0.078], [0.034, 0.038]),
             [-b + 0.0125, -b + 0.03],
-            0.002,
+            g.q.pick(0., 0., 0.002),
         );
         s += &stud(
             &metal,
@@ -4537,7 +4537,7 @@ fn sarcophagus(g: &mut Good) -> String {
                 t += &format!(
                     "  orb {metal} {} .014,.02,.014 sides={}\n",
                     show([x + d, y, 0.014]),
-                    g.q.pick(4, 5, 8)
+                    g.q.pick(4, 4, 8)
                 );
             }
         }
@@ -4610,7 +4610,7 @@ fn sarcophagus(g: &mut Good) -> String {
             [0.1, 0.014, 0.],
             [0.03, 0.012, 0.],
         ],
-        g.q.pick(8, 20, 40),
+        g.q.pick(8, 14, 40),
         0,
     );
     s += &boss(
@@ -4622,7 +4622,7 @@ fn sarcophagus(g: &mut Good) -> String {
             [0.088, 0.017, 0.],
             [0.03, 0.017, 0.],
         ],
-        g.q.pick(8, 16, 32),
+        g.q.pick(8, 14, 32),
         0,
     );
     s += &boss(
@@ -4718,14 +4718,14 @@ fn sarcophagus(g: &mut Good) -> String {
                 [0.034, 0.008, 0.],
                 [0.012, 0.014, 0.],
             ],
-            g.q.pick(6, 10, 20),
+            g.q.pick(6, 8, 20),
             0,
         ) + &link(
             &metal,
             [0., -a + 0.02, 0.292],
             [0.052, 0.008, 0.006],
-            g.q.pick(8, 12, 24),
-            g.q.pick(4, 5, 8),
+            g.q.pick(8, 8, 24),
+            g.q.pick(4, 4, 8),
         ) + &boss(
             &metal,
             [0., -a, 0.505],
@@ -5582,7 +5582,7 @@ fn dowry(g: &mut Good) -> String {
     let mut s = String::new();
     for x in [-0.435, 0.435] {
         for y in [-0.205, 0.205] {
-            s += &lathe(&wood, [x, y, 0.], &foot, g.q.pick(4, 8, 16));
+            s += &lathe(&wood, [x, y, 0.], &foot, g.q.pick(4, 6, 16));
         }
     }
     s += &block(&board, [-x, -b, 0.07], [x, b, low]);
@@ -5633,7 +5633,7 @@ fn dowry(g: &mut Good) -> String {
             &metal,
             [0., -x - 0.01, 0.266],
             [0.045, 0.006, 0.004],
-            g.q.pick(6, 10, 24),
+            g.q.pick(6, 8, 24),
             g.q.pick(4, 4, 7),
         );
     s += &both_ends(&e);
@@ -5690,7 +5690,7 @@ fn dowry(g: &mut Good) -> String {
     // Five arches of white inlay around tiles, with studs above.
     let y = -b;
     let mut f = String::new();
-    let steps = g.q.pick(2, 5, 9);
+    let steps = g.q.pick(2, 4, 9);
     for i in 0..5 {
         let x = -0.38 + 0.19 * f64::from(i);
         if i == 2 {
@@ -6826,7 +6826,7 @@ fn vat(g: &mut Good) -> String {
 /// Temple: a marble mixing bowl with flutes, bronze handles and a square foot.
 fn krater(g: &mut Good) -> String {
     let [stone, metal] = mats(g, ["Frame", "Metal"]);
-    let (sides, lobes) = g.q.pick((12, 0), (40, 20), (96, 24));
+    let (sides, lobes) = g.q.pick((12, 0), (32, 16), (96, 24));
     let k = if g.q == Quality::Blockout { 0. } else { -0.055 };
     let line = [
         [0.165, 0.045, 0.],
@@ -6868,7 +6868,7 @@ fn krater(g: &mut Good) -> String {
         [0.19, 0.19, 0.05],
         g.q.pick(0., 0.006, 0.008),
     );
-    let sides = g.q.pick(8, 20, 48);
+    let sides = g.q.pick(8, 16, 48);
     // Rounded bronze rings at the stem, below the frieze and at the lip.
     let ring = |r: f64, z: f64, a: f64| {
         let all = [
@@ -6891,7 +6891,7 @@ fn krater(g: &mut Good) -> String {
         [(0.263 + out) * c, (0.263 + out) * s, z]
     };
     // A running key between the two rings.
-    let n = g.q.pick(0, 12, 14);
+    let n = g.q.pick(0, 10, 14);
     let step = TAU * 0.263 / f64::from(n.max(1));
     for i in 0..n {
         let x = step * f64::from(i);
@@ -8025,11 +8025,11 @@ fn coffer(g: &mut Good) -> String {
             &boards[usize::from(i == 1)][0],
             [-0.27, -0.3, z[0]],
             [0.27, -0.27, z[1]],
-            0.003,
+            g.q.pick(0., 0., 0.003),
         );
     }
     // Dentils below the cornice are one toothed strip.
-    let n = g.q.pick(8, 8, 12);
+    let n = g.q.pick(8, 7, 12);
     let step = 0.62 / f64::from(n);
     let mut line = vec![[-0.31, -0.314]];
     for i in 0..n {
@@ -8069,7 +8069,11 @@ fn coffer(g: &mut Good) -> String {
         f += &boss(
             &metal,
             [0., -0.3, 0.28],
-            &line,
+            &if g.q == Quality::Hero {
+                line.to_vec()
+            } else {
+                vec![line[0], line[1], line[2], line[4]]
+            },
             lobes * g.q.pick(2, 2, 6),
             lobes,
         );
@@ -8677,7 +8681,7 @@ fn lattice(g: &mut Good) -> String {
     }
     // Laths in both directions, one behind the other.
     let (x, z) = ([-0.3, 0.3], [0.07, h - 0.07]);
-    let step = g.q.pick(0.2, 0.15, 0.1);
+    let step = g.q.pick(0.2, 0.17, 0.1);
     for up in [true, false] {
         let y = if up {
             [-0.325, -0.315]
@@ -8704,8 +8708,8 @@ fn lattice(g: &mut Good) -> String {
                 cut,
             )
     };
-    f += &star(&wood, 0.118, [-0.332, -0.31], 0.003);
-    f += &star(&glaze, 0.096, [-0.336, -0.32], 0.002);
+    f += &star(&wood, 0.118, [-0.332, -0.31], g.q.pick(0., 0., 0.003));
+    f += &star(&glaze, 0.096, [-0.336, -0.32], g.q.pick(0., 0., 0.002));
     f += &star(&metal, 0.05, [-0.341, -0.32], 0.004);
     let mut s = around(&f, &[[&boards[0][0], &boards[0][1]]]);
     s += &block(&cloth, [-0.302, -0.302, 0.03], [0.302, 0.302, h - 0.03]);

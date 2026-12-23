@@ -368,7 +368,11 @@ fn table(group: Group, hall: &str, rock: &str) -> Vec<(String, String)> {
     match group {
         Group::Hall => {
             let mut all = match STYLES.iter().find(|s| s.name == hall) {
-                Some(s) => lines(s.materials, s.prefix),
+                Some(s) => {
+                    let mut all = lines(s.materials, s.prefix);
+                    all.extend(lines(s.hooks.materials, s.prefix));
+                    all
+                }
                 None => {
                     let names = ["Wall", "Floor", "Trim", "HouseBoard", "HouseBeam"];
                     let mut all = shared(spaces::MATERIALS, &names);

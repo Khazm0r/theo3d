@@ -208,3 +208,31 @@ fn faults_say_what_to_change() {
         "no entrance",
     );
 }
+
+#[test]
+fn a_base_lifts_the_floor_and_not_the_ground() {
+    let house = |base: &str| {
+        let ground = "world T seed=4\nground size=80 cover=meadow";
+        let rooms = "room A 10,16,6\nroom C 7,7,4 under=A";
+        format!("{ground}\nbuilding Hall style=temple{base}\n{rooms}\nend\n")
+    };
+    let floor = |text: &str| -> f64 {
+        let line = line(text, "zone Hall entrance ");
+        let at = line.split_ascii_whitespace().nth(3).unwrap();
+        at.split(',').nth(2).unwrap().parse().unwrap()
+    };
+    let (low, high) = (unpack(&house("")), unpack(&house(" base=1.2")));
+    assert!((floor(&high) - floor(&low) - 1.2).abs() < 1e-6);
+    let level = |text: &str| option(line(text, "plot Hall "), "level=")[0];
+    assert_eq!(level(&low), level(&high));
+    // The cellar still opens the ground, and steps lead up to the door.
+    assert_eq!(option(line(&high, "plot Hall "), "holes=").len(), 8);
+    let steps = |text: &str| {
+        let steps = |l: &str| l.starts_with("model ") && l.contains("TempleSteps ");
+        text.lines().any(steps)
+    };
+    assert!(steps(&high) && !steps(&low));
+    let bad = house(" base=1.2").replace("temple", "timber");
+    fails(&bad, "leave it out");
+    fails(&house(" base=5"), "0 to 3");
+}

@@ -4371,11 +4371,11 @@ fn desert_chair(g: &mut Good) -> String {
     let w = 0.048;
     let mut s = String::new();
     for x in [-x, x] {
-        s += &octagonal(q, [&upright, &brass], [x, -y], w, [0., 0.425]);
+        s += &octagonal(q, [&upright, &brass], [x, -y], w, [0., 0.4]);
         s += &octagonal(q, [&upright, &brass], [x, y], w, [0., 0.86]);
         s += &finial(q, &brass, [x, y, 0.857], [0., 0., 1.], 0.021, 0.07);
     }
-    let heights = [0.315, 0.39, 0.425];
+    let heights = [0.29, 0.365, 0.4];
     let e = 0.011;
     for k in [-1., 1.] {
         s += &arcade(
@@ -4401,12 +4401,12 @@ fn desert_chair(g: &mut Good) -> String {
         q,
         &board,
         &Cut::Soft(0.03).ring(0.47, 0.51),
-        [0.415, 0.437],
+        [0.39, 0.412],
         0.005,
     );
     s += &Pillow {
-        at: [0., -0.02, 0.43],
-        size: [0.42, 0.42, 0.065],
+        at: [0., -0.02, 0.405],
+        size: [0.42, 0.42, 0.055],
         tilt: 0.,
         yaw: 0.,
         dent: 0.12,
@@ -4427,7 +4427,7 @@ fn desert_chair(g: &mut Good) -> String {
     let place = |x: f64, z: f64, d: f64| [x, y + d, z];
     let (mid, size) = ([0., 0.735], [0.15, 0.185]);
     if fine {
-        let n = q.pick(0, 14, 42);
+        let n = q.pick(0, 10, 42);
         s += &holed(
             &board,
             &line,
@@ -4489,7 +4489,7 @@ fn desert_bed(g: &mut Good) -> String {
                 [0.095, 0.022],
                 [0.108, 0.024],
             ],
-            q.pick(4, 6, 10),
+            q.pick(4, 5, 10),
         );
         s += &again(&one, n, [0., y / 3., 0.]);
         s += &plank(
@@ -4524,7 +4524,7 @@ fn desert_bed(g: &mut Good) -> String {
         [0.012, 0.975],
     ];
     if fine {
-        let n = q.pick(0, 14, 42);
+        let n = q.pick(0, 10, 42);
         let size = [0.135, 0.19];
         let mid = [0., 0.665];
         let mut line = vec![[-0.165, 0.33], [0.165, 0.33]];

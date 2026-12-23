@@ -503,7 +503,7 @@ fn jug_temple(g: &mut Good) -> String {
     };
     let pot = Pot {
         x: -0.0175,
-        sides: q.pick(12, 18, 42),
+        sides: q.pick(12, 14, 42),
         wall: 0.0045,
         bend: &bend,
     };
@@ -517,7 +517,9 @@ fn jug_temple(g: &mut Good) -> String {
         [0.074, 0.17],
         [0.052, 0.155],
     ];
-    let mut s = grip(q, &black, &handle, [0.0042, 0.0075], 0.5);
+    let few = [0, 2, 3, 5, 7].map(|i| handle[i]);
+    let handle = q.pick(&handle[..], &few, &handle);
+    let mut s = grip(q, &black, handle, [0.0042, 0.0075], 0.5);
     if q == Quality::Blockout {
         return s + &pot.body(&clay, &line, 0.03);
     }
@@ -562,14 +564,14 @@ fn jug_temple(g: &mut Good) -> String {
         skin(&black, &rings, "")
     };
     // Rays above the foot.
-    let n = q.pick(8, 12, 16);
+    let n = q.pick(8, 8, 16);
     for i in 0..n {
         let t = i as f64 / n as f64;
         let w = 0.34 / n as f64;
         s += &patch([t - w, t + w], [t - 0.06 * w, t + 0.06 * w], [0.03, 0.057]);
     }
     // A running key pattern.
-    let n = q.pick(8, 10, 13);
+    let n = q.pick(8, 7, 13);
     let (step, w) = (1. / n as f64, 0.0042);
     let turn = w / (TAU * 0.082);
     for i in 0..n {
@@ -1094,7 +1096,7 @@ fn jug_desert(g: &mut Good) -> String {
     };
     let pot = Pot {
         x: 0.,
-        sides: q.pick(12, 18, 40),
+        sides: q.pick(12, 14, 40),
         wall: 0.0032,
         bend: &bend,
     };
@@ -1110,10 +1112,10 @@ fn jug_desert(g: &mut Good) -> String {
             [-0.0965, 0.228, 0.0066],
             [-0.104, 0.232, 0.0072],
         ],
-        q.pick(1, 2, 4),
+        q.pick(1, 1, 4),
     );
     let rows: Vec<_> = path.iter().map(|[x, z, r]| ([*x, 0., *z], *r)).collect();
-    s += &rod(&brass, &rows, q.pick(5, 8, 12));
+    s += &rod(&brass, &rows, q.pick(5, 6, 12));
     let handle = [
         [0.012, 0.236],
         [0.036, 0.252],
@@ -1124,7 +1126,9 @@ fn jug_desert(g: &mut Good) -> String {
         [0.07, 0.122],
         [0.056, 0.124],
     ];
-    s += &grip(q, &brass, &handle, [0.0042, 0.0062], 0.3);
+    let few = [0, 2, 3, 5, 7].map(|i| handle[i]);
+    let handle = q.pick(&handle[..], &few, &handle);
+    s += &grip(q, &brass, handle, [0.0042, 0.0062], 0.3);
     if q == Quality::Blockout {
         return s;
     }
@@ -1136,9 +1140,11 @@ fn jug_desert(g: &mut Good) -> String {
         sweep(&brass, &round(q.pick(3, 3, 6)), &rows, Z, LOOP)
     };
     s += &hoop(0.0305, 0.026, 0.0036);
-    s += &hoop(0.0195, 0.19, 0.0034);
-    s += &hoop(0.019, 0.226, 0.0026);
-    s += &hoop(0.0385, 0.269, 0.0026);
+    if q == Quality::Hero {
+        s += &hoop(0.0195, 0.19, 0.0034);
+        s += &hoop(0.019, 0.226, 0.0026);
+        s += &hoop(0.0385, 0.269, 0.0026);
+    }
     // The belt: enamel between two beads, with diamonds of two sizes.
     let smooth_wall = |t: f64, r: f64, z: f64| polar(t, r, z);
     let belt = Pot {
@@ -1153,7 +1159,7 @@ fn jug_desert(g: &mut Good) -> String {
     s += &belt.zone(&blue, &wall);
     s += &hoop(width(&line, 0.081) + 0.001, 0.081, 0.0024);
     s += &hoop(width(&line, 0.123) + 0.001, 0.123, 0.0024);
-    let n = 12;
+    let n = q.pick(12, 10, 12);
     for i in 0..n {
         let t = i as f64 / n as f64;
         let (mat, w, h) = if i % 2 == 0 {
@@ -1181,7 +1187,11 @@ fn jug_desert(g: &mut Good) -> String {
         };
         s += &skin(
             mat,
-            &[ring(1., -0.001), ring(1., 0.002), ring(0.8, 0.0028)],
+            &if q == Quality::Hero {
+                vec![ring(1., -0.001), ring(1., 0.002), ring(0.8, 0.0028)]
+            } else {
+                vec![ring(1., -0.001), ring(0.94, 0.0026)]
+            },
             "",
         );
     }
@@ -2576,7 +2586,7 @@ fn candle_desert(g: &mut Good) -> String {
         q.pick(1, 1, 2),
     );
     // Eight lobes with grooves between them.
-    let sides = q.pick(8, 24, 48);
+    let sides = q.pick(8, 16, 48);
     let lobes: Vec<_> = (0..sides)
         .map(|i| {
             let t = i as f64 / sides as f64;
@@ -3934,12 +3944,13 @@ fn fence_temple(g: &mut Good) -> String {
         [0.023, 0.66],
         [0.042, 0.8],
     ];
-    let line = q.pick(&plain[..], &line, &line);
+    let few = [0, 1, 3, 4, 7, 9, 11, 12, 13, 16].map(|i| line[i]);
+    let line = q.pick(&plain[..], &few, &line);
     let n = q.pick(5, 7, 7);
     let step = 1.86 / n as f64;
     for i in 0..n {
         let at = [LEFT + 0.14 + (i as f64 + 0.5) * step, 0., 0.];
-        s += &stack(&marble, at, &round(q.pick(6, 9, 18)), line);
+        s += &stack(&marble, at, &round(q.pick(6, 8, 18)), line);
         if q == Quality::Hero {
             s += &stack(
                 &bronze,
@@ -4551,7 +4562,7 @@ fn fence_desert(g: &mut Good) -> String {
     s += &hewn(q, &clay, [x, -0.036, 0.07], [to, 0.036, 0.255], c);
     s += &hewn(q, &plaster, [x, -0.047, 0.25], [to, 0.047, 0.29], c);
     s += &hewn(q, &plaster, [x, -0.047, 0.83], [to, 0.047, 0.875], c);
-    let n = q.pick(4, 6, 6);
+    let n = q.pick(4, 5, 6);
     let from = LEFT + 0.13;
     let step = (RIGHT + 0.008 - from) / n as f64;
     if q == Quality::Blockout {
@@ -4586,7 +4597,7 @@ fn fence_desert(g: &mut Good) -> String {
             s += &stack(
                 &wood,
                 [m + 2. * k * r, 0., 0.],
-                &round(q.pick(4, 5, 9)),
+                &round(q.pick(4, 4, 9)),
                 line,
             );
         }
@@ -4618,7 +4629,7 @@ fn fence_desert(g: &mut Good) -> String {
                 &tile,
                 &[[m - w, 0.09], [m + w, 0.09], [m + w, 0.235], [m - w, 0.235]],
                 bed,
-                0.002,
+                q.pick(0., 0., 0.002),
             );
             let (a, b) = (0.066, 0.066);
             let star = [
@@ -4638,17 +4649,21 @@ fn fence_desert(g: &mut Good) -> String {
             let [back, front] = if y > 0. { tilt } else { [tilt[1], tilt[0]] };
             s += &skin(
                 &plaster,
-                &[
-                    ring(1., back),
-                    ring(1., front - 0.001 * y),
-                    ring(0.9, front),
-                ],
+                &if q == Quality::Hero {
+                    vec![
+                        ring(1., back),
+                        ring(1., front - 0.001 * y),
+                        ring(0.9, front),
+                    ]
+                } else {
+                    vec![ring(1., back), ring(0.96, front)]
+                },
                 "",
             );
-            for u in [-1., 1.] {
+            for u in [-1., 1.].into_iter().take(q.pick(0, 0, 2)) {
                 let at = |v: f64| m + u * (w - 0.006 - v);
                 let line = [[at(0.), 0.12], [at(0.034), 0.1625], [at(0.), 0.205]];
-                s += &board(q, &brass, &line, tilt, 0.002);
+                s += &board(q, &brass, &line, tilt, q.pick(0., 0., 0.002));
             }
         }
     }
@@ -4661,7 +4676,10 @@ fn fence_desert(g: &mut Good) -> String {
             (0.4, [0.87, 0.9]),
             (0.26, [0.895, 0.925]),
             (0.12, [0.92, 0.95]),
-        ] {
+        ]
+        .into_iter()
+        .take(q.pick(2, 2, 3))
+        {
             s += &hewn(
                 q.pick(q, Quality::Blockout, q),
                 &plaster,
@@ -5304,7 +5322,7 @@ fn tent_temple(g: &mut Good) -> String {
     );
     let (marble, bronze, rope) = (g.mat("Frame"), g.mat("Metal"), cord(g));
     let (cx, cy) = (1.24, 1.2);
-    let sides = q.pick(6, 10, 24);
+    let sides = q.pick(6, 8, 24);
     let shaft = |[x, y]: Flat| {
         // Flutes that end below the capital and above the base.
         let rows = [
@@ -5542,7 +5560,7 @@ fn tent_temple(g: &mut Good) -> String {
         let out = |_: f64, _: f64| [0.014, 0., 0.];
         s += &sheet(
             &purple,
-            q.pick([7, 1], [28, 1], [56, 4]),
+            q.pick([7, 1], [21, 1], [56, 4]),
             [0., 1.],
             [0., 1.],
             &f,
@@ -5568,7 +5586,7 @@ fn tent_temple(g: &mut Good) -> String {
     let out = |_: f64, _: f64| [0., 0.014, 0.];
     s += &sheet(
         &purple,
-        q.pick([9, 1], [36, 1], [72, 4]),
+        q.pick([9, 1], [27, 1], [72, 4]),
         [0., 1.],
         [0., 1.],
         &f,
@@ -5589,7 +5607,7 @@ fn tent_temple(g: &mut Good) -> String {
         };
         s += &cloth(
             &white,
-            q.pick([4, 1], [10, 4], [22, 9]),
+            q.pick([4, 1], [8, 3], [22, 9]),
             [0., 1.],
             [0., 1.],
             0.01,
@@ -6787,7 +6805,7 @@ fn tent_desert(g: &mut Good) -> String {
             let fold = 0.034 * b * wave(6. * u) * (8. * u * (1. - u)).min(1.);
             [side * (x + 0.03 * b) + fold, y, mix(roof(x, y), 0.014, b)]
         };
-        let n = q.pick([4, 4], [18, 6], [44, 14]);
+        let n = q.pick([4, 4], [14, 5], [44, 14]);
         s += &cloth(&red, n, [0., 1.], [0., 1.], q.pick(0.03, 0.016, 0.014), &f);
         // Woven bands run along the wall.
         for (mat, v) in [
@@ -6849,7 +6867,7 @@ fn tent_desert(g: &mut Good) -> String {
         let fold = 0.012 * wave(7. * u);
         [x, back - 0.03 + fold, mix(roof(x, back) - 0.006, 0.014, v)]
     };
-    let k = q.pick([4, 1], [28, 1], [56, 3]);
+    let k = q.pick([4, 1], [21, 1], [56, 3]);
     for (mat, v) in [
         (&red, [0., 0.25]),
         (&blue, [0.25, 0.62]),
@@ -6892,7 +6910,7 @@ fn tent_desert(g: &mut Good) -> String {
         let x = mix(-edge, edge, u);
         [x, front - 0.006, roof(x, front) + 0.012 - 0.06 * v]
     };
-    s += &cloth(&red, [q.pick(6, 24, 48), 1], [0., 1.], [0., 1.], 0.018, &f);
+    s += &cloth(&red, [q.pick(6, 16, 48), 1], [0., 1.], [0., 1.], 0.018, &f);
     if q != Quality::Blockout {
         for i in 0..=n {
             let [x, y, z] = f(mix(0.02, 0.98, i as f64 / n as f64), 1.);
@@ -6905,7 +6923,7 @@ fn tent_desert(g: &mut Good) -> String {
                 [0.02, -0.075],
             ];
             let line: Vec<_> = line.iter().rev().copied().collect();
-            s += &stack(mat, [x, y, z], &round(q.pick(4, 5, 9)), &line);
+            s += &stack(mat, [x, y, z], &round(q.pick(4, 4, 9)), &line);
         }
     }
     // Carpets cover the ground, one over the other.

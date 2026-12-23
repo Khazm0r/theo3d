@@ -874,6 +874,30 @@ impl<'a> Plan<'a> {
             .map(|(j, o)| (j, o.outer().side(side).1))
             .collect()
     }
+    /// Free ground before a part of a wall, at most `most`.
+    pub fn open_ground(&self, i: usize, side: usize, range: [f64; 2], most: f64) -> f64 {
+        let r = &self.rooms[i];
+        let (wall, _) = r.outer().side(side);
+        let zone = ahead(side, wall, most, range);
+        let [a, b] = r.levels();
+        let rooms = self.rooms.iter().enumerate().filter(|(j, o)| {
+            let [c, d] = o.levels();
+            *j != i && o.outer().hits(zone) && b.min(d) - a.max(c) > STOREY
+        });
+        rooms
+            .map(|(_, o)| away(side) * (o.outer().side((side + 2) % 4).0 - wall))
+            .fold(most, f64::min)
+            .max(0.)
+    }
+    /// The largest room without another one above it.
+    pub fn main(&self) -> Option<usize> {
+        let area = |i: usize| self.rooms[i].size[0] * self.rooms[i].size[1];
+        let list = (0..self.rooms.len()).filter(|i| {
+            let r = &self.rooms[*i];
+            !r.covered && !r.passage
+        });
+        list.reduce(|a, b| if area(b) > area(a) + 1e-6 { b } else { a })
+    }
     fn enter(
         &mut self,
         i: usize,
