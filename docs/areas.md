@@ -2,7 +2,7 @@
 
 For your own components see [sharing model libraries](library.md). The operator can supply `--library kit=FILE.thlib`. Use `use kit:Name as=LocalName` to load a definition by name. Add placements as usual. Keep using the same library snapshot while reviewing, editing and exporting. A pack of model recipes is separate from the baked Godot file `library.glb`.
 
-Theo 1.4.0 expands short instructions to ordinary [TheoScript](theoscript.md). The same native compiler handles both forms. The catalog is compiled into the binary. A script cannot import files or run programs. Use Codex or Claude to interpret the artwork, select dimensions, edit the model and inspect the resulting pictures. No local language model or service is required.
+Theo 1.4.1 expands short instructions to ordinary [TheoScript](theoscript.md). The same native compiler handles both forms. The catalog is compiled into the binary. A script cannot import files or run programs. Use Codex or Claude to interpret the artwork, select dimensions, edit the model and inspect the resulting pictures. No local language model or service is required.
 
 ## Try it in a fresh checkout
 
@@ -15,7 +15,7 @@ python tools/theo.py script examples/script/court.ths --check --draft
 python tools/theo.py script examples/script/court.ths -o review01 --review --focus ThLandmark --device auto
 ```
 
-Open `review01/world.png` and `review01/angle.png`. Compare both against the concept. Run `python tools/theo.py path` for the native executable to use directly during frequent edits. `python tools/theo.py --cpu-only doctor` builds a separate CPU-only copy. Each build uses this checkout's own target directory. `theo info --check` on the selected binary must report `check.areas` and `contracts.areas = 1`. The Rust-only path in [AGENTS.md](../AGENTS.md) works without Python. On 1.4.0, `python tools/theo.py doctor -o comparison --against docs/1.4.0/doctor.json` compares against a [CPU reference](1.4.0/doctor.json). See [both](1.3.5/world.png) [views](1.3.5/angle.png).
+Open `review01/world.png` and `review01/angle.png`. Compare both against the concept. Run `python tools/theo.py path` for the native executable to use directly during frequent edits. `python tools/theo.py --cpu-only doctor` builds a separate CPU-only copy. Each build uses this checkout's own target directory. `theo info --check` on the selected binary must report `check.areas` and `contracts.areas = 1`. The Rust-only path in [AGENTS.md](../AGENTS.md) works without Python. On 1.4.1, `python tools/theo.py doctor -o comparison --against docs/1.4.1/doctor.json` compares against a [CPU reference](1.4.1/doctor.json). See [both](1.3.5/world.png) [views](1.3.5/angle.png).
 
 ## Plan the space first
 

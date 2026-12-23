@@ -1,6 +1,6 @@
-# Theo3D 1.4.0
+# Theo3D 1.4.1
 
-[Deutsch](README.de.md) · [TheoScript](#theoscript) · [Examples](examples) · [Changelog](CHANGELOG.md#140) · [MIT](LICENSE)
+[Deutsch](README.de.md) · [TheoScript](#theoscript) · [Examples](examples) · [Changelog](CHANGELOG.md#141) · [MIT](LICENSE)
 
 Theo3D turns short text files into checked 3D models and complete scenes. Describe a place in a few lines, look at the pictures Theo renders, change a line and export the result for Godot or any program that reads glTF. It runs locally on the CPU or a Vulkan GPU and is made for people as well as for coding agents such as Codex and Claude.
 
@@ -218,7 +218,7 @@ theo world examples/world/hamlet.json -o village --preview --look examples/world
 ## Documentation
 
 * **Agents:** [instructions](AGENTS.md) · [modelling skill](skills/theo/SKILL.md) · [optional MCP adapter](tools/mcp/README.md) · [comparing two computers (German)](docs/abgleich.md)
-* **Versions:** [changelog](CHANGELOG.md) · [patch notes 1.4.0 (German)](docs/patchnotes-1.4.0.md)
+* **Versions:** [changelog](CHANGELOG.md) · [patch notes 1.4.1 (German)](docs/patchnotes-1.4.1.md)
 * **Background:** [measurements and limits](docs/results.md) · [compact GLB files](docs/meshopt.md) · [project history](docs/roadmap.md)
 
 To work on Theo itself, run `cargo test --workspace --locked` and read [Contributing](CONTRIBUTING.md). Maintainers find the release steps in [docs/release.md](docs/release.md).

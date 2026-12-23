@@ -818,7 +818,7 @@ dependencies = [
 
 [[package]]
 name = "theo-geom"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "glam",
  "libm",
@@ -831,7 +831,7 @@ dependencies = [
 
 [[package]]
 name = "theo-io"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "base64",
  "crc32fast",
@@ -842,7 +842,7 @@ dependencies = [
 
 [[package]]
 name = "theo-render"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "bytemuck",
  "image-webp",
@@ -860,7 +860,7 @@ dependencies = [
 
 [[package]]
 name = "theo3d"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "clap",
  "libm",

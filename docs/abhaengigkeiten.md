@@ -12,7 +12,7 @@ Für den [Bildvergleich](concept.md) liest `theo-render` JPEG mit `zune-jpeg` un
 
 Für den optionalen [GLB-Transport](meshopt.md) verwendet `theo-io` [meshopt-rs 0.1.2](https://github.com/yzsolt/meshopt-rs) unter MIT. Das Cargo-Merkmal `experimental` schaltet den reihenfolgetreuen Index-Codec frei. `crc32fast` steht bereits im Lockfile und ist jetzt eine direkte Abhängigkeit für die Wiederherstellungsprüfung.
 
-Die beiden Rust-Lockfiles enthalten in 1.4.0 134 externe Versionen im Hauptprojekt und 42 im isolierten Messprojekt. Insgesamt sind es 145 verschiedene Paare aus Name und Version. Die Tabelle erfasst auch Build-Abhängigkeiten und zielsystemspezifische Pakete. Die Spalte Rust gibt die in den Paketmetadaten genannte Mindestversion an, sofern vorhanden. Für `x86_64-pc-windows-msvc` stehen 105 externe Versionen in den gefilterten Metadaten des Hauptprojekts.
+Die beiden Rust-Lockfiles enthalten in 1.4.1 134 externe Versionen im Hauptprojekt und 42 im isolierten Messprojekt. Insgesamt sind es 145 verschiedene Paare aus Name und Version. Die Tabelle erfasst auch Build-Abhängigkeiten und zielsystemspezifische Pakete. Die Spalte Rust gibt die in den Paketmetadaten genannte Mindestversion an, sofern vorhanden. Für `x86_64-pc-windows-msvc` stehen 105 externe Versionen in den gefilterten Metadaten des Hauptprojekts.
 
 | Paket | Version | Bereich | Rust | Lizenzangabe |
 | --- | --- | --- | --- | --- |

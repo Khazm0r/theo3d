@@ -1,4 +1,4 @@
-# Theo3D 1.4.0 mit Modellbibliothek
+# Theo3D 1.4.1 mit Modellbibliothek
 
 Du kannst dein eigenes Konzeptbild verwenden. Die neutrale Bibliothek enthält nur zwei Beispiele, eine Leuchte und eine Armillarsphäre. Eigene Sammlungen tauschst du später als einzelne `.thlib`-Dateien aus.
 
@@ -11,7 +11,7 @@ Du kannst dein eigenes Konzeptbild verwenden. Die neutrale Bibliothek enthält n
 > Lies AGENTS.md und docs/library.md. Arbeite mit dem Projektstarter aus diesem Ordner. Prüfe mit doctor die mitgelieferte Referenz. Melde mir die source_id und ob library sowie brief funktionieren. Prüfe examples/library/sun.thlib und erstelle aus examples/library/terrace.ths die beiden Prüfbilder mit Fokus auf Dial. Lies zuerst review.short.json. Öffne beide Bilder und vergleiche sie mit docs/1.3.5/terrace.png. Bewahre eigene freigegebene Bauteile später in einer neuen lokalen Bibliotheksfassung auf. Keine automatische Weitergabe.
 
 ```sh
-python tools/theo.py doctor -o Abgleich01 --against docs/1.4.0/doctor.json
+python tools/theo.py doctor -o Abgleich01 --against docs/1.4.1/doctor.json
 python tools/theo.py info --check
 python tools/theo.py library check examples/library/sun.thlib
 python tools/theo.py script examples/library/terrace.ths --library sun=examples/library/sun.thlib -o Terrasse01 --review --brief --focus Dial --device auto
@@ -29,4 +29,4 @@ python tools/theo.py library check Leuchte.thlib
 
 Die Datei `Leuchte.thlib` enthält die Leuchte. Der andere Agent kann sie mit `--library gast=Leuchte.thlib` laden und nach `world Hof` zum Beispiel `use gast:Beacon at=0,0,0 p.height=2` schreiben. Die Datei enthält die Modellbauanweisungen. Prüfe vor dem Weitergeben immer die ausgewählten Namen und den Inhalt.
 
-[Eigene Modelle ergänzen, Sammlungen verbinden und Berichte lesen](docs/library.md) · [Patch Notes](docs/patchnotes-1.4.0.md) · [Zwei Rechner abgleichen](docs/abgleich.md)
+[Eigene Modelle ergänzen, Sammlungen verbinden und Berichte lesen](docs/library.md) · [Patch Notes](docs/patchnotes-1.4.1.md) · [Zwei Rechner abgleichen](docs/abgleich.md)

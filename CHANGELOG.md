@@ -2,6 +2,29 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
+## 1.4.1
+
+[Patch Notes auf Deutsch](docs/patchnotes-1.4.1.md)
+
+### Buildings and furniture
+
+* Furniture no longer cuts off a part of a small room, shelves do not stand in front of each other, and stacked crates and rugs do not overlap. Furniture in caves follows the uneven floor. Some pieces of rooms furnished with 1.4.0 stand elsewhere now.
+* `furnish Hall` furnishes every room of that name that has no word of its own, not only the last one.
+* Pitched and vaulted roofs of factories and stations lean on higher rooms and no longer cut through their windows.
+* Stairs beside a column always leave a way past.
+* Paths no longer run into a wing of the house when a cellar is wider than the rooms above it.
+* Oaks of `biome ancient_forest` keep their roots out of buildings.
+
+### Light
+
+* Lamps keep more distance from the wall of rising stairs, which burned out to white.
+* `lighting golden_morning` throws no round patch of light on buildings and landscapes. `shaft=true` still adds the beam.
+
+### Check
+
+* Buildings that stand in each other are reported with their names.
+* Gaps that a person fits through, things on boards and painted floors, and the tops of beds and chests are no longer reported.
+
 ## 1.4.0
 
 [Patch Notes auf Deutsch](docs/patchnotes-1.4.0.md)
