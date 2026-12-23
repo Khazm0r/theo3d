@@ -12,6 +12,7 @@ pub(super) const HOOKS: Hooks = Hooks {
     gable: Some(|k, s| k.underworld_gable(s)),
     roof: Some(|k, s| k.underworld_slates(s)),
     whole: None,
+    ..Hooks::NONE
 };
 
 /// Six uneven corners of a splinter around its middle.

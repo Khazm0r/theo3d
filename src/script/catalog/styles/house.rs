@@ -254,6 +254,13 @@ impl<'a> Sheet<'a> {
         kit.overhang = overhang;
         // A building of twenty rooms shares the boxes of a scene.
         kit.boxes = 240;
+        kit.place = Place {
+            covered: room.covered,
+            raised: room.raised,
+            passage: room.passage,
+            z: room.at[2],
+            ..Place::default()
+        };
         if room.covered || room.set.roof != "open" {
             kit.hang(lamps);
         }
@@ -457,6 +464,10 @@ impl Area {
             self.rocks()?;
         }
         self.dress(r.style.name, r.style.prefix, r.style.materials)?;
+        let more = r.style.hooks.materials;
+        if !more.is_empty() {
+            self.dress(&format!("{} outside", r.style.name), r.style.prefix, more)?;
+        }
         let spot = Spot {
             site,
             at: r.at,
@@ -505,6 +516,17 @@ impl Area {
                 .collect();
         }
         let mut cuts = Self::cuts(r, kit);
+        // Passages show the back of the walls where they end.
+        let mut ways = vec![];
+        for side in 0..4 {
+            let l = r.local(side);
+            for ((j, _), ([a, b], top)) in plan.neighbours(index, side, 0.05).iter().zip(&near[l]) {
+                let o = &plan.rooms[*j];
+                if o.passage && r.at[2] == o.at[2] {
+                    ways.push((l, [a + o.thick, b - o.thick, *top]));
+                }
+            }
+        }
 
         // Zones without furniture of the style.
         let mut free: Vec<(Rect, f64)> = vec![];
@@ -543,9 +565,12 @@ impl Area {
         let blocks = |boxes: &[[[f64; 3]; 2]], p: &Placed, name: &str| {
             boxes.iter().any(|[a, b]| {
                 let r = p.rect(a, b);
-                free.iter()
-                    .any(|(z, high)| a[2] < *high && b[2] > 0.15 && r.hits(*z))
-                    || name == "Lamp" && wells.iter().any(|w| w.hits(r))
+                // Plates of a ceiling only leave the opening free.
+                name != "Ceiling"
+                    && free
+                        .iter()
+                        .any(|(z, high)| a[2] < *high && b[2] > 0.15 && r.hits(*z))
+                    || ["Lamp", "Ceiling"].contains(&name) && wells.iter().any(|w| w.hits(r))
             })
         };
         // A wall with a bench or a console gives way to a plain one there.
@@ -553,7 +578,7 @@ impl Area {
             let (name, body) = &kit.models[p.model];
             let (side, from, to) = match (name.as_str(), main.bay(p), main.end(p)) {
                 ("Bay", Some((side, i)), _) => (side, i as f64 * kit.bay, (i + 1) as f64 * kit.bay),
-                ("End", _, Some(side)) if r.caps[side / 2] => (side, 0., kit.end_length()),
+                ("End" | "Back", _, Some(side)) if r.caps[side / 2] => (side, 0., kit.end_length()),
                 _ => continue,
             };
             let taken = cuts
@@ -679,6 +704,19 @@ impl Area {
                 end,
                 outside: c.outside,
                 ends: [false; 2],
+                at: [
+                    c.from,
+                    if end {
+                        kit.end_length()
+                    } else {
+                        2. * kit.half[1]
+                    },
+                ],
+                way: ways
+                    .iter()
+                    .find(|(side, w)| *side == c.side && w[0] < c.to && c.from < w[1])
+                    .filter(|_| c.hole.is_some())
+                    .map(|(_, [a, b, h])| [a.max(c.from) - c.from, b.min(c.to) - c.from, *h]),
             };
             let drawn = kit.doorway(&span);
             let (at, yaw) = on_wall(&kit, c.side, c.from, 0.);
@@ -867,6 +905,8 @@ impl Area {
                 end,
                 outside: true,
                 ends: [false; 2],
+                at: [0.; 2],
+                way: None,
             };
             // Bays with their window, then the pieces around doorways.
             let long = if end {
@@ -933,6 +973,10 @@ impl Area {
                 // Two neighbours may end at the same place.
                 marks.dedup_by(|b, a| *b - *a < 0.02);
                 for m in marks.windows(2) {
+                    // A wide entrance leaves nothing beside it.
+                    if m[1] - m[0] < 0.01 {
+                        continue;
+                    }
                     let mid = 0.5 * (m[0] + m[1]);
                     let hides = |([c, d], _): &&([f64; 2], f64)| *c < mid && mid < *d;
                     let low = near[side]
@@ -952,6 +996,7 @@ impl Area {
                             ..h
                         }),
                         door: door && whole,
+                        at: [neat(m[0]), long],
                         ..base
                     };
                     let (at, yaw) = on_wall(kit, side, m[0], t);
@@ -971,6 +1016,7 @@ impl Area {
                         low,
                         door: r.openings.iter().any(|o| r.local(o.side) == side),
                         ends: [side == 0, side == 2],
+                        at: [0., long],
                         ..base
                     };
                     let (at, yaw) = on_wall(kit, side, 0., t);
@@ -988,6 +1034,8 @@ impl Area {
             end: true,
             outside: true,
             ends: [false; 2],
+            at: [0.; 2],
+            way: None,
         };
         if let Some(draw) = hooks.corner {
             // Each corner with the sides that meet there.
@@ -1017,18 +1065,27 @@ impl Area {
                 }
             }
         }
-        if let Some(draw) = hooks.roof.filter(|_| !r.covered) {
-            let span = Span {
-                length: kit.bay,
-                height: kit.top,
-                end: false,
-                ..base
-            };
+        for (draw, part) in [
+            (hooks.roof.filter(|_| !r.covered), "RoofOut"),
+            (hooks.below.filter(|_| !r.raised), "Below"),
+        ] {
+            let Some(draw) = draw else { continue };
             for i in 0..kit.bays {
-                let y = i as f64 * kit.bay - kit.half[1];
-                let ends = [r.caps[0] && i == 0, r.caps[1] && i + 1 == kit.bays];
-                let span = Span { ends, ..span };
-                set(kit, draw, "RoofOut", &span, [0., y], 0., 0.);
+                let y = i as f64 * kit.bay;
+                let ends = if part == "RoofOut" {
+                    [r.caps[0] && i == 0, r.caps[1] && i + 1 == kit.bays]
+                } else {
+                    [false; 2]
+                };
+                let span = Span {
+                    length: kit.bay,
+                    height: kit.top,
+                    end: false,
+                    ends,
+                    at: [y, 2. * kit.half[1]],
+                    ..base
+                };
+                set(kit, draw, part, &span, [0., y - kit.half[1]], 0., 0.);
             }
         }
         if let Some(draw) = hooks.whole {
@@ -1074,6 +1131,15 @@ impl Area {
             flight += &block(&p.base, [0., y, 0.], [w, end, top]);
             flight += &block(&p.trim, [-0.01, y - 0.02, top], [w + 0.01, end, z + step]);
         }
+        let more = r.style.hooks.steps;
+        let more = more.map_or(String::new(), |draw| {
+            draw(&kit, [w, run, n as f64 * step], n)
+        });
+        let steps = format!("{prefix}Steps");
+        if !more.is_empty() {
+            let id = shelf.share(&steps, "", &more, &mut models);
+            lines += &spot.put(&id, [0.; 2], 0., 0.);
+        }
         let ramp = " colliders=1 ramp=true";
         let id = shelf.share(&format!("{prefix}Flight"), ramp, &flight, &mut models);
         lines += &spot.put(&id, [0.; 2], 0., 0.);
@@ -1088,6 +1154,10 @@ impl Area {
             lines += &spot.put(&id, [0.; 2], 0., 0.);
             let id = shelf.share(&format!("{prefix}Flight"), ramp, &flight, &mut models);
             lines += &spot.put(&id, [far, run], mid, 180.);
+            if !more.is_empty() {
+                let id = shelf.share(&steps, "", &more, &mut models);
+                lines += &spot.put(&id, [far, run], mid, 180.);
+            }
         }
         // Rails: along both sides and before the start of the opening. They
         // stand on the upper floor and look like it.
@@ -1097,7 +1167,8 @@ impl Area {
         } else {
             self.dress(o.style.name, o.style.prefix, o.style.materials)?;
         }
-        let p = Kit::new(&blank, o.style, self.quality, o.size, o.set)?.plain();
+        let above = Kit::new(&blank, o.style, self.quality, o.size, o.set)?;
+        let p = above.plain();
         let prefix = &o.style.prefix[2..];
         let [a, b, c, d] = s.well.0;
         let mut rails = vec![];
@@ -1124,6 +1195,9 @@ impl Area {
             }
             for (z, k) in [(0.12, 0.02), (0.4, 0.02), (0.68, 0.02), (0.98, 0.05)] {
                 body += &block(&p.joist, [-0.04, -k, z - 0.02], [long + 0.04, k, z + 0.05]);
+            }
+            if let Some(draw) = o.style.hooks.rail {
+                body = draw(&above, long);
             }
             let id = shelf.share(&format!("{prefix}Rail"), " colliders=1", &body, &mut models);
             let yaw = if (p1[0] - p0[0]).abs() > 0.01 {
@@ -1243,7 +1317,7 @@ pub(super) mod tests {
             eaves: Some(edge),
             gable: Some(end),
             roof: Some(cover),
-            whole: None,
+            ..Hooks::NONE
         },
         ..STYLES[0]
     };

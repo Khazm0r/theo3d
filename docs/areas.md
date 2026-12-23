@@ -165,6 +165,23 @@ Each room keeps the wall of its own style, both stand back to back. Windows are 
 
 A Godot export contains a `Marker3D` for each room below `Rooms/ID`, with its size as metadata, and `entrance`. `python tools/engine/walk.py GODOT EXPORT` sends a real character body of 1.8 m through all doors and stairs and names each room it cannot reach. `start=x,y,z goal=x,y,z` checks other areas. [The whole keep](../examples/script/keep.ths).
 
+### Factories and stations
+
+`style=industrial` and `style=station` are finished outside as well, and a doorway keeps the end wall of the style around it.
+
+```text
+building Works style=industrial glass=true at=0,0,.15
+  room Hall 14,20,7
+  room Office 8,10,4 right=Hall
+  room Loft 14,12,4 above=Hall
+end
+```
+
+* `industrial`: brick piers with tall glazed bays, cornices, downpipes, a canopy over the entrance. The default roof is a saw tooth with glass, `roof=flat` brings skylights, `pitched` and `vault` sheet metal. Halls from 120 m² on get a chimney.
+* `station`: hull plates between ribs, lines of light, airlocks, coolers, dishes and masts. The underside is finished too, so a station may hang in space: `building Base style=station at=0,0,40`. A `corridor` or `gap=3` becomes a tube with windows.
+
+On a `landscape` or `ground` raise the building a little, `at=0,0,.15`, or soil shows on the floor. Both have stairs and rails of their own. The largest cost is outside: a station with ten rooms has about twice the triangles of its rooms alone.
+
 ### Castles and country houses from outside
 
 Rooms of a `building` in `castle` or `stone` are finished outside as well. There is nothing to switch on.

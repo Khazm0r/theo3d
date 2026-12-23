@@ -168,6 +168,16 @@ fn weight(pattern: Pattern, seed: u32, u: f64, v: f64) -> f64 {
     }
 }
 
+/// The last large tiles. A building repeats the same bricks in many models.
+struct Kept {
+    pattern: Pattern,
+    size: u32,
+    seed: u32,
+    colors: [Vec3; 2],
+    pixels: Vec<u8>,
+}
+static KEPT: std::sync::Mutex<Vec<Kept>> = std::sync::Mutex::new(vec![]);
+
 pub(crate) struct Texture {
     pub size: u32,
     /// Side in metres of a tile that keeps its size on every part.
@@ -184,17 +194,45 @@ impl Texture {
             .map(|s| s.read("texture.other"))
             .transpose()?
             .unwrap_or(base * 0.24);
+        let seed = spec.seed.unwrap_or(seed);
+        let colors = [base, other];
+        let metres = spec.pattern.metres();
+        if size >= 256 {
+            let kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(k) = kept.iter().find(|k| {
+                (k.pattern, k.size, k.seed) == (spec.pattern, size, seed) && k.colors == colors
+            }) {
+                return Ok(Self {
+                    size,
+                    metres,
+                    pixels: k.pixels.clone(),
+                });
+            }
+        }
         for y in 0..size {
             let v = (y as f64 + 0.5) / size as f64;
             for x in 0..size {
                 let u = (x as f64 + 0.5) / size as f64;
-                let w = weight(spec.pattern, spec.seed.unwrap_or(seed), u, v);
+                let w = weight(spec.pattern, seed, u, v);
                 pixels.extend_from_slice(&color::encode(base.lerp(other, w)));
             }
         }
+        if size >= 256 {
+            let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+            if kept.len() == 4 {
+                kept.remove(0);
+            }
+            kept.push(Kept {
+                pattern: spec.pattern,
+                size,
+                seed,
+                colors,
+                pixels: pixels.clone(),
+            });
+        }
         Ok(Self {
             size,
-            metres: spec.pattern.metres(),
+            metres,
             pixels,
         })
     }

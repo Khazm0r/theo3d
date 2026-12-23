@@ -1201,7 +1201,7 @@ fn jug_station(g: &mut Good) -> String {
     );
     let accent = g.own(
         "JugMark",
-        "c4501c detail=oxide frequency=12 contrast=.18 bump=.01 rough=.5 smooth=24",
+        "c4501c detail=plain edges=.3 dirt=.15 rough=.5 smooth=24",
     );
     let x = -0.024;
     let outline = rect([1., 1.], 0.34);
@@ -2669,7 +2669,7 @@ fn candle_station(g: &mut Good) -> String {
     );
     let mark = g.own(
         "CandleMark",
-        "c4501c detail=oxide frequency=12 contrast=.18 bump=.01 rough=.5 smooth=24",
+        "c4501c detail=plain edges=.3 dirt=.15 rough=.5 smooth=24",
     );
     let outline = rect([1., 1.], 0.4);
     let c = q.pick(0.001, 0.004, 0.004);
@@ -3968,10 +3968,7 @@ fn fence_temple(g: &mut Good) -> String {
 fn fence_industrial(g: &mut Good) -> String {
     let q = g.q;
     let (paint, steel) = (g.mat("Frame"), g.mat("Metal"));
-    let concrete = g.own(
-        "FenceConcrete",
-        "8b8a84 detail=stone frequency=7 contrast=.3 bump=.1 rough=.92 smooth=24",
-    );
+    let concrete = g.own("FenceConcrete", "8b8a84 detail=concrete age=.4 smooth=24");
     let x = LEFT + 0.07;
     let c = q.pick(0., 0.014, 0.014);
     let mut s = stack(
@@ -4696,7 +4693,7 @@ fn fence_station(g: &mut Good) -> String {
     );
     let accent = g.own(
         "FenceMark",
-        "c4501c detail=oxide frequency=5 contrast=.18 bump=.01 rough=.5 smooth=24",
+        "c4501c detail=plain edges=.3 dirt=.15 rough=.5 smooth=24",
     );
     let x = LEFT + 0.08;
     let c = q.pick(0.001, 0.016, 0.016);
@@ -5627,14 +5624,8 @@ fn tent_industrial(g: &mut Good) -> String {
         "TentTarp",
         "57624a detail=oxide frequency=3 contrast=.3 bump=.03 rough=.62 smooth=60",
     );
-    let strap = g.own(
-        "TentStrap",
-        "c8611c detail=fabric frequency=60 contrast=.2 bump=.04 rough=.7 smooth=60",
-    );
-    let concrete = g.own(
-        "TentConcrete",
-        "8b8a84 detail=stone frequency=7 contrast=.3 bump=.1 rough=.92 smooth=24",
-    );
+    let strap = g.own("TentStrap", "c8611c detail=weave smooth=60");
+    let concrete = g.own("TentConcrete", "8b8a84 detail=concrete age=.4 smooth=24");
     let rubber = g.own(
         "TentRubber",
         "2b2d2e detail=stone frequency=14 contrast=.2 bump=.05 rough=.85 smooth=24",
@@ -6945,16 +6936,10 @@ fn tent_station(g: &mut Good) -> String {
     );
     let accent = g.own(
         "TentMark",
-        "c4501c detail=oxide frequency=5 contrast=.18 bump=.01 rough=.5 smooth=24",
+        "c4501c detail=plain edges=.3 dirt=.15 rough=.5 smooth=24",
     );
-    let strap = g.own(
-        "TentStrap",
-        "3a4248 detail=fabric frequency=60 contrast=.2 bump=.04 rough=.7 smooth=40",
-    );
-    let shell = g.own(
-        "TentShell",
-        "dcd9d0 detail=fabric frequency=60 contrast=.06 bump=.02 rough=.62 smooth=70",
-    );
+    let strap = g.own("TentStrap", "3a4248 detail=weave smooth=40");
+    let shell = g.own("TentShell", "dcd9d0 detail=plain rough=.62 smooth=70");
     // Half of the section, from the foot to the middle.
     let half = [
         [1.42, 0.05],

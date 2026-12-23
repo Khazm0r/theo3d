@@ -168,20 +168,14 @@ const LOOKS: [Look; 11] = [
         style: "industrial",
         prefix: "ThIndustrialGood",
         materials: [
-            ("Wood", wood!("8c6a47", "6", "0.44", "[0,0,1]")),
-            ("Board", wood!("8c6a47", "6", "0.44", "[1,0,0]")),
+            ("Wood", "8c6a47 detail=wood age=.35"),
+            ("Board", "8c6a47 detail=wood age=.35"),
             (
                 "Frame",
-                "3e5358 detail=oxide frequency=2.4 contrast=.42 bump=.04 rough=.5 metal=.55 smooth=24",
+                "3e5358 detail=metal age=.4 rough=.5 metal=.3 smooth=24",
             ),
-            (
-                "Metal",
-                "b9bec0 detail=oxide frequency=1.8 contrast=.22 bump=.03 rough=.34 metal=.85",
-            ),
-            (
-                "Cloth",
-                "5c6148 detail=fabric frequency=9 contrast=.32 bump=.1 rough=.92",
-            ),
+            ("Metal", "b9bec0 detail=metal age=.25 rough=.36 metal=.45"),
+            ("Cloth", "5c6148 detail=weave dirt=.2"),
             ("Glow", "ffe3b0 glow=6,4.4,2.6 rough=.4"),
         ],
     },
@@ -266,24 +260,21 @@ const LOOKS: [Look; 11] = [
         materials: [
             (
                 "Wood",
-                "dcd9d0 detail=oxide frequency=.9 contrast=.08 bump=.006 rough=.46 smooth=24",
+                "dcd9d0 detail=plain edges=.25 dirt=.15 rough=.46 smooth=24",
             ),
             (
                 "Board",
-                "8d9396 detail=oxide frequency=.9 contrast=.12 bump=.004 rough=.5 metal=.1 smooth=24",
+                "8d9396 detail=plain edges=.25 dirt=.15 rough=.5 metal=.1 smooth=24",
             ),
             (
                 "Frame",
-                "2c3136 detail=oxide frequency=1.2 contrast=.12 bump=.003 rough=.62 metal=.1 smooth=24",
+                "2c3136 detail=plain edges=.25 rough=.62 metal=.1 smooth=24",
             ),
             (
                 "Metal",
-                "aeb3b7 detail=oxide frequency=2 contrast=.14 bump=.01 rough=.28 metal=.85 smooth=40",
+                "aeb3b7 detail=metal bump=.2 rough=.32 metal=.45 smooth=40",
             ),
-            (
-                "Cloth",
-                "4d6170 detail=fabric frequency=12 contrast=.16 bump=.05 rough=.88",
-            ),
+            ("Cloth", "4d6170 detail=weave"),
             ("Glow", "dcecff glow=1.6,2.05,2.4 rough=.4"),
         ],
     },

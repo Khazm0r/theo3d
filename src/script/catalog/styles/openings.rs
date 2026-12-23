@@ -29,7 +29,13 @@ pub(super) struct Span {
     /// For `roof`: the bay reaches the near or the far end wall, and the roof
     /// goes on over it. For `gable`: which of both it is.
     pub ends: [bool; 2],
+    /// Where it starts along its wall or roof, and how long that is.
+    pub at: [f64; 2],
+    /// A passage behind this doorway shows the back of the wall: from, to and
+    /// height.
+    pub way: Option<[f64; 3]>,
 }
+pub(super) type Steps = fn(&Kit<'_>, [f64; 3], usize) -> String;
 /// Where a room stands. Hooks for the outside find it in `kit.place`.
 #[derive(Clone, Default)]
 pub(super) struct Place {
@@ -58,6 +64,15 @@ pub(super) struct Hooks {
     pub gable: Option<Draw>,
     pub roof: Option<Draw>,
     pub whole: Option<Draw>,
+    /// The underside of one bay, unless another room lies below.
+    pub below: Option<Draw>,
+    /// The rail around an opening in the floor along X, with a height of 1 m.
+    pub rail: Option<fn(&Kit<'_>, f64) -> String>,
+    /// More parts of a flight of stairs: its width, run and rise, then the
+    /// number of steps. X runs across it, Y forwards.
+    pub steps: Option<Steps>,
+    /// Materials that only connected rooms need.
+    pub materials: &'static str,
 }
 impl Hooks {
     pub const NONE: Self = Self {
@@ -68,6 +83,10 @@ impl Hooks {
         gable: None,
         roof: None,
         whole: None,
+        below: None,
+        rail: None,
+        steps: None,
+        materials: "",
     };
 }
 

@@ -20,6 +20,7 @@ fn u4(a: u32, b: u32, c: u32, d: u32) -> Row {
     [a, b, c, d].map(f32::from_bits)
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct Tile {
     offset: u32,
     side: f32,

@@ -6,12 +6,22 @@ impl Layout {
         let mut data = Packed::default();
         let mut finishes = self.objects.iter().flat_map(|o| &o.materials);
         crate::ground::cpu_only(finishes.any(|m| m.effects.ground.is_some()))?;
+        // Equal textures of several meshes are one upload.
+        let mut known = vec![];
         for obj in &self.objects {
             let first = data.first_material();
             let tiles = obj
                 .textures
                 .iter()
-                .map(|t| data.texture(t, obj.clamp))
+                .map(|t| {
+                    let key = (std::sync::Arc::as_ptr(t), obj.clamp);
+                    let old = known.iter().position(|(k, _)| *k == key);
+                    let i = old.unwrap_or_else(|| {
+                        known.push((key, data.texture(t, obj.clamp)));
+                        known.len() - 1
+                    });
+                    known[i].1
+                })
                 .collect::<Vec<_>>();
             for (i, m) in obj.materials.iter().enumerate() {
                 data.material(

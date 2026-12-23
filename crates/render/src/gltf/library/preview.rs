@@ -14,7 +14,7 @@ use crate::{
     texture::Texture,
     world::World,
 };
-use std::io::Cursor;
+use std::{collections::BTreeMap, io::Cursor, sync::Arc};
 #[cfg(feature = "gpu")]
 mod pack;
 mod probe;
@@ -34,12 +34,18 @@ struct Finish {
     metal: f64,
     rough: f64,
 }
+/// Unpacked textures by their bytes. Many meshes wear the same ones.
+#[derive(Default)]
+struct Pool<'a> {
+    texels: usize,
+    seen: BTreeMap<&'a [u8], Arc<Texture>>,
+}
 struct Object {
     geom: Geometry,
     index: Index,
     attributes: Vec<Vertex>,
     materials: Vec<Finish>,
-    textures: Vec<Texture>,
+    textures: Vec<Arc<Texture>>,
     /// Edge distances and body numbers, empty if no surface asks for them.
     marks: Vec<Mark>,
     // One TANGENT per stored vertex, only for models carrying a normal atlas.
@@ -95,9 +101,9 @@ impl Object {
             m.base
         }
     }
-    /// Without `texels` the textures stay packed. Such an object can be hit
+    /// Without a `pool` the textures stay packed. Such an object can be hit
     /// but not shaded.
-    fn new(model: &JoinedMesh, mut texels: Option<&mut usize>) -> Result<Self> {
+    fn new<'a>(model: &'a JoinedMesh, mut pool: Option<&mut Pool<'a>>) -> Result<Self> {
         let mut geom = Geometry {
             vertices: vec![],
             faces: vec![],
@@ -110,9 +116,13 @@ impl Object {
         let mut marks = vec![];
         let marked = model.groups.iter().any(|(_, g)| g.marked);
         for (_, png) in &model.pngs {
-            let Some(texels) = texels.as_deref_mut() else {
+            let Some(pool) = pool.as_deref_mut() else {
                 break;
             };
+            if let Some(t) = pool.seen.get(&png[..]) {
+                textures.push(t.clone());
+                continue;
+            }
             let fail = || Error::invalid("library.png", "invalid internal texture payload");
             let mut reader = png::Decoder::new(Cursor::new(png))
                 .read_info()
@@ -121,9 +131,9 @@ impl Object {
             if n > 2048 || n != reader.info().height || !n.is_power_of_two() {
                 return Err(fail());
             }
-            *texels += n as usize * n as usize;
+            pool.texels += n as usize * n as usize;
             const MAX: usize = 32 * 1024 * 1024;
-            if *texels > MAX {
+            if pool.texels > MAX {
                 return Err(Error::Limit {
                     resource: "world_preview_texels",
                     max: MAX,
@@ -131,11 +141,13 @@ impl Object {
             }
             let mut pixels = vec![0; 3 * (n as usize).pow(2)];
             reader.next_frame(&mut pixels).map_err(|_| fail())?;
-            textures.push(Texture {
+            let t = Arc::new(Texture {
                 size: n,
                 metres: None,
                 pixels,
             });
+            pool.seen.insert(png, t.clone());
+            textures.push(t);
         }
         let mut bounds = Bounds {
             min: Vec3::splat(f64::INFINITY),
@@ -301,7 +313,7 @@ impl Layout {
         let mut objects = vec![];
         let mut placements = vec![];
         let mut cache = vec![None; lib.meshes.len()];
-        let mut texels = 0;
+        let mut pool = Pool::default();
         for node in groups.iter().flat_map(|g| &g.nodes) {
             if node.mesh >= cache.len() {
                 return Err(Error::invalid("layout", "invalid mesh index"));
@@ -310,7 +322,7 @@ impl Layout {
                 key
             } else {
                 let key = objects.len();
-                let budget = shaded.then_some(&mut texels);
+                let budget = shaded.then_some(&mut pool);
                 objects.push(Object::new(&lib.meshes[node.mesh].1, budget)?);
                 cache[node.mesh] = Some(key);
                 key

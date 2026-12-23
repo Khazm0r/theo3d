@@ -32,6 +32,8 @@
 //! | `eaves`   | the edge of a roof above one bay  | as `facade`                    |
 //! | `gable`   | an outer end wall, whole length   | as `facade`                    |
 //! | `roof`    | the roof of one bay from above    | X across from the middle, Y along the bay from 0 to `length` |
+//! | `below`   | the underside of one bay          | as `roof`                      |
+//! | `rail`, `steps` | a rail, more parts of a flight of stairs | X along the rail, across the stairs |
 //! | `whole`   | the outside of a room, once       | the hall: X across and Y along from the middle |
 //!
 //! `doorway` replaces the plain piece of wall in `openings`, the others draw
@@ -41,7 +43,8 @@
 //! `low` is the height below which another room hides the wall, `hole` the
 //! window or entrance of this bay. A window comes from `Kit::window`. A style
 //! that changes it afterwards stores the final one in `self.light`, its own
-//! entrance in `self.gate`. `self.place` tells what stands around the room. Equal
+//! entrance in `self.gate`. `self.place` tells what surrounds the room,
+//! `Hooks::materials` adds materials that single halls do not need. Equal
 //! spans get the same random numbers and share one model. For `gable`, `door`
 //! says that a door lies below it and `ends` which end it is. For `roof`,
 //! `ends` are the ends where the roof goes on over the end wall.

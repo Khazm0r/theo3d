@@ -171,6 +171,13 @@ fn hewn(mat: &str, a: Point, b: Point, cut: f64) -> String {
     ];
     loft(mat, &rings)
 }
+/// `hewn` for close views, with only its long edges cut below that.
+fn soft(q: Quality, mat: &str, a: Point, b: Point, cut: f64) -> String {
+    match q {
+        Quality::Hero => hewn(mat, a, b, cut),
+        _ => bar(mat, a, b, cut),
+    }
+}
 /// Squares with cut corners around the upright axis: half width and height.
 fn tower(mat: &str, cut: f64, levels: &[Flat]) -> String {
     let rings: Vec<_> = levels
@@ -1220,7 +1227,7 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
             );
             let tape = g.own("ShelfTape", "c9b184 rough=.4");
             let (w, d, h) = (0.25, 0.115, (0.62 * room).min(0.2));
-            s += &bar(&card, [0., -d, 0.], [w, d, h], 0.003);
+            s += &bar(&card, [0., -d, 0.], [w, d, h], q.pick(0., 0., 0.003));
             s += &block(
                 &tape,
                 [0.5 * w - 0.02, -d - 0.001, h - 0.06],
@@ -1241,6 +1248,7 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
             let (w, d, h) = (0.3, 0.1, 0.17);
             s += &bar(&frame, [0., -d, 0.], [w, d, h], 0.004);
             let label = g.own("ShelfPaint", "b07a22 rough=.5");
+            let cut = q.pick(0., 0., 0.002);
             for i in 0..3 {
                 for k in 0..2 {
                     let x = 0.012 + 0.0945 * f64::from(i);
@@ -1249,13 +1257,13 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
                         &metal,
                         &tile([x, x + 0.087], [z, z + 0.07], 0.),
                         [-d - 0.006, -d + 0.003],
-                        0.002,
+                        cut,
                     );
                     s += &bar(
                         &frame,
                         [x + 0.026, -d - 0.016, z + 0.018],
                         [x + 0.061, -d - 0.004, z + 0.026],
-                        0.002,
+                        cut,
                     );
                     s += &block(
                         &label,
@@ -1270,7 +1278,7 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
             let (w, d) = (0.32, 0.085);
             let red = g.own(
                 "ShelfTool",
-                "8f3423 detail=oxide frequency=3 contrast=.4 bump=.04 rough=.5 smooth=24",
+                "8f3423 detail=plain edges=.6 rust=.2 rough=.5 smooth=24",
             );
             s += &bar(&red, [0., -d, 0.], [w, d, 0.11], 0.005);
             let lid = [
@@ -1288,7 +1296,8 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
                 [w - 0.006, d - 0.004, 0.116],
             );
             for x in [0.07, w - 0.07] {
-                s += &hewn(
+                s += &soft(
+                    q,
                     &metal,
                     [x - 0.014, -d - 0.007, 0.085],
                     [x + 0.014, -d + 0.003, 0.13],
@@ -1507,7 +1516,7 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
         "canister" => {
             let red = g.own(
                 "ShelfAccent",
-                "c4501c detail=oxide frequency=1.6 contrast=.18 bump=.01 rough=.5 smooth=24",
+                "c4501c detail=plain edges=.3 dirt=.15 rough=.5 smooth=24",
             );
             for i in 0..n {
                 let h = [0.24_f64, 0.24, 0.17][i % 3].min(room - 0.03);
@@ -1521,7 +1530,11 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
                     [0.01, h - 0.014],
                 ];
                 s += &pot(q, &wood, c, &line);
-                for (z, r) in [(0., 0.055), (0.45 * h, 0.055), (h - 0.02, 0.036)] {
+                for (z, r) in q.pick(
+                    vec![],
+                    vec![(0., 0.055), (h - 0.02, 0.036)],
+                    vec![(0., 0.055), (0.45 * h, 0.055), (h - 0.02, 0.036)],
+                ) {
                     let line = [[0.01, z], [r, z], [r, z + 0.016], [0.01, z + 0.02]];
                     s += &pot(q, &frame, c, &line);
                 }
@@ -1538,17 +1551,17 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
         "case" => {
             let red = g.own(
                 "ShelfAccent",
-                "c4501c detail=oxide frequency=1.6 contrast=.18 bump=.01 rough=.5 smooth=24",
+                "c4501c detail=plain edges=.3 dirt=.15 rough=.5 smooth=24",
             );
             let (w, d) = (0.29, 0.105);
             s += &bar(
                 &frame,
                 [0.008, -d + 0.008, 0.],
                 [w - 0.008, d - 0.008, 0.16],
-                0.008,
+                q.pick(0., 0., 0.008),
             );
-            s += &hewn(&wood, [0., -d, 0.012], [w, d, 0.092], 0.012);
-            s += &hewn(&wood, [0., -d, 0.102], [w, d, 0.152], 0.012);
+            s += &soft(q, &wood, [0., -d, 0.012], [w, d, 0.092], 0.012);
+            s += &soft(q, &wood, [0., -d, 0.102], [w, d, 0.152], 0.012);
             for x in [0.06, w - 0.06] {
                 s += &panel(
                     &board,
@@ -1575,7 +1588,12 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
                 let x = 0.012 + 0.034 * i as f64;
                 let mat = if i % 3 == 1 { &board } else { &wood };
                 let up = [0., 0.004, -0.006, 0.][i % 4];
-                s += &bar(mat, [x, -0.078, 0.022], [x + 0.027, 0.075, h + up], 0.005);
+                s += &bar(
+                    mat,
+                    [x, -0.078, 0.022],
+                    [x + 0.027, 0.075, h + up],
+                    q.pick(0., 0., 0.005),
+                );
                 s += &block(
                     &glow,
                     [x + 0.01, -0.0795, h - 0.05],
@@ -2410,6 +2428,8 @@ fn steel_shelf(g: &mut Good) -> String {
     s += &mirrored;
     let aged = tone(g, "ShelfAged", "Board", 0.8, 0);
     let pale = tone(g, "ShelfPale", "Board", 1.12, 0);
+    // Edges that the angles hide are only worth it from close by.
+    let cut = g.q.pick(0., 0., 0.0015);
     for (i, z) in levels.into_iter().enumerate() {
         if !fine {
             s += &block(
@@ -2422,18 +2442,13 @@ fn steel_shelf(g: &mut Good) -> String {
         let c = [a - 0.0105, b - 0.0105];
         for m in [-1., 1.] {
             let y = [m * (c[1] - 0.004) - 0.004, m * (c[1] - 0.004) + 0.004];
-            s += &bar(
-                &frame,
-                [-c[0], y[0], z - t],
-                [c[0], y[1], z - 0.001],
-                0.0015,
-            );
+            s += &bar(&frame, [-c[0], y[0], z - t], [c[0], y[1], z - 0.001], cut);
             let x = [m * (c[0] - 0.004) - 0.004, m * (c[0] - 0.004) + 0.004];
             s += &bar(
                 &frame,
                 [x[0], -c[1] + 0.006, z - t + 0.002],
                 [x[1], c[1] - 0.006, z - 0.002],
-                0.0015,
+                cut,
             );
             for u in g.q.pick(vec![], vec![0.556], vec![0.546, 0.572]) {
                 let up = if u < 0.55 { 0.008 } else { -0.008 };
@@ -2454,7 +2469,7 @@ fn steel_shelf(g: &mut Good) -> String {
             3,
             0.006,
             [-b + 0.0195, b - 0.0195],
-            0.003,
+            2. * cut,
             &|p, q| [[-a + 0.02, p, z - 0.03], [a - 0.02, q, z]],
         );
         s += &block(
@@ -2491,7 +2506,7 @@ fn steel_shelf(g: &mut Good) -> String {
     // Signs on the edges of two boards.
     let mark = g.own(
         "ShelfMark",
-        "cf9327 detail=oxide frequency=3 contrast=.4 bump=.04 rough=.58 smooth=24",
+        "cf9327 detail=plain edges=.5 rust=.25 rough=.58 smooth=24",
     );
     for (x, z) in [(-0.36, levels[2]), (0.3, levels[1]), (-0.2, levels[3])] {
         s += &panel(
@@ -3459,7 +3474,7 @@ fn station_shelf(g: &mut Good) -> String {
     }
     let red = g.own(
         "ShelfAccent",
-        "c4501c detail=oxide frequency=1.6 contrast=.18 bump=.01 rough=.5 smooth=24",
+        "c4501c detail=plain edges=.3 dirt=.15 rough=.5 smooth=24",
     );
     let screen = g.own("ShelfScreen", "0b2a38 glow=.03,.16,.22 rough=.3");
     let y = -b;
@@ -3523,7 +3538,7 @@ fn station_shelf(g: &mut Good) -> String {
                 &shade,
                 &tile(u, [z + 0.012, end - 0.012], 0.02),
                 [b - 0.046, b - 0.036],
-                0.003,
+                g.q.pick(0., 0., 0.003),
             );
         }
     }
@@ -4739,7 +4754,7 @@ fn locker(g: &mut Good) -> String {
     let aged = tone(g, "ChestAged", "Board", 0.8, 0);
     let mark = g.own(
         "ChestMark",
-        "cf9327 detail=oxide frequency=3 contrast=.4 bump=.04 rough=.58 smooth=24",
+        "cf9327 detail=plain edges=.5 rust=.25 rough=.58 smooth=24",
     );
     let dark = tone(g, "ChestDark", "Frame", 0.72, 2);
     // Upright edges are rounded by a wide cut.
@@ -4851,13 +4866,15 @@ fn locker(g: &mut Good) -> String {
     // Clasps, and a hasp with a padlock between them.
     let f = -y - 0.003;
     for x in [-0.27, 0.27] {
-        s += &hewn(
+        s += &soft(
+            g.q,
             &metal,
             [x - 0.032, f - 0.008, lid - 0.075],
             [x + 0.032, f + 0.006, lid + 0.045],
             0.004,
         );
-        s += &hewn(
+        s += &soft(
+            g.q,
             &metal,
             [x - 0.021, f - 0.016, lid - 0.06],
             [x + 0.021, f - 0.004, lid + 0.02],
@@ -4887,9 +4904,10 @@ fn locker(g: &mut Good) -> String {
     );
     let brass = g.own(
         "ChestBrass",
-        "b98d3c detail=oxide frequency=3 contrast=.3 bump=.03 rough=.4 metal=.8 smooth=30",
+        "b98d3c detail=metal rough=.4 metal=.45 smooth=30",
     );
-    s += &hewn(
+    s += &soft(
+        g.q,
         &brass,
         [-0.027, f - 0.0165, lid - 0.098],
         [0.027, f + 0.001, lid - 0.046],
@@ -4938,7 +4956,8 @@ fn locker(g: &mut Good) -> String {
     s += &with(&e, "rot=0,0,90");
     s += &with(&e, "rot=0,0,-90");
     for x in [-0.28, 0.28] {
-        s += &hewn(
+        s += &soft(
+            g.q,
             &metal,
             [x - 0.05, y - 0.004, lid - 0.05],
             [x + 0.05, y + 0.009, lid + 0.05],
@@ -5769,7 +5788,7 @@ fn capsule(g: &mut Good) -> String {
     }
     let red = g.own(
         "ChestAccent",
-        "c4501c detail=oxide frequency=1.6 contrast=.18 bump=.01 rough=.5 smooth=24",
+        "c4501c detail=plain edges=.3 dirt=.15 rough=.5 smooth=24",
     );
     s += &block(
         &dark,
@@ -5799,7 +5818,8 @@ fn capsule(g: &mut Good) -> String {
     }
     // Feet.
     for x in [-0.36, 0.36] {
-        s += &hewn(
+        s += &soft(
+            g.q,
             &dark,
             [x - 0.06, -y + 0.035, 0.],
             [x + 0.06, y - 0.035, 0.04],
@@ -5891,7 +5911,8 @@ fn capsule(g: &mut Good) -> String {
     }
     // Dark inlays with grip on the lid, level with each other.
     for x in [[-0.4, -0.19], [-0.11, 0.11], [0.19, 0.4]] {
-        s += &hewn(
+        s += &soft(
+            g.q,
             &dark,
             [x[0], -0.115, h - 0.02],
             [x[1], 0.115, h - 0.001],
@@ -7053,7 +7074,7 @@ fn drum(g: &mut Good) -> String {
     }
     let paint = g.own(
         "BarrelPaint",
-        "cf9327 detail=oxide frequency=3 contrast=.4 bump=.04 rough=.58 smooth=24",
+        "cf9327 detail=plain edges=.5 rust=.25 rough=.58 smooth=24",
     );
     let r = |_: f64| 0.312;
     s += &band(&paint, &r, [0.365, 0.535], [0.012, 0.0025], sides);
@@ -7184,7 +7205,7 @@ fn canister(g: &mut Good) -> String {
     s += &cylinder(&dark, [0., 0., 0.845], 0.03, 0.06, n, "");
     let red = g.own(
         "BarrelAccent",
-        "c4501c detail=oxide frequency=1.6 contrast=.18 bump=.01 rough=.5 smooth=24",
+        "c4501c detail=plain edges=.3 dirt=.15 rough=.5 smooth=24",
     );
     s += &format!(
         "  hoop {red} 0,0,.868 .105 .012 sides={}\n",
@@ -8058,7 +8079,7 @@ fn pressed(g: &mut Good) -> String {
     }
     let mark = g.own(
         "CrateMark",
-        "cf9327 detail=oxide frequency=3 contrast=.4 bump=.04 rough=.58 smooth=24",
+        "cf9327 detail=plain edges=.5 rust=.25 rough=.58 smooth=24",
     );
     let dark = g.own("CrateDark", "1f2224 rough=.7");
     let aged = tone(g, "CrateAged", "Board", 0.8, 0);
@@ -8716,7 +8737,7 @@ fn pack(g: &mut Good) -> String {
     }
     let red = g.own(
         "CrateAccent",
-        "c4501c detail=oxide frequency=1.6 contrast=.18 bump=.01 rough=.5 smooth=24",
+        "c4501c detail=plain edges=.3 dirt=.15 rough=.5 smooth=24",
     );
     let cut = 0.007;
     let y = [-r, -0.322];

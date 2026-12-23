@@ -1,6 +1,7 @@
 //! Brick between steel stanchions, wide gridded windows, trusses with purlins,
 //! a concrete floor, and services along the walls.
 use super::*;
+mod outside;
 
 pub(super) const STYLE: Style = Style {
     name: "industrial",
@@ -13,15 +14,26 @@ pub(super) const STYLE: Style = Style {
     thick: [0.025, 0.36, 0.8],
     lamp: ("ffe6c4", 1.2),
     materials: r#"mat ThIndustrialBrick 86402c 8d8073 texture=brick scale=.75,.75 texels=512 detail=stone frequency=1.7 contrast=.3 bump=.06 rough=.9
-mat ThIndustrialConcrete 9b9a95 detail=stone frequency=1.3 contrast=.32 bump=.05 rough=.84
-mat ThIndustrialFloor 84837f detail=stone frequency=.9 contrast=.42 bump=.03 rough=.46
-mat ThIndustrialSteel 3e5358 detail=oxide frequency=1.6 contrast=.42 bump=.04 rough=.5 metal=.55 smooth=24
-mat ThIndustrialFrame 24292b detail=oxide frequency=2 contrast=.3 bump=.03 rough=.52 metal=.5
-mat ThIndustrialDeck 8b9294 detail=oxide frequency=1.1 contrast=.3 bump=.03 rough=.5 metal=.6 smooth=20
-mat ThIndustrialPipe b9bec0 detail=oxide frequency=1.8 contrast=.22 bump=.03 rough=.34 metal=.85
-mat ThIndustrialPaint d6a21f detail=oxide frequency=2.2 contrast=.4 bump=.02 rough=.6
+mat ThIndustrialConcrete 9b9a95 detail=concrete age=.6
+mat ThIndustrialFloor 84837f detail=concrete frequency=4 dirt=.5 rough=.46
+mat ThIndustrialSteel 3e5358 detail=metal age=.5 rough=.5 metal=.3 smooth=24
+mat ThIndustrialFrame 24292b detail=metal age=.5 rough=.52 metal=.25
+mat ThIndustrialDeck 8b9294 detail=metal age=.4 rough=.5 metal=.35 smooth=20
+mat ThIndustrialPipe b9bec0 detail=metal age=.3 rough=.36 metal=.4
+mat ThIndustrialPaint d6a21f detail=plain edges=.7 rust=.3 rough=.6
 mat ThIndustrialLight ffe3b0 glow=6,4.4,2.6 rough=.4"#,
-    hooks: Hooks::NONE,
+    hooks: Hooks {
+        doorway: Some(|k, s| k.industrial_doorway(s)),
+        facade: Some(|k, s| k.industrial_facade(s)),
+        corner: Some(|k, s| k.industrial_corner(s)),
+        eaves: Some(|k, s| k.industrial_parapet(s)),
+        gable: Some(|k, s| k.industrial_parapet(s)),
+        roof: Some(|k, s| k.industrial_roof(s)),
+        rail: Some(|k, l| k.industrial_rail(l)),
+        steps: Some(|k, s, n| k.industrial_steps(s, n)),
+        materials: outside::MATERIALS,
+        ..Hooks::NONE
+    },
 };
 
 /// Edges on the joints: bricks are 1/3 m long, two courses 2/9 m high.
@@ -83,6 +95,7 @@ impl Kit<'_> {
             o.sill = snap(o.sill, COURSES);
             o
         });
+        self.light = hole;
         let body = self.wall(&brick, bay, top, [0., t], hole, 0.);
         self.model("Bay", true, &body);
         self.sides("Bay");
@@ -164,6 +177,7 @@ impl Kit<'_> {
         let high = self.ends_top();
         let mut gate = self.door(0.26, 1.5, 7., 1.05);
         gate.half = gate.half.min(0.4 * width);
+        self.gate.set(Some(gate));
         let gates = self.gates();
         for (part, faced, open) in [("Door", "Gate", true), ("End", "Back", false)] {
             if gates.iter().all(|g| *g != open) {

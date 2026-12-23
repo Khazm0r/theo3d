@@ -11,6 +11,7 @@ pub(super) const HOOKS: Hooks = Hooks {
     gable: Some(|k, s| k.dwarven_gable(s)),
     roof: Some(|k, s| k.dwarven_slabs(s)),
     whole: None,
+    ..Hooks::NONE
 };
 
 /// Signs of straight strokes on a grid of 2 by 4.

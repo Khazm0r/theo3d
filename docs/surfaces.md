@@ -88,14 +88,16 @@ Where a style already models single boards, stones or tiles, use `wood`, `hewn` 
 | `desert` | Wall `plaster age=.35`, tile and blue `tiles frequency=5`, floor `marble contrast=.3`, brass `metal edges=.4` |
 | `dwarven` (built in) | Wall and stone `hewn edges=.4 dirt=.3 streaks=.3`, trim the same with `bump=.3`, floor `granite rough=.35`, bronze `metal metal=.75 age=.35`, iron `metal metal=.35 rough=.6 rust=.3` |
 | `elven` | Wall and trim `marble contrast=.25`, floor `marble`, gold `metal bump=.2` |
-| `industrial` | Concrete `concrete age=.6`, floor `concrete frequency=4 dirt=.5 rough=.46`, steel, frame and pipe `metal age=.5` with their old `metal`, paint `plain edges=.7 rust=.3` |
+| `industrial` | Concrete `concrete age=.6`, floor `concrete frequency=4 dirt=.5 rough=.46`, steel, frame and pipe `metal age=.5 metal=.3`, paint `plain edges=.7 rust=.3`. Built in |
 | `nordic` | Wall, post and carve `wood age=.3`, stone `hewn dirt=.4`, iron `metal rust=.3` |
-| `station` | Panel, shade and accent `plain edges=.3 dirt=.2`, floor `plain edges=.4`, metal `metal bump=.2` |
+| `station` | Panel, shade and accent `plain edges=.3 dirt=.2`, floor `plain edges=.4`, metal `metal bump=.2 metal=.4`. Built in |
 | `temple` | Wall, trim and column `marble contrast=.3`, floor and inlay `marble`, gold `metal bump=.2` |
 | `timber` | Post, beams, walls, boards and floor `wood age=.3`, stone `hewn`, iron `metal rust=.3` |
 | `underworld` (built in) | Wall and stone `hewn cracks=.4 edges=.3 dirt=.3`, floor `hewn rough=.3 bump=.35 cracks=.4`, bone `hewn contrast=.4 bump=.3 cracks=.4 dirt=.5`, iron `metal metal=.5 rust=.5` |
 
 ### In Godot
+
+Metal mirrors its surroundings. Without a sky or a `ReflectionProbe` `metal=.9` turns almost black there, `metal=.3` to `.45` still reads as metal.
 
 `world.gd` shows these materials with one shared shader in `world.tscn`. It works in Forward+, Mobile and Compatibility. The final pattern is there in the first frame. Details fade before they become smaller than a pixel, so nothing shimmers in the distance. Copies may move, turn and be scaled, the pattern stays on them.
 

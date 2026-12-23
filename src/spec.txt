@@ -152,6 +152,7 @@ areas Large spaces by free inner size. hall W,D,H [columns=8 per row] [windows=t
 areas hall style=stone|castle|temple|industrial|timber|elven|dwarven|desert|station|nordic|underworld sets materials, shapes and defaults, options still win. Extra roof=pitched, columns by themselves in wide halls (columns=0 off). Materials e.g. ThCastleWall.
 areas building style=dwarven|underworld is finished outside too: roofs, spires or chimneys, entrance. windows=tall for real windows. Use at=0,0,.15 on ground.
 areas building ID [style=S at=V yaw=0] / room A 14,24,9 / room B 8,8,4 right|left|front|behind|above|under=A [shift=2 gap=3 door=none|open|WIDTH + hall options] / link A B / corridor B C / entrance A front / end. Doors and stairs by themselves. put table 1,2 in=B.
+areas building style=industrial|station is finished outside: saw-tooth roof and chimney, or a hull that also hangs in space, e.g. building Base style=station at=0,0,40. roof=flat|pitched|vault change it.
 areas building style=castle|stone is finished outside too: roofs, towers where a room is 3 m higher, porch. Use at=0,0,.15 on ground or landscape.
 areas cave or canyon style=rock|ice|lava|moss|sandstone|limestone|dune|crystal|abyss changes materials only.
 areas Own style: style Frost from=castle [rock=ice palette=WALLS,WOOD,CLOTH,METAL tint=HEX,.6 shade=1 lamp=HEX roof=vault] / mat Wall 9fb2bd rough=.7 / end, then hall W,D,H style=Frost. No mat, no end. Roles: library list. Picture: library sheet FILE -o F.png. From a .thlib: style=kit:Frost.

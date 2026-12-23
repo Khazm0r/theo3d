@@ -2,6 +2,7 @@
 //! with strips of light, wide windows, and hatches with sliding leaves. The
 //! far end is a control wall around a coloured hatch.
 use super::*;
+mod outside;
 
 pub(super) const STYLE: Style = Style {
     name: "station",
@@ -13,16 +14,27 @@ pub(super) const STYLE: Style = Style {
     columns: 16.,
     thick: [0.05, 0.5, 1.8],
     lamp: ("eef3ff", 0.95),
-    materials: r#"mat ThStationPanel dcd9d0 detail=oxide frequency=.7 contrast=.08 bump=.006 rough=.46 smooth=24
-mat ThStationShade 8d9396 detail=oxide frequency=.9 contrast=.12 bump=.004 rough=.56 metal=.1 smooth=24
-mat ThStationFrame 2c3136 detail=oxide frequency=1.2 contrast=.12 bump=.003 rough=.62 metal=.1 smooth=24
-mat ThStationFloor 5d6367 detail=oxide frequency=.8 contrast=.18 bump=.005 rough=.38 metal=.2 smooth=24
-mat ThStationMetal aeb3b7 detail=oxide frequency=2 contrast=.14 bump=.01 rough=.28 metal=.85 smooth=40
-mat ThStationAccent c4501c detail=oxide frequency=1.6 contrast=.18 bump=.01 rough=.5 smooth=24
+    materials: r#"mat ThStationPanel dcd9d0 detail=plain edges=.3 dirt=.2 streaks=.2 rough=.46 smooth=24
+mat ThStationShade 8d9396 detail=plain rough=.56 metal=.1 smooth=24
+mat ThStationFrame 2c3136 detail=plain rough=.62 metal=.1 smooth=24
+mat ThStationFloor 5d6367 detail=plain rough=.38 metal=.2 smooth=24
+mat ThStationMetal aeb3b7 detail=metal bump=.2 rough=.32 metal=.4 smooth=40
+mat ThStationAccent c4501c detail=plain rough=.5 smooth=24
 mat ThStationScreen 0b2a38 glow=.012,.075,.11 rough=.3
 mat ThStationSoft 71899a glow=.1,.17,.22 rough=.6
 mat ThStationLight dcecff glow=1.6,2.05,2.4 rough=.4"#,
-    hooks: Hooks::NONE,
+    hooks: Hooks {
+        doorway: Some(|k, s| k.station_doorway(s)),
+        facade: Some(|k, s| k.station_facade(s)),
+        corner: Some(|k, s| k.station_corner(s)),
+        eaves: Some(|k, s| k.station_shoulder(s)),
+        gable: Some(|k, s| k.station_shoulder(s)),
+        roof: Some(|k, s| k.station_roof(s)),
+        below: Some(|k, s| k.station_keel(s)),
+        rail: Some(|k, l| k.station_rail(l)),
+        steps: Some(|k, s, n| k.station_steps_trim(s, n)),
+        ..Hooks::NONE
+    },
 };
 
 type Flat = [f64; 2];
@@ -388,20 +400,84 @@ impl Kit<'_> {
         let [width, _, height] = self.size;
         let (bay, t) = (self.bay, self.thick);
         let fine = self.q != Quality::Blockout;
+        match self.roof {
+            "pitched" => {
+                // Lifted until the eaves stay above the named height.
+                let [panel, frame] = ["Panel", "Frame"].map(|r| self.mat(r));
+                self.pitched(&panel, &frame, &panel, 0.02 * height + 0.1);
+            }
+            "vault" | "open" => {}
+            roof => {
+                let deep = (0.055 * width).min(0.15 * height).clamp(0.3, 1.8);
+                let ceiling = self.station_hull().ceiling;
+                self.top = ceiling + if roof == "beams" { deep } else { 0.06 };
+            }
+        }
+        self.ceiling = self.ceiling.max(self.top);
+        let h = self.station_hull();
+        self.station_walls(&h);
+        self.station_ends(&h);
+        self.slab(&if fine {
+            h.frame.clone()
+        } else {
+            self.mat("Floor")
+        });
+        self.station_floor(&h);
+        self.station_rings(&h);
+        if self.columns > 0 {
+            self.station_columns(&h);
+        }
+        match self.roof {
+            "vault" => self.station_vault(&h),
+            "pitched" => {}
+            "open" if self.place.covered => self.station_ceiling(&h),
+            "open" => self.coping(&h.frame, 0.02 * height, 0.05),
+            _ => {
+                let out = self.half[0] + t;
+                let z = [self.top, self.top + (0.025 * width).clamp(0.2, 0.8)];
+                let body = block(&h.frame, [-out, 0., z[0]], [out, bay, z[1]]);
+                self.model("Roof", true, &body);
+                self.bays("Roof", 0., 0.);
+                self.cap(&h.frame, z[0], z[1]);
+                self.station_ceiling(&h);
+            }
+        }
+        let body = self.station_lamp(&h);
+        self.fixtures(&body);
+    }
+
+    /// The measures of a room whose upper edge is known.
+    fn station_hull(&self) -> Hull {
+        let [width, _, height] = self.size;
+        let (bay, t) = (self.bay, self.thick);
+        let fine = self.q != Quality::Blockout;
         let module = width.min(1.7 * height);
         // Half of the last ring stays inside the end wall.
         let rib = (0.052 * bay).clamp(0.08, 0.46).min(0.5 * t);
-        let mut h = Hull {
-            recess: (0.4 * t).min(0.12 * height),
+        // A ring in a narrow bay is never deeper than wide.
+        let proud = (0.016 * module).clamp(0.06, 0.4).min(1.8 * rib);
+        let recess = (0.4 * t).min(0.12 * height);
+        // How far the slant below the ceiling reaches down and inwards. The
+        // rings end at the named height, the plates lie higher.
+        let slant = (0.13 * height).clamp(0.24, 3.);
+        let (ceiling, neck, lean) = match self.roof {
+            "pitched" => (self.top, 0., 0.),
+            "vault" => (height, 1.1 * recess, 0.),
+            // Plates below the floor of the next storey.
+            "open" if self.place.covered => (height - 0.02, 0., 0.),
+            "open" => (height, 0., 0.),
+            _ => (height + proud, slant, (0.045 * width).min(0.9 * slant)),
+        };
+        Hull {
+            recess,
             reach: (0.014 * width).clamp(0.03, 0.4),
-            foot: 0.,
+            foot: (0.1 * height).clamp(0.2, 1.4).min(0.24 * self.top),
             toe: (0.014 * height).clamp(0.06, 0.16),
-            neck: 0.,
-            lean: 0.,
-            ceiling: height,
+            neck: self.top.min(ceiling) - neck,
+            lean,
+            ceiling,
             rib,
-            // A ring in a narrow bay is never deeper than wide.
-            proud: (0.016 * module).clamp(0.06, 0.4).min(1.8 * rib),
+            proud,
             joint: (0.0028 * module).clamp(0.012, 0.06),
             bevel: if fine {
                 0.0016 * module.clamp(4., 19.)
@@ -418,55 +494,7 @@ impl Kit<'_> {
             screen: self.mat("Screen"),
             soft: self.mat("Soft"),
             light: self.mat("Light"),
-        };
-        match self.roof {
-            "pitched" => {
-                // Lifted until the eaves stay above the named height.
-                self.pitched(&h.panel, &h.frame, &h.panel, 0.02 * height + 0.1);
-                h.ceiling = self.top;
-            }
-            "vault" => h.neck = 1.1 * h.recess,
-            "open" => {}
-            roof => {
-                // The rings end at the named height, the plates lie higher.
-                h.ceiling += h.proud;
-                h.neck = (0.13 * height).clamp(0.24, 3.);
-                h.lean = (0.045 * width).min(0.9 * h.neck);
-                let deep = (0.055 * width).min(0.15 * height).clamp(0.3, 1.8);
-                self.top = h.ceiling + if roof == "beams" { deep } else { 0.06 };
-            }
         }
-        self.ceiling = self.ceiling.max(self.top);
-        h.neck = self.top.min(h.ceiling) - h.neck;
-        h.foot = (0.1 * height).clamp(0.2, 1.4).min(0.24 * self.top);
-        self.station_walls(&h);
-        self.station_ends(&h);
-        self.slab(&if fine {
-            h.frame.clone()
-        } else {
-            self.mat("Floor")
-        });
-        self.station_floor(&h);
-        self.station_rings(&h);
-        if self.columns > 0 {
-            self.station_columns(&h);
-        }
-        match self.roof {
-            "vault" => self.station_vault(&h),
-            "pitched" => {}
-            "open" => self.coping(&h.frame, 0.02 * height, 0.05),
-            _ => {
-                let out = self.half[0] + t;
-                let z = [self.top, self.top + (0.025 * width).clamp(0.2, 0.8)];
-                let body = block(&h.frame, [-out, 0., z[0]], [out, bay, z[1]]);
-                self.model("Roof", true, &body);
-                self.bays("Roof", 0., 0.);
-                self.cap(&h.frame, z[0], z[1]);
-                self.station_ceiling(&h);
-            }
-        }
-        let body = self.station_lamp(&h);
-        self.fixtures(&body);
     }
 
     /// Plates in rows with dark joints. Some carry a second plate or slots.
@@ -574,6 +602,14 @@ impl Kit<'_> {
             let hole = Hole::new(arch, 0.5 * bay, wide, sill, sill + tall);
             Port::new(hole, self.arch, false, self.q.pick(3, 6, 10))
         });
+        self.light = port.filter(|_| !blind).map(|p| Hole {
+            mid: p.mid,
+            half: p.half,
+            sill: p.low,
+            spring: p.top,
+            rise: 0.,
+            point: 0.,
+        });
         let plain = |y: Flat| block(&h.frame, [0., y[0], 0.], [bay, y[1], top]);
         let deep = back + 0.35 * (t - back);
         let mut s = match port {
@@ -581,19 +617,7 @@ impl Kit<'_> {
             Some(p) => p.wall(&h.frame, bay, top, [back, t]),
             None => plain([back, t]),
         };
-        // The slanted foot is solid too.
-        let (foot, l) = Field::slope([-h.reach, h.toe], [y, h.foot]);
-        let [_, b, c] = foot.at([0., l], -0.045);
-        let a = 0.07 - h.reach;
-        let low = c - (b - a) * foot.v[2] / foot.v[1];
-        let body = [
-            [0., -a],
-            [0., -back - 0.02],
-            [c, -back - 0.02],
-            [c, -b],
-            [low, -a],
-        ];
-        s += &UPRIGHT.rail(&h.frame, [0., bay], &body);
+        s += &self.station_foot([0., bay], h);
         self.model("Bay", true, &s);
         self.sides("Bay");
 
@@ -624,6 +648,34 @@ impl Kit<'_> {
             self.sides("Glass");
         }
     }
+    /// The slanted foot is solid too.
+    fn station_foot(&self, u: Flat, h: &Hull) -> String {
+        let (foot, l) = Field::slope([-h.reach, h.toe], [h.recess, h.foot]);
+        let [_, b, c] = foot.at([0., l], -0.045);
+        let a = 0.07 - h.reach;
+        let low = c - (b - a) * foot.v[2] / foot.v[1];
+        let body = [
+            [0., -a],
+            [0., -h.recess - 0.08],
+            [c, -h.recess - 0.08],
+            [c, -b],
+            [low, -a],
+        ];
+        UPRIGHT.rail(&h.frame, u, &body)
+    }
+    /// The slant below a flat ceiling with plates of a given length.
+    fn station_slant(&mut self, all: Flat, x: Flat, size: f64, h: &Hull) -> String {
+        let top = self.top.min(h.ceiling);
+        let (slant, l) = Field::slope([h.recess, h.neck], [-h.lean, top]);
+        let body = [
+            [0., -0.045],
+            [l, -0.045],
+            [l, -0.3 * l],
+            [0.3 * l, -0.4 * l],
+        ];
+        slant.rail(&h.frame, all, &body)
+            + &self.station_tiles(&slant, x, [0.5 * h.joint, l], [size, l], h)
+    }
     /// Everything in front of the solid wall of one bay but the window.
     fn station_cladding(
         &mut self,
@@ -649,16 +701,7 @@ impl Kit<'_> {
         let (foot, l) = Field::slope([-h.reach, h.toe], [h.recess, h.foot]);
         s += &self.station_tiles(&foot, x, [0., l - 0.5 * h.joint], [half, l], h);
         if !matches!(self.roof, "open" | "pitched") {
-            let top = self.top.min(h.ceiling);
-            let (slant, l) = Field::slope([h.recess, h.neck], [-h.lean, top]);
-            let body = [
-                [0., -0.045],
-                [l, -0.045],
-                [l, -0.3 * l],
-                [0.3 * l, -0.4 * l],
-            ];
-            s += &slant.rail(&h.frame, all, &body);
-            s += &self.station_tiles(&slant, x, [0.5 * h.joint, l], [half, l], h);
+            s += &self.station_slant(all, x, half, h);
         }
         let zone = [h.foot, h.neck];
         let mut spans = vec![(x, zone)];
@@ -966,6 +1009,35 @@ impl Kit<'_> {
         };
         half(-1.) + &half(1.)
     }
+    /// The frame of a gate: its width, how far it stands out, its back.
+    fn station_portal(&self, line: &[Flat], [rim, out, back]: [f64; 3], h: &Hull) -> String {
+        let f = UPRIGHT;
+        // Two frames with a channel of light between them.
+        let base = 0.7 * out;
+        let mut s = String::new();
+        for (a, b, c, d) in [
+            (-0.02, 0.3 * out - 0.02, 0.42 * rim, 0.46 * rim),
+            (rim, rim - 0.3 * out, 0.66 * rim, 0.62 * rim),
+        ] {
+            let section = [
+                [a, back],
+                [a, base],
+                [b, out],
+                [c, out],
+                [d, base],
+                [d, back],
+            ];
+            s += &f.mould(&h.frame, line, &section, false);
+        }
+        for (mat, k, d) in [
+            (&h.soft, [0.45, 0.63], 0.76),
+            (&h.light, [0.51, 0.57], 0.86),
+        ] {
+            let section = bar(k.map(|k| k * rim), [base - 0.01, d * out]);
+            s += &f.mould(mat, line, &section, false);
+        }
+        s
+    }
     fn station_gate(
         &mut self,
         p: Port,
@@ -983,32 +1055,9 @@ impl Kit<'_> {
         let rim = (0.2 * p.half)
             .clamp(0.1, 0.9)
             .min(0.6 * (h.ceiling - p.top).max(0.12));
-        // Two frames with a channel of light between them.
         let out = (0.35 * rim).clamp(0.06, 0.3);
-        let base = 0.7 * out;
         let back = if open { -self.thick - 0.03 } else { -0.06 };
-        let mut s = String::new();
-        for (a, b, c, d) in [
-            (-0.02, 0.3 * out - 0.02, 0.42 * rim, 0.46 * rim),
-            (rim, rim - 0.3 * out, 0.66 * rim, 0.62 * rim),
-        ] {
-            let section = [
-                [a, back],
-                [a, base],
-                [b, out],
-                [c, out],
-                [d, base],
-                [d, back],
-            ];
-            s += &f.mould(&h.frame, &line, &section, false);
-        }
-        for (mat, k, d) in [
-            (&h.soft, [0.45, 0.63], 0.76),
-            (&h.light, [0.51, 0.57], 0.86),
-        ] {
-            let section = bar(k.map(|k| k * rim), [base - 0.01, d * out]);
-            s += &f.mould(mat, &line, &section, false);
-        }
+        let mut s = self.station_portal(&line, [rim, out, back], h);
         // Open leaves need a place beside the frame.
         let side = self.thick - h.recess + under;
         let room = p.mid - p.half - self.thick + h.recess - 3. * h.rib;
@@ -1383,6 +1432,9 @@ impl Kit<'_> {
         let rows = if open { [0.12, 0.24] } else { [0.3, 0.46] }.map(|k| k * half);
         let sides = self.q.pick(8, 14, 20);
         let mut s = String::new();
+        if self.place.covered {
+            return self.station_storey(&f, half, h);
+        }
         for side in [-1., 1.] {
             let span = |a: f64, b: f64| if side > 0. { [a, b] } else { [-b, -a] };
             let u = span(half - 0.8 * cove, half - 0.3 * cove);
@@ -1457,6 +1509,30 @@ impl Kit<'_> {
         }
         self.model("Ceiling", false, &s);
         self.bays("Ceiling", 0., 0.);
+    }
+
+    /// Plates below the next storey, in strips. Only those above stairs are
+    /// left out.
+    fn station_storey(&mut self, f: &Field, half: f64, h: &Hull) {
+        let bay = self.bay;
+        let y = [h.rib, bay - h.rib];
+        let (w, n) = (0.5 * half, 0.07 * half);
+        let mut s = String::new();
+        for x in [[-0.5 * w, 0.5 * w - 2. * n], [0.5 * w - 2. * n, 0.5 * w]] {
+            s += &self.station_tiles(f, y, x, [0.5 * bay, w], h);
+        }
+        self.model("Ceiling", false, &s);
+        let y = [1.75 * h.rib, bay - 1.75 * h.rib];
+        let lamp = self.station_tubes(&f.raised(0.06), y, [-n, n], h);
+        self.model("Tubes", false, &lamp);
+        for x in [-1.5 * w, -0.5 * w] {
+            self.bays("Ceiling", x, 0.);
+            let y = self.half[1];
+            self.text += &self.site.row("Ceiling", self.bays, -x, y, -bay, 180.);
+        }
+        for x in [-0.86 * w, 0.86 * w] {
+            self.bays("Tubes", x, 0.);
+        }
     }
 
     /// Curved plates between the rings, with two lines of light.
