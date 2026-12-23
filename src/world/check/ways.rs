@@ -223,6 +223,15 @@ impl Walk<'_> {
         f
     }
 
+    /// Whether a place is the top of a bed or a chest. Nobody has to get there.
+    fn upon(&self, foot: Vec3, r: &Zone) -> bool {
+        let on = self.hall.under(foot).filter(|i| self.hall.loose[*i]);
+        on.is_some_and(|i| {
+            let b = self.scene.items[i].bounds;
+            foot.z - r.at.z > 0.3 && (b.max - b.min).max_element() < 3.
+        })
+    }
+
     /// Something may divide a single space, such as a table across a cave.
     fn space(&self, r: &Zone, list: &mut Vec<Finding>) {
         let area = r.area(0.);
@@ -242,7 +251,7 @@ impl Walk<'_> {
                     continue;
                 };
                 let foot = Vec3::new(p.x, p.y, z);
-                if !self.hall.fits(foot, PERSON) {
+                if !self.hall.fits(foot, PERSON) || self.upon(foot, r) {
                     continue;
                 }
                 free += 1;

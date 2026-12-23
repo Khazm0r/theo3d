@@ -412,7 +412,7 @@ impl<'a> Hall<'a> {
         }
     }
     /// The placement whose box carries a position.
-    fn under(&self, p: Vec3) -> Option<usize> {
+    pub fn under(&self, p: Vec3) -> Option<usize> {
         let on = |b: &&Block| b.top(p.x, p.y).is_some_and(|z| (z - p.z).abs() < 0.02);
         self.near(p.x, p.y, false).find(on).map(|b| b.owner)
     }

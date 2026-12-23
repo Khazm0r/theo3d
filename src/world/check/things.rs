@@ -18,6 +18,16 @@ pub(super) fn built(from: &Located) -> bool {
     straight.count() * 2 > from.parts.len()
 }
 
+/// Whether an upper side lies right below or above a point.
+fn above([a, b, c]: &[Vec3; 3], p: Vec3) -> bool {
+    let turn = |a: &Vec3, b: &Vec3| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+    let [u, v, w] = [turn(b, c), turn(c, a), turn(a, b)];
+    let whole = u + v + w;
+    whole > 1e-9
+        && u.min(v).min(w) >= -1e-9
+        && ((u * a.z + v * b.z + w * c.z) / whole - p.z).abs() < TOUCH
+}
+
 pub(super) fn inspect(scene: &Scene<'_>, rooms: &[Zone]) -> Vec<Finding> {
     // One entry for each thing, its pieces count together.
     let mut things = BTreeMap::<usize, Vec<usize>>::new();
@@ -158,17 +168,22 @@ impl Scene<'_> {
         // Rooms below a landscape lie in its solid ground.
         let mid = (bounds.min + bounds.max) * 0.5;
         let indoors = rooms.iter().any(|r| r.holds(mid, 0.3));
-        let mut within = BTreeMap::<usize, usize>::new();
+        let mut within = BTreeMap::<usize, (usize, Vec3)>::new();
         let mut held = false;
         for p in &points {
             let (some, a) = self.inside(*p, first.group);
             held |= some;
             if let Some(a) = a.filter(|a| !(indoors && self.items[*a].ground)) {
-                *within.entry(self.items[a].group).or_default() += 1;
+                let at = within.entry(self.items[a].group);
+                let (n, high) = at.or_insert((0, *p));
+                *n += 1;
+                if p.z > high.z {
+                    *high = *p;
+                }
             }
         }
-        let most = within.iter().max_by_key(|(g, n)| (**n, **g));
-        if let Some((&group, &n)) = most {
+        let most = within.iter().max_by_key(|(g, n)| (n.0, **g));
+        if let Some((&group, &(n, high))) = most {
             let other = self.items.iter().find(|i| i.group == group)?;
             let share = n as f64 / points.len() as f64;
             // Ivy in a wall is fine, and a post in the earth too.
@@ -179,12 +194,17 @@ impl Scene<'_> {
                 (_, true) => 0.2,
                 _ => 0.97,
             };
-            // A rug lies on uneven slabs.
+            // A rug lies on uneven slabs and on paint.
             let lies = || {
-                let up = self.top(other, mid).map(|z| z - bounds.min.z);
-                self.finished(first) && size.z < 0.05 && up.is_some_and(|z| z.abs() < 0.01)
+                let flat = |p: Vec3| {
+                    let up = self.top(other, p).map(|z| z - bounds.min.z);
+                    up.is_some_and(|z| z.abs() < 0.01)
+                };
+                self.finished(first) && size.z < 0.05 && (flat(mid) || flat(high))
             };
-            if share >= limit && (other.built || other.ground) && !lies() {
+            // Paint on a floor is a little higher than the floor.
+            let stands = !other.ground && size.z > 0.1 && high.z < bounds.min.z + 0.02;
+            if share >= limit && (other.built || other.ground) && !lies() && !stands {
                 return Some(self.stuck(first, bounds, other, share));
             }
         }
@@ -394,7 +414,7 @@ impl Scene<'_> {
                 self.other(*p, *d, item.group, reach).is_some()
             })
         };
-        if all.iter().any(touches) {
+        if all.iter().any(touches) || self.rests(pieces, low) {
             return None;
         }
         let model = self.name(item);
@@ -409,6 +429,32 @@ impl Scene<'_> {
             model,
             size: vec![gap],
             ..Finding::new("floating", mid.with_z(bounds.min.z), item.line, fix)
+        })
+    }
+    /// Whether a foot stands on a surface in its own plane. A ray meets only
+    /// one of the two there.
+    fn rests(&self, pieces: &[usize], low: f64) -> bool {
+        let group = self.items[pieces[0]].group;
+        let feet = self.feet(pieces, low);
+        let near = |b: &Bounds, p: &Vec3| {
+            let more = Vec3::splat(TOUCH);
+            p.cmpge(b.min - more).all() && p.cmple(b.max + more).all()
+        };
+        let others = self.items.iter().filter(|o| o.group != group);
+        others.into_iter().any(|o| {
+            let feet: Vec<_> = feet.iter().filter(|p| near(&o.bounds, p)).collect();
+            !feet.is_empty()
+                && self.input.models[o.place.model]
+                    .source
+                    .parts()
+                    .iter()
+                    .any(|part| {
+                        let mesh = part.solid.mesh();
+                        mesh.triangles.iter().any(|t| {
+                            let t = t.map(|i| o.place.transform(mesh.vertices[i as usize]));
+                            feet.iter().any(|p| above(&t, **p))
+                        })
+                    })
         })
     }
     /// Lowest corners of a thing.

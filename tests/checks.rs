@@ -336,3 +336,36 @@ fn a_gap_between_two_grid_points_is_wide_enough() {
         room R1 6.6,12,5.4 under=R0 style=desert\nend\n";
     silent("grid", text);
 }
+
+/// Two surfaces in one plane: a jug on a board with a frame that reaches into
+/// it, and things on the painted lines of a floor.
+#[test]
+fn things_on_boards_and_paint_stay_silent() {
+    silent(
+        "a jug on a counter",
+        "world T seed=1\nquality blockout\nhall 7,8,4 style=dwarven id=E\n\
+         prefab C counter\nprefab J jug\nput C 1,1,0\nput J 1.02,1.05,1.05\n",
+    );
+    silent(
+        "a barrel and a rug on paint",
+        "world T seed=1\nquality blockout\nhall 19.9,16.2,7 style=station id=E\n\
+         prefab K barrel\nput K 2.03425,4.934838,0 yaw=358.46\n",
+    );
+}
+
+/// The top of a bed is no part of the floor that somebody has to reach, but
+/// a row of chests across the room still divides it.
+#[test]
+fn only_the_floor_counts_as_a_part_of_a_room() {
+    let hall = "world T seed=1\nquality blockout\nhall 4.4,5.4,3 style=stone id=E\n";
+    silent(
+        "three beds side by side",
+        &format!("{hall}prefab B bed\nput B -1.5,1.5,0\nput B -0.35,1.5,0\nput B 0.8,1.5,0\n"),
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("area.ths");
+    let row = "prefab C chest\nput C -1.6,0,0\nput C -0.55,0,0\nput C 0.5,0,0\nput C 1.55,0,0\n";
+    std::fs::write(&file, format!("{hall}{row}")).unwrap();
+    let list = faults(&file);
+    assert!(list.iter().any(|h| h["model"] == "C"), "{list:?}");
+}
