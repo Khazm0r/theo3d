@@ -185,3 +185,39 @@ fn the_scripts_of_an_area_run_in_the_engine() {
         String::from_utf8_lossy(&run.stdout).into_owned() + &String::from_utf8_lossy(&run.stderr);
     assert!(run.status.success(), "{text}");
 }
+
+/// The scripts of tools/engine build on each other. A name that one of them
+/// drops breaks the others only when Godot reads them.
+#[test]
+fn the_tools_for_the_engine_parse() {
+    let Some(engine) = std::env::var_os("THEO_GODOT") else {
+        eprintln!("skipped, THEO_GODOT names no engine");
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("project.godot"), "config_version=5\n").unwrap();
+    let mut names = vec![];
+    for entry in std::fs::read_dir(root().join("tools/engine")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "gd") {
+            let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+            std::fs::copy(&path, dir.path().join(&name)).unwrap();
+            names.push(name);
+        }
+    }
+    assert!(names.len() > 5);
+    for name in names {
+        let run = Command::new(&engine)
+            .args(["--headless", "--path"])
+            .arg(dir.path())
+            .args(["--check-only", "--script", &format!("res://{name}")])
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&run.stdout).into_owned()
+            + &String::from_utf8_lossy(&run.stderr);
+        assert!(
+            run.status.success() && !text.contains("Parse Error"),
+            "{name}\n{text}"
+        );
+    }
+}

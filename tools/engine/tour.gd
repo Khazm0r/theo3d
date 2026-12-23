@@ -97,13 +97,13 @@ func tour(route: Dictionary) -> void:
             issue("unsettled", Vector3.ZERO, "the area never finishes its surfaces, settled() stays false", {})
             break
     space = root.world_3d.direct_space_state
-    capsule.radius = RADIUS + 0.01
+    capsule.radius = radius + 0.01
     capsule.height = HEIGHT
     meshes()
     body = CharacterBody3D.new()
     var hull := CollisionShape3D.new()
     var shape := CapsuleShape3D.new()
-    shape.radius = RADIUS
+    shape.radius = radius
     shape.height = HEIGHT
     hull.shape = shape
     hull.position.y = HEIGHT * 0.5
