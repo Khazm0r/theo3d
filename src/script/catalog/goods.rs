@@ -602,11 +602,10 @@ impl Good {
     /// such as `JugGlaze`. `settings` are those of a `mat` line.
     fn own(&mut self, role: &str, settings: &str) -> String {
         // Furnished rooms of many styles share what looks alike in all of them.
-        if self.variant > 0
-            && self.style != "underworld"
-            && let Some((_, name, same)) = SHARED.iter().find(|m| m.0 == role)
-        {
-            return self.common(name, same);
+        if self.variant > 0 && self.style != "underworld" {
+            if let Some((_, name, same)) = SHARED.iter().find(|m| m.0 == role) {
+                return self.common(name, same);
+            }
         }
         let name = self.mat(role);
         if !self.own.iter().any(|(n, _)| *n == name) {
@@ -669,10 +668,9 @@ impl Area {
             if used && !self.overrides.contains(&mat) && !self.made.contains(&format!("{mat} good"))
             {
                 let part = !look.materials.iter().any(|(role, _)| g.mat(role) == mat);
-                if part
-                    && let Some(n) = self.paints.filter(|n| *n > ENOUGH)
-                    && let Some(like) = alike(&self.hues, &settings, n < ENOUGH + 15)
-                {
+                let many = self.paints.filter(|n| part && *n > ENOUGH);
+                let like = many.and_then(|n| alike(&self.hues, &settings, n < ENOUGH + 15));
+                if let Some(like) = like {
                     g.text = renamed(&g.text, &mat, like);
                     continue;
                 }

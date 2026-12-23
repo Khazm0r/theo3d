@@ -686,9 +686,7 @@ impl<'a> Den<'a> {
         let entry = self.doors.first().copied();
         let mut list = vec![];
         for side in 0..4 {
-            if let Spot::Side(s) = spot
-                && s != side
-            {
+            if matches!(spot, Spot::Side(s) if s != side) {
                 continue;
             }
             let along = self.half[side % 2];
@@ -894,11 +892,12 @@ impl<'a> Den<'a> {
                 return;
             }
             // Its whole foot needs the flat part of the surface.
-            if let [Some(m), ..] = z
-                && z.iter().all(|z| z.is_some_and(|z| (z - m).abs() < 0.012))
+            let first = z[0].unwrap_or(f64::NAN);
+            if z.iter()
+                .all(|z| z.is_some_and(|z| (z - first).abs() < 0.012))
             {
                 // It lies on the boards, not in the joint between two.
-                let m = z.into_iter().flatten().fold(m, f64::max);
+                let m = z.into_iter().flatten().fold(first, f64::max);
                 let p = turned(base.yaw, at);
                 g.items.push(Item {
                     thing,

@@ -1,7 +1,7 @@
 {
   "kind": "doctor",
   "v": 1,
-  "source_id": "536bfa5a4b8e2dc9",
+  "source_id": "e5ade7f627c08d2b",
   "theo": "1.4.0",
   "gpu_build": true,
   "path_binary_differs": true,
@@ -21,7 +21,7 @@
     "script_id": "c29b0e5a2c8e3a86",
     "seed": 91,
     "shading_id": "8366e2f3e4dc328c",
-    "source_id": "536bfa5a4b8e2dc9",
+    "source_id": "e5ade7f627c08d2b",
     "status": "inspect",
     "stored_triangles": 120258,
     "studio": {
@@ -677,15 +677,53 @@
     "pbr": 22
   },
   "issues": [],
-  "ok": true,
-  "import": {
-    "albedo_surfaces": 22,
-    "colliders": 18,
-    "failed": [],
-    "instances": 29,
-    "lights": 1,
-    "normal_surfaces": 22,
-    "triangles": 159638,
-    "water_shaders": 0
+  "ok": false,
+  "comparison": {
+    "ok": false,
+    "model_payload_matches": true,
+    "differences": [
+      "source_id"
+    ],
+    "rgb_grid_mae": [
+      0.0,
+      0.0
+    ],
+    "devices": [
+      [
+        "cpu",
+        "cpu"
+      ],
+      [
+        "cpu",
+        "cpu"
+      ]
+    ],
+    "issues": [
+      [],
+      []
+    ],
+    "calibration": [
+      {
+        "ok": true,
+        "issues": [],
+        "library": {
+          "meshes": 9,
+          "normals": 22,
+          "pbr": 22
+        }
+      },
+      {
+        "ok": true,
+        "issues": [],
+        "library": {
+          "meshes": 9,
+          "normals": 22,
+          "pbr": 22
+        }
+      }
+    ],
+    "next": [
+      "Use the same source revision and rebuild from the project folder."
+    ]
   }
 }
