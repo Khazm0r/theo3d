@@ -4,8 +4,6 @@ impl Layout {
     /// Mesh definitions are uploaded once, including per-corner attributes.
     pub(super) fn pack_gpu(&self) -> Result<Packed> {
         let mut data = Packed::default();
-        let mut finishes = self.objects.iter().flat_map(|o| &o.materials);
-        crate::ground::cpu_only(finishes.any(|m| m.effects.ground.is_some()))?;
         // Equal textures of several meshes are one upload.
         let mut known = vec![];
         for obj in &self.objects {

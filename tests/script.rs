@@ -1117,3 +1117,33 @@ fn short_forms_reject_ambiguous_input_on_its_line() {
         assert!(v["message"].as_str().unwrap().contains(why), "{v}");
     }
 }
+
+#[test]
+fn cut_takes_a_closed_box_out_of_the_shapes_above_it() {
+    let args = ["script", "-", "--check"];
+    let model = |lines: &str| format!("world W\nmodel A at=0,0,0\n{lines}\nend\n");
+    let count = |lines: &str| one(&args, &model(lines), true)["triangles"].clone();
+    let slab = "box Stone 0,0,0 4,4,1";
+    // A frame: eight squares above and below, twelve outside, four inside.
+    assert_eq!(count(&format!("{slab}\ncut 0,0,0 1,1,3")), 64);
+    // Cut in two, beside it, and shapes below the line stay whole.
+    assert_eq!(count(&format!("{slab}\ncut 0,0,0 1,9,3")), 24);
+    assert_eq!(count(&format!("{slab}\ncut 9,0,0 1,1,3")), 12);
+    assert_eq!(
+        count(&format!("box Stone 0,0,9 1,1,1\ncut 0,0,0 1,1,3\n{slab}")),
+        24
+    );
+    // The stones that a cut does not touch keep their shape.
+    let wall = "paving Stone 4 4 1,1,.2 seed=3";
+    let far = one(&args, &model(&format!("{wall}\ncut 40,0,0 1,1,1")), true);
+    assert_eq!(far["triangles"], count(wall));
+    for (lines, line) in [
+        ("cut 0,0,0 1,1,1", 3),
+        ("box Stone 0,0,0 1,1,1\ncut 0,0,0 3,3,3", 4),
+        ("box Stone 0,0,0 4,4,4\ncut 0,0,0 1,1,1", 4),
+        ("box Stone 0,0,0 1,1,1\ncut 0,0,0 0,1,1", 4),
+    ] {
+        let v = one(&args, &model(lines), false);
+        assert_eq!(v["line"], line, "{lines} {v}");
+    }
+}

@@ -43,6 +43,7 @@ pub(crate) struct Packed {
     /// World position and scale of each placement, stored behind them.
     pub(crate) origins: Vec<Row>,
     pub(super) transmission: bool,
+    pub(super) sent: super::soils::Sent,
 }
 impl Packed {
     pub(crate) fn single(
@@ -50,8 +51,6 @@ impl Packed {
         surface: Option<&Surface>,
         palette: &Palette,
     ) -> Result<Self> {
-        let mut finishes = palette.materials.iter();
-        crate::ground::cpu_only(finishes.any(|m| m.effects.ground.is_some()))?;
         let mut out = Self::default();
         let textures = palette
             .materials
@@ -222,6 +221,9 @@ impl Packed {
                 d.variation as f32,
                 f32::from_bits(d.seed),
             ];
+        }
+        if let Some(ground) = &e.ground {
+            m[5] = [f32::from_bits(self.ground(ground)), 0., 0., 200.];
         }
         self.materials.push(m);
     }

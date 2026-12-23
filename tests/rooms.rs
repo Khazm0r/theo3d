@@ -361,3 +361,21 @@ fn a_doorway_leaves_the_whole_ceiling() {
         assert_eq!(roof(-4.1, 3.9), roof(4.2, 14.), "{style}");
     }
 }
+
+#[test]
+fn every_floor_keeps_its_slabs_up_to_a_stair() {
+    for style in STYLES {
+        let rooms = "room Hall 9,12,5\nroom Cellar 7,8,3 under=Hall";
+        let text = script(&format!("style={style}"), rooms).replace("blockout", "standard");
+        let plain = unpack(&text);
+        let mut cuts = 0;
+        for model in plain.split("\nmodel ").skip(1) {
+            let body = model.split("\nend").next().unwrap();
+            let name = body.split_whitespace().next().unwrap();
+            assert!(!name.contains("Patch"), "{style} {name}");
+            cuts += usize::from(body.contains("\n  cut "));
+        }
+        assert!(cuts > 0, "{style}");
+        assert_eq!(check(&text)["ok"], true, "{style}");
+    }
+}

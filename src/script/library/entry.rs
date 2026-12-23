@@ -174,7 +174,7 @@ impl Entry {
             | "root" | "fir" | "crown" | "fern" | "branch" | "ivy" | "brook" | "fall"
             | "boulder" | "bell" | "rope" | "banner" | "lantern" | "leaf" | "spray" | "cloth"
             | "robe" | "cavern" | "gorge" | "ridge" | "pool" | "bed" | "cascade" | "reeds"
-            | "glow" => {
+            | "glow" | "cut" => {
                 if self.shapes.len() >= theo_io::MAX_PARTS * 64 {
                     return Err(Diagnostic::limit("shape_lines", theo_io::MAX_PARTS * 64));
                 }

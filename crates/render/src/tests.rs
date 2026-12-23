@@ -1037,5 +1037,6 @@ fn encoding_write_errors_propagate_instead_of_succeeding() {
 mod caustic_paths;
 mod many_lamps;
 mod optics_and_light;
+mod soils;
 mod studio12;
 mod studio13;

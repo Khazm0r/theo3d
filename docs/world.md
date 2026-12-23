@@ -73,7 +73,7 @@ path 0,0 40,-14 100,-10 width=1.6 kind=planks
 | `biome ... ground=forest` · `landscape ... ground=meadow` | The same soils for an area. A biome passes its season on, `landscape` takes `season=`. |
 | `mat Floor ground=straw` | Soils in world metres on any shape. `hall` in the stone style and `cave` take `floor=straw`. |
 
-Grass leaves out paths, water, steep rock and the inside of models. Native pictures show tufts up to 95 m from the camera. They are not part of the GLB files, whose ground has a plain picture instead. The Vulkan renderer does not know soils, `device auto` uses the CPU for them.
+Grass leaves out paths, water, steep rock and the inside of models. Native pictures show tufts up to 95 m from the camera. They are not part of the GLB files, whose ground has a plain picture instead. The Vulkan renderer shows the same soils and grass as the CPU.
 
 The Godot export adds `ground.gdshader`, textures with their `.import` files and the node `Grass`. Keep all files together. `Grass` has `enabled`, `density`, `reach`, `wind`, `shadows` (off, the grass then casts none) and `benders`, up to four nodes that press the blades down. Blades become fewer and wider with the distance and fade out at `reach`. All parts work in Forward+, Mobile and Compatibility. A world may be moved, but not turned or scaled, because soils and grass count in metres of the world.
 

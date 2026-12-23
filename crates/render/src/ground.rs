@@ -465,16 +465,25 @@ fn raw_png(data: &[u8], size: [usize; 2], kind: png::ColorType) -> Result<Vec<u8
     Ok(out)
 }
 
-/// The Vulkan renderer does not know soils. `auto` then falls back.
+/// The slow changes, for the Vulkan renderer.
 #[cfg(feature = "gpu")]
-pub(crate) fn cpu_only(soils: bool) -> Result<()> {
-    if soils {
-        return Err(Error::invalid(
-            "device",
-            "grounds with a cover render on the cpu, use device cpu or auto",
-        ));
+pub(crate) fn broad_tile() -> &'static [[u8; 4]] {
+    soil::tile(Soil::Broad)
+}
+#[cfg(feature = "gpu")]
+impl Ground {
+    pub fn layers(&self) -> &[(Layer, &'static [[u8; 4]])] {
+        &self.layers
     }
-    Ok(())
+    pub fn map(&self) -> Option<&GroundMap> {
+        self.map.as_deref()
+    }
+    pub fn blade(&self) -> Option<f64> {
+        self.blade
+    }
+    pub fn patches(&self) -> f64 {
+        self.patches
+    }
 }
 
 /// Grounds are heavy to prepare and used by many models of a scene.

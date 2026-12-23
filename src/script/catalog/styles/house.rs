@@ -39,23 +39,54 @@ impl Placed {
         let ([a, b], [c, d]) = (ends(0), ends(1));
         Rect([a, b, c, d])
     }
+    /// Lower and upper corner of an area in the frame of the model.
+    fn local(&self, r: Rect) -> [[f64; 2]; 2] {
+        let (s, c) = libm::sincos(self.yaw.to_radians());
+        let [a, b, e, f] = r.0;
+        let [p, q] = [[a, e], [b, f]].map(|[x, y]| {
+            let [x, y] = [x - self.at[0], y - self.at[1]];
+            [x * c + y * s, y * c - x * s]
+        });
+        [
+            [p[0].min(q[0]), p[1].min(q[1])],
+            [p[0].max(q[0]), p[1].max(q[1])],
+        ]
+    }
 }
 /// A model without its flat parts over an opening in the floor. None if it
-/// has no such parts.
+/// has no such parts. The slabs of a floor are cut along the opening.
 fn spare(body: &str, p: &Placed, holes: &[Rect], floor: bool) -> Option<String> {
-    let over = |line: &str| {
-        let list = extents(line);
-        // The pattern of a whole bay cannot be cut.
-        floor && list.is_empty()
-            || list.iter().any(|[a, b]| {
-                a[2] > -0.5 && b[2] < 0.15 && holes.iter().any(|h| h.hits(p.rect(a, b)))
-            })
+    let hit = |line: &str, h: &Rect| {
+        let mut list = extents(line).into_iter();
+        list.any(|[a, b]| a[2] > -0.5 && b[2] < 0.15 && h.hits(p.rect(&a, &b)))
     };
-    let low = !holes.is_empty() && body.lines().any(over);
-    low.then(|| {
-        let rest = body.lines().filter(|l| !over(l));
-        rest.map(|l| format!("{l}\n")).collect()
-    })
+    let within = |line: &str, h: &Rect| {
+        let mut list = extents(line).into_iter();
+        list.all(|[a, b]| h.holds(p.rect(&a, &b)))
+    };
+    let over = |line: &str| {
+        holes
+            .iter()
+            .any(|h| hit(line, h) && (!floor || within(line, h)))
+    };
+    let met: Vec<_> = holes
+        .iter()
+        .filter(|h| body.lines().any(|l| hit(l, h)))
+        .collect();
+    if met.is_empty() {
+        return None;
+    }
+    let rest = body.lines().filter(|l| !over(l));
+    let mut rest: String = rest.map(|l| format!("{l}\n")).collect();
+    if floor && !rest.is_empty() {
+        for h in met {
+            let [a, b] = p.local(*h);
+            let [x, y] = [0, 1].map(|i| neat(0.5 * (a[i] + b[i])));
+            let [w, d] = [0, 1].map(|i| neat(b[i] - a[i]));
+            rest += &format!("  cut {x},{y},-0.2 {w},{d},1\n");
+        }
+    }
+    Some(rest)
 }
 /// Where a hall stands in the world.
 struct Spot<'a> {
@@ -163,7 +194,14 @@ fn extents(body: &str) -> Vec<[[f64; 3]; 2]> {
                 };
                 cover(&points[..1.min(points.len())], grow);
             }
-            "paving" => {}
+            // From a corner, with counts and the size of one slab.
+            "paving" if points.len() > 2 && points[2].len() == 3 => {
+                let at = words.iter().find_map(|w| w.strip_prefix("at="));
+                let at = at.map_or(vec![0.; 3], read);
+                let (n, s) = (|i| size(i), &points[2]);
+                let far = vec![at[0] + n(0) * s[0], at[1] + n(1) * s[1], at[2] - s[2]];
+                cover(&[at, far], [0.; 3]);
+            }
             _ => {
                 let at: Vec<_> = words
                     .iter()
@@ -636,12 +674,6 @@ impl Area {
         }
         let wells = r.up.iter().map(|w| r.within_rect(*w)).collect::<Vec<_>>();
         let holes = r.down.iter().map(|w| r.within_rect(*w)).collect::<Vec<_>>();
-        let ([hx, hy], bay) = (kit.half, kit.bay);
-        let opened = |y: f64| {
-            let y = ((y + hy) / bay).round() * bay - hy;
-            let zone = Rect([-hx, hx, y, y + bay]);
-            holes.iter().any(|h| h.hits(zone))
-        };
 
         // Whether a copy stands on a way that must stay free.
         let blocks = |boxes: &[[[f64; 3]; 2]], p: &Placed, name: &str| {
@@ -738,8 +770,7 @@ impl Area {
                 let text = &body["model ".len() + name.len()..body.len() - "end\n".len()];
                 let (options, body) = text.split_once('\n').unwrap_or(("", ""));
                 let part = format!("{}{name}", &r.style.prefix[2..]);
-                // Tiles above stairs are left out one by one.
-                let floor = FLOORS.contains(&name) && opened(p.at[1]);
+                let floor = FLOORS.contains(&name);
                 if let Some(rest) = spare(body, p, &holes, floor) {
                     if !rest.is_empty() {
                         let id = shelf.share(&part, options, &rest, &mut models);
@@ -871,19 +902,6 @@ impl Area {
         let body = slabs(&plain.base, &around(whole, &holes), [-deep, top]);
         let id = shelf.solid(&format!("{prefix}Slab"), &body, &mut models);
         lines += &spot.put(&id, [0.; 2], 0., 0.);
-        if paved && !holes.is_empty() {
-            let mut rects = vec![];
-            for i in 0..kit.bays {
-                let y = i as f64 * kit.bay - kit.half[1];
-                if opened(y) {
-                    rects.push(Rect([-kit.half[0], kit.half[0], y, y + kit.bay]));
-                }
-            }
-            let rects: Vec<_> = rects.into_iter().flat_map(|b| around(b, &holes)).collect();
-            let body = slabs(&plain.floor, &rects, [-0.02, -0.006]);
-            let id = shelf.share(&format!("{prefix}Patch"), "", &body, &mut models);
-            lines += &spot.put(&id, [0.; 2], 0., 0.);
-        }
         if r.covered {
             let h = r.size[2];
             // The floor of a terrace beside the upper storey.

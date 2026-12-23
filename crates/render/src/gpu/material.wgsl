@@ -162,6 +162,7 @@ fn unrotate_z(x:vec3f,r:vec2f)->vec3f{
     return vec3f(x.x*r.x+x.y*r.y,x.y*r.x-x.x*r.y,x.z);
 }
 fn detail(finish:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f,site:Site)->Layer{
+    if finish.tint.w==200. {return soils(bitcast<u32>(finish.tint.x),point,n,ng,v);}
     var m=finish;
     if m.tint.w>=100. {
         m.tint.w-=100.;

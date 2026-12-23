@@ -172,6 +172,7 @@ All shape commands except `part` accept `scale=1 rot=0,0,0 at=0,0,0` in that ord
 | --- | --- |
 | `box M CENTER SIZE` | Two vectors. Optional `angle=V` before group transforms. |
 | `orb M CENTER RADII` · `ico M CENTER RADII` | Ellipsoids. Use `sides` or `level` respectively. |
+| `cut CENTER SIZE` | Takes a box out of all shapes above it in the same model, for example a floor around a stair. Optional `angle=V`. The faces of the cut are closed. Leaves, ropes, cloth and flowing water stay whole. |
 | `cylinder M CENTER R H` · `cone M CENTER R H top=0` | Local Z axis. Optional `sides` and `angle`. |
 | `hoop M CENTER MAJOR MINOR` | Torus in XY. |
 | `beam M START END WIDTH DEPTH` | Rectangular beam between points. |

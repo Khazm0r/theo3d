@@ -35,7 +35,7 @@ impl Rect {
         let [a, b, c, d] = self.meet(o).0;
         b - a > 1e-4 && d - c > 1e-4
     }
-    fn holds(self, o: Self) -> bool {
+    pub fn holds(self, o: Self) -> bool {
         let ([a, b, c, d], [e, f, g, h]) = (self.grow(1e-6).0, o.0);
         a <= e && f <= b && c <= g && h <= d
     }

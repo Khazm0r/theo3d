@@ -1,6 +1,7 @@
 //! Parametric parts are ordinary, inspectable v1 commands. The existing
 //! geometry engine still checks each part and enforces the triangle budget.
 mod craft;
+mod cut;
 mod forms;
 pub(crate) mod garden;
 mod masonry;
@@ -124,6 +125,10 @@ impl Body {
         materials: &BTreeMap<String, Value>,
         unit: Unit,
     ) -> Result<()> {
+        // Before the counter, so that a cut keeps the look of later parts.
+        if cmd == "cut" {
+            return self.cut(tail, unit);
+        }
         self.sequence += 1;
         self.unit += 1;
         self.nature = match cmd {

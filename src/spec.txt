@@ -109,6 +109,7 @@ script put Jug on=Table shift=.2,0 / put Crate right=Crate gap=.1 needs no posit
 script mat Slate 807769 rough=.82 / model Gate at=0,0,0 / arcade Slate 3 2 1.4 tracery=true / end. Separate lines at each " / ".
 script glow 0,0,.27 power=.4 range=3 color=ffc070 flicker=.2 inside a model lights every copy. prefab P lamp lit=true. Game exports carry lamps, not suns: node Lights. light ... game=false stays out, --no-lights drops all.
 script More shapes: box MAT V V, tube MAT P P ..., root MAT P P ..., stairs MAT N width tread bend=30 rail=left, fern MAT height.
+script cut 0,0,0 1,2,1 (centre, size) takes a box out of the shapes above it in the same model.
 script Shorter: unit cm on line 2 reads all lengths below as centimetres except JSON, e.g. box Slate 0,0,65 18,18,130. put Fir 2,1 has z=0. put lamp 2,1 or row rock 3 0,0 2,0 needs no definition.
 script camera V V fov=42 / studio size=640,360 samples=8 denoise / light from=-3,-4,5 power=5 color=ffdfaf angle=2, or JSON. See examples/script/{allee,grove,workshop,brook}.ths, docs/theoscript.md and theo spec areas nature.
 script plan room W,D,H (or area W,D[,H]) at=x,y,z yaw=0 eye=1.7 layers=8,30 records the size read from the concept, before modelling. gauge Door door or gauge Post height=3 [width=] [count=N] below it.

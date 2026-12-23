@@ -1,6 +1,7 @@
 //! Native Vulkan ray queries through a safe, feature-gated wgpu API.
 //! Driver discovery is deliberately separate from model construction.
 mod pack;
+mod soils;
 mod translate;
 use crate::{Camera, Error, Image, Look, Pass, Result, Vec3, filter, image, world::World};
 pub(crate) use pack::Packed;
@@ -12,6 +13,8 @@ const PARTS: &str = concat!(
     include_str!("types.wgsl"),
     "\n",
     include_str!("material.wgsl"),
+    "\n",
+    include_str!("soils.wgsl"),
     "\n",
     include_str!("trace.wgsl"),
     "\n",
