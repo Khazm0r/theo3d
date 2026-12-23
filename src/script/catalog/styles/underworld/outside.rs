@@ -12,6 +12,7 @@ pub(super) const HOOKS: Hooks = Hooks {
     gable: Some(|k, s| k.underworld_gable(s)),
     roof: Some(|k, s| k.underworld_slates(s)),
     whole: None,
+    rail: Some(|k, long| k.underworld_rail(long)),
     ..Hooks::NONE
 };
 
@@ -996,7 +997,13 @@ impl Kit<'_> {
                         solid += &block(&wall, [x, 0., 0.], [x + t, 0.5 * (back + t), h]);
                     }
                 }
-                let cut = wide.map(|o| (o, 0.5 * rim));
+                // Behind stairs the wall keeps its split, which needs no room.
+                let split = (s.end && wide.is_none() && l > self.end_length() - 1e-3)
+                    .then(|| self.underworld_split());
+                let edge = split.map_or(0., |o| (0.13 * o.half).clamp(0.09, 0.5));
+                let cut = wide
+                    .map(|o| (o, 0.5 * rim))
+                    .or(split.map(|o| (o, 0.5 * edge)));
                 let span = if s.end {
                     [0.5 * t, l - 0.5 * t]
                 } else {
@@ -1007,6 +1014,11 @@ impl Kit<'_> {
                 body += &self.underworld_face(span, top, back, cut, &cracks);
                 if let Some(o) = wide {
                     body += &self.underworld_mouth(o, rim, back, 2.4);
+                }
+                if let Some(o) = split {
+                    body += &self.underworld_fissure(o, back);
+                    body += &self.underworld_mouth(o, edge, back, 2.4);
+                    body += &self.underworld_bones(o, false, edge, [a, b], (&[], 0.), out);
                 }
             }
             if let Some(o) = wide {

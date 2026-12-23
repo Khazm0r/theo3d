@@ -212,8 +212,10 @@ impl Hooks {
 /// Materials of the plain parts of a style, by role.
 pub(super) struct Plain {
     pub wall: String,
-    /// Foot of the walls and stairs.
+    /// Foot of the walls.
     pub base: String,
+    /// Below the steps.
+    pub stairs: String,
     pub trim: String,
     pub floor: String,
     pub ceiling: String,
@@ -271,8 +273,13 @@ impl Kit<'_> {
             "castle" => self.mat("Beam"),
             _ => trim.clone(),
         };
+        let stairs = match self.style.name {
+            "timber" => wall.clone(),
+            _ => base.clone(),
+        };
         Plain {
             joist,
+            stairs,
             wall,
             base,
             trim,

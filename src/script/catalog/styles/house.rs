@@ -8,8 +8,10 @@ use super::rooms::{GAP, Plan, Rect, Room, STOREY, Stairs};
 use super::*;
 use std::collections::BTreeMap;
 
-/// Parts of an end wall that belong to the roof above it.
-const ABOVE: [&str; 6] = ["Gable", "Seam", "Cap", "Ledge", "Rampart", "Crown"];
+/// Parts of an end wall that belong to the roof above it or to its corners.
+const ABOVE: [&str; 8] = [
+    "Gable", "Seam", "Cap", "Ledge", "Rampart", "Crown", "NookL", "NookR",
+];
 /// The upper edge of walls without a roof. A ceiling covers it.
 const CREST: [&str; 6] = ["Parapet", "Rampart", "Coping", "Ledge", "Crest", "Crown"];
 const FLOORS: [&str; 4] = ["Paving", "Floor", "Flags", "Lines"];
@@ -362,7 +364,9 @@ impl<'a> Sheet<'a> {
     fn end(&self, p: &Placed) -> Option<usize> {
         let k = &self.kit;
         let name = k.models[p.model].0.as_str();
-        if !k.across.iter().any(|a| a == name) && !["Strip", "Panel"].contains(&name) {
+        if !k.across.iter().any(|a| a == name)
+            && !["Strip", "Panel", "NookL", "NookR"].contains(&name)
+        {
             return None;
         }
         let near = |a: f64, b: f64| (a - b).abs() < 1e-4;
@@ -1544,7 +1548,7 @@ impl Area {
         for i in 0..n {
             let (y, z) = (i as f64 * s.tread, i as f64 * step);
             let (end, top) = (y + s.tread, z + step - 0.04);
-            flight += &block(&p.base, [0., y, 0.], [w, end, top]);
+            flight += &block(&p.stairs, [0., y, 0.], [w, end, top]);
             flight += &block(&p.trim, [-0.01, y - 0.02, top], [w + 0.01, end, z + step]);
         }
         let more = r.style.hooks.steps;
@@ -1562,10 +1566,10 @@ impl Area {
         if s.turns {
             let mid = n as f64 * step;
             let far = 2. * w + GAP;
-            let mut body = block(&p.base, [0., run, 0.], [far, run + w, mid - 0.04]);
+            let mut body = block(&p.stairs, [0., run, 0.], [far, run + w, mid - 0.04]);
             body += &block(&p.trim, [0., run, mid - 0.04], [far, run + w, mid]);
             // The second flight stands on a wall.
-            body += &block(&p.base, [w + GAP, 0., 0.], [far, run, mid]);
+            body += &block(&p.stairs, [w + GAP, 0., 0.], [far, run, mid]);
             let id = shelf.solid(&format!("{prefix}Landing"), &body, &mut models);
             lines += &spot.put(&id, [0.; 2], 0., 0.);
             let id = shelf.share(&format!("{prefix}Flight"), ramp, &flight, &mut models);
@@ -1584,7 +1588,6 @@ impl Area {
         self.skin = None;
         self.enter(o, shelf)?;
         let above = Kit::new(&blank, o.style, self.quality, o.size, o.set)?;
-        let p = above.plain();
         let prefix = &o.style.prefix[2..];
         let [a, b, c, d] = s.well.0;
         let mut rails = vec![];
@@ -1603,18 +1606,8 @@ impl Area {
         }
         for [p0, p1] in rails {
             let long = (p1[0] - p0[0]).abs().max((p1[1] - p0[1]).abs());
-            let n = (long / 0.9).ceil().max(1.);
-            let mut body = String::new();
-            for i in 0..=n as usize {
-                let x = long * i as f64 / n;
-                body += &block(&p.joist, [x - 0.04, -0.04, -0.015], [x + 0.04, 0.04, 0.98]);
-            }
-            for (z, k) in [(0.12, 0.02), (0.4, 0.02), (0.68, 0.02), (0.98, 0.05)] {
-                body += &block(&p.joist, [-0.04, -k, z - 0.02], [long + 0.04, k, z + 0.05]);
-            }
-            if let Some(draw) = o.style.hooks.rail {
-                body = draw(&above, long);
-            }
+            let draw = o.style.hooks.rail.unwrap_or(|k, long| k.plain_rail(long));
+            let body = draw(&above, long);
             let id = shelf.share(&format!("{prefix}Rail"), " colliders=1", &body, &mut models);
             let yaw = if (p1[0] - p0[0]).abs() > 0.01 {
                 0.

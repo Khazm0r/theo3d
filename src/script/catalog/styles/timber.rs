@@ -36,6 +36,8 @@ mat ThTimberPane 2b3336 rough=.12"#,
         eaves: Some(|k, s| k.timber_eaves(s)),
         gable: Some(|k, s| k.timber_gable(s)),
         roof: Some(|k, s| k.timber_roof(s)),
+        steps: Some(|k, size, n| k.timber_steps(size, n)),
+        rail: Some(|k, long| k.timber_banister(long)),
         ..Hooks::NONE
     },
 };

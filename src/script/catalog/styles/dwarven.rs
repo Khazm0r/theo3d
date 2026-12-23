@@ -46,7 +46,7 @@ fn shaft(mat: &str, cut: f64, levels: &[[f64; 2]]) -> String {
     loft(mat, &rings)
 }
 /// A block between two corners with a chamfer on every edge.
-fn hewn(mat: &str, a: [f64; 3], b: [f64; 3], cut: f64) -> String {
+pub(super) fn hewn(mat: &str, a: [f64; 3], b: [f64; 3], cut: f64) -> String {
     let least = (0..3).map(|i| b[i] - a[i]).fold(f64::MAX, f64::min);
     let c = cut.min(0.3 * least);
     if c < 0.004 {
@@ -130,7 +130,7 @@ fn chevron(mat: &str, [x, z]: [f64; 2], a: f64, [slope, w]: [f64; 2], y: [f64; 2
         .concat()
 }
 /// The corners of a square that stands on one of them.
-fn lozenge([x, z]: [f64; 2], [a, h]: [f64; 2]) -> [[f64; 2]; 4] {
+pub(super) fn lozenge([x, z]: [f64; 2], [a, h]: [f64; 2]) -> [[f64; 2]; 4] {
     [[x, z - h], [x + a, z], [x, z + h], [x - a, z]]
 }
 /// Four bars around such a square, `w` wide as a share of its size.
@@ -166,7 +166,14 @@ fn moved(s: &str, x: f64) -> String {
     s.lines().map(|l| format!("{l} at={x},0,0\n")).collect()
 }
 /// One ribbon that runs up and down `n` times between two heights.
-fn zigzag(mat: &str, [a, b]: [f64; 2], z: [f64; 2], n: usize, w: f64, y: [f64; 2]) -> String {
+pub(super) fn zigzag(
+    mat: &str,
+    [a, b]: [f64; 2],
+    z: [f64; 2],
+    n: usize,
+    w: f64,
+    y: [f64; 2],
+) -> String {
     let rings: Vec<_> = (0..=2 * n)
         .map(|i| {
             let x = a + (b - a) * i as f64 / (2 * n) as f64;
@@ -368,6 +375,9 @@ impl Kit<'_> {
         self.posts("Pier");
 
         self.dwarven_ends(&blocks, [foot, crest, free]);
+        if fine && width >= 3. {
+            self.dwarven_nooks([foot, crest], unit, post);
+        }
         self.slab(&stone);
 
         let steps = {
@@ -739,6 +749,68 @@ impl Kit<'_> {
                     self.end(faced, near);
                 }
             }
+        }
+    }
+    /// Pale stones in the corners of the room, which the lamps hardly reach.
+    /// A slanted edge faces the light and carries a chain of embers. They stay
+    /// so close to the walls that they need no boxes.
+    fn dwarven_nooks(&mut self, [foot, crest]: [f64; 2], unit: f64, post: f64) {
+        let [trim, bronze, ember] = ["Trim", "Bronze", "Ember"].map(|r| self.mat(r));
+        let [low, high] = [0.85 * foot, crest + 0.01];
+        let n = ((high - low) / unit).round().max(2.) as usize;
+        let step = (high - low) / n as f64;
+        // No stone reaches the pier or the niche of the first bay.
+        let long = (1.5 * unit).min(1.7 * post).min(0.2 * self.half[0]);
+        let edge = (0.6 * long).clamp(0.1, 0.3);
+        let out = 0.025 + 0.006 * self.size[2].min(8.);
+        let [x, y] = self.half;
+        for (part, side) in [("NookL", 1.), ("NookR", -1.)] {
+            // The end wall runs along X, the side wall towards -Y.
+            let stone = |a: [f64; 2], b: [f64; 2], z: [f64; 2]| {
+                let [u, v] = [side * a[0], side * b[0]];
+                hewn(
+                    &trim,
+                    [u.min(v), a[1], z[0]],
+                    [u.max(v), b[1], z[1]],
+                    0.05 * step,
+                )
+            };
+            let ring = |z: f64| {
+                [
+                    [-0.04, 0.04],
+                    [edge, 0.04],
+                    [edge, -0.01],
+                    [0.01, -edge],
+                    [-0.04, -edge],
+                ]
+                .map(|[u, v]| [side * u, v, z])
+                .to_vec()
+            };
+            let mut s = loft(&trim, &[ring(low), ring(high)]);
+            let mut signs = String::new();
+            for k in 0..n {
+                let z = [k, k + 1].map(|k| low + step * k as f64);
+                let [a, b] = if k % 2 == 0 {
+                    [long, 0.62 * long]
+                } else {
+                    [0.62 * long, long]
+                };
+                s += &stone([-0.04, -out], [a, 0.05], z);
+                s += &stone([-0.05, -b], [out, 0.04], z);
+                if k % 2 == 1 {
+                    let at = [0., 0.5 * (z[0] + z[1])];
+                    let (w, h) = (0.42 * edge, 0.44 * step);
+                    let front = [-0.02, 0.03];
+                    signs += &diamond(&bronze, at, [w, h], 0.3, front);
+                    let core = lozenge(at, [0.55 * w, 0.55 * h]);
+                    signs += &facet(&ember, &core, front, 0.1 * w);
+                }
+            }
+            let mid = 0.5 * edge;
+            s += &outside::placed(&signs, side * 45., [side * mid, -mid, 0.]);
+            self.model(part, false, &s);
+            self.text += &self.site.put(part, -side * x, y, 0.);
+            self.text += &self.site.put(part, side * x, -y, 180.);
         }
     }
     /// The stones of an end wall stand a little behind the end of the roof.

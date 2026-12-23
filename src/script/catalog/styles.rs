@@ -70,6 +70,7 @@ mod openings;
 mod outdoors;
 mod outline;
 pub(in crate::script) mod own;
+mod rails;
 mod rooms;
 mod station;
 mod stone;

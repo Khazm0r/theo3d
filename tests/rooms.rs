@@ -191,6 +191,91 @@ fn rooms_of_one_style_share_their_models() {
     }
 }
 
+/// The lines of the first model whose name ends like this.
+fn model(plain: &str, part: &str) -> String {
+    let named = |l: &&str| {
+        let name = l.strip_prefix("model ").and_then(|l| l.split(' ').next());
+        name.is_some_and(|n| n.ends_with(part))
+    };
+    let lines = plain.lines().skip_while(|l| !named(l)).skip(1);
+    lines.take_while(|l| *l != "end").collect()
+}
+
+#[test]
+fn every_style_has_its_own_rail_in_the_same_box() {
+    let rooms = "room Low 7,9,3\nroom Up 7,9,3 above=Low";
+    let mut seen = BTreeSet::new();
+    for style in STYLES {
+        let rough = script(&format!("style={style}"), rooms);
+        let text = rough.replace("quality blockout\n", "");
+        let rail = model(&unpack(&text), "Rail");
+        // Their shapes differ, not just the names of the materials.
+        let shapes: Vec<_> = rail
+            .split_whitespace()
+            .filter(|w| !w.starts_with("Th"))
+            .collect();
+        assert!(seen.insert(shapes.join(" ")), "{style} shares its rail");
+        if ["temple", "desert", "industrial", "station"].contains(&style) {
+            continue;
+        }
+        // One box each beside and before the opening, 4 cm longer at each end.
+        let (_, scene) = Walls::of(&text);
+        let boxes: Vec<Vec<f64>> = scene
+            .lines()
+            .filter_map(|l| l.strip_prefix("size = Vector3(")?.strip_suffix(')'))
+            .map(|l| l.split(", ").map(|v| v.parse().unwrap()).collect())
+            .collect();
+        for long in [4.66, 1.46] {
+            let same = |b: &&Vec<f64>| {
+                let near = |i: usize, v: f64| (b[i] - v).abs() < 2e-3;
+                near(0, long) && near(1, 1.045) && near(2, 0.1)
+            };
+            assert_eq!(boxes.iter().filter(same).count(), 1, "{style} {long}");
+        }
+    }
+}
+
+#[test]
+fn stairs_of_a_timber_house_are_wood() {
+    // Short rooms get stairs with a landing.
+    for rooms in [
+        "room Low 7,9,3\nroom Up 7,9,3 above=Low",
+        "room Low 6,5,3\nroom Up 6,5,3 above=Low",
+    ] {
+        let plain = unpack(&script("style=timber", rooms));
+        for part in ["Flight", "Landing"] {
+            assert!(!model(&plain, part).contains("ThTimberStone"), "{part}");
+        }
+        assert!(model(&plain, "Flight").contains("ThTimberBoard"));
+    }
+}
+
+#[test]
+fn dwarven_corners_are_pale_and_leave_doorways_free() {
+    let one = "world T seed=4\nbuilding B style=dwarven\nroom Main 9,12,4.5\nend\n";
+    let count = |text: &str| {
+        let plain = unpack(text);
+        assert!(model(&plain, "NookL").contains("ThDwarvenTrim"));
+        let puts = plain.lines().filter(|l| l.starts_with("put BDwarvenNook"));
+        puts.count()
+    };
+    assert_eq!(count(one), 4);
+    // A doorway right beside a corner takes the place of its stones.
+    let side = one.replace("end\n", "room Side 6,4,3.4 right=Main shift=4\nend\n");
+    assert!(count(&side) < 8, "{}", count(&side));
+}
+
+#[test]
+fn underworld_end_walls_carry_bones() {
+    let text = "world T seed=4\nhall 8,12,4 style=underworld doors=1\n";
+    let plain = unpack(text);
+    for part in ["Gate", "Back"] {
+        let body = model(&plain, part);
+        assert!(body.matches("tube ThUnderworldBone").count() >= 6, "{part}");
+    }
+    assert!(!model(&plain, "Door").contains("tube"));
+}
+
 #[test]
 fn stairs_lead_through_the_ceiling() {
     let text = script(

@@ -147,7 +147,7 @@ fn shard(mat: &str, rows: &[[f64; 4]], cut: f64, back: f64) -> String {
     loft(mat, &rings)
 }
 /// The hot middle of a crack. Points hold height, position and half width.
-fn vein(mat: &str, line: &[[f64; 3]], y: [f64; 2]) -> String {
+pub(super) fn vein(mat: &str, line: &[[f64; 3]], y: [f64; 2]) -> String {
     let rings: Vec<_> = line
         .iter()
         .map(|[z, x, w]| {
@@ -1003,7 +1003,6 @@ impl Kit<'_> {
     /// Walls at both ends, with the entrance or a great split behind the seat.
     fn underworld_ends(&mut self, back: f64, out: f64) {
         let (t, high) = (self.thick, self.ends_top());
-        let height = self.size[2];
         let gate = self.door(0.2, 1.3, 5., 1.7);
         let gates = self.gates();
         let all = self.end_length();
@@ -1011,14 +1010,7 @@ impl Kit<'_> {
             if gates.iter().all(|g| *g != open) {
                 continue;
             }
-            let o = if open {
-                gate
-            } else {
-                let low = self.underworld_slot(self.top.min(height));
-                let w = (0.2 * self.size[0]).clamp(0.5, 7.);
-                let mid = self.half[0] + t;
-                Hole::new(self.arch, mid, w, low + 0.03 * height, 0.84 * height)
-            };
+            let o = if open { gate } else { self.underworld_split() };
             let [body, s] = self.underworld_end(o, open, [0., all, high], [back, out], t + 0.05);
             self.model(part, true, &body);
             self.model(faced, false, &s);
@@ -1029,6 +1021,84 @@ impl Kit<'_> {
                 }
             }
         }
+    }
+    /// The great split in the middle of a closed end wall.
+    fn underworld_split(&self) -> Hole {
+        let height = self.size[2];
+        let low = self.underworld_slot(self.top.min(height));
+        let w = (0.2 * self.size[0]).clamp(0.5, 7.);
+        let mid = self.half[0] + self.thick;
+        Hole::new(self.arch, mid, w, low + 0.03 * height, 0.84 * height)
+    }
+    /// Great bones on an end wall. They bend down from a split like ribs from
+    /// a spine and rise beside a doorway like wings. Each side ends at `ends`
+    /// or at a half pier, whose half width follows the list.
+    fn underworld_bones(
+        &self,
+        o: Hole,
+        open: bool,
+        rim: f64,
+        ends: [f64; 2],
+        (piers, r): (&[f64], f64),
+        out: f64,
+    ) -> String {
+        let bone = self.mat("Bone");
+        let height = self.size[2];
+        let middle = self.half[0] + self.thick;
+        // They have no boxes, so they lie half inside the wall.
+        let thick = (0.014 * height).clamp(0.04, 0.095);
+        let n = self.q.pick(0, 5, 6);
+        let k = self.q.pick(3, 7, 10);
+        let mut s = String::new();
+        for (side, end) in [-1., 1.].into_iter().zip(ends) {
+            let wall = side * (end - o.mid) - 0.5 * out - thick;
+            let limit = piers
+                .iter()
+                .map(|x| side * (x - o.mid) - 0.9 * r - thick)
+                .filter(|x| *x > o.half)
+                .fold(wall, f64::min);
+            for i in 0..n {
+                let f = i as f64 / (n - 1) as f64;
+                let foot = if open { 0.42 } else { 0.24 };
+                let z = o.sill + (foot + (0.94 - foot) * f) * (o.top() - o.sill);
+                let from = o.reach(z, 0.) + 0.4 * rim;
+                // The middle ones are longest, as in a chest.
+                let share = if open {
+                    0.55 + 0.45 * f
+                } else {
+                    0.7 + 0.3 * libm::sin(PI * (0.15 + 0.7 * f))
+                };
+                let long = (share * (limit - from)).min(0.55 * height);
+                if long < 0.35 {
+                    continue;
+                }
+                let (bow, drop) = if open {
+                    (-0.02 * height, 0.62 * long.min(0.3 * height))
+                } else {
+                    (0.12 * long, -0.55 * long.min(0.3 * height))
+                };
+                let line = [
+                    [from, z],
+                    [from + 0.62 * long, z + bow],
+                    [from + long, z + drop],
+                ];
+                let points: Vec<_> = (0..=k)
+                    .map(|j| {
+                        let f = j as f64 / k as f64;
+                        let [x, z] = arc(line, f);
+                        let x = o.mid + side * x;
+                        // The roof comes down towards the sides.
+                        let w = ((x - middle) / self.half[0]).clamp(-1., 1.);
+                        let roof = self.top.min(height) + self.rise * (1. - w * w).sqrt();
+                        let z = z.min(roof - 0.05 * height - thick);
+                        let w = thick * (1. - 0.75 * f * f);
+                        format!("{},{}", show([x, 0.2 * thick, z]), neat(w))
+                    })
+                    .collect();
+                s += &format!("  tube {bone} {} steps=1 sides=6\n", points.join(" "));
+            }
+        }
+        s
     }
     /// An end wall around a doorway or a split. Solid parts, then the rest.
     /// The frame of a doorway ends at `far`. Two doorways share the wall, so
@@ -1111,6 +1181,9 @@ impl Kit<'_> {
                 s += &self.underworld_fissure(o, back);
             }
             s += &self.underworld_mouth(o, rim, back, 2.4);
+            let ends = [if first { a } else { 0. }, if last { b } else { l }];
+            let piers: Vec<_> = aisles.iter().map(|x| mid + x).collect();
+            s += &self.underworld_bones(o, open, rim, ends, (&piers, r), out);
         }
         if open {
             s += &self.frame(&bone, o, -0.016, 0.7 * rim, [back - 0.02, far]);
