@@ -3,7 +3,7 @@
 //! it. X runs to the right, Y to the back, the front looks towards -Y.
 use super::own::Own;
 use super::*;
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 /// Ceiling and floor between two storeys, each half as thick.
 pub(super) const STOREY: f64 = 0.6;
@@ -104,6 +104,8 @@ pub(super) struct Room<'a> {
     pub down: Vec<Rect>,
     /// Kept clear of furniture of the style.
     pub free: Vec<Rect>,
+    /// Columns that would leave no way past the stairs.
+    pub bare: Vec<Rect>,
     /// Where people step on or off stairs.
     pub feet: Vec<[f64; 2]>,
     pub covered: bool,
@@ -185,6 +187,74 @@ impl Room<'_> {
         };
         let z = self.at[2];
         [z - 0.5 * STOREY, z + h + above]
+    }
+    /// Columns that have to go so that people get from new stairs, which end at
+    /// `end`, past `solid` to every doorway.
+    fn crowd(&self, solid: Rect, end: [f64; 2]) -> Vec<Rect> {
+        if self.passes(solid, end, &[]) {
+            return vec![];
+        }
+        let mut near = self.columns();
+        near.retain(|c| c.grow(1.).hits(solid));
+        let one = near.iter().find(|c| self.passes(solid, end, &[**c]));
+        if let Some(c) = one {
+            return vec![*c];
+        }
+        // Something else is in the way if that does not help.
+        if !self.passes(solid, end, &near) {
+            near.clear();
+        }
+        near
+    }
+    /// Walk from `end` to all doorways and stairs, without some columns.
+    fn passes(&self, solid: Rect, end: [f64; 2], gone: &[Rect]) -> bool {
+        const STEP: f64 = 0.2;
+        // Posts stand before the walls.
+        let free = self.inner().grow(-0.5);
+        let [x0, x1, y0, y1] = free.0;
+        // Large rooms have space on both sides of their columns.
+        if [x1 - x0, y1 - y0].iter().any(|v| !(0.0..=30.).contains(v)) {
+            return true;
+        }
+        let mut walls = vec![solid.grow(0.4)];
+        let columns = self.columns();
+        walls.extend(columns.into_iter().filter(|c| !gone.contains(c)));
+        walls.extend(self.up.iter().chain(&self.down).map(|h| h.grow(0.4)));
+        let open = |[i, j]: [i32; 2]| {
+            let (x, y) = (x0 + STEP * f64::from(i), y0 + STEP * f64::from(j));
+            let at = Rect::around([x, y], 1e-3, 1e-3);
+            free.grow(1e-2).holds(at) && !walls.iter().any(|q| q.hits(at))
+        };
+        // The next free place around.
+        let near = |[x, y]: [f64; 2]| {
+            let [i, j] = [x - x0, y - y0].map(|v| (v / STEP).round() as i32);
+            let all = (-3..=3).flat_map(|a| (-3..=3).map(move |b| [a, b]));
+            let all = all.map(|[a, b]| [i + a, j + b]).filter(|c| open(*c));
+            all.min_by_key(|c| (c[0] - i).pow(2) + (c[1] - j).pow(2))
+        };
+        let Some(start) = near(end) else {
+            return false;
+        };
+        let mut seen = HashSet::from([start]);
+        let mut queue = VecDeque::from([start]);
+        while let Some([i, j]) = queue.pop_front() {
+            for c in [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]] {
+                if open(c) && seen.insert(c) {
+                    queue.push_back(c);
+                }
+            }
+        }
+        let doors = self.openings.iter().map(|o| {
+            let (wall, _) = self.inner().side(o.side);
+            let v = wall - away(o.side) * 0.6;
+            if o.side % 2 == 0 {
+                [o.at, v]
+            } else {
+                [v, o.at]
+            }
+        });
+        let mut goals = doors.chain(self.feet.iter().copied());
+        goals.all(|p| near(p).is_none_or(|c| seen.contains(&c)))
     }
     fn columns(&self) -> Vec<Rect> {
         let [columns, bays] = self.style.grid(self.size, &self.set);
@@ -584,6 +654,7 @@ impl<'a> Plan<'a> {
             up: vec![],
             down: vec![],
             free: vec![],
+            bare: vec![],
             feet: vec![],
             covered: false,
             raised: false,
@@ -1380,14 +1451,20 @@ impl<'a> Plan<'a> {
             -1.1,
             body[1] + if s.turns { 0. } else { 1.1 },
         ]));
-        self.rooms[lower].up.push(well);
-        self.rooms[upper].down.push(well);
-        self.rooms[lower].free.push(lane);
         let [foot, top] = if s.turns {
             [[0.5 * s.width, -0.55], [1.5 * s.width + GAP, -0.55]]
         } else {
             [[0.5 * s.width, -0.55], [0.5 * s.width, s.run() + 0.55]]
         };
+        let floor = s.rect(Rect([0., body[0], 0., body[1]]));
+        for (i, solid, end) in [(lower, floor, foot), (upper, well, top)] {
+            let end = s.place(end);
+            let bare = self.rooms[i].crowd(solid, end);
+            self.rooms[i].bare.extend(bare);
+        }
+        self.rooms[lower].up.push(well);
+        self.rooms[upper].down.push(well);
+        self.rooms[lower].free.push(lane);
         self.rooms[lower].feet.push(s.place(foot));
         self.rooms[upper].feet.push(s.place(top));
         self.rooms[upper].free.push(lane);

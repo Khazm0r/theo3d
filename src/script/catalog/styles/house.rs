@@ -686,6 +686,7 @@ impl Area {
             };
             free.push((r.within_rect(*z), high));
         }
+        free.extend(r.bare.iter().map(|z| (r.within_rect(z.grow(-0.4)), HEAD)));
         let wells = r.up.iter().map(|w| r.within_rect(*w)).collect::<Vec<_>>();
         let holes = r.down.iter().map(|w| r.within_rect(*w)).collect::<Vec<_>>();
 

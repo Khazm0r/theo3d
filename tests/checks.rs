@@ -313,3 +313,16 @@ fn neighbours_wall_to_wall_and_a_turned_house_are_no_fault() {
     silent("beside", &two("at=9.5,0"));
     silent("turned", &two("at=11.5,0 yaw=45"));
 }
+
+/// Stairs that leave no way past a column take the place of the column.
+#[test]
+fn stairs_beside_a_column_keep_the_way_open() {
+    let text = "world Bare seed=5391\nquality blockout\nbuilding H style=castle windows=none\n\
+        room A 6.4,11.4,5 windows=tall columns=2\nroom B 4.4,9.1,2.7 above=A\n\
+        room C 8.7,9.6,4.4 left=A\nroom D 4.5,4.5,5.3 behind=A roof=flat along=x\nend\n";
+    silent("above", text);
+    let text = "world Bare seed=807\nquality blockout\nbuilding H style=timber\n\
+        room A 5.6,12.1,5 columns=1\nroom B 8.6,11,5.1 under=A windows=none\n\
+        room C 10,9.6,3.5 left=A shift=2.1 style=elven\nroom D 5.7,7.4,5 front=B\nend\n";
+    silent("below", text);
+}
