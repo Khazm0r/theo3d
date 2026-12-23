@@ -346,3 +346,24 @@ fn mistakes_name_the_choices() {
         assert!(v.to_string().contains(word), "{line}: {v}");
     }
 }
+/// The heavy styles once needed 301,000 and 38,000 triangles for this hall.
+#[test]
+fn elven_and_station_halls_stay_light() {
+    for (style, most) in [("elven", 235_000), ("station", 30_000)] {
+        let v = check(&format!(
+            "world T seed=5\nquality standard\nhall 9,14,6 style={style} at=0,0\n"
+        ));
+        let n = v["triangles"].as_u64().unwrap();
+        assert!(n < most, "{style}: {n}");
+    }
+}
+/// The slabs of the floor end as an edge in the ground. The opening for the
+/// stairs cuts them on whole centimetres.
+#[test]
+fn stairs_cut_the_elven_floor() {
+    for size in ["7,8,3.2", "10,7,3", "12,14,4"] {
+        check(&format!(
+            "world T seed=5\nquality standard\nbuilding H style=elven\n  room A {size}\n  room B {size} above=A\nend\n"
+        ));
+    }
+}

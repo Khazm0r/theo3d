@@ -40,6 +40,8 @@ mat ThElvenMoss 72906f detail=hewn bump=.3 edges=.2 rough=.6 smooth=24"#,
 };
 
 type Point = [f64; 3];
+/// The way into the wall behind a relief.
+const WALL: Point = [0., 1., 0.];
 
 fn mix(a: Point, b: Point, t: f64) -> Point {
     std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
@@ -51,6 +53,54 @@ fn stem(mat: &str, line: &[(Point, f64)], sides: usize) -> String {
         .map(|(p, r)| format!("{},{}", show(*p), neat(*r)))
         .collect();
     format!("  tube {mat} {} steps=1 sides={sides}\n", line.join(" "))
+}
+/// A stem in relief: round towards the room, with a flat side towards the wall,
+/// which lies in the direction `back`. The line must not run along `back`.
+fn relief(mat: &str, line: &[(Point, f64)], sides: usize, back: Point) -> String {
+    let cross = |a: Point, b: Point| -> Point {
+        let v: Point = std::array::from_fn(|k| {
+            let (m, n) = ((k + 1) % 3, (k + 2) % 3);
+            a[m] * b[n] - a[n] * b[m]
+        });
+        let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(1e-9);
+        v.map(|x| x / l)
+    };
+    let last = line.len() - 1;
+    // As many corners as a whole stem has on its visible part.
+    let count = (0.55 * sides as f64).round() as usize;
+    let ring = |i: usize| {
+        let (p, q) = (line[i.saturating_sub(1)].0, line[(i + 1).min(last)].0);
+        let ahead: Point = std::array::from_fn(|k| q[k] - p[k]);
+        let side = cross(ahead, back);
+        let out = cross(ahead, side);
+        let (at, r) = line[i];
+        let corner = |k: usize| -> Point {
+            let share = k as f64 / count as f64;
+            let (b, a) = libm::sincos(std::f64::consts::PI * (1.16 * share - 0.08));
+            std::array::from_fn(|j| at[j] + r * (a * side[j] + b * out[j]))
+        };
+        (0..=count).map(corner).collect::<Vec<_>>()
+    };
+    let rings: Vec<_> = (0..=last).map(ring).collect();
+    // In a sharp bend the rings would cross each other.
+    let ahead = |i: usize| {
+        let go = |a: Point, b: Point| -> Point { std::array::from_fn(|k| b[k] - a[k]) };
+        let way = go(line[i].0, line[i + 1].0);
+        let long = way.iter().map(|x| x * x).sum::<f64>();
+        let mut pairs = rings[i].iter().zip(&rings[i + 1]);
+        pairs.all(|(a, b)| {
+            let step = go(*a, *b);
+            step.iter().zip(way).map(|(a, b)| a * b).sum::<f64>() > 0.1 * long
+        })
+    };
+    if !(0..last).all(ahead) {
+        return stem(mat, line, sides);
+    }
+    let rings: Vec<_> = rings
+        .iter()
+        .map(|r| r.iter().map(|p| show(*p)).collect::<Vec<_>>().join("|"))
+        .collect();
+    format!("  loft {mat} {}\n", rings.join(" "))
 }
 /// A soft curve that leaves `a` along `u` and arrives at `b` along `v`.
 fn sway(a: Point, u: Point, b: Point, v: Point, n: usize) -> Vec<Point> {
@@ -84,13 +134,15 @@ fn blade(mat: &str, line: &[Point], across: Point, width: f64) -> String {
                 (across[m] * d[n] - across[n] * d[m]) / l
             });
             // Small leaves need more decimals than a wall.
-            [[-0.5, 0.], [0., 0.16], [0.5, 0.], [0., -0.05]]
-                .map(|[a, b]| {
-                    show(std::array::from_fn(|k| {
-                        line[i][k] + across[k] * a * w + up[k] * b * w
-                    }))
-                })
-                .join("|")
+            let edge = [[-0.5, 0.], [0., 0.16], [0.5, 0.], [0., -0.05]];
+            // The fold on the back of a small leaf is too fine to be seen.
+            let edge = &edge[..if width < 0.25 { 3 } else { 4 }];
+            let edge = edge.iter().map(|[a, b]| {
+                show(std::array::from_fn(|k| {
+                    line[i][k] + across[k] * a * w + up[k] * b * w
+                }))
+            });
+            edge.collect::<Vec<_>>().join("|")
         })
         .collect();
     format!("  loft {mat} {}\n", rings.join(" "))
@@ -286,8 +338,10 @@ impl Kit<'_> {
         }
     }
     /// A rib from a fork to the ceiling above (x, y).
-    fn elven_rib(&self, a: Point, [x, y]: [f64; 2], r: [f64; 2]) -> Vec<(Point, f64)> {
-        let n = self.q.pick(4, 9, 16);
+    fn elven_rib(&self, a: Point, to: [f64; 2], r: [f64; 2]) -> Vec<(Point, f64)> {
+        self.elven_bow(a, to, r, self.q.pick(4, 8, 14))
+    }
+    fn elven_bow(&self, a: Point, [x, y]: [f64; 2], r: [f64; 2], n: usize) -> Vec<(Point, f64)> {
         let top = self.elven_sky(x) - 0.5 * r[1];
         (0..=n)
             .map(|i| {
@@ -336,7 +390,7 @@ impl Kit<'_> {
             } else {
                 (o, inner - 0.5 * rim)
             };
-            s += &self.elven_tracery([&trim, &leaf], seat, 0.68 * rim, y);
+            s += &self.elven_tracery([&trim, &leaf], seat, [0.68 * rim, y], hole.is_none());
             // Below a high window there is room for a green panel.
             if self.windows == "high" {
                 let below = Hole::new(
@@ -382,7 +436,7 @@ impl Kit<'_> {
         let mut s = String::new();
         for (at, r) in [(z - 1.5 * h, 0.1), (z - 0.1 * h, 0.13)] {
             let r = r * h;
-            s += &stem(trim, &[([0., 0., at], r), ([l, 0., at], r)], 8);
+            s += &relief(trim, &[([0., 0., at], r), ([l, 0., at], r)], 8, WALL);
         }
         for (mat, x, tall, wide) in [(trim, 0.5, 1.2, 0.8), (leaf, 1., 0.95, 0.5)] {
             let n = if x == 1. { n - 1. } else { n };
@@ -451,7 +505,7 @@ impl Kit<'_> {
                     (point, 0.6 * r * (1. + 0.5 * root * root))
                 })
                 .collect();
-            s += &stem(mat, &way, self.q.pick(5, 7, 10));
+            s += &relief(mat, &way, self.q.pick(5, 7, 10), WALL);
         }
         s
     }
@@ -459,7 +513,13 @@ impl Kit<'_> {
     /// as a twig with a leaf below the arch, because a stem that runs into the
     /// slanted wall looks cut off. High windows get more branches, wide ones
     /// more trees.
-    fn elven_tracery(&self, [mat, leaf]: [&str; 2], o: Hole, r: f64, y: f64) -> String {
+    fn elven_tracery(
+        &self,
+        [mat, leaf]: [&str; 2],
+        o: Hole,
+        [r, y]: [f64; 2],
+        blind: bool,
+    ) -> String {
         let tall = o.top() - o.sill;
         let trees = (2. * o.half / (0.62 * tall)).round().clamp(1., 6.);
         let wide = 2. * o.half / trees;
@@ -473,6 +533,13 @@ impl Kit<'_> {
         let size = 0.11 * wide;
         // Leaves need room below a sloping arch.
         let free = |x: f64| arch(o, (x - o.mid).abs() + 0.6 * size) - size;
+        let draw = |line: &[(Point, f64)]| {
+            if blind {
+                relief(mat, line, sides, WALL)
+            } else {
+                stem(mat, line, sides)
+            }
+        };
         let mut s = String::new();
         for tree in 0..trees as usize {
             let x = o.mid - o.half + (tree as f64 + 0.5) * wide;
@@ -486,7 +553,7 @@ impl Kit<'_> {
                     ([x, y, o.sill + z], thick(v))
                 })
                 .collect();
-            s += &stem(mat, &line, sides);
+            s += &draw(&line);
             let line: Vec<_> = line[n - 1..].iter().map(|p| p.0).collect();
             s += &foliage(leaf, &line, [0., -1., 0.], size, 1);
             for tier in 0..=tiers as usize {
@@ -515,7 +582,7 @@ impl Kit<'_> {
                             (at, 0.85 * thick(from) * (1. - 0.84 * t))
                         })
                         .collect();
-                    s += &stem(mat, &line, sides);
+                    s += &draw(&line);
                     let line: Vec<_> = line[n / 3..].iter().map(|p| p.0).collect();
                     s += &foliage(leaf, &line, [0., -1., 0.], size, self.few(leaves));
                 }
@@ -547,7 +614,7 @@ impl Kit<'_> {
             .collect();
         let way: Vec<_> = line.iter().map(|p| p.0).collect();
         let count = 6 * waves as usize + 1;
-        stem(mat, &line, self.q.pick(5, 6, 10))
+        relief(mat, &line, self.q.pick(5, 7, 10), WALL)
             + &foliage(leaf, &way, [0., -1., 0.], 0.62 * wide, self.few(count))
     }
     /// Stems that rise from one point and bend over like a fountain.
@@ -583,7 +650,7 @@ impl Kit<'_> {
                     .enumerate()
                     .map(|(j, p)| (*p, r * (1. - 0.72 * j as f64 / n as f64)))
                     .collect();
-                s += &stem(mat, &line, self.q.pick(5, 7, 10));
+                s += &relief(mat, &line, self.q.pick(5, 7, 10), WALL);
                 let size = 0.06 * (wide + tall);
                 s += &foliage(leaf, &way[n / 3..], [0., -1., 0.], size, self.few(9));
             }
@@ -644,7 +711,7 @@ impl Kit<'_> {
                 s += &self.elven_braid([&trim, &gold], o, 1.6 * rim, foot, at);
                 if !open {
                     let y = if clear { 0.5 * t } else { inner - 0.4 * rim };
-                    s += &self.elven_tree([&trim, &leaf], o, 0.75 * rim, y);
+                    s += &self.elven_tree([&trim, &leaf], o, [0.75 * rim, y], !clear);
                     if self.windows == "high" {
                         let top = o.sill - 0.03 * height;
                         let below = Hole::new(self.arch, mid, 2. * o.half, 0.95 * foot, top);
@@ -694,7 +761,8 @@ impl Kit<'_> {
         } else {
             let [a, b] = spans[0][0];
             let x = b - 0.3 * (b - a).min(0.5 * self.size[2]);
-            let rib = self.elven_rib([g.reach, 0., g.fork], [0., 0.], [0.; 2]);
+            let n = self.q.pick(4, 9, 16);
+            let rib = self.elven_bow([g.reach, 0., g.fork], [0., 0.], [0.; 2], n);
             let under = rib.iter().rev().find(|(p, _)| p[0] >= x);
             0.8 * under.map_or(g.fork, |(p, _)| p[2])
         };
@@ -734,11 +802,11 @@ impl Kit<'_> {
         let n = self.q.pick(6, 10, 16);
         plate(shell, &o.path(n, 0.), [-0.012, 0.02])
             + &self.frame(trim, o, -0.01, 1.5 * r, [-0.05, 0.02])
-            + &self.elven_tracery([trim, leaf], o, 0.6 * r, -0.02)
+            + &self.elven_tracery([trim, leaf], o, [0.6 * r, -0.02], true)
     }
     /// Tracery of a wide window: stems rise together, part one by one and end
     /// as twigs along the frame.
-    fn elven_tree(&self, [mat, leaf]: [&str; 2], o: Hole, r: f64, y: f64) -> String {
+    fn elven_tree(&self, [mat, leaf]: [&str; 2], o: Hole, [r, y]: [f64; 2], blind: bool) -> String {
         let tall = o.top() - o.sill;
         let count = self.q.pick(3, 5, 6);
         let n = self.q.pick(8, 20, 32);
@@ -765,7 +833,12 @@ impl Kit<'_> {
                         ([x, y, z], r * (1. - 0.3 * v) * (1. - 0.84 * out))
                     })
                     .collect();
-                s += &stem(mat, &line, self.q.pick(5, 8, 12));
+                let sides = self.q.pick(5, 8, 12);
+                s += &if blind {
+                    relief(mat, &line, sides, WALL)
+                } else {
+                    stem(mat, &line, sides)
+                };
                 let way: Vec<_> = line[n / 2..].iter().map(|p| p.0).collect();
                 s += &foliage(leaf, &way, [0., -1., 0.], size, self.few(4));
             }
@@ -790,6 +863,15 @@ impl Kit<'_> {
             self.q.pick(4, 8, 12)
         };
         let seam = (0.018 * long).clamp(0.006, 0.03);
+        // An opening for stairs lies on whole centimetres. No section of a
+        // slab does, or a cut would run along it.
+        let odd = |y: f64| {
+            if y > 1e-6 && y < bay - 1e-6 {
+                y + 0.0013
+            } else {
+                y
+            }
+        };
         let mut s = block(&gold, [-half, 0.002, -0.1], [half, bay - 0.002, -0.004]);
         for i in 0..=across {
             // Each second row of leaves starts half a leaf later.
@@ -812,9 +894,11 @@ impl Kit<'_> {
                 let rings: Vec<_> = line
                     .iter()
                     .map(|(y, w)| {
+                        let y = &odd(*y);
                         let [p, q] = [mid - w, mid + w].map(|x| x.clamp(-half, half));
                         let q = q.max(p + 0.001);
-                        vec![[p, *y, -0.05], [q, *y, -0.05], [q, *y, 0.], [p, *y, 0.]]
+                        // The lower side in the ground is only an edge.
+                        vec![[p + 0.53 * (q - p), *y, -0.095], [q, *y, 0.], [p, *y, 0.]]
                     })
                     .collect();
                 s += &loft(mat, &rings);
@@ -837,9 +921,9 @@ impl Kit<'_> {
                         let v = j as f64 / (2 * n) as f64;
                         let c = (std::f64::consts::TAU * v).cos();
                         let w = (0.5 * a * (1. - c)).max(0.002);
-                        let y = (k as f64 + shift + 0.2 + 0.6 * v) * long;
+                        let y = odd((k as f64 + shift + 0.2 + 0.6 * v) * long);
                         let [p, q] = [mid - w, mid + w];
-                        vec![[p, y, -0.05], [q, y, -0.05], [q, y, 0.004], [p, y, 0.004]]
+                        vec![[mid + 0.06 * w, y, -0.095], [q, y, 0.004], [p, y, 0.004]]
                     })
                     .collect();
                 s += &loft(mat, &rings);
@@ -879,7 +963,7 @@ impl Kit<'_> {
                 [1. - 0.42 * v * (1. - v) + 0.1 * v * v * v, 0.17]
             }
         };
-        let [low, high] = [self.q.pick(2, 6, 10), self.q.pick(3, 14, 26)];
+        let [low, high] = [self.q.pick(2, 6, 10), self.q.pick(3, 11, 22)];
         let mut rings: Vec<_> = (0..=low + high)
             .map(|i| {
                 let z = if i <= low {
@@ -1048,7 +1132,7 @@ impl Kit<'_> {
                     (1., 1.),
                 ]
                 .map(|(v, k)| ([x, y * p * (0.6 + 0.4 * k), v * g.low - 0.01], w * k * p));
-                s += &stem(&column, &line, sides);
+                s += &relief(&column, &line, sides, [side, 0., 0.]);
             }
             if fine {
                 s += &self.elven_calyx(mats, [side * half, 0., g.low], 1.75 * p, side);
@@ -1065,13 +1149,27 @@ impl Kit<'_> {
     fn elven_calyx(&self, [trim, leaf, gold]: [&str; 3], at: Point, r: f64, wall: f64) -> String {
         let n = self.q.pick(3, 6, 10);
         let [x, y, z] = at;
-        let mut s = format!(
-            "  hoop {gold} {} {} {} sides={}\n",
-            show([x, y, z - 2.7 * r]),
-            neat(0.95 * r),
-            neat(0.09 * r),
-            self.q.pick(10, 24, 40)
-        );
+        let mut s = if wall == 0. {
+            format!(
+                "  hoop {gold} {} {} {} sides={}\n",
+                show([x, y, z - 2.7 * r]),
+                neat(0.95 * r),
+                neat(0.09 * r),
+                self.q.pick(10, 20, 32)
+            )
+        } else {
+            // Its other half would lie inside the wall.
+            let n = self.q.pick(6, 10, 16);
+            let line: Vec<_> = (0..=n)
+                .map(|i| {
+                    let turn = std::f64::consts::PI * (1.1 * i as f64 / n as f64 - 0.05);
+                    let (b, a) = libm::sincos(turn);
+                    let q = 0.95 * r;
+                    ([x - wall * b * q, y + a * q, z - 2.7 * r], 0.09 * r)
+                })
+                .collect();
+            stem(gold, &line, 6)
+        };
         for (row, (mat, low, up, out, wide)) in
             [(trim, 2.75, 0.35, 2., 1.15), (leaf, 2.2, 1.25, 1.7, 0.7)]
                 .into_iter()
@@ -1105,7 +1203,6 @@ impl Kit<'_> {
             [0.72, -0.9],
             [0.8, -0.4],
             [0.5, 0.2],
-            [0.03, 0.2],
         ];
         let mut s = lathe(
             gold,
@@ -1131,7 +1228,7 @@ impl Kit<'_> {
     fn elven_canopy(&mut self, g: Grove) {
         let [column, leaf, gold] = ["Column", "Leaf", "Gold"].map(|r| self.mat(r));
         let (bay, half, aisle) = (self.bay, self.half[0], self.aisle);
-        let sides = self.q.pick(5, 7, 12);
+        let sides = self.q.pick(5, 7, 10);
         let buds = [leaf.as_str(), gold.as_str()];
         let (cols, p) = (self.columns > 0, g.post);
         let reach = g.reach;
@@ -1222,7 +1319,7 @@ impl Kit<'_> {
             1.2 * (end[1] - a[1]),
             0.3 * (end[2] - a[2]),
         ];
-        let n = self.q.pick(3, 8, 14);
+        let n = self.q.pick(3, 7, 12);
         sway(a, from, end, ahead, n)
             .into_iter()
             .enumerate()
@@ -1426,7 +1523,7 @@ impl Kit<'_> {
                         ([x + c * q, y + d * q, low + 4. * v * k], 0.05 * k)
                     })
                     .collect();
-                s += &stem(&gold, &line, 5);
+                s += &stem(&gold, &line, self.q.pick(4, 4, 5));
             }
             for j in 0..self.q.pick(0, 5, 6) {
                 let turn = j as f64 / self.q.pick(1., 5., 6.);
