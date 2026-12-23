@@ -804,7 +804,8 @@ impl Den<'_> {
                 let q = quad(&r.rugs[0]);
                 let ends = q.point([0., -q.half[1]]);
                 let inside = (0..2).all(|i| ends[i].abs() < self.half[i] - 0.1);
-                if !inside || !self.map.free(&q) {
+                // It would hang over the hollows of a cave.
+                if !inside || self.floor.rough || !self.map.free(&q) {
                     break;
                 }
                 // Nothing stands on it.
@@ -924,7 +925,11 @@ impl Den<'_> {
             let thing = if self.chance(0.65) { "bench" } else { "stool" };
             g.seat(thing, [r * c, r * s], a - 90. + self.sway(6.));
         }
-        self.open(&g, &[0.], Spot::Middle);
+        if !self.open(&g, &[0.], Spot::Middle) {
+            g = Group::default();
+            g.put("campfire", [0.; 2], 0.);
+            self.open(&g, &[0.], Spot::Middle);
+        }
         let fire = self.groups.first().copied().unwrap_or_default();
         // Tents around it, open towards the fire.
         let n = self.many(26.).clamp(1, 10);

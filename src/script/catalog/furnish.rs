@@ -291,14 +291,24 @@ impl Area {
             .get(&floor.style)
             .map_or(floor.style.as_str(), |o| o.hall());
         let base = base.to_owned();
-        let mut den = Den::new(floor, &base, world, &tops[&floor.style], Rng(start));
-        den.density = wish.density;
-        den.flames = self
-            .left_lamps()
-            .min((den.area() / 9.).clamp(3., 14.) as usize);
-        let before = den.flames;
-        den.furnish(wish.kind);
-        self.lamps += before - den.flames;
+        let left = self.left_lamps();
+        let fresh = |whole: bool| {
+            let mut den = Den::new(floor, &base, world, &tops[&floor.style], Rng(start));
+            den.density = wish.density;
+            den.flames = left.min((den.area() / 9.).clamp(3., 14.) as usize);
+            den.map.whole = whole;
+            let before = den.flames;
+            den.furnish(wish.kind);
+            let used = before - den.flames;
+            (den, used)
+        };
+        let (mut den, mut used) = fresh(false);
+        if den.map.split() {
+            // Once more with an eye on the parts of the floor between things.
+            (den, used) = fresh(true);
+        }
+        den.align();
+        self.lamps += used;
         self.deliver(floor, &den)
     }
     /// The pieces on which others stand, to measure their upper sides.
@@ -646,15 +656,41 @@ impl<'a> Den<'a> {
                 })
             })
         };
+        // Boards of this style stick out a little.
+        let more = if self.base == "castle" { 0.01 } else { 0. };
         g.items.iter().filter(|i| i.base).all(|i| {
             let q = quad(i);
+            let wide = Quad {
+                half: q.half.map(|h| h + more),
+                ..q
+            };
             inside(&q)
                 && q.top < self.floor.size[2] - 0.05
                 && !self.keep.iter().any(|k| k.hits(&q))
                 && (i.thing == "throne" || self.allowed(&q))
-                && !self.quads.iter().any(|o| o.hits(&q))
+                && !self.quads.iter().any(|o| o.hits(&wide))
                 && self.map.free(&q)
         })
+    }
+    /// Whether a group that slid away from the wall stands before furniture
+    /// that was there first.
+    fn hides(&self, g: &Group, off: f64) -> bool {
+        let deep = 0.5 * off.min(0.45);
+        off > 0.
+            && g.items.iter().filter(|i| i.base).any(|i| {
+                let q = quad(i);
+                let back = Quad {
+                    at: q.point([0., q.half[1] + deep]),
+                    half: [q.half[0], deep],
+                    ..q
+                };
+                // Side by side in a corner is fine.
+                let same = |o: &&Quad| {
+                    let ([a, b], [c, d]) = (<[f64; 2]>::from(o.turn), <[f64; 2]>::from(q.turn));
+                    a * c + b * d > 0.9
+                };
+                self.quads.iter().filter(same).any(|o| o.hits(&back))
+            })
     }
     /// Place a group if all ways stay open.
     fn settle(&mut self, g: Group) -> bool {
@@ -674,8 +710,8 @@ impl<'a> Den<'a> {
             let q = quad(&r);
             let flat = !self.floor.rough && !self.floor.snap;
             let inner = [q.half[0] - 0.05, q.half[1] - 0.05];
-            let q = Quad { half: inner, ..q };
-            if flat && self.map.free(&q) && !self.rugs.iter().any(|o| o.hits(&q)) {
+            let within = Quad { half: inner, ..q };
+            if flat && self.map.free(&within) && !self.rugs.iter().any(|o| o.hits(&q)) {
                 self.rugs.push(q);
                 self.items.push(r);
             }
@@ -685,12 +721,13 @@ impl<'a> Den<'a> {
         self.quads.extend(quads);
         if self.floor.rough {
             // Things on a table follow it.
-            let mut drop = 0.;
-            for i in base..self.items.len() {
-                if self.items[i].base {
-                    drop = self.map.level(&quad(&self.items[i]));
-                }
-                self.items[i].at[2] += drop;
+            let group = &mut self.items[base..];
+            let feet = group.iter().filter(|i| i.base).map(quad);
+            let feet: Vec<_> = feet.map(|q| (self.map.level(&q), q)).collect();
+            for i in group {
+                let away = |q: &Quad| q.distance([i.at[0], i.at[1]]);
+                let below = feet.iter().min_by(|a, b| away(&a.1).total_cmp(&away(&b.1)));
+                i.at[2] += below.map_or(0., |b| b.0);
             }
         }
         true
@@ -747,9 +784,10 @@ impl<'a> Den<'a> {
         let mut tests = 0;
         for (_, side, s) in list {
             for k in 0..slides {
-                let at = self.at_wall(side, s, k as f64 * step);
+                let off = k as f64 * step;
+                let at = self.at_wall(side, s, off);
                 let g = Self::moved(group, at, [180., -90., 0., 90.][side]);
-                if self.fits(&g) {
+                if self.fits(&g) && !self.hides(&g, off) {
                     tests += 1;
                     if self.settle(g) {
                         return true;
@@ -818,6 +856,28 @@ impl<'a> Den<'a> {
                     base: false,
                     seat: false,
                 });
+            }
+        }
+    }
+    /// A second crate stands askew only where it touches nothing.
+    fn align(&mut self) {
+        let ups: Vec<_> = (0..self.items.len())
+            .filter(|i| {
+                let item = &self.items[*i];
+                item.thing == "crate" && !item.base
+            })
+            .collect();
+        for &i in &ups {
+            // It follows the crate below.
+            let q = quad(&self.items[i]);
+            let below = i - 1;
+            let hit = self.items.iter().enumerate().any(|(k, o)| {
+                let o = quad(o);
+                k != i && k != below && o.top > self.items[i].at[2] + 0.01 && o.hits(&q)
+                    || ups.contains(&(k + 1)) && k != below && o.hits(&q)
+            });
+            if hit || !self.map.free(&q) {
+                self.items[i].yaw = self.items[below].yaw;
             }
         }
     }
@@ -892,10 +952,11 @@ impl<'a> Den<'a> {
         let mut at = at;
         for _ in 0..12 {
             let spots = [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
-            let z = spots.map(|[u, v]| {
+            let up = |[u, v]: [f64; 2]| {
                 let p = turned(yaw, [u * w * 0.8, v * deep * 0.8]);
                 self.tops.top(base.thing, at[0] + p[0], at[1] + p[1])
-            });
+            };
+            let z = spots.map(up);
             let near = |i: &Item| {
                 let p = turned(base.yaw, at);
                 let [a, b, _] = goods::find(i.thing).unwrap().size;
@@ -907,8 +968,14 @@ impl<'a> Den<'a> {
             }
             // Its whole foot needs the flat part of the surface.
             let first = z[0].unwrap_or(f64::NAN);
+            // An iron strap of a lid may run between its corners.
+            let strap = || {
+                let mut inner = spots[1..].iter().map(|p| up(p.map(|v| 0.5 * v)));
+                inner.any(|z| z.is_some_and(|z| z > first + 0.012))
+            };
             if z.iter()
                 .all(|z| z.is_some_and(|z| (z - first).abs() < 0.012))
+                && !strap()
             {
                 // It lies on the boards, not in the joint between two.
                 let m = z.into_iter().flatten().fold(first, f64::max);

@@ -23,6 +23,13 @@ const WAY: f32 = 0.5;
 const SLIM: f32 = 0.43;
 /// What narrow places of the building itself still allow.
 const NARROW: [f32; 5] = [0.43, 0.37, 0.3, 0.2, 0.1];
+/// Half the width of a person.
+const BODY: f32 = 0.35;
+/// One step of the walk through a finished scene.
+const STRIDE: f64 = 0.25;
+/// Furniture may close off one part in so many of the free floor, such as a
+/// corner.
+const LOST: usize = 14;
 
 /// Everything placed by the script so far.
 pub(super) struct World {
@@ -221,6 +228,13 @@ pub(super) struct Map {
     lane: Vec<bool>,
     /// Places that have to stay connected. The first one is the start.
     gates: Vec<usize>,
+    /// The largest part of the empty floor that nobody reaches, in cells, on
+    /// ways of one metre and on slim ones.
+    lost: [usize; 2],
+    /// The second part of the empty floor on the raster of the check.
+    apart: usize,
+    /// Whether furniture has to leave the floor in one piece.
+    pub whole: bool,
     /// How far each wall lies behind the edge of the floor, from below up.
     faces: [Vec<f32>; 4],
     /// Places in use with the distance from which people reach them.
@@ -239,9 +253,12 @@ impl Map {
             solid: vec![false; fine[0] * fine[1]],
             wide,
             clear: vec![FAR; wide[0] * wide[1]],
-            level: vec![0.; wide[0] * wide[1]],
+            level: vec![f32::NEG_INFINITY; wide[0] * wide[1]],
             lane: vec![],
             gates: vec![],
+            lost: [0; 2],
+            apart: 0,
+            whole: false,
             marks: vec![],
             faces: [w, d, w, d].map(|v| vec![f32::INFINITY; (v / STEP).ceil() as usize * TALL]),
         };
@@ -480,6 +497,7 @@ impl Map {
             let p = q.point([u * q.half[0], v * q.half[1]]);
             self.cell(p, STEP, self.wide).map(|i| self.level[i])
         });
+        let z = z.filter(|z| z.is_finite());
         let z = z.fold(f32::INFINITY, f32::min);
         if z.is_finite() { f64::from(z) } else { 0. }
     }
@@ -622,6 +640,8 @@ impl Map {
             }
         }
         self.gates = best;
+        self.apart = self.strides()[0];
+        self.lost = [WAY, SLIM].map(|way| self.cut_off(&self.flood(start, way, &[]), &[]).0);
         true
     }
     /// The shortest way from the goal back to the start.
@@ -649,16 +669,7 @@ impl Map {
         None
     }
     fn beside(&self, i: usize) -> impl Iterator<Item = usize> + use<> {
-        let [nx, ny] = self.wide;
-        let (x, y) = (i % nx, i / nx);
-        [
-            (x > 0, i.wrapping_sub(1)),
-            (x + 1 < nx, i + 1),
-            (y > 0, i.wrapping_sub(nx)),
-            (y + 1 < ny, i + nx),
-        ]
-        .into_iter()
-        .filter_map(|(ok, j)| ok.then_some(j))
+        beside(i, self.wide)
     }
     fn flood(&self, start: usize, way: f32, more: &[Quad]) -> Vec<bool> {
         let [nx, ny] = self.wide;
@@ -733,7 +744,7 @@ impl Map {
         let near = all().copied().fold(f32::INFINITY, f32::min);
         let far = all().copied().fold(f32::NEG_INFINITY, f32::max);
         // A little into plaster or logs, so that nothing hangs in the air.
-        (far - near < 0.09).then(|| f64::from(near) + 0.006)
+        (far - near < 0.08).then(|| f64::from(near) + 0.006)
     }
     /// Whether all ways stay open and all things in use can be reached.
     pub fn passes(&self, more: &[Quad], marks: &[([f64; 2], f64)]) -> bool {
@@ -744,12 +755,74 @@ impl Map {
         if !self.gates.iter().all(|g| seen[*g]) {
             return false;
         }
+        if self.whole && self.parts(&seen, more, 0) {
+            return false;
+        }
         // The last steps to a seat may be a little narrower.
         let seen = self.flood(*start, SLIM, more);
+        if self.whole && self.parts(&seen, more, 1) {
+            return false;
+        }
         self.marks
             .iter()
             .chain(marks)
             .all(|(p, far)| self.near(&seen, *p, *far))
+    }
+    /// Whether the finished room fell into parts that nobody can walk between.
+    pub fn split(&self) -> bool {
+        let slim = |g: &usize| self.parts(&self.flood(*g, SLIM, &[]), &[], 1);
+        let [lost, all] = self.strides();
+        lost > self.apart && lost * LOST > all || self.gates.first().is_some_and(slim)
+    }
+    /// Places to stand on the raster that the check of a finished scene walks
+    /// on, seen from the middle of the floor: outside of the largest part that
+    /// hangs together the next one, and all.
+    fn strides(&self) -> [usize; 2] {
+        let n = [0, 1].map(|i| (0.5 * self.size[i] / STRIDE) as usize);
+        let [nx, ny] = n.map(|n| 2 * n + 1);
+        let mut free: Vec<bool> = (0..nx * ny)
+            .map(|k| {
+                let p = [k % nx, k / nx];
+                let p = [0, 1].map(|i| (p[i] as f64 - n[i] as f64) * STRIDE);
+                // Some of them lie between two cells of the map.
+                [[-0.01, -0.01], [0.01, -0.01], [-0.01, 0.01], [0.01, 0.01]]
+                    .iter()
+                    .filter_map(|d| self.cell([p[0] + d[0], p[1] + d[1]], STEP, self.wide))
+                    .all(|c| self.clear[c] >= BODY)
+            })
+            .collect();
+        let all = free.iter().filter(|f| **f).count();
+        let mut parts = islands(&mut free, [nx, ny]);
+        parts.sort_unstable();
+        [parts.iter().rev().nth(1).copied().unwrap_or(0), all]
+    }
+    fn parts(&self, seen: &[bool], more: &[Quad], way: usize) -> bool {
+        let (lost, all) = self.cut_off(seen, more);
+        lost > self.lost[way] && lost * LOST > all
+    }
+    /// The largest part of the floor with room for a person that is not
+    /// reached, and all of that floor.
+    fn cut_off(&self, seen: &[bool], more: &[Quad]) -> (usize, usize) {
+        let mut free: Vec<bool> = self.clear.iter().map(|d| *d >= BODY).collect();
+        for q in more {
+            self.each(q, f64::from(BODY), |i, d| free[i] &= d >= f64::from(BODY));
+        }
+        let all = free.iter().filter(|f| **f).count();
+        // The edge of a way belongs to it.
+        let mut edge: Vec<_> = (0..seen.len()).filter(|i| seen[*i]).collect();
+        for _ in 0..2 {
+            let mut next = vec![];
+            for i in edge {
+                free[i] = false;
+                next.extend(self.beside(i).filter(|j| free[*j]));
+            }
+            edge = next;
+        }
+        for i in edge {
+            free[i] = false;
+        }
+        let most = islands(&mut free, self.wide).into_iter().max();
+        (most.unwrap_or(0), all)
     }
     fn near(&self, seen: &[bool], [x, y]: [f64; 2], far: f64) -> bool {
         let q = Quad::new([x, y], [0., 0.], 0., 0.);
@@ -768,6 +841,34 @@ impl Map {
         }
         self.marks.extend_from_slice(marks);
     }
+}
+/// The cells next to one of a grid.
+fn beside(i: usize, [nx, ny]: [usize; 2]) -> impl Iterator<Item = usize> {
+    let (x, y) = (i % nx, i / nx);
+    [
+        (x > 0, i.wrapping_sub(1)),
+        (x + 1 < nx, i + 1),
+        (y > 0, i.wrapping_sub(nx)),
+        (y + 1 < ny, i + nx),
+    ]
+    .into_iter()
+    .filter_map(|(ok, j)| ok.then_some(j))
+}
+/// Sizes of the parts of a grid that hang together. Clears it.
+fn islands(free: &mut [bool], wide: [usize; 2]) -> Vec<usize> {
+    let mut sizes = vec![];
+    for i in 0..free.len() {
+        if !std::mem::take(&mut free[i]) {
+            continue;
+        }
+        let (mut list, mut n) = (vec![i], 0);
+        while let Some(i) = list.pop() {
+            n += 1;
+            list.extend(beside(i, wide).filter(|j| std::mem::take(&mut free[*j])));
+        }
+        sizes.push(n);
+    }
+    sizes
 }
 /// The part of a convex outline between two values.
 fn clip(poly: &[Vec3], lo: f64, hi: f64, key: impl Fn(Vec3) -> f64) -> Vec<Vec3> {

@@ -374,3 +374,77 @@ fn rooms_of_many_styles_fit_into_one_scene() {
     assert!(count("mat ") + count("material ") <= 256);
     assert!(has(&text, "counter") && has(&text, "hooks"));
 }
+
+/// Rooms in which furniture once cut off a part of the floor, stood before or
+/// inside other furniture or hung in the air.
+#[test]
+fn full_rooms_stay_open_and_nothing_overlaps() {
+    let hall = |size: &str, style: &str, kind: &str, seed: u32, tail: &str| {
+        format!("world A seed={seed}\nhall {size} style={style} id=E\nfurnish E {kind}{tail}")
+    };
+    let house = |seed: u32, style: &str, rooms: &str| {
+        format!("world B seed={seed}\nbuilding H style={style}\n{rooms}\nend")
+    };
+    let scenes = [
+        // Blocked, narrow or a step onto a bench.
+        hall("7,8,4", "desert", "store", 1, ""),
+        hall("5,6,3.5", "desert", "store", 1, ""),
+        hall("5,6,3.5", "desert", "workshop", 1, ""),
+        hall("5,6,3.5", "underworld", "dining", 1, ""),
+        hall("7,8,4", "dwarven", "camp", 1, ""),
+        hall("7,8,4", "underworld", "camp", 1, ""),
+        // A shelf before a shelf, and upper crates in each other.
+        hall("7,8,4", "temple", "library", 1, ""),
+        hall("5,6,3.5", "nordic", "library", 1, ""),
+        hall("12,14,6", "stone", "workshop", 1, ""),
+        hall("7,8,4", "timber", "kitchen", 1, ""),
+        house(
+            1302,
+            "timber",
+            "room R0 7.2,10.8,3.5 furnish=tavern\nroom R1 7.8,9.7,4.7 under=R0 furnish=guard\n\
+             room R2 8.1,7.3,4 right=R1 furnish=study",
+        ),
+        // Boards with pans before the ribs of a wall.
+        house(
+            8423,
+            "elven",
+            "room R0 9.4,11.1,4.2 furnish=kitchen\nroom R1 9.1,9.6,4.3 behind=R0\n\
+             room R2 8.2,9,3.9 right=R0",
+        ),
+        // A jug on the iron strap of a lid, which only a full model has.
+        house(
+            4492,
+            "nordic",
+            "room R0 9.1,11.8,4.4 furnish=throne\nroom R1 4.5,6.3,3.6 right=R0 furnish=dining\n\
+             room R2 4.3,6.1,3.1 left=R0 furnish=empty",
+        )
+        .replacen('\n', "\nquality standard\n", 1),
+        // The floor of a cave lies a little lower than its middle.
+        "world C seed=5\ncave 14,16,6 id=E\nfurnish E tavern".into(),
+        "world C seed=5\ncave 16,24,7 id=E\nfurnish E throne".into(),
+    ];
+    std::thread::scope(|s| {
+        for part in scenes.chunks(4) {
+            s.spawn(move || {
+                for text in part {
+                    let mut text = format!("{text}\n");
+                    if !text.contains("quality") {
+                        text = text.replacen('\n', "\nquality blockout\n", 1);
+                    }
+                    let v: Value =
+                        serde_json::from_str(&raw(&["script", "-", "--check"], &text, true))
+                            .unwrap();
+                    assert!(v.get("hints").is_none(), "{text}{}", v["hints"]);
+                }
+            });
+        }
+    });
+}
+
+#[test]
+fn a_small_camp_has_at_least_its_fire() {
+    let text = unpack("hall 5,6,3.5 style=desert id=R furnish=camp");
+    assert!(has(&text, "campfire"));
+    let text = unpack("hall 3.8,4.2,3 style=desert id=R furnish=camp");
+    assert!(has(&text, "campfire"), "{text}");
+}
