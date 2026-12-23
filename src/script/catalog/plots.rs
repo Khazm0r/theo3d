@@ -13,6 +13,8 @@ pub(super) struct House {
     pub door: Option<([f64; 2], [f64; 2])>,
     /// Corners of all rooms with their walls, in the world.
     pub rooms: Vec<[[f64; 2]; 4]>,
+    /// Those above the ground, which a path has to pass.
+    pub walls: Vec<[[f64; 2]; 4]>,
     /// Columns and steps before the door, which a path only crosses straight.
     pub steps: Option<[[f64; 2]; 4]>,
 }
@@ -328,12 +330,12 @@ impl Area {
         text.extend(rest.iter().map(|s| (*s).to_owned()));
         Ok(format!("path {}", text.join(" ")))
     }
-    /// Outlines of all rooms, `d` larger on each side.
+    /// Outlines of all rooms above the ground, `d` larger on each side.
     fn outlines(&self, d: f64) -> impl Iterator<Item = [[f64; 2]; 4]> + '_ {
         let all = self
             .houses
             .iter()
-            .flat_map(|h| h.rooms.iter().chain(&h.steps));
+            .flat_map(|h| h.walls.iter().chain(&h.steps));
         all.map(move |q| {
             let mid = [0, 1].map(|k| 0.25 * q.iter().map(|p| p[k]).sum::<f64>());
             let axis = |i: usize, j: usize| {

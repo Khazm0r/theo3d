@@ -1,7 +1,27 @@
 //! What the ground and the paths have to know about a finished floor plan.
 use super::super::plots::{Ask, House};
-use super::rooms::{Plan, STOREY};
+use super::rooms::{Plan, Room, STOREY};
 use super::*;
+
+impl Room<'_> {
+    /// Whether it reaches the ground from below or stands on it.
+    fn rises(&self, ground: f64) -> bool {
+        self.at[2] + self.size[2] + 0.5 * STOREY > ground - 0.1
+    }
+}
+/// Outer edges of rooms, without those inside of a larger one.
+fn outlines<'a>(all: impl Iterator<Item = &'a Room<'a>>) -> Vec<[f64; 4]> {
+    let holds =
+        |a: &[f64; 4], b: &[f64; 4]| a[0] <= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] >= b[3];
+    let mut rooms: Vec<[f64; 4]> = vec![];
+    for q in all.map(|r| r.outer().0) {
+        if !rooms.iter().any(|o| holds(o, &q)) {
+            rooms.retain(|o| !holds(&q, o));
+            rooms.push(q);
+        }
+    }
+    rooms
+}
 
 impl Plan<'_> {
     /// What the ground has to know about this building.
@@ -9,23 +29,15 @@ impl Plan<'_> {
         let floor = self.entrance.as_ref().map_or(0, |e| e.0);
         let floor = self.rooms[floor].at[2];
         let ground = floor - base;
-        let mut rooms: Vec<[f64; 4]> = vec![];
         let (mut cellars, mut holes) = (vec![], vec![]);
-        let holds = |a: &[f64; 4], b: &[f64; 4]| {
-            a[0] <= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] >= b[3]
-        };
         for r in &self.rooms {
             let q = r.outer().0;
             if r.at[2] < floor - 0.1 {
                 cellars.push(q);
                 // A tall cellar also opens the ground above.
-                if r.at[2] + r.size[2] + 0.5 * STOREY > ground - 0.1 {
+                if r.rises(ground) {
                     holes.push(r.inner().0);
                 }
-            }
-            if !rooms.iter().any(|o| holds(o, &q)) {
-                rooms.retain(|o| !holds(&q, o));
-                rooms.push(q);
             }
         }
         for s in &self.stairs {
@@ -36,7 +48,7 @@ impl Plan<'_> {
             }
         }
         Ask {
-            rooms,
+            rooms: outlines(self.rooms.iter()),
             cellars,
             porch: self.porch(base),
             holes,
@@ -70,7 +82,11 @@ impl Plan<'_> {
             let [a, b] = site.turn(x, y);
             [site.at.x + a, site.at.y + b]
         };
-        let rooms = self.ask(0.).rooms;
+        let rooms = outlines(self.rooms.iter());
+        // Nobody has to walk around a cellar.
+        let floor = self.entrance.as_ref().map_or(0, |e| e.0);
+        let ground = self.rooms[floor].at[2] - base;
+        let walls = outlines(self.rooms.iter().filter(|r| r.rises(ground)));
         let outline =
             |[a, b, c, d]: &[f64; 4]| [(a, c), (b, c), (b, d), (a, d)].map(|p| world(*p.0, *p.1));
         let first = self.entrance.as_ref().map(|e| self.rooms[e.0].style.name);
@@ -91,6 +107,7 @@ impl Plan<'_> {
             name: site.id.clone(),
             door,
             rooms: rooms.iter().map(outline).collect(),
+            walls: walls.iter().map(outline).collect(),
             steps: steps.as_ref().map(outline),
         }
     }

@@ -312,3 +312,48 @@ fn the_roots_of_an_ancient_forest_stay_out_of_a_house() {
     }
     assert!(n > 60, "{n}");
 }
+
+/// A cellar wider than its house reaches below the yard. The way from the door
+/// turns before the next wing and not where the cellar ends.
+#[test]
+fn a_wide_cellar_does_not_lead_a_path_into_a_wall() {
+    let text = "world Way seed=505\nquality blockout\nground size=160 cover=meadow\n\
+        building H style=underworld at=-20,-15 yaw=45\nroom A 10.9,10.7,3.9\n\
+        room B 6.6,12.1,5.3 right=A shift=-2.1\nroom C 12.7,13.1,9.6 under=B\n\
+        room D 8.6,5.6,4 front=A gap=2.6 shift=-2\nend\npath from=H 25,-15\n";
+    let text = unpack(text);
+    let way = line(&text, "path ").split(' ').skip(1);
+    let way: Vec<[f64; 2]> = way
+        .take_while(|w| !w.contains('='))
+        .map(|w| {
+            let (x, y) = w.split_once(',').unwrap();
+            [x.parse().unwrap(), y.parse().unwrap()]
+        })
+        .collect();
+    let rooms: Vec<Vec<f64>> = text
+        .lines()
+        .filter(|l| l.starts_with("zone H D "))
+        .map(|l| {
+            let words = l.split(' ').skip(3).take(2);
+            words
+                .flat_map(|w| w.split(',').map(|v| v.parse().unwrap()))
+                .collect()
+        })
+        .collect();
+    let [x, y, _, w, d, _] = rooms[0][..] else {
+        panic!("{rooms:?}")
+    };
+    let half = [0.5 * w, 0.5 * d];
+    for (a, b) in way.iter().zip(&way[1..]) {
+        for i in 0..=100 {
+            let t = f64::from(i) / 100.;
+            let p = [0, 1].map(|k| a[k] + t * (b[k] - a[k]));
+            let (dx, dy) = (p[0] - x, p[1] - y);
+            // The building stands at 45 degrees.
+            let turned = [(dx + dy).abs(), (dy - dx).abs()].map(|v| v * 0.5f64.sqrt());
+            let out = (turned[0] - half[0]).max(turned[1] - half[1]);
+            // Walls, their buttresses and half a person take up 1.7 m.
+            assert!(out > 1.8, "{out} from the room at {p:?}");
+        }
+    }
+}
