@@ -308,7 +308,9 @@ trail {id} {} 2.92,-14,0.06 3.36,-6,0.04 3.31,4,0.09 jitter=0.49 scale={scale} y
         let shaft = match w.pop("shaft") {
             Some("true") => true,
             Some("false") => false,
-            None => kind == "golden_morning",
+            // It falls on the middle of a small scene. In a wide one this is
+            // a round patch on whatever stands there.
+            None => kind == "golden_morning" && !self.wide,
             _ => return Err(error("use shaft=true or shaft=false")),
         };
         if !self.camera {

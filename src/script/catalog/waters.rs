@@ -105,7 +105,9 @@ impl Area {
             let (cmd, tail) = head(line);
             match cmd {
                 "unit" => unit = Unit::parse(tail).unwrap_or(unit),
-                "ground" | "biome" | "landscape" => self.grounded = true,
+                "ground" | "biome" => self.grounded = true,
+                "landscape" => (self.grounded, self.wide) = (true, true),
+                "building" => self.wide = true,
                 _ if natural(cmd, tail) => self.lakes.push(Later {
                     line: i + 1,
                     cmd: cmd.to_owned(),

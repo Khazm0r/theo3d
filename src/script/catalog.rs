@@ -114,6 +114,8 @@ struct Area {
     world_seed: u32,
     /// Open ground, waters and spaces of the whole scene, for buildings.
     grounded: bool,
+    /// Houses or a landscape, anywhere around the origin.
+    wide: bool,
     lakes: Vec<waters::Later>,
     floors: Vec<[[f64; 2]; 4]>,
     houses: Vec<plots::House>,

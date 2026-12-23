@@ -676,3 +676,20 @@ end";
     let baked = rock.replace("at=0,0,0", "at=0,0,0 bake=auto atlas=64");
     assert!(!scene("baked", &baked).contains("finishes"));
 }
+
+/// The beam of a golden morning belongs to a small scene around the origin.
+#[test]
+fn a_golden_morning_throws_no_beam_on_houses() {
+    let beams = |lines: &str| {
+        let area = format!("world Open seed=2\nquality blockout\ncamera 0,-20,4 0,0,2\n{lines}\n");
+        let text = raw(&["script", "-", "--unpack"], &area, true);
+        let count = |start: &str| text.lines().filter(|l| l.starts_with(start)).count();
+        [count("shaft "), count("light {\"at\":[3.55,")]
+    };
+    let house = "building Hut style=timber at=0,4\n  room Hall 8,8,3\nend";
+    let morning = "lighting golden_morning";
+    assert_eq!(beams(&format!("{morning}\nput lamp 2,1")), [1, 1]);
+    assert_eq!(beams(&format!("{morning}\n{house}")), [0, 0]);
+    assert_eq!(beams(&format!("landscape 60,60\n{morning}")), [0, 0]);
+    assert_eq!(beams(&format!("{house}\n{morning} shaft=true")), [1, 1]);
+}
