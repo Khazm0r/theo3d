@@ -40,6 +40,8 @@ pub(super) struct Door {
     pub side: usize,
     pub at: f64,
     pub half: f64,
+    /// It leads out of the building.
+    pub outside: bool,
 }
 /// A window: side, range along it and its lower edge.
 #[derive(Clone, Copy, Debug)]
@@ -521,6 +523,7 @@ impl<'a> Den<'a> {
                         side,
                         at: 0.5 * (a + b),
                         half,
+                        outside: false,
                     });
                 }
             }
@@ -756,6 +759,11 @@ impl<'a> Den<'a> {
             }
         }
         true
+    }
+    /// The way into the room: from outside if there is one.
+    fn entry(&self) -> Option<Door> {
+        let mut doors = self.doors.iter();
+        doors.clone().find(|d| d.outside).or(doors.next()).copied()
     }
     /// Try a group at a wall, its back to it.
     fn wall(&mut self, width: f64, group: &Group, spot: Spot) -> bool {

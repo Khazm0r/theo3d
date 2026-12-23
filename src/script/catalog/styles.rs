@@ -272,6 +272,7 @@ impl Area {
                     side,
                     at: 0.,
                     half: hole.half,
+                    outside: true,
                 });
             }
         }

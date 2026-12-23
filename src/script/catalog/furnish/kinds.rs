@@ -793,7 +793,7 @@ impl Den<'_> {
             let i = g.put("stand", [x, -1.], 0.);
             self.top(&mut g, i, "candle", [0.; 2], 0.);
         }
-        let entry = self.doors.first().copied();
+        let entry = self.entry();
         let far = entry.map_or(2, |d| (d.side + 2) % 4);
         let mut placed = false;
         for spot in [Spot::Side(far), Spot::Far] {

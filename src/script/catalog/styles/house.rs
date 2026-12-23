@@ -1011,6 +1011,7 @@ impl Area {
                 side,
                 at: r.within(p)[side % 2],
                 half: o.hole.half,
+                outside: o.outside,
             }
         });
         let rects = |list: &[Rect]| list.iter().map(|z| r.within_rect(*z).0).collect();

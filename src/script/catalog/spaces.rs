@@ -427,6 +427,7 @@ impl Area {
             side: 2 * i,
             at: 0.,
             half: half_door,
+            outside: false,
         }));
         if let Some(g) = gap {
             inside.windows(bays, bay, 0.5 * g.width, g.sill);

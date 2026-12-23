@@ -240,7 +240,7 @@ impl Den<'_> {
     /// Where the station is steered from: a command chair before the display,
     /// consoles all around.
     fn bridge(&mut self) {
-        let entry = self.doors.first().map_or(0, |d| d.side);
+        let entry = self.entry().map_or(0, |d| d.side);
         let yaw = 90. * entry as f64;
         let mut g = Group::default();
         g.form("table", PLOT, [0., -1.05], 0.);

@@ -495,3 +495,16 @@ fn a_station_is_furnished_like_one() {
     let text = unpack("hall 9,12,4.5 style=industrial furnish=throne");
     assert!(!text.contains("_21 "), "{text}");
 }
+
+/// Whoever comes in from outside looks at the throne, also where a door to
+/// the next room comes first.
+#[test]
+fn a_throne_faces_the_way_in() {
+    let text = unpack(
+        "building B style=castle\nroom Hall 14,22,9 furnish=throne\n\
+         room Kitchen 8,9,4 right=Hall furnish=kitchen\nend",
+    );
+    let all = pieces(&text);
+    let throne = all.iter().find(|p| p.kind == "throne").unwrap();
+    assert!(throne.at[1] > 8. && throne.yaw.abs() < 1., "{throne:?}");
+}
