@@ -24,6 +24,7 @@ var radius := 0.35
 # Goals of each kind, and doors that lead to no ground.
 var kinds := {"room": 0, "door": 0, "seat": 0, "outside": 0}
 var reach := INF
+var squeezed := false
 var space: PhysicsDirectSpaceState3D
 var body: CharacterBody3D
 var capsule := CapsuleShape3D.new()
@@ -167,7 +168,16 @@ func run(area: Node) -> void:
             failed.append("no way to %s" % goal[0])
     finish(failed, reached)
 
+# A way along the grid comes first. A body walks it best and it is found fast.
 func nearest(goal: Array) -> int:
+    var best := closest(goal)
+    if best < 0 and not squeezed:
+        squeezed = true
+        grow(ASIDE)
+        best = closest(goal)
+    return best
+
+func closest(goal: Array) -> int:
     var best := -1
     var near := INF
     for i in nodes.size():
@@ -230,6 +240,10 @@ func flood(begin: Vector3, spot: Vector2i) -> void:
     spots = [spot]
     seen = blocked.duplicate()
     seen[key(spot.x, begin.y, spot.y)] = true
+    squeezed = false
+    grow([Vector2.ZERO])
+
+func grow(beside: Array[Vector2]) -> void:
     var i := 0
     while i < nodes.size() and nodes.size() < LIMIT:
         var p := nodes[i]
@@ -237,7 +251,7 @@ func flood(begin: Vector3, spot: Vector2i) -> void:
             var s: Vector2i = spots[i] + d
             if maxi(absi(s.x), absi(s.y)) * cell > reach or seen.has(key(s.x, p.y, s.y)):
                 continue
-            var q = tread(p, Vector3(origin.x + s.x * cell, 0, origin.z + s.y * cell))
+            var q = tread(p, Vector3(origin.x + s.x * cell, 0, origin.z + s.y * cell), beside)
             if q == null or seen.has(key(s.x, q.y, s.y)):
                 continue
             seen[key(s.x, q.y, s.y)] = true
@@ -249,8 +263,8 @@ func flood(begin: Vector3, spot: Vector2i) -> void:
 
 # The next place to stand from here, at most a hand's breadth beside the grid,
 # so that no gap wide enough for a body is missed.
-func tread(p: Vector3, to: Vector3):
-    for off in ASIDE:
+func tread(p: Vector3, to: Vector3, beside: Array[Vector2]):
+    for off in beside:
         var x: float = to.x + off.x
         var z: float = to.z + off.y
         var q = ground(Vector3(x, p.y + 0.6, z), 1.2)
