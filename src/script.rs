@@ -128,7 +128,9 @@ fn execute(
     if args.draft && !args.preview && !args.review && !args.check {
         return Err(error("--draft requires --check, --review or --preview"));
     }
-    let expanded = libs.expand(catalog::expand(script, &libs.styles)?)?;
+    let expanded = libs.expand(catalog::expand_with(script, &libs.styles, &|s| {
+        libs.expand(s)
+    })?)?;
     execute_expanded(args, script, &expanded, dest, prev, t)
 }
 

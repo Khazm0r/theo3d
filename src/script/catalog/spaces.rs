@@ -1,5 +1,6 @@
 //! Large spaces with a given free size: hall, cave, canyon and landscape.
 //! Dimensions are in metres, the entrance lies towards -Y.
+use super::furnish::{Door, Floor};
 use super::*;
 use theo_geom::Vec3;
 
@@ -411,6 +412,25 @@ impl Area {
             _ => ends("Door", Some(door), &[1., -1.]),
         }
 
+        let mut inside = Floor {
+            at: site.at,
+            yaw: site.yaw,
+            size: all,
+            style: self.skin.as_ref().map_or("stone", |s| s.name()).to_owned(),
+            shut: true,
+            ..Floor::default()
+        };
+        let half_door = 0.5 * door.width;
+        inside.doors.extend((0..doors).map(|i| Door {
+            side: 2 * i,
+            at: 0.,
+            half: half_door,
+        }));
+        if let Some(g) = gap {
+            inside.windows(bays, bay, 0.5 * g.width, g.sill);
+        }
+        self.insides.insert(site.id.clone(), inside);
+
         // One solid floor below the slabs keeps walking simple.
         let paved = q != Quality::Blockout && floor.is_none();
         let deep = 0.12;
@@ -609,6 +629,19 @@ end",
             neat(site.yaw),
             show(all)
         ))?;
+        let inside = Floor {
+            at: site.at,
+            yaw: site.yaw,
+            size: all,
+            style: match &self.skin {
+                Some(s) => s.name().to_owned(),
+                None if self.mood.is_empty() => "stone".into(),
+                None => self.mood.clone(),
+            },
+            rough: true,
+            ..Floor::default()
+        };
+        self.insides.insert(site.id.clone(), inside);
         self.lamps(lamps, &site, all, 0.55 * height, lamp, 1.)?;
         let y = -0.42 * depth;
         let ahead = width.min(0.5 * depth);

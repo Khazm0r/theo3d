@@ -230,11 +230,25 @@ impl State {
             return self.layout.command(cmd, w, self.seed);
         }
         self.known(w.clone().name()?)?;
+        // The catalog draws copies of one thing in a few variants.
+        let looks: Vec<_> = w
+            .pop("look")
+            .map_or(vec![], |s| s.split('/').map(str::to_owned).collect());
+        for name in &looks {
+            self.known(name)?;
+        }
+        let first = self.layout.members.len();
         let mut links = SIDES
             .iter()
             .filter_map(|&(key, side)| Some((key, side, w.pop(key)?)));
         let Some((key, side, target)) = links.next() else {
-            return self.layout.command(cmd, w, self.seed);
+            self.layout.command(cmd, w, self.seed)?;
+            if !looks.is_empty() && cmd != "move" {
+                for (i, p) in self.layout.members[first..].iter_mut().enumerate() {
+                    p.variant = Some(looks[i % looks.len()].clone());
+                }
+            }
+            return Ok(());
         };
         if let Some((other, ..)) = links.next() {
             return Err(error(format!("use either {key}= or {other}=, not both")));
@@ -246,7 +260,7 @@ impl State {
         if w.has() {
             return Err(error(format!("use a position or {key}=, not both")));
         }
-        self.relate(id, key, side, target, w)
+        self.relate(id, key, side, target, looks.first().cloned(), w)
     }
 
     fn relate(
@@ -255,6 +269,7 @@ impl State {
         key: &str,
         side: Side,
         target: &str,
+        look: Option<String>,
         w: &mut Words<'_>,
     ) -> Result<()> {
         let (name, number) = match target.split_once(':') {
@@ -275,6 +290,7 @@ impl State {
         let shift = w.position("shift", Vec3::ZERO)?;
         let snap = w.switch("snap")?;
         let mut p = Placement::new(id, Vec3::ZERO, w)?;
+        p.variant = look;
         let base = &self.layout.members[to];
         // A neighbour of a copy on terrain stands on the terrain as well.
         p.snap = base.snap && !side.upright() && snap != Some(false);
@@ -330,7 +346,9 @@ impl State {
                 let mut p = self.layout.members[old].clone();
                 p.at = tidy(block.about + spin(turn, p.at - block.about) + block.by * i as f64);
                 p.yaw += turn;
-                p.variant = None;
+                if self.families.contains_key(&p.id) {
+                    p.variant = None;
+                }
                 if let Some(r) = &mut p.relation {
                     r.yaw += turn;
                     if r.to >= first {

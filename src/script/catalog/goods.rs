@@ -15,11 +15,22 @@ pub(super) struct Thing {
     pub name: &'static str,
     /// Width, depth and height in metres.
     pub size: [f64; 3],
-    /// Boxes for collisions, one is enough for most.
+    /// Boxes for collisions, one is enough for most. Small things have none.
     pub boxes: usize,
     make: fn(&mut Good),
 }
-pub(super) const THINGS: [Thing; 12] = [
+/// How many copies of a thing differ, in what they hold or how cloth falls.
+pub(super) fn variants(name: &str) -> usize {
+    match name {
+        // As many again for the shelves of a library and of a kitchen.
+        "shelf" => 4,
+        "hooks" => 3,
+        "bed" | "bowl" | "book" => 3,
+        "sack" | "hoard" => 2,
+        _ => 1,
+    }
+}
+pub(super) const THINGS: [Thing; 33] = [
     Thing {
         name: "table",
         size: [1.8, 0.9, 0.75],
@@ -91,6 +102,132 @@ pub(super) const THINGS: [Thing; 12] = [
         size: [2.0, 0.14, 1.1],
         boxes: 1,
         make: outside::fence,
+    },
+    Thing {
+        name: "rug",
+        size: [1.7, 2.5, 0.022],
+        boxes: 0,
+        make: seats::home::rug,
+    },
+    Thing {
+        name: "runner",
+        size: [1.2, 3.6, 0.022],
+        boxes: 0,
+        make: seats::home::rug,
+    },
+    Thing {
+        name: "counter",
+        size: [1.6, 0.7, 1.05],
+        boxes: 1,
+        make: seats::home::counter,
+    },
+    Thing {
+        name: "stove",
+        size: [1.4, 0.8, 2.1],
+        boxes: 3,
+        make: seats::home::stove,
+    },
+    Thing {
+        name: "wardrobe",
+        size: [1.25, 0.6, 2.05],
+        boxes: 1,
+        make: seats::home::wardrobe,
+    },
+    Thing {
+        name: "desk",
+        size: [1.4, 0.7, 0.78],
+        boxes: 2,
+        make: seats::home::desk,
+    },
+    Thing {
+        name: "stand",
+        size: [0.5, 0.5, 0.6],
+        boxes: 1,
+        make: seats::home::stand,
+    },
+    Thing {
+        name: "stool",
+        size: [0.4, 0.4, 0.46],
+        boxes: 1,
+        make: seats::home::stool,
+    },
+    Thing {
+        name: "lectern",
+        size: [0.62, 0.52, 1.25],
+        boxes: 1,
+        make: seats::home::lectern,
+    },
+    Thing {
+        name: "throne",
+        size: [1.0, 0.9, 1.95],
+        boxes: 2,
+        make: seats::home::throne,
+    },
+    Thing {
+        name: "rack",
+        size: [1.4, 0.45, 1.85],
+        boxes: 1,
+        make: seats::home::rack,
+    },
+    Thing {
+        name: "workbench",
+        size: [1.8, 0.8, 1.7],
+        boxes: 2,
+        make: seats::home::workbench,
+    },
+    Thing {
+        name: "anvil",
+        size: [0.65, 0.58, 0.79],
+        boxes: 1,
+        make: seats::home::anvil,
+    },
+    Thing {
+        name: "hoard",
+        size: [1.5, 1.2, 0.46],
+        boxes: 1,
+        make: seats::home::hoard,
+    },
+    Thing {
+        name: "campfire",
+        size: [1.2, 1.2, 0.66],
+        boxes: 1,
+        make: seats::home::campfire,
+    },
+    Thing {
+        name: "sack",
+        size: [0.5, 0.44, 0.68],
+        boxes: 1,
+        make: seats::home::sack,
+    },
+    Thing {
+        name: "plate",
+        size: [0.24, 0.24, 0.026],
+        boxes: 0,
+        make: seats::home::plate,
+    },
+    Thing {
+        name: "cup",
+        size: [0.09, 0.074, 0.11],
+        boxes: 0,
+        make: seats::home::cup,
+    },
+    Thing {
+        name: "bowl",
+        size: [0.26, 0.26, 0.115],
+        boxes: 0,
+        make: seats::home::bowl,
+    },
+    Thing {
+        name: "hooks",
+        size: [1.5, 0.24, 0.7],
+        boxes: 0,
+        make: seats::home::hooks,
+    },
+    Thing {
+        name: "book",
+        size: [0.2, 0.27, 0.11],
+        boxes: 0,
+        make: seats::home::book,
     },
 ];
 pub(super) fn find(kind: &str) -> Option<&'static Thing> {
@@ -316,15 +453,19 @@ pub(super) fn extras(style: &str) -> Vec<(String, String)> {
     let look = LOOKS.iter().find(|l| l.style == style).unwrap_or(&LOOKS[0]);
     let mut all = std::collections::BTreeMap::new();
     for thing in &THINGS {
-        let mut g = Good::new(look, thing, Quality::Hero);
+        let mut g = Good::new(look, thing, Quality::Hero, 0);
         (thing.make)(&mut g);
-        for (name, s) in g.own {
+        for (name, s) in g.own.into_iter().filter(|m| !m.0.starts_with(COMMON)) {
             let role = name.strip_prefix(look.prefix).unwrap_or(&name).to_owned();
             let line = declare(&role, &s);
             all.insert(role, line);
         }
     }
     all.into_iter().collect()
+}
+/// Prefix of the materials of a style, if furniture has it.
+pub(super) fn prefix(style: &str) -> Option<&'static str> {
+    LOOKS.iter().find(|l| l.style == style).map(|l| l.prefix)
 }
 fn declare(name: &str, settings: &str) -> String {
     let cmd = if settings.starts_with('{') {
@@ -335,6 +476,95 @@ fn declare(name: &str, settings: &str) -> String {
     format!("{cmd} {name} {settings}")
 }
 
+/// Materials that look the same in every style, such as steel and bread.
+const COMMON: &str = "ThGood";
+
+/// A model with collision boxes has 256 parts at most.
+const PARTS: usize = 240;
+
+/// A scene holds 256 materials. From here on furniture uses shades that are
+/// already there.
+const ENOUGH: usize = 205;
+
+/// The material of furniture that comes closest to these settings. `strict`
+/// asks for the same pattern in the same direction.
+fn alike<'a>(all: &'a [(String, String)], settings: &str, strict: bool) -> Option<&'a str> {
+    // Settings are words of a `mat` line or the JSON of a `material` line.
+    let word = |s: &str, [key, json]: [&str; 2]| {
+        if s.starts_with('{') {
+            let rest = s.split_once(&format!("\"{json}\":"))?.1;
+            let end = if rest.starts_with('[') { "]" } else { ",}" };
+            Some(
+                rest.split(|c| end.contains(c))
+                    .next()?
+                    .replace(['"', '['], ""),
+            )
+        } else if key == "color" {
+            s.split(' ').next().map(str::to_owned)
+        } else {
+            let word = s.split(' ').find_map(|w| w.strip_prefix(key));
+            Some(word?.replace(['=', '[', ']'], ""))
+        }
+    };
+    let color = |s: &str| {
+        let v = u32::from_str_radix(&word(s, ["color", "color"])?, 16).ok()?;
+        Some([16, 8, 0].map(|i| f64::from(v >> i & 255)))
+    };
+    let same = |s: &str| {
+        let look = [["detail", "pattern"], ["direction", "axis"]];
+        let kind = [["glow", "emission"], ["metal", "metal"]];
+        (!strict || look.iter().all(|k| word(s, *k) == word(settings, *k)))
+            && kind
+                .iter()
+                .all(|k| word(s, *k).is_some() == word(settings, *k).is_some())
+    };
+    let own = color(settings)?;
+    let away = |s: &str| {
+        let c = color(s)?;
+        Some((0..3).map(|i| (c[i] - own[i]).powi(2)).sum::<f64>())
+    };
+    all.iter()
+        .filter(|(_, s)| same(s))
+        .filter_map(|(name, s)| Some((away(s)?, name)))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, name)| name.as_str())
+}
+/// Lines of a model with another material.
+fn renamed(text: &str, from: &str, to: &str) -> String {
+    text.split_inclusive([' ', '/', '\n', '='])
+        .map(|word| {
+            let name = word.trim_end_matches([' ', '/', '\n', '=']);
+            if name == from {
+                word.replacen(from, to, 1)
+            } else {
+                word.to_owned()
+            }
+        })
+        .collect()
+}
+
+/// Contents of shelves that need no material for each style.
+const SHARED: [(&str, &str, &str); 6] = [
+    ("ShelfPaper", "Paper", PAPER),
+    ("ShelfRed", "Red", RED),
+    ("ShelfGreen", "Green", GREEN),
+    ("ShelfBread", "Bread", BREAD),
+    (
+        "ShelfWicker",
+        "Wicker",
+        "b08a55 detail=fabric frequency=26 contrast=.5 bump=.25 rough=.85 smooth=24",
+    ),
+    (
+        "ShelfGlass",
+        "Glass",
+        "3b7468 detail=stone frequency=3 contrast=.15 bump=.005 rough=.12 smooth=50",
+    ),
+];
+const PAPER: &str = "d9cba8 detail=plain rough=.9 smooth=40";
+const RED: &str = "6e2a20 detail=stone frequency=9 contrast=.3 bump=.04 rough=.62";
+const GREEN: &str = "33483d detail=stone frequency=9 contrast=.3 bump=.04 rough=.62";
+const BREAD: &str = "b77a3c detail=stone frequency=16 contrast=.35 bump=.08 rough=.86 smooth=60";
+
 /// A thing under construction. The makers append lines of TheoScript.
 struct Good {
     /// Name of the style, `stone` for plain country furniture.
@@ -342,19 +572,24 @@ struct Good {
     prefix: &'static str,
     q: Quality,
     size: [f64; 3],
+    variant: usize,
+    /// Parts that may lie on the boards of a shelf, then those that do.
+    load: usize,
     rng: Rng,
     text: String,
     /// Further materials of this thing: name and settings.
     own: Vec<(String, String)>,
 }
 impl Good {
-    fn new(look: &Look, thing: &Thing, q: Quality) -> Self {
+    fn new(look: &Look, thing: &Thing, q: Quality, variant: usize) -> Self {
         Self {
             style: look.style,
             prefix: look.prefix,
             q,
             size: thing.size,
-            rng: Rng(seed(thing.name, 0x600d)),
+            variant,
+            load: PARTS,
+            rng: Rng(seed(thing.name, 0x600d + variant as u32)),
             text: String::new(),
             own: vec![],
         }
@@ -366,10 +601,25 @@ impl Good {
     /// A material only this kind of thing needs. `role` starts with its name,
     /// such as `JugGlaze`. `settings` are those of a `mat` line.
     fn own(&mut self, role: &str, settings: &str) -> String {
+        // Furnished rooms of many styles share what looks alike in all of them.
+        if self.variant > 0
+            && self.style != "underworld"
+            && let Some((_, name, same)) = SHARED.iter().find(|m| m.0 == role)
+        {
+            return self.common(name, same);
+        }
         let name = self.mat(role);
         if !self.own.iter().any(|(n, _)| *n == name) {
             self.own
                 .push((name.clone(), worked::worked(self.style, settings)));
+        }
+        name
+    }
+    /// A material that all styles share. A scene holds 256 of them.
+    fn common(&mut self, role: &str, settings: &str) -> String {
+        let name = format!("{COMMON}{role}");
+        if !self.own.iter().any(|(n, _)| *n == name) {
+            self.own.push((name.clone(), settings.into()));
         }
         name
     }
@@ -389,6 +639,7 @@ impl Area {
         thing: &'static Thing,
         style: Option<&str>,
         options: &str,
+        variant: usize,
     ) -> Result<()> {
         ident(name)?;
         let style = style.unwrap_or(if self.mood.is_empty() {
@@ -401,7 +652,7 @@ impl Area {
             let all: Vec<_> = LOOKS.iter().map(|l| l.style).collect();
             return Err(error(format!("use style={}", all.join(", "))).detail("option", "style"));
         };
-        let mut g = Good::new(look, thing, self.quality);
+        let mut g = Good::new(look, thing, self.quality, variant);
         (thing.make)(&mut g);
         let mut all: Vec<_> = look
             .materials
@@ -411,16 +662,30 @@ impl Area {
         all.append(&mut g.own);
         for (mat, settings) in all {
             let used = g.text.split([' ', '/', '\n', '=']).any(|w| w == mat);
-            if used && self.dye(Group::Good, look.prefix, &mat, &declare(&mat, &settings))? {
+            let dyed = used && !mat.starts_with(COMMON);
+            if dyed && self.dye(Group::Good, look.prefix, &mat, &declare(&mat, &settings))? {
                 continue;
             }
-            if used && !self.overrides.contains(&mat) && self.made.insert(format!("{mat} good")) {
+            if used && !self.overrides.contains(&mat) && !self.made.contains(&format!("{mat} good"))
+            {
+                let part = !look.materials.iter().any(|(role, _)| g.mat(role) == mat);
+                if part
+                    && let Some(n) = self.paints.filter(|n| *n > ENOUGH)
+                    && let Some(like) = alike(&self.hues, &settings, n < ENOUGH + 15)
+                {
+                    g.text = renamed(&g.text, &mat, like);
+                    continue;
+                }
+                self.made.insert(format!("{mat} good"));
                 self.emit(&declare(&mat, &settings))?;
+                self.paints = self.paints.map(|n| n + 1);
+                self.hues.push((mat, settings));
             }
         }
-        let boxes = if options
-            .split_ascii_whitespace()
-            .any(|s| s.starts_with("colliders="))
+        let boxes = if thing.boxes == 0
+            || options
+                .split_ascii_whitespace()
+                .any(|s| s.starts_with("colliders="))
         {
             String::new()
         } else {

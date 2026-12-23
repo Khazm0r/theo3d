@@ -38,6 +38,25 @@ const OUTSIDE: [Kind; 4] = [
     ("tent", [3.2, 3.2, 2.5]),
     ("fence", [2.0, 0.14, 1.1]),
 ];
+/// Pieces of a furnished home. The numbers are those of the table in
+/// docs/areas.md.
+const HOME: [Kind; 15] = [
+    ("counter", [1.6, 0.7, 1.05]),
+    ("stove", [1.4, 0.8, 2.1]),
+    ("wardrobe", [1.25, 0.6, 2.05]),
+    ("desk", [1.4, 0.7, 0.78]),
+    ("stand", [0.5, 0.5, 0.6]),
+    ("stool", [0.4, 0.4, 0.46]),
+    ("lectern", [0.62, 0.52, 1.25]),
+    ("throne", [1., 0.9, 1.95]),
+    ("rack", [1.4, 0.45, 1.85]),
+    ("workbench", [1.8, 0.8, 1.7]),
+    ("anvil", [0.65, 0.58, 0.79]),
+    ("hoard", [1.5, 1.2, 0.46]),
+    ("campfire", [1.2, 1.2, 0.66]),
+    ("rug", [1.7, 2.5, 0.022]),
+    ("hooks", [1.5, 0.24, 0.7]),
+];
 
 fn raw(args: &[&str], text: &str, ok: bool) -> String {
     let mut child = Command::new(env!("CARGO_BIN_EXE_theo"))
@@ -139,6 +158,44 @@ fn stores_build_in_every_style() {
 #[test]
 fn outside_builds_in_every_style() {
     group(&OUTSIDE);
+}
+
+#[test]
+fn home_pieces_build_in_every_style() {
+    group(&HOME);
+}
+
+#[test]
+fn copies_differ_but_share_a_few_models() {
+    let mut src = "world A seed=2\nquality blockout\n".to_owned();
+    for i in 0..6 {
+        let kind = if i < 4 { "shelf" } else { "bed" };
+        let x = 3 * i;
+        src += &format!("put {kind} {x},0\nput {kind} {x},4\n");
+    }
+    let v = check(&src);
+    assert_eq!(v["models"], 4 + 3, "{v}");
+    assert_eq!(v["instances"], 12);
+    // The unpacked text keeps who looks how.
+    assert_eq!(check(&unpack(&src))["models"], 7);
+}
+
+#[test]
+fn seats_face_their_table() {
+    let turn = |line: &str| {
+        let text = unpack(&format!("world A\nput table 0,0\nput {line}"));
+        let last = text.lines().rfind(|l| l.starts_with("put ")).unwrap();
+        last.split("yaw=")
+            .nth(1)
+            .map_or(0., |v| v.split(' ').next().unwrap().parse::<f64>().unwrap())
+    };
+    assert_eq!(turn("chair front=table").rem_euclid(360.), 180.);
+    assert_eq!(turn("chair right=table").rem_euclid(360.), 270.);
+    assert_eq!(turn("chair left=table").rem_euclid(360.), 90.);
+    assert_eq!(turn("chair behind=table").rem_euclid(360.), 0.);
+    // An angle in the script wins, and other things keep theirs.
+    assert_eq!(turn("chair front=table yaw=20"), 20.);
+    assert_eq!(turn("chest front=table"), 0.);
 }
 
 #[test]

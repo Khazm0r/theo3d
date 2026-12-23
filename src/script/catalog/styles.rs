@@ -75,6 +75,7 @@ mod stone;
 mod temple;
 mod timber;
 mod underworld;
+use super::furnish::{Door, Floor};
 use openings::{Hooks, Span};
 
 /// What a style chooses unless the script says otherwise.
@@ -255,6 +256,27 @@ impl Area {
             kit.hang(lamps);
         }
         kit.draw();
+        let mut floor = Floor {
+            at: site.at,
+            yaw: site.yaw,
+            size,
+            style: self.skin.as_ref().map_or(name, |s| s.name()).to_owned(),
+            shut: true,
+            ..Floor::default()
+        };
+        for (side, open) in [0, 2].into_iter().zip(kit.gates()) {
+            if let Some(hole) = kit.gate.get().filter(|_| open) {
+                floor.doors.push(Door {
+                    side,
+                    at: 0.,
+                    half: hole.half,
+                });
+            }
+        }
+        if let Some(h) = kit.light {
+            floor.windows(kit.bays, kit.bay, h.half, h.sill);
+        }
+        self.insides.insert(site.id.clone(), floor);
         // A hall of a single bay has nothing to put between two bays.
         let placed = kit.text;
         let mut text = String::new();

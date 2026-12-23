@@ -1,5 +1,6 @@
 //! Area shorthand lowers to ordinary TheoScript, before the existing checked
 //! compiler. No imports, script-side paths, network or platform detection.
+mod furnish;
 mod goods;
 mod pieces;
 mod places;
@@ -89,6 +90,24 @@ struct Area {
     skin: Option<styles::own::Skin>,
     /// Rooms of buildings by name: the middle of the floor and the turn.
     spots: BTreeMap<String, (Vec3, f64)>,
+    /// Style and number of placements of each thing by its plain name.
+    stock: BTreeMap<String, (String, usize)>,
+    /// Style of things that stand in no named room.
+    loose: BTreeMap<String, String>,
+    /// Models of things by name, style and variant.
+    wares: BTreeMap<(&'static str, String, usize), String>,
+    /// Chairs that turn to their table: the names of their models.
+    seats: BTreeSet<String>,
+    /// Models that chairs turn to.
+    tables: BTreeSet<String>,
+    /// Floors of rooms, halls and caves by name, and what to put on them.
+    insides: BTreeMap<String, furnish::Floor>,
+    wishes: Vec<furnish::Wish>,
+    /// Number of materials, counted while rooms are furnished.
+    paints: Option<usize>,
+    /// Materials of furniture so far, with their settings.
+    hues: Vec<(String, String)>,
+    world_seed: u32,
     /// Open ground, waters and spaces of the whole scene, for buildings.
     grounded: bool,
     lakes: Vec<waters::Later>,
@@ -123,6 +142,7 @@ fn shorthand(c: &str) -> bool {
             | "lighting"
             | "hall"
             | "building"
+            | "furnish"
             | "cave"
             | "canyon"
             | "landscape"
@@ -175,10 +195,13 @@ pub(super) fn listed(name: &str) -> bool {
     pieces::PREFABS.contains(&name) || goods::find(name).is_some() || ASSETS.contains(&name)
 }
 
+fn option<'a>(tail: &'a str, key: &str) -> Option<&'a str> {
+    tail.split_ascii_whitespace()
+        .find_map(|s| s.strip_prefix(key))
+}
 /// The style named in a line for a space or thing.
 fn style(tail: &str) -> Option<&str> {
-    tail.split_ascii_whitespace()
-        .find_map(|s| s.strip_prefix("style="))
+    option(tail, "style=")
 }
 /// The style that furniture takes over from a line, if it sets one.
 fn mood<'a>(cmd: &str, tail: &'a str, own: &Styles) -> Option<&'a str> {
@@ -214,23 +237,126 @@ impl Area {
         if self.inside || !listed(name) || !self.named.insert(name.to_owned()) {
             return Ok(());
         }
-        if goods::find(name).is_some() {
-            let mood = self.mood.clone();
-            let own = self.chosen(&mood)?;
-            self.wear(&mood, own, "put")?;
-        }
-        let done = self.metric(|s| {
-            if let Some(thing) = goods::find(name) {
-                s.good(name, thing, None, "")
-            } else if pieces::PREFABS.contains(&name) {
+        self.metric(|s| {
+            if pieces::PREFABS.contains(&name) {
                 s.palette()?;
                 s.piece(name, name, "")
             } else {
                 s.emit(&format!("asset {name} {name}"))
             }
-        });
+        })
+    }
+    /// Furniture takes the style of its room, and its copies differ a little.
+    /// Returns the models to draw where the plain name does not fit.
+    fn stock(&mut self, thing: &'static goods::Thing, cmd: &str, tail: &str) -> Result<String> {
+        let name = thing.name;
+        if self.inside || self.named.contains(name) && !self.stock.contains_key(name) {
+            return Ok(String::new());
+        }
+        let room = option(tail, "in=").and_then(|s| self.insides.get(s));
+        let style = match room {
+            Some(room) => room.style.clone(),
+            None => {
+                let mood = if self.mood.is_empty() {
+                    "stone"
+                } else {
+                    &self.mood
+                };
+                let first = self.loose.entry(name.to_owned());
+                first.or_insert_with(|| mood.to_owned()).clone()
+            }
+        };
+        if self.named.insert(name.to_owned()) {
+            self.define(name, thing, &style, 0)?;
+            self.stock.insert(name.to_owned(), (style.clone(), 0));
+            self.wares.insert((name, style.clone(), 0), name.to_owned());
+            self.meet(name, name);
+        }
+        let count = |s: Option<&str>| s.and_then(|s| s.parse::<usize>().ok()).unwrap_or(1);
+        let next = tail.split_ascii_whitespace().nth(1);
+        let copies = match cmd {
+            "put" => 1,
+            "row" | "ring" => count(next),
+            "grid" => {
+                let (a, b) = next.and_then(|s| s.split_once(',')).unwrap_or_default();
+                count(Some(a)).saturating_mul(count(Some(b)))
+            }
+            // Some copies may find no place, and each model needs one.
+            _ => 0,
+        };
+        let all = goods::variants(name);
+        let used = &mut self.stock.get_mut(name).unwrap().1;
+        let from = *used;
+        *used += copies;
+        let looks: Vec<_> = (0..copies.min(all))
+            .map(|i| self.ware(thing, &style, (from + i) % all))
+            .collect::<Result<_>>()?;
+        let looks = if looks.is_empty() {
+            vec![self.ware(thing, &style, 0)?]
+        } else {
+            looks
+        };
+        Ok(if looks == [name] {
+            String::new()
+        } else {
+            format!(" look={}", looks.join("/"))
+        })
+    }
+    /// Remember what a model is for chairs beside a table.
+    fn meet(&mut self, name: &str, kind: &str) {
+        match kind {
+            "chair" | "throne" | "bench" => self.seats.insert(name.to_owned()),
+            "table" | "desk" | "counter" | "stand" => self.tables.insert(name.to_owned()),
+            _ => false,
+        };
+    }
+    /// The model of a thing in a style, defined on its first use.
+    fn ware(
+        &mut self,
+        thing: &'static goods::Thing,
+        style: &str,
+        variant: usize,
+    ) -> Result<String> {
+        let key = (thing.name, style.to_owned(), variant);
+        if let Some(name) = self.wares.get(&key) {
+            return Ok(name.clone());
+        }
+        let mut name = format!("Th_{}_{}", thing.name, style.replace(':', "_"));
+        if variant > 0 {
+            name += &format!("_{}", variant + 1);
+        }
+        self.define(&name, thing, style, variant)?;
+        self.wares.insert(key, name.clone());
+        Ok(name)
+    }
+    fn define(
+        &mut self,
+        name: &str,
+        thing: &'static goods::Thing,
+        style: &str,
+        variant: usize,
+    ) -> Result<()> {
+        let own = self.chosen(style)?;
+        self.wear(style, own, "put")?;
+        let done = self.metric(|s| s.good(name, thing, Some(style), "", variant));
         self.skin = None;
         done
+    }
+    /// A chair beside a table turns to it unless the line has its own yaw.
+    fn facing(&self, tail: &str) -> Option<&'static str> {
+        if !self.seats.contains(head(tail).0) || option(tail, "yaw=").is_some() {
+            return None;
+        }
+        let turns = [
+            ("front=", "180"),
+            ("right=", "-90"),
+            ("left=", "90"),
+            ("behind=", "0"),
+        ];
+        turns.into_iter().find_map(|(side, yaw)| {
+            let target = option(tail, side)?.split(':').next()?;
+            self.tables.contains(target).then_some(yaw)
+        })
     }
 
     fn emit(&mut self, text: &str) -> Result<()> {
@@ -266,9 +392,23 @@ impl Area {
         if cmd == "unit" && !self.inside {
             self.unit = Unit::parse(tail)?;
         }
+        let mut look = String::new();
         if let Some(name) = placed(cmd, tail) {
-            self.supply(name)?;
+            match goods::find(name) {
+                Some(thing) => look = self.stock(thing, cmd, tail)?,
+                None => self.supply(name)?,
+            }
+            if let Some(yaw) = self.facing(tail) {
+                look += &format!(" yaw={yaw}");
+            }
         }
+        let inside;
+        let (raw, tail) = if !look.is_empty() && !self.inside {
+            inside = format!("{}{look}", raw.split('#').next().unwrap_or("").trim_end());
+            (inside.as_str(), head(&inside).1)
+        } else {
+            (raw, tail)
+        };
         let inside;
         let (raw, tail) = if cmd == "put" && tail.contains(" in=") {
             inside = self.indoors(tail)?;
@@ -305,7 +445,10 @@ impl Area {
         }
         .to_owned();
         let own = self.chosen(&name)?;
-        let several = matches!(cmd, "prefab" | "landmark" | "hall" | "cave" | "canyon");
+        let several = matches!(
+            cmd,
+            "prefab" | "landmark" | "hall" | "cave" | "canyon" | "furnish"
+        );
         if !several && !self.made.insert(cmd.into()) {
             return Err(error(format!("duplicate {cmd} block")));
         }
@@ -318,6 +461,10 @@ impl Area {
                 return Err(error("put quality before the first area command"));
             }
             self.quality = Quality::parse(w.next("a quality level")?)?;
+            return w.finish();
+        }
+        if cmd == "furnish" {
+            self.furnish(&mut w)?;
             return w.finish();
         }
         if cmd == "lighting" {
@@ -405,7 +552,10 @@ impl Area {
                 }
                 let style = w.pop("style");
                 match goods::find(kind) {
-                    Some(thing) => self.good(name, thing, style, &options)?,
+                    Some(thing) => {
+                        self.meet(name, kind);
+                        self.good(name, thing, style, &options, 0)?
+                    }
                     None if style.is_some() => {
                         let why = "style= is for furniture such as table, chair or chest";
                         return Err(error(why).detail("option", "style"));
@@ -418,8 +568,19 @@ impl Area {
             "settlement" => self.settlement(w)?,
             "river" => self.river(w)?,
             "decorate" => self.decorate(w)?,
-            "hall" => self.hall(w)?,
-            "cave" => self.cave(w)?,
+            "hall" | "cave" => {
+                let kind = w.pop("furnish");
+                let usual = if cmd == "hall" { "ThHall" } else { "ThCave" };
+                let id = w.clone().pop("id").unwrap_or(usual);
+                if cmd == "hall" {
+                    self.hall(w)?;
+                } else {
+                    self.cave(w)?;
+                }
+                if let Some(kind) = kind {
+                    self.wish(self.line, id, kind)?;
+                }
+            }
             "canyon" => self.canyon(w)?,
             "landscape" => self.landscape(w)?,
             _ => unreachable!(),
@@ -429,6 +590,14 @@ impl Area {
 }
 
 pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
+    expand_with(text, packs, &|s| Ok(s))
+}
+/// `link` adds the models of libraries, which furniture has to walk around.
+pub(super) fn expand_with<'a>(
+    text: &'a str,
+    packs: &Styles,
+    link: furnish::Link<'_>,
+) -> Result<Source<'a>> {
     let raw = text.trim_start_matches('\u{feff}');
     let named = declared(raw);
     if !raw.lines().map(head).any(|(cmd, tail)| {
@@ -483,6 +652,9 @@ pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
         let (c, t) = head(line);
         match c {
             "camera" => scene.camera = true,
+            "world" if scene.world_seed == 0 => {
+                scene.world_seed = option(t, "seed=").and_then(|s| s.parse().ok()).unwrap_or(1);
+            }
             "hall" | "cave" | "canyon" | "building" => {
                 scene.rooms = true;
                 scene.overview |= c == "building" && scene.grounded;
@@ -576,6 +748,7 @@ pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
         return Err(error("missing end for building").detail("line", start));
     }
     scene.waters()?;
+    scene.fulfil(link)?;
     Ok(Source {
         text: Cow::Owned(scene.text),
         origins: scene.origins,

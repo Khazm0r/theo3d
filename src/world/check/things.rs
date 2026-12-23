@@ -218,10 +218,12 @@ impl Scene<'_> {
         let every = edges.len().div_ceil(4 * POINTS).max(1);
         let edges: Vec<_> = edges.into_iter().step_by(every).collect();
         let mut hits = BTreeMap::<usize, usize>::new();
+        // The lower edges of a thing on a table lie in the plane of its top.
+        let clear = Vec3::Z * 0.001;
         for [a, b] in &edges {
             let way = *b - *a;
             let long = way.length();
-            let hit = self.other(*a, way / long, first.group, long);
+            let hit = self.other(*a + clear, way / long, first.group, long);
             if let Some((_, _, k)) = hit.filter(|h| other(h.2)) {
                 *hits.entry(self.items[k].group).or_default() += 1;
             }

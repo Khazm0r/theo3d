@@ -708,6 +708,10 @@ impl Own {
         }
     }
 
+    /// The built-in style of its halls.
+    pub fn hall(&self) -> &'static str {
+        self.hall
+    }
     /// Set the built-in style and the defaults of a line. Its own options win.
     pub fn fill<'a>(&'a self, cmd: &str, w: &mut Words<'a>) {
         w.pop("style");
@@ -864,6 +868,7 @@ const LOWER: [&str; 9] = [
 pub(in crate::script::catalog) struct Skin {
     own: Arc<Own>,
     /// First part of its material names, `Frost` or `kit_Frost`.
+    name: String,
     stem: String,
     group: Group,
     names: BTreeMap<String, String>,
@@ -894,6 +899,12 @@ pub(super) fn chosen<'a>(styles: &'a Styles, name: &str) -> Result<Option<&'a Ar
         .detail("option", "style"))
 }
 
+impl Skin {
+    /// The style as the script names it.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
 impl Area {
     /// The own style meant by a line, if it is one.
     pub(in crate::script::catalog) fn chosen(&self, name: &str) -> Result<Option<Arc<Own>>> {
@@ -917,6 +928,7 @@ impl Area {
         let plain = own.hall == "stone";
         self.skin = Some(Skin {
             own,
+            name: name.to_owned(),
             stem,
             group: match cmd {
                 "hall" => Group::Hall,

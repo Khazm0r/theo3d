@@ -4,16 +4,20 @@ extends SceneTree
 # the start, then the body walks to every goal under gravity.
 # Goals are the rooms of a building (markers below "Rooms"), the start is its
 # entrance. Arguments after "--" for other areas, in metres as in TheoScript:
-#   start=x,y,z goal=x,y,z [goal=...] cell=0.25
+#   start=x,y,z goal=x,y,z [goal=...] cell=0.25 radius=0.35
 # reach=60 keeps the search within these metres of the start.
+# Doors and seats come on top of the rooms: door=x,y,z seat=x,y,z,radius
+# and seat=x,y,z,radius,snap on the terrain.
 
-const RADIUS := 0.35
 const HEIGHT := 1.8
 const SPEED := 3.0
 const STEP := 1.0 / 60.0
 const LIMIT := 1200000
 
 var cell := 0.25
+var radius := 0.35
+# Goals of each kind, and doors that lead to no ground.
+var kinds := {"room": 0, "door": 0, "seat": 0, "outside": 0}
 var reach := INF
 var space: PhysicsDirectSpaceState3D
 var body: CharacterBody3D
@@ -51,11 +55,11 @@ func run(area: Node) -> void:
     for i in 3:
         await physics_frame
     space = root.world_3d.direct_space_state
-    capsule.radius = RADIUS + 0.01
-    capsule.height = HEIGHT
     var start = null
     # Name, middle of the floor and half the size of each goal.
     var goals := []
+    var extra := []
+    var known := {}
     for arg in OS.get_cmdline_user_args():
         var pair := arg.split("=")
         match pair[0]:
@@ -63,6 +67,17 @@ func run(area: Node) -> void:
             "goal": goals.append([pair[1], theo(pair[1]), Vector3(0.6, 0, 0.6), 0.0])
             "cell": cell = float(pair[1])
             "reach": reach = float(pair[1])
+            "radius": radius = float(pair[1])
+            # Both rooms of a doorway name it. Outside there may be no ground.
+            "door": extra.append(["door at " + pair[1], theo(pair[1]), Vector3(0.45, 0, 0.45), 0.0])
+            "seat":
+                var far := float(pair[1].get_slice(",", 3)) + 0.55
+                var place := theo(pair[1])
+                if pair[1].ends_with(",snap"):
+                    place.y = lowest(place)
+                extra.append(["seat at " + pair[1], place, Vector3(far, 0, far), 0.0])
+    capsule.radius = radius + 0.01
+    capsule.height = HEIGHT
     if goals.is_empty() and area.has_node("Rooms"):
         for building in area.get_node("Rooms").get_children():
             for room in building.get_children():
@@ -72,6 +87,16 @@ func run(area: Node) -> void:
                     continue
                 var size: Vector3 = room.get_meta("size")
                 goals.append([String(room.name), room.global_position, size * 0.5, room.global_rotation.y])
+    kinds["room"] = goals.size()
+    for goal in extra:
+        # A roof or a cellar deep below a door is no ground either.
+        if goal[0].begins_with("door") and ground(goal[1] + Vector3.UP, 1.2) == null:
+            kinds["outside"] += 1
+            continue
+        if not known.has(goal[1]):
+            known[goal[1]] = true
+            kinds[goal[0].left(4)] += 1
+            goals.append(goal)
     if goals.is_empty():
         finish(["no rooms and no goal="], 0)
         return
@@ -97,7 +122,7 @@ func run(area: Node) -> void:
     body = CharacterBody3D.new()
     var hull := CollisionShape3D.new()
     var shape := CapsuleShape3D.new()
-    shape.radius = RADIUS
+    shape.radius = radius
     shape.height = HEIGHT
     hull.shape = shape
     hull.position.y = HEIGHT * 0.5
@@ -152,8 +177,21 @@ func nearest(goal: Array) -> int:
 
 func finish(failed: Array, reached: int) -> void:
     print("THEO_WALK ", JSON.stringify({"failed": failed, "reached": reached,
-        "cells": nodes.size(), "metres": snappedf(metres, 0.1)}))
+        "cells": nodes.size(), "goals": kinds, "metres": snappedf(metres, 0.1)}))
     quit(1 if failed else 0)
+
+# The height of the terrain, below all that stands on it.
+func lowest(at: Vector3) -> float:
+    var from := at + Vector3.UP * 500
+    var height := at.y
+    for i in 32:
+        var ray := PhysicsRayQueryParameters3D.create(from, at + Vector3.DOWN * 500)
+        var hit := space.intersect_ray(ray)
+        if hit.is_empty():
+            break
+        height = hit.position.y
+        from = hit.position + Vector3.DOWN * 0.02
+    return height
 
 # A ray can slip through the seam of two floors that only touch, so there are two.
 func ground(from: Vector3, deep: float):

@@ -1,0 +1,322 @@
+//! `furnish`: rooms full of furniture that people can still walk through.
+use serde_json::Value;
+use std::{
+    io::Write,
+    process::{Command, Stdio},
+};
+
+const STYLES: [&str; 11] = [
+    "stone",
+    "castle",
+    "temple",
+    "industrial",
+    "timber",
+    "elven",
+    "dwarven",
+    "desert",
+    "station",
+    "nordic",
+    "underworld",
+];
+const KINDS: [&str; 13] = [
+    "tavern",
+    "kitchen",
+    "bedroom",
+    "dormitory",
+    "dining",
+    "study",
+    "library",
+    "store",
+    "treasury",
+    "throne",
+    "guard",
+    "workshop",
+    "empty",
+];
+
+fn raw(args: &[&str], text: &str, ok: bool) -> String {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_theo"))
+        .args(args)
+        .env("THEO_JOBS", "2")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut pipe = child.stdin.take().unwrap();
+    pipe.write_all(text.as_bytes()).unwrap();
+    drop(pipe);
+    let out = child.wait_with_output().unwrap();
+    let result = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(out.status.success(), ok, "{text}\n{result}");
+    result
+}
+fn unpack(body: &str) -> String {
+    let text = format!("world T seed=4\nquality blockout\n{body}\n");
+    raw(&["script", "-", "--unpack"], &text, true)
+}
+fn fails(body: &str) -> Value {
+    let text = format!("world T seed=4\nquality blockout\n{body}\n");
+    serde_json::from_str(&raw(&["script", "-", "--check"], &text, false)).unwrap()
+}
+
+#[derive(Debug, Clone)]
+struct Piece {
+    kind: String,
+    style: String,
+    at: [f64; 3],
+    yaw: f64,
+}
+/// Furniture that `furnish` placed.
+fn pieces(text: &str) -> Vec<Piece> {
+    let lines = text.lines().filter_map(|l| l.strip_prefix("put Th_"));
+    lines
+        .map(|l| {
+            let w: Vec<_> = l.split(' ').collect();
+            let (kind, style) = w[0].split_once('_').unwrap();
+            let at: Vec<f64> = w[1].split(',').map(|v| v.parse().unwrap()).collect();
+            let yaw = w.iter().find_map(|w| w.strip_prefix("yaw="));
+            Piece {
+                kind: kind.into(),
+                style: style
+                    .trim_end_matches(|c: char| c == '_' || c.is_ascii_digit())
+                    .into(),
+                at: [at[0], at[1], *at.get(2).unwrap_or(&0.)],
+                yaw: yaw.map_or(0., |v| v.parse().unwrap()),
+            }
+        })
+        .collect()
+}
+fn kinds(text: &str) -> Vec<String> {
+    let mut all: Vec<_> = pieces(text).into_iter().map(|p| p.kind).collect();
+    all.sort();
+    all.dedup();
+    all
+}
+fn has(text: &str, kind: &str) -> bool {
+    pieces(text).iter().any(|p| p.kind == kind)
+}
+
+#[test]
+fn every_kind_has_its_furniture() {
+    let needs = |kind| match kind {
+        "tavern" => "counter",
+        "kitchen" => "stove",
+        "bedroom" | "dormitory" => "bed",
+        "dining" => "table",
+        "study" => "desk",
+        "library" => "shelf",
+        "store" => "crate",
+        "treasury" => "hoard",
+        "throne" => "throne",
+        "guard" => "rack",
+        "workshop" => "workbench",
+        _ => "",
+    };
+    std::thread::scope(|s| {
+        for part in STYLES.chunks(3) {
+            s.spawn(move || {
+                for style in part {
+                    for kind in KINDS {
+                        let hall = format!("hall 7,8,4 style={style} id=R furnish={kind}");
+                        let text = unpack(&hall);
+                        let need = needs(kind);
+                        let all = kinds(&text);
+                        assert!(!all.is_empty(), "{kind} {style}");
+                        assert!(
+                            need.is_empty() || has(&text, need),
+                            "{kind} {style}: {all:?}"
+                        );
+                        for p in pieces(&text) {
+                            let why = format!("{kind} {style}: {p:?}");
+                            assert_eq!(p.style, *style);
+                            assert!(p.at[0].abs() < 3.5 && p.at[1].abs() < 4., "{why}");
+                            // The first 1.4 m behind the door stay free.
+                            let door = p.at[0].abs() < 0.6 && p.at[1] < -2.6;
+                            let flat = matches!(p.kind.as_str(), "rug" | "runner");
+                            assert!(flat || !door, "{why}");
+                        }
+                    }
+                }
+            });
+        }
+    });
+    let camp = unpack("furnish 0,0,0 camp size=16,14 style=timber");
+    assert!(has(&camp, "tent") && has(&camp, "campfire"));
+}
+
+#[test]
+fn the_seed_changes_the_room_and_nothing_else_does() {
+    let room = |tail: &str| {
+        unpack(&format!(
+            "hall 9,12,5 style=castle id=R\nfurnish R tavern{tail}"
+        ))
+    };
+    let first = room("");
+    assert_eq!(first, room(""));
+    assert_ne!(first, room(" seed=2"));
+    let few = pieces(&room(" density=.4")).len();
+    assert!(few < pieces(&first).len());
+    // The last word for a room counts.
+    let twice = unpack("hall 9,12,5 style=castle id=R furnish=store\nfurnish R tavern");
+    assert_eq!(pieces(&twice).len(), pieces(&first).len());
+    // Unpacked text builds the same area.
+    let args = ["script", "-", "--check"];
+    let [a, b] = [
+        "world T seed=4\nquality blockout\nhall 9,12,5 style=castle id=R\nfurnish R tavern\n",
+        &first,
+    ]
+    .map(|t| serde_json::from_str::<Value>(&raw(&args, t, true)).unwrap());
+    assert_eq!(a["instances"], b["instances"]);
+    assert_eq!(a["models"], b["models"]);
+    // The size of a unit does not change the furniture.
+    let cm = unpack("unit cm\nhall 900,1200,500 style=castle id=R\nfurnish R tavern");
+    assert_eq!(pieces(&cm).len(), pieces(&first).len());
+}
+
+#[test]
+fn seats_look_at_a_table_or_the_fire() {
+    let text = unpack("hall 9,12,5 style=timber id=R furnish=dining");
+    let all = pieces(&text);
+    let seats = all.iter().filter(|p| p.kind == "chair");
+    for s in seats {
+        let near = all
+            .iter()
+            .filter(|t| matches!(t.kind.as_str(), "table" | "desk" | "stand" | "stove"))
+            .map(|t| [t.at[0] - s.at[0], t.at[1] - s.at[1]])
+            .min_by(|a, b| a[0].hypot(a[1]).total_cmp(&b[0].hypot(b[1])))
+            .unwrap();
+        // The front of a chair is -Y.
+        let (sin, cos) = s.yaw.to_radians().sin_cos();
+        assert!(near[0] * sin - near[1] * cos > 0., "{s:?}");
+    }
+    // Crockery stands on something.
+    assert!(
+        all.iter()
+            .filter(|p| p.kind == "plate")
+            .all(|p| p.at[2] > 0.5)
+    );
+}
+
+#[test]
+fn one_word_furnishes_a_building() {
+    let house = |head: &str, kitchen: &str| {
+        unpack(&format!(
+            "style Frost from=nordic\n mat Wood 334455\nend\n\
+             building B style=castle {head}\nroom Hall 10,12,5\n\
+             room Kitchen 7,7,4 right=Hall style=dwarven {kitchen}\n\
+             room Bedroom 6,7,4 left=Hall style=Frost\nend"
+        ))
+    };
+    let text = house("furnish=auto", "");
+    let inside = |x0: f64, x1: f64| {
+        let list = pieces(&text).into_iter();
+        list.filter(move |p| (x0..x1).contains(&p.at[0]))
+            .collect::<Vec<_>>()
+    };
+    // Every room has its own style, an own one as well.
+    assert!(inside(5.5, 13.).iter().all(|p| p.style == "dwarven"));
+    assert!(inside(5.5, 13.).iter().any(|p| p.kind == "stove"));
+    assert!(inside(-12., -5.5).iter().any(|p| p.kind == "bed"));
+    assert!(
+        inside(-12., -5.5)
+            .iter()
+            .all(|p| p.style.contains("Frost") || p.style.contains("frost"))
+    );
+    assert!(inside(-5., 5.).iter().all(|p| p.style == "castle"));
+    // The room line wins, `none` leaves a room empty.
+    let text = house("furnish=auto", "furnish=none");
+    assert!(pieces(&text).iter().all(|p| p.style != "dwarven"));
+    let text = house("", "furnish=store");
+    assert!(pieces(&text).iter().all(|p| p.style == "dwarven"));
+    // Without the word nothing changes.
+    assert!(pieces(&house("", "")).is_empty());
+}
+
+#[test]
+fn single_things_take_the_style_of_their_room() {
+    let text = unpack(
+        "style Frost from=castle\n mat Wood 334455\nend\n\
+         building B style=stone\nroom Hall 8,8,4\nroom Den 6,6,4 right=Hall style=dwarven\n\
+         room Ice 6,6,4 left=Hall style=Frost\nend\n\
+         put table 0,0 in=Hall\nput chest 0,0 in=Den\nput bed 0,0 in=Ice",
+    );
+    assert!(text.contains("ThStoneGood") && text.contains("ThDwarvenGood"));
+    assert!(text.to_lowercase().contains("frost"));
+}
+
+#[test]
+fn errors_name_the_line_and_the_way_out() {
+    let hall = "hall 9,12,5 style=castle id=R";
+    for (body, line, want) in [
+        (format!("{hall}\nfurnish R ballroom"), 4, "tavern"),
+        (format!("{hall}\nfurnish Q tavern"), 4, "use R"),
+        ("furnish R tavern".into(), 3, "above this line"),
+        ("furnish 0,0,0 camp".into(), 3, "size=width,depth"),
+        (
+            "furnish 0,0,0 size=6,6".into(),
+            3,
+            "name what belongs there",
+        ),
+        (
+            format!("{hall}\nfurnish R tavern style=baroque"),
+            4,
+            "style=nordic",
+        ),
+        (format!("{hall} furnish=ballroom"), 3, "tavern"),
+        (
+            "building B\nroom A 8,8,4 furnish=ballroom\nend".into(),
+            4,
+            "tavern",
+        ),
+    ] {
+        let v = fails(&body);
+        assert_eq!(v["line"], line, "{body}\n{v}");
+        assert!(v.to_string().contains(want), "{body}\n{v}");
+    }
+}
+
+#[test]
+fn a_kitchen_hangs_its_pans_and_shelves_differ() {
+    for style in STYLES {
+        let text = unpack(&format!("hall 9,12,4.6 style={style} id=R furnish=kitchen"));
+        let hooks: Vec<_> = pieces(&text)
+            .into_iter()
+            .filter(|p| p.kind == "hooks")
+            .collect();
+        // Panels and lights cover most walls of a station.
+        assert!(!hooks.is_empty() || style == "station", "{style}");
+        for p in hooks {
+            // On a wall, above the counters.
+            assert!(p.at[2] > 1.3, "{style}: {p:?}");
+            let wall = p.at[0].abs() > 4. || p.at[1].abs() > 5.5;
+            assert!(wall, "{style}: {p:?}");
+        }
+        let text = unpack(&format!("hall 9,12,4.6 style={style} id=R furnish=library"));
+        let mut shelves: Vec<_> = text
+            .lines()
+            .filter(|l| l.starts_with("model Th_shelf"))
+            .collect();
+        shelves.dedup();
+        assert!(shelves.len() > 2, "{style}: {shelves:?}");
+    }
+}
+
+#[test]
+fn rooms_of_many_styles_fit_into_one_scene() {
+    let kinds = ["kitchen", "bedroom", "library", "tavern", "store", "guard"];
+    let rooms: String = (0..8)
+        .map(|i| {
+            format!(
+                "hall 8,9,4.5 style={} id=R{i} at={},0,0 furnish={}\n",
+                STYLES[i],
+                24 * i,
+                kinds[i % 6]
+            )
+        })
+        .collect();
+    let text = unpack(&rooms);
+    let count = |word| text.lines().filter(|l| l.starts_with(word)).count();
+    assert!(count("mat ") + count("material ") <= 256);
+    assert!(has(&text, "counter") && has(&text, "hooks"));
+}

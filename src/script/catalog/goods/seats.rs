@@ -2,6 +2,7 @@
 //! set, with the same supports, joints and ornaments.
 use super::*;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
+pub(super) mod home;
 
 pub(super) fn table(g: &mut Good) {
     long(g, "Table");

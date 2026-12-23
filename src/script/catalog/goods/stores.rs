@@ -711,7 +711,19 @@ fn skull(q: Quality, [bone, dark]: [&str; 2], at: Point, s: f64) -> String {
 const SHELF: Point = [0.6, 0.2, 1.9];
 
 pub(super) fn shelf(g: &mut Good) {
-    let s = match g.style {
+    let start = Rng(g.rng.0);
+    let mut s = filled(g);
+    let all = s.lines().count();
+    if g.variant > 0 && all > PARTS {
+        // Fewer things on richly carved shelves.
+        g.load = (PARTS + g.load).saturating_sub(all);
+        g.rng = start;
+        s = filled(g);
+    }
+    g.add(&s);
+}
+fn filled(g: &mut Good) -> String {
+    match g.style {
         "castle" => castle_shelf(g),
         "temple" => temple_shelf(g),
         "industrial" => steel_shelf(g),
@@ -723,8 +735,7 @@ pub(super) fn shelf(g: &mut Good) {
         "nordic" => nordic_shelf(g),
         "underworld" => dark_shelf(g),
         _ => plain_shelf(g),
-    };
-    g.add(&s);
+    }
 }
 
 /// Room for things on a board: its ends, the middle of its depth, its top and
@@ -755,6 +766,9 @@ fn stock(g: &mut Good, bays: &[Bay], plan: &[&str]) -> String {
     if g.q == Quality::Blockout {
         return String::new();
     }
+    if g.variant > 0 {
+        return mixed(g, bays, plan);
+    }
     let mut s = String::new();
     for (bay, plan) in bays.iter().zip(plan) {
         let all: Vec<_> = plan
@@ -780,6 +794,58 @@ fn stock(g: &mut Good, bays: &[Bay], plan: &[&str]) -> String {
             }
         }
     }
+    s
+}
+/// The same boards with other things: a new order of the usual ones, books
+/// for a study, or what belongs into a kitchen.
+fn mixed(g: &mut Good, bays: &[Bay], plan: &[&str]) -> String {
+    let books = "books5 lean6 scrolls6 books7 pile3 books4 lean4 box pile2 books6";
+    let food = "crock jar8 jar7 basket bowls3 mugs3 cloths3 crock flask8 bowls2 basket mugs2";
+    let usual = plan.join(" ");
+    let list = match (g.variant / 4, g.style) {
+        (0, _) | (_, "station") => &usual,
+        (1, _) => books,
+        _ => food,
+    };
+    let mut deck: Vec<_> = list.split(' ').filter(|name| *name != ".").collect();
+    for i in (1..deck.len()).rev() {
+        deck.swap(i, (g.rng.unit() * (i + 1) as f64) as usize);
+    }
+    let mut next = deck.iter().cycle();
+    let mut s = String::new();
+    let mut parts = 0;
+    for (i, bay) in bays.iter().enumerate() {
+        let most = g.load * (i + 1) / bays.len();
+        let wide = bay.x[1] - bay.x[0];
+        let full = g.rng.between(0.6, 0.85) * wide;
+        let mut row = vec![];
+        let mut used = 0.;
+        for _ in 0..5 {
+            let name = *next.next().unwrap();
+            let at = name.find(|c: char| c.is_ascii_digit());
+            let (name, n) = name.split_at(at.unwrap_or(name.len()));
+            let (text, w) = item(g, name, n.parse().unwrap_or(1), bay.room);
+            let n = text.lines().count();
+            if used + w < 0.94 * wide && parts + n <= most {
+                parts += n;
+                used += w;
+                row.push((text, w, g.rng.between(0.3, 1.)));
+            }
+            if used > full {
+                break;
+            }
+        }
+        // Uneven gaps share what is left.
+        let last = g.rng.between(0.3, 1.);
+        let sum: f64 = row.iter().map(|r| r.2).sum::<f64>() + last;
+        let mut x = bay.x[0];
+        for (text, w, gap) in row {
+            x += (wide - used) * gap / sum;
+            s += &moved(&text, [x, bay.y, bay.z - 0.0008]);
+            x += w;
+        }
+    }
+    g.load = parts;
     s
 }
 /// A thing on a board, from 0 to its width, with its middle at Y 0.

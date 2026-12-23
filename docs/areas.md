@@ -163,7 +163,7 @@ The first room stands in the middle of `at`. A doorway is 1.4 to 2.4 m wide and 
 
 Each room keeps the wall of its own style, both stand back to back. Windows are left out where a room lies behind the wall, columns and furniture of the style where a doorway or stairs need the place. If rooms overlap or no way leads to one, the message names both. A vault leaves low side walls, use `roof=beams` there if a doorway does not fit. The rooms share the lamps of a scene and equal models, so twenty rooms need about 250 models. Largest rooms get their light first.
 
-A Godot export contains a `Marker3D` for each room below `Rooms/ID`, with its size as metadata, and `entrance`. `python tools/engine/walk.py GODOT EXPORT` sends a real character body of 1.8 m through all doors and stairs and names each room it cannot reach. `start=x,y,z goal=x,y,z` checks other areas, `reach=60` limits the search in a landscape. [Check a finished area](check.md) adds pictures and frame times. [The whole keep](../examples/script/keep.ths).
+A Godot export contains a `Marker3D` for each room below `Rooms/ID`, with its size as metadata, and `entrance`. `python tools/engine/walk.py GODOT EXPORT` sends a real character body of 1.8 m through all doors and stairs and names each room it cannot reach. With `--script AREA.ths` it also walks to every doorway and seat of [furnished rooms](#furnish-a-room). `start=x,y,z goal=x,y,z` checks other areas, `reach=60` limits the search in a landscape. [Check a finished area](check.md) adds pictures and frame times. [The whole keep](../examples/script/keep.ths).
 
 #### Large buildings in Godot
 
@@ -204,6 +204,49 @@ path -10,-70 to=Keep
 * Several buildings and all waters of the next section fit into one world. Water within the walls stands on the floor, all other water is dug into the ground. A house in a lake or beyond the ground is an error that names both.
 
 The ground line comes first. [The whole valley](../examples/script/hillside.ths).
+
+### Furnish a room
+
+One word fills a room with furniture in its own style. People can still walk through it.
+
+```text
+building Inn style=timber furnish=auto
+  room Hall 12,16,6 furnish=tavern
+  room Kitchen 8,8,4 right=Hall
+  room Attic 7,7,3.4 above=Kitchen furnish=none
+end
+furnish Kitchen kitchen density=.8 seed=3
+furnish 0,-30,0 camp size=18,18
+```
+
+![Twelve kinds of rooms, each in a fitting style](1.4.0/furnish.png)
+
+| Form | Where |
+| --- | --- |
+| `furnish=KIND` on `building` | All rooms, `furnish=` on a `room` line wins, `none` leaves one empty |
+| `furnish=KIND` on `hall` or `cave` | This hall or cave |
+| `furnish ROOM [KIND]` | A room, a hall or cave by its `id`, or all rooms of a building. Replaces the word on the line above. Settings: `density=.1..2`, `seed=`, `style=` |
+| `furnish x,y,z KIND size=W,D` | A free rectangle, also outside. `yaw=` turns it. On a `ground` the pieces follow its height |
+
+Kinds are `tavern kitchen bedroom dormitory dining study library store treasury throne guard workshop camp passage empty`. `empty` leaves a few things behind. `auto`, the default, goes by the name of the room (`Kitchen`, `Cellar`, `Guardroom`, `Smithy`) and otherwise by its size.
+
+* The furniture comes after all other lines. It leaves room for what the script puts into the room and for benches, thrones and columns of the hall.
+* Doorways, stairs and links stay connected by ways at least 1 m wide where the room allows it. The first 1.4 m behind a doorway stay free. Every bed, chair and stool can be reached. High pieces do not stand before windows.
+* Candles, hearths and stoves are [lamps](#lamps-in-the-game) and share the light of the scene.
+* Shelves in one room hold different things: books in a library, food and dishes in a kitchen.
+* A scene holds 256 materials. When they run short, furniture uses similar ones that are already there. Nine styles in one scene still fit.
+* Rooms that are too full or too small get less. A hall above 40 by 60 m is furnished around its middle.
+* `theo script FILE --unpack` prints every piece as a `put` line, to move or delete single ones.
+
+Single pieces work like all catalog models, for example `put wardrobe 2,3 in=Attic`. They take the style of that room, `style=` on a `prefab` line changes it. A chair, bench or throne beside a table, desk or counter turns towards it (`put chair front=table`), unless the line has a `yaw=`. Copies of shelves, beds, books, bowls, sacks and hoards differ in a few variants.
+
+| For | Pieces |
+| --- | --- |
+| Sitting and sleeping | `table chair bench bed stool throne desk stand` (a small table) `lectern` |
+| Storing | `shelf chest wardrobe counter barrel crate sack rack` (weapons) `hooks` (jars, pans and herbs for a wall) `hoard` (gold) |
+| Working and heating | `stove workbench anvil campfire` |
+| On the floor and on tables | `rug runner plate cup bowl book jug candle` |
+| Outside | `tent fence` |
 
 ### Factories and stations
 
@@ -317,7 +360,6 @@ end
 * Beside stairs nordic rooms leave out the benches along the walls, so at least 0.9 m stays free.
 * Large buildings get larger shingles and tiles and fewer small parts. That keeps the export small.
 * Materials start with `ThTimber`, `ThNordic` and `ThElven`, such as `ThTimberPlaster`, `ThTimberShingle`, `ThNordicWall`, `ThNordicShingle`, `ThElvenFront` and `ThElvenLeaf`. A `mat` before the building replaces one.
-
 ### Your own style
 
 One `style` line turns a built-in style into your own. Halls, buildings, caves, canyons and furniture then share its colours. The shapes stay those of `from=`.

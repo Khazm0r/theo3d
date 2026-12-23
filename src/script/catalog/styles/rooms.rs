@@ -96,12 +96,16 @@ pub(super) struct Room<'a> {
     pub caps: [bool; 2],
     pub passage: bool,
     pub lamps: Option<usize>,
+    /// The kind of furniture, if the line names one.
+    pub furnish: Option<&'a str>,
     pub openings: Vec<Opening>,
     /// Openings for stairs in the ceiling and in the floor.
     pub up: Vec<Rect>,
     pub down: Vec<Rect>,
     /// Kept clear of furniture of the style.
     pub free: Vec<Rect>,
+    /// Where people step on or off stairs.
+    pub feet: Vec<[f64; 2]>,
     pub covered: bool,
     pub raised: bool,
     roofed: bool,
@@ -127,7 +131,7 @@ impl<'a> Hall<'a> {
     }
 }
 impl<'a> Room<'a> {
-    fn look(&self) -> &'a str {
+    pub fn look(&self) -> &'a str {
         self.own.map_or(self.style.name, |o| o.0)
     }
 }
@@ -379,6 +383,7 @@ impl<'a> Plan<'a> {
                         let mut room =
                             plan.room(name, line, hall, size.to_array(), along == "x")?;
                         room.lamps = lamps;
+                        room.furnish = w.pop("furnish");
 
                         let mut anchor = None;
                         for (k, s) in [
@@ -568,10 +573,12 @@ impl<'a> Plan<'a> {
             caps: [true; 2],
             passage: false,
             lamps: None,
+            furnish: None,
             openings: vec![],
             up: vec![],
             down: vec![],
             free: vec![],
+            feet: vec![],
             covered: false,
             raised: false,
             roofed: hall.vaulted,
@@ -1353,6 +1360,13 @@ impl<'a> Plan<'a> {
         self.rooms[lower].up.push(well);
         self.rooms[upper].down.push(well);
         self.rooms[lower].free.push(lane);
+        let [foot, top] = if s.turns {
+            [[0.5 * s.width, -0.55], [1.5 * s.width + GAP, -0.55]]
+        } else {
+            [[0.5 * s.width, -0.55], [0.5 * s.width, s.run() + 0.55]]
+        };
+        self.rooms[lower].feet.push(s.place(foot));
+        self.rooms[upper].feet.push(s.place(top));
         self.rooms[upper].free.push(lane);
         self.stairs.push(s);
         self.links.push([lower, upper]);

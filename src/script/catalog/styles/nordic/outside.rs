@@ -228,7 +228,7 @@ impl Kit<'_> {
     /// Rough stones below the lowest log.
     fn nordic_stones(&mut self, stone: &str, [a, b]: [f64; 2]) -> String {
         let l = b - a;
-        if l < 0.1 {
+        if l < 0.125 {
             return String::new();
         }
         let n = (l / 0.55).round().max(1.);

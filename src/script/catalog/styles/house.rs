@@ -2,6 +2,7 @@
 //! hall of its own. Here its parts are sorted: walls beside another room come
 //! from a drawing without windows, the pieces around doorways and stairs are
 //! replaced, and equal models are shared by all rooms.
+use super::super::furnish::{Door, Floor, Pane};
 use super::openings::{Around, Draw, Edge, Place, Plain};
 use super::rooms::{GAP, Plan, Rect, Room, STOREY, Stairs};
 use super::*;
@@ -479,6 +480,7 @@ impl Area {
             Some(s) => self.unit.len(s)?,
             None => 0.,
         };
+        let usual = w.pop("furnish");
         let styles = self.styles.clone();
         let plan = Plan::parse(&mut w, lines, &styles)?;
         w.finish()?;
@@ -512,6 +514,12 @@ impl Area {
         for s in &plan.stairs {
             self.line = s.line;
             self.stairs(&site, &plan, s, &mut shelf)?;
+        }
+        for r in &plan.rooms {
+            if let Some(kind) = r.furnish.or(usual) {
+                self.wish(r.line, &r.name, kind)
+                    .map_err(|e| e.detail("line", r.line))?;
+            }
         }
         self.line = header;
         self.zones(&site, &plan)?;
@@ -938,6 +946,54 @@ impl Area {
             at: site.at + Vec3::new(p[0], p[1], r.at[2]),
             yaw: site.yaw + spot.yaw,
         };
+        let mut panes = vec![];
+        for side in [1, 3] {
+            for i in 0..kit.bays {
+                let [a, b] = [i as f64 * kit.bay, (i + 1) as f64 * kit.bay];
+                let shut = near[side]
+                    .iter()
+                    .any(|([c, d], _)| *c < b - 1e-3 && a + 1e-3 < *d);
+                if let Some(h) = kit.light.filter(|_| !shut && !has_cut(side, a, b)) {
+                    let [y0, y1] = [a + h.mid - h.half, a + h.mid + h.half]
+                        .map(|s| on_wall(&kit, side, s, 0.).0[1]);
+                    panes.push(Pane {
+                        side,
+                        range: [y0.min(y1), y0.max(y1)],
+                        sill: h.sill,
+                    });
+                }
+            }
+        }
+        let doors = r.openings.iter().map(|o| {
+            let side = r.local(o.side);
+            let p = if o.side % 2 == 0 {
+                [o.at, r.at[1]]
+            } else {
+                [r.at[0], o.at]
+            };
+            Door {
+                side,
+                at: r.within(p)[side % 2],
+                half: o.hole.half,
+            }
+        });
+        let rects = |list: &[Rect]| list.iter().map(|z| r.within_rect(*z).0).collect();
+        let floor = Floor {
+            at: place.at,
+            yaw: place.yaw,
+            size: r.size,
+            style: r.look().to_owned(),
+            house: shelf.name.clone(),
+            doors: doors.collect(),
+            panes,
+            lanes: rects(&r.free),
+            holes: rects(&r.down),
+            feet: r.feet.iter().map(|p| r.within(*p)).collect(),
+            shut: true,
+            passage: r.passage,
+            ..Floor::default()
+        };
+        self.insides.insert(r.name.clone(), floor);
         let lamp = r.style.lamp;
         self.lamps(lit, &place, r.size, LAMP * r.size[2], lamp.0, lamp.1)?;
         self.skin = None;
