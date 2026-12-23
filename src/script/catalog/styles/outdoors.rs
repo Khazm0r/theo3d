@@ -260,7 +260,16 @@ impl Kit<'_> {
                 let thick = c.thick * self.rng.between(0.8, 1.25);
                 // One that is cut narrow would end in a needle, and a long tip
                 // would twist on a hollow roof.
-                let tip = tall.min(0.45) * ((y - x) / (0.6 * wide)).min(1.);
+                let mut tip = tall.min(0.45) * ((y - x) / (0.6 * wide)).min(1.);
+                let most = c.edge.iter().fold(0_f64, |m, e| m.max(e[1]));
+                for _ in 0..8 {
+                    if most == 0.
+                        || lies_flat(&|w, d| place(x, w, d), [edge, high], most * tip, thick)
+                    {
+                        break;
+                    }
+                    tip *= 0.7;
+                }
                 let rings: Vec<_> = c
                     .edge
                     .iter()
@@ -284,6 +293,26 @@ impl Kit<'_> {
         }
         s
     }
+}
+/// Whether the upper side of a shingle, cut back at its sides, stays above the
+/// straight underside of its tip.
+fn lies_flat(
+    at: &dyn Fn(f64, f64) -> [f64; 3],
+    [edge, high]: [f64; 2],
+    cut: f64,
+    thick: f64,
+) -> bool {
+    let [top, tip, low, up] = [
+        at(high, 0.002),
+        at(edge, 0.002),
+        at(edge + cut, 0.002),
+        at(edge + cut, thick),
+    ];
+    let sub = |a: [f64; 3], b: [f64; 3]| -> [f64; 3] { std::array::from_fn(|k| a[k] - b[k]) };
+    let dot = |a: [f64; 3], b: [f64; 3]| -> f64 { (0..3).map(|k| a[k] * b[k]).sum() };
+    let (n, side, long) = (sub(up, low), sub(up, top), sub(tip, top));
+    let t = (dot(side, side) / dot(long, long).max(1e-9)).sqrt();
+    dot(side, n) - t * dot(long, n) > 0.35 * dot(n, n)
 }
 /// After so many shingles a row begins again, which keeps the text short.
 const GROUP: i64 = 4;

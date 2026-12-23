@@ -106,12 +106,13 @@ impl Kit<'_> {
         solid: &mut String,
     ) {
         let lift = s.around.lift;
-        if lift < 0.15 {
+        if lift < 0.08 {
             return;
         }
         let n = (lift / 0.17).ceil();
-        let (rise, tread) = (lift / n, 0.33);
-        let run = (n - 1.).max(1.) * tread;
+        // Few steps need more length, or their ramp gets too steep to walk.
+        let run = ((n - 1.).max(1.) * 0.33).max(1.25 * (lift + 0.12));
+        let (rise, tread) = (lift / n, run / (n - 1.).max(1.));
         let x = s.length - mid;
         for i in 0..n as usize {
             // The last step ends level with the sill, or a foot catches there.

@@ -141,7 +141,12 @@ impl Scene<'_> {
                 (_, true) => 0.2,
                 _ => 0.97,
             };
-            if share >= limit && (other.built || other.ground) {
+            // A rug lies on uneven slabs.
+            let lies = || {
+                let up = self.top(other, mid).map(|z| z - bounds.min.z);
+                self.finished(first) && size.z < 0.05 && up.is_some_and(|z| z.abs() < 0.01)
+            };
+            if share >= limit && (other.built || other.ground) && !lies() {
                 return Some(self.stuck(first, bounds, other, share));
             }
         }
@@ -196,7 +201,10 @@ impl Scene<'_> {
         }
         let other = |k: usize| {
             let o = &self.items[k];
-            o.group != first.group && !o.frame && !o.ground && o.built && self.finished(o)
+            // Legs stand in a rug.
+            let [a, b] = [bounds, o.bounds].map(|b| (b.min.z, b.max.z - b.min.z));
+            let rug = a.1.min(b.1) < 0.05 && a.1.max(b.1) > 0.1 && (a.0 - b.0).abs() < 0.05;
+            !rug && o.group != first.group && !o.frame && !o.ground && o.built && self.finished(o)
         };
         let meets = |b: Bounds| b.min.cmplt(bounds.max).all() && bounds.min.cmplt(b.max).all();
         let near = (0..self.items.len()).any(|k| other(k) && meets(self.items[k].bounds));
@@ -218,12 +226,16 @@ impl Scene<'_> {
         let every = edges.len().div_ceil(4 * POINTS).max(1);
         let edges: Vec<_> = edges.into_iter().step_by(every).collect();
         let mut hits = BTreeMap::<usize, usize>::new();
-        // The lower edges of a thing on a table lie in the plane of its top.
-        let clear = Vec3::Z * 0.001;
-        for [a, b] in &edges {
-            let way = *b - *a;
+        // The lower edges of a thing on a table lie in the plane of its top,
+        // the upper ones in the plane of what stands on it.
+        let mid = 0.5 * (bounds.min.z + bounds.max.z);
+        let clear = 0.012f64.min(0.25 * (bounds.max.z - bounds.min.z));
+        let inward = |p: Vec3| p.with_z(p.z + if p.z < mid { clear } else { -clear });
+        for edge in &edges {
+            let [a, b] = edge.map(inward);
+            let way = b - a;
             let long = way.length();
-            let hit = self.other(*a + clear, way / long, first.group, long);
+            let hit = self.other(a, way / long, first.group, long);
             if let Some((_, _, k)) = hit.filter(|h| other(h.2)) {
                 *hits.entry(self.items[k].group).or_default() += 1;
             }
@@ -302,11 +314,17 @@ impl Scene<'_> {
         let low = bounds.min.z + 0.02 + 0.05 * height;
         let mut gap = f64::INFINITY;
         let mut onto = None;
-        let feet = self.feet(pieces, low);
+        let mut feet = self.feet(pieces, low);
+        // Its corners may stick out over a smaller thing below.
+        if let Some(sum) = feet.iter().copied().reduce(|a, b| a + b) {
+            feet.push((sum / feet.len() as f64).with_z(bounds.min.z));
+        }
         for p in &feet {
             // Both lie in one plane, a ray could miss that.
             let below = *p - Vec3::Z * 0.01;
-            if (self.other(below, -Vec3::Z, item.group, 1e4)).is_some_and(|h| h.1) {
+            if (self.other(below, -Vec3::Z, item.group, 1e4)).is_some_and(|h| h.1)
+                || self.inside(below, item.group).0
+            {
                 return None;
             }
             if let Some((d, _, k)) = self.other(*p + Vec3::Z * 0.01, -Vec3::Z, item.group, 1e4) {

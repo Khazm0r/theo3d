@@ -189,6 +189,98 @@ impl Surface {
         new
     }
 
+    /// Two openings may meet in one corner. A body cannot touch itself there,
+    /// so the ground on each side gets a corner of its own, 2 mm back.
+    fn unpinch(&mut self) {
+        let edges: BTreeSet<_> = self
+            .faces
+            .iter()
+            .flat_map(|f| [[f[0], f[1]], [f[1], f[2]], [f[2], f[0]]])
+            .collect();
+        let mut rims: BTreeMap<u32, usize> = BTreeMap::new();
+        for [a, _] in edges.iter().filter(|[a, b]| !edges.contains(&[*b, *a])) {
+            *rims.entry(*a).or_default() += 1;
+        }
+        for (v, _) in rims.into_iter().filter(|r| r.1 > 1) {
+            let mut around: Vec<usize> = (0..self.faces.len())
+                .filter(|i| self.faces[*i].contains(&v))
+                .collect();
+            let mut first = true;
+            while let Some(start) = around.pop() {
+                // All faces that hang together by edges at this corner.
+                let mut fan = vec![start];
+                let mut k = 0;
+                while k < fan.len() {
+                    let f = self.faces[fan[k]];
+                    around.retain(|i| {
+                        let shared = self.faces[*i].iter().filter(|p| f.contains(p)).count();
+                        if shared > 1 {
+                            fan.push(*i);
+                        }
+                        shared < 2
+                    });
+                    k += 1;
+                }
+                let at = self.points[v as usize];
+                if !std::mem::take(&mut first) {
+                    let all = fan.iter().flat_map(|i| self.faces[*i]);
+                    let sum = all.fold(Vec3::ZERO, |s, i| s + self.points[i as usize]);
+                    let way = sum / (3 * fan.len()) as f64 - at;
+                    let new = self.points.len() as u32;
+                    self.points
+                        .push(at + way * (0.002 / way.length().max(0.004)));
+                    for i in fan {
+                        for p in self.faces[i].iter_mut().filter(|p| **p == v) {
+                            *p = new;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    /// An opening may cut a tile into several pieces. Each becomes a body.
+    pub fn pieces(mut self) -> Vec<Self> {
+        self.unpinch();
+        let mut edges = BTreeMap::new();
+        for (i, f) in self.faces.iter().enumerate() {
+            for [a, b] in [[f[0], f[1]], [f[1], f[2]], [f[2], f[0]]] {
+                edges.insert([a, b], i);
+            }
+        }
+        let mut piece = vec![usize::MAX; self.faces.len()];
+        let mut count = 0;
+        for start in 0..piece.len() {
+            if piece[start] != usize::MAX {
+                continue;
+            }
+            piece[start] = count;
+            let mut open = vec![start];
+            while let Some(i) = open.pop() {
+                let f = self.faces[i];
+                for e in [[f[1], f[0]], [f[2], f[1]], [f[0], f[2]]] {
+                    if let Some(&j) = edges.get(&e).filter(|j| piece[**j] == usize::MAX) {
+                        piece[j] = count;
+                        open.push(j);
+                    }
+                }
+            }
+            count += 1;
+        }
+        if count < 2 {
+            return vec![self];
+        }
+        let one = |k: usize| {
+            let faces = self.faces.iter().zip(&piece);
+            Self {
+                points: self.points.clone(),
+                faces: faces.filter(|(_, p)| **p == k).map(|(f, _)| *f).collect(),
+                odd: vec![],
+                open: vec![],
+            }
+        };
+        (0..count).map(one).collect()
+    }
+
     /// Close the surface to a body. Above cellars it is only as thick as a
     /// floor, elsewhere it reaches down to `bottom`.
     pub fn body(self, plots: &Plots, reach: f64, bottom: f64) -> Mesh {
@@ -354,6 +446,28 @@ mod tests {
     use super::super::plots::tests::terrain;
     use super::*;
 
+    #[test]
+    fn ground_that_meets_in_a_corner_becomes_a_sound_body() {
+        // Nine squares, without two that touch in one corner.
+        let at = |i: u32| Vec3::new(f64::from(i % 4), f64::from(i / 4), 0.);
+        let square = |i: u32| [[i, i + 1, i + 5], [i, i + 5, i + 4]];
+        let s = Surface {
+            points: (0..16).map(at).collect(),
+            faces: [0, 1, 2, 4, 6, 8, 9].into_iter().flat_map(square).collect(),
+            odd: vec![],
+            open: vec![],
+        };
+        for part in s.pieces() {
+            let body = part.body(&Plots::default(), 0., -1.);
+            let mut edges = BTreeMap::new();
+            for [a, b, c] in &body.triangles {
+                for (p, q) in [(a, b), (b, c), (c, a)] {
+                    *edges.entry((p.min(q), p.max(q))).or_insert(0) += 1;
+                }
+            }
+            assert!(edges.values().all(|n| *n == 2));
+        }
+    }
     #[test]
     fn split_tiles_are_closed_and_fit_their_neighbours() {
         for cells in [8, 20, 40] {

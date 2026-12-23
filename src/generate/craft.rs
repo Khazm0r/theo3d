@@ -38,6 +38,11 @@ impl Craft {
         self.rng = self.rng.wrapping_add(0x9e37_79b9);
         lo + (hi - lo) * hash(self.rng) as f64 / 4_294_967_296.
     }
+    /// The names of all parts so far.
+    pub fn ids(&self) -> impl Iterator<Item = String> {
+        let ids = self.parts.iter().filter_map(|p| p["id"].as_str());
+        ids.map(str::to_owned)
+    }
     pub fn paint(&mut self, name: &'static str, color: &str) {
         self.materials.insert(
             name,

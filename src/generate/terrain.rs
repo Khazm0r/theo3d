@@ -215,15 +215,25 @@ impl Terrain {
         }
         let mid = (points[0] + points[count - 1]) * 0.5;
         points.push(v(mid.x, mid.y, bottom));
-        let mut mesh = Mesh {
-            vertices: points,
-            triangles,
+        let meshes = if self.plain() {
+            vec![Mesh {
+                vertices: points,
+                triangles,
+            }]
+        } else {
+            let pieces = Surface::new(self, seed, false).pieces().into_iter();
+            pieces
+                .map(|s| s.body(&self.plots, 1.45 * step, bottom))
+                .collect()
         };
-        if !self.plain() {
-            mesh = Surface::new(self, seed, false).body(&self.plots, 1.45 * step, bottom);
-        }
         c.paint("Meadow", "89a459");
-        c.mesh("ground", "Meadow", mesh.vertices, mesh.triangles);
+        for (i, mesh) in meshes.into_iter().enumerate() {
+            let id = match i {
+                0 => "ground".into(),
+                _ => format!("ground{i}"),
+            };
+            c.mesh(&id, "Meadow", mesh.vertices, mesh.triangles);
+        }
         Ok(
             json!({"tile":self.tile,"size":self.size,"cells":n,"step":step,"bottom":bottom,
             "height_edges":{"west":west,"east":east,"south":south,"north":north}}),

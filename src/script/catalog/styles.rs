@@ -54,7 +54,7 @@
 //! and the largest room. `outwards` turns a part drawn for the room, such as a
 //! frame or courses, to the outside. Steps go to `self.steps`, materials of
 //! the outside to `Hooks::materials`.
-use super::spaces::{Site, block, neat, pick_bays, show};
+use super::spaces::{Site, block, lamp_spots, neat, pick_bays, show};
 use super::*;
 mod castle;
 mod covers;
@@ -253,7 +253,7 @@ impl Area {
         self.dress(style.name, style.prefix, style.materials)?;
         kit.doors = doors;
         if set.roof != "open" {
-            kit.hang(lamps);
+            kit.hang(lamps, &[]);
         }
         kit.draw();
         let mut floor = Floor {
@@ -293,6 +293,7 @@ impl Area {
             LAMP * size[2],
             style.lamp.0,
             style.lamp.1,
+            &[],
         )?;
         self.welcome(site, size)
     }
@@ -482,7 +483,7 @@ struct Kit<'a> {
     top: f64,
     /// Lower side of the roof in the middle, where lamps hang.
     ceiling: f64,
-    hang: Vec<f64>,
+    hang: Vec<[f64; 2]>,
     rng: Rng,
     /// Finished models by name, then the lines that place them.
     models: Vec<(String, String)>,
@@ -656,11 +657,8 @@ impl<'a> Kit<'a> {
         })
     }
     /// Lamps hang in the middle, at the height of their light.
-    fn hang(&mut self, lamps: usize) {
-        let step = self.size[1] / lamps.max(1) as f64;
-        self.hang = (0..lamps)
-            .map(|i| -self.half[1] + (i as f64 + 0.5) * step)
-            .collect();
+    fn hang(&mut self, lamps: usize, stairs: &[[f64; 4]]) {
+        self.hang = lamp_spots([self.size[0], self.size[1]], lamps, stairs);
     }
     fn draw(&mut self) {
         match self.style.name {
@@ -1146,8 +1144,8 @@ impl Kit<'_> {
             return;
         }
         self.model("Lamp", false, body);
-        for y in std::mem::take(&mut self.hang) {
-            self.text += &self.site.put("Lamp", 0., y, 0.);
+        for [x, y] in std::mem::take(&mut self.hang) {
+            self.text += &self.site.put("Lamp", x, y, 0.);
         }
     }
     /// Height of columns and the wall above them.

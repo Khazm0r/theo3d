@@ -365,6 +365,9 @@ void fragment() {
         bare = o.bare;
     }
 #endif
+    // From afar a pixel averages the steep sides of a pit. Right in front of
+    // the eye they stand alone, and a lamp along the wall turns them black.
+    slope *= mix(0.4, 1.0, smoothstep(0.3, 2.5, length(VERTEX)));
     n = normalize(n - slope * inversesqrt(1.0 + dot(slope, slope) * 0.32));
     color = clamp(color, vec3(0.0), vec3(1.0));
     ALBEDO = encoded ? to_srgb(color) : color;

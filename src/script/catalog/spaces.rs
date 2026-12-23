@@ -229,6 +229,7 @@ impl Area {
         all.saturating_sub(self.lamps).min(3)
     }
     /// A few lamps along the depth.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn lamps(
         &mut self,
         n: usize,
@@ -237,6 +238,7 @@ impl Area {
         z: f64,
         color: &str,
         gain: f64,
+        stairs: &[[f64; 4]],
     ) -> Result<()> {
         self.lamps += n;
         let (color, gain) = self.lamp(color, gain);
@@ -249,8 +251,8 @@ impl Area {
             .max(step)
             .max(h.min(2.4 * w).max(0.5 * h))
             .min(3. * z + 6.);
-        for i in 0..n {
-            let p = site.point(0., -0.5 * d + (i as f64 + 0.5) * step, z);
+        for [x, y] in lamp_spots([w, d], n, stairs) {
+            let p = site.point(x, y, z);
             self.emit(&format!(
                 "light {{\"at\":[{p}],\"power\":{},\"radius\":{},\"range\":{},\"color\":\"{color}\"}}",
                 neat(0.42 * gain * strong * strong),
@@ -576,7 +578,7 @@ impl Area {
             }
         }
         self.emit(&s)?;
-        self.lamps(lamps, &site, all, 0.62 * height, "ffdcb0", 1.)?;
+        self.lamps(lamps, &site, all, 0.62 * height, "ffdcb0", 1., &[])?;
         self.welcome(&site, all)
     }
     /// The view from the entrance of a hall.
@@ -642,7 +644,7 @@ end",
             ..Floor::default()
         };
         self.insides.insert(site.id.clone(), inside);
-        self.lamps(lamps, &site, all, 0.55 * height, lamp, 1.)?;
+        self.lamps(lamps, &site, all, 0.55 * height, lamp, 1., &[])?;
         let y = -0.42 * depth;
         let ahead = width.min(0.5 * depth);
         self.stand(
@@ -797,6 +799,40 @@ end",
             60.,
         )
     }
+}
+/// Places for `n` lamps along the middle of a room. Beside stairs, given as
+/// x0, x1, y0, y1, a lamp moves to the nearest free place.
+pub(super) fn lamp_spots([w, d]: [f64; 2], n: usize, stairs: &[[f64; 4]]) -> Vec<[f64; 2]> {
+    let step = d / n.max(1) as f64;
+    let away = (0.1 * w).clamp(0.5, 1.1);
+    let free = |[x, y]: [f64; 2]| {
+        let hits = |r: &[f64; 4]| {
+            x > r[0] - away + 1e-6
+                && x < r[1] + away - 1e-6
+                && y > r[2] - away + 1e-6
+                && y < r[3] + away - 1e-6
+        };
+        !stairs.iter().any(hits)
+    };
+    let one = |i: usize| {
+        let at = [0., -0.5 * d + (i as f64 + 0.5) * step];
+        let beside = stairs.iter().flat_map(|r| {
+            [
+                [r[0] - away, at[1]],
+                [r[1] + away, at[1]],
+                [at[0], r[2] - away],
+                [at[0], r[3] + away],
+            ]
+        });
+        let far = |p: &[f64; 2]| (p[0] - at[0]).hypot(p[1] - at[1]);
+        let inside = |p: &[f64; 2]| p[0].abs() < 0.5 * w - 0.5 && p[1].abs() < 0.5 * d - 0.5;
+        std::iter::once(at)
+            .chain(beside)
+            .filter(|p| inside(p) && free(*p))
+            .min_by(|a, b| far(a).total_cmp(&far(b)))
+            .unwrap_or(at)
+    };
+    (0..n).map(one).collect()
 }
 pub(super) fn pick_bays(depth: f64, width: f64, height: f64) -> usize {
     let size = (0.3 * width.min(1.6 * height)).clamp(2., 9.);

@@ -167,8 +167,9 @@ impl Recipe {
             }) => ("grass", flora::grass(&mut craft, height, blades, flowers)?),
             Make::Rock(Rock { size, moss }) => ("rock", flora::rock(&mut craft, size, moss)?),
             Make::Terrain(ref t) => {
-                border.push("ground".to_string());
-                ("terrain", t.build(&mut craft, self.seed)?)
+                let info = t.build(&mut craft, self.seed)?;
+                border.extend(craft.ids());
+                ("terrain", info)
             }
             Make::Building(ref b) => ("building", b.build(&mut craft)?),
         };

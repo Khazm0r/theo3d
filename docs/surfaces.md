@@ -99,7 +99,7 @@ Where a style already models single boards, stones or tiles, use `wood`, `hewn` 
 
 Metal mirrors its surroundings. Without a sky or a `ReflectionProbe` `metal=.9` turns almost black there, `metal=.3` to `.45` still reads as metal.
 
-`world.gd` shows these materials with one shared shader in `world.tscn`. It works in Forward+, Mobile and Compatibility. The final pattern is there in the first frame. Details fade before they become smaller than a pixel, so nothing shimmers in the distance. Copies may move, turn and be scaled, the pattern stays on them.
+`world.gd` shows these materials with one shared shader in `world.tscn`. It works in Forward+, Mobile and Compatibility. The final pattern is there in the first frame. Details fade before they become smaller than a pixel, so nothing shimmers in the distance. Closer than 2.5 m the relief gets gentler, or a lamp beside a wall would fill it with black holes. Copies may move, turn and be scaled, the pattern stays on them.
 
 * `materials` on the world node replaces materials by name, for example `{"Oak": preload("res://oak.tres")}`.
 * `surfaces = false` keeps plain `StandardMaterial3D` materials.

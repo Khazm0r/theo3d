@@ -309,7 +309,7 @@ impl<'a> Sheet<'a> {
             ..Place::default()
         };
         if room.covered || room.set.roof != "open" {
-            kit.hang(lamps);
+            kit.hang(lamps, &room.climbs());
         }
         kit.draw();
         let mut placed = vec![];
@@ -482,7 +482,7 @@ impl Area {
         };
         let usual = w.pop("furnish");
         let styles = self.styles.clone();
-        let plan = Plan::parse(&mut w, lines, &styles)?;
+        let mut plan = Plan::parse(&mut w, lines, &styles)?;
         w.finish()?;
         if !(0. ..=3.).contains(&base) {
             return Err(error("base takes 0 to 3 metres"));
@@ -498,6 +498,12 @@ impl Area {
         site.at.z += base;
         let land = self.settle(&mut site, high, &ask)?;
         self.lift = if land.is_some() { base } else { site.at.z };
+        if land.is_some() {
+            // Behind the walls of a cellar lies earth.
+            for r in plan.rooms.iter_mut().filter(|r| r.at[2] < -base - 1.) {
+                r.set.windows = "none";
+            }
+        }
         self.frames
             .push([header, lines.last().map_or(header, |l| l.0)]);
         let mut shelf = Shelf {
@@ -523,7 +529,7 @@ impl Area {
         }
         self.line = header;
         self.zones(&site, &plan)?;
-        self.houses.push(plan.house(&site));
+        self.houses.push(plan.house(&site, base));
         if let Some(land) = land {
             return self.overview(land, &site);
         }
@@ -993,9 +999,12 @@ impl Area {
             passage: r.passage,
             ..Floor::default()
         };
+        let key = [floor.house.clone(), r.name.clone()];
+        self.dwellings.insert(key, floor.clone());
         self.insides.insert(r.name.clone(), floor);
         let lamp = r.style.lamp;
-        self.lamps(lit, &place, r.size, LAMP * r.size[2], lamp.0, lamp.1)?;
+        let high = LAMP * r.size[2];
+        self.lamps(lit, &place, r.size, high, lamp.0, lamp.1, &r.climbs())?;
         self.skin = None;
         Ok(())
     }

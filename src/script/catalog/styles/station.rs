@@ -87,6 +87,12 @@ impl Field {
             let line = shift(line, off, true);
             line.into_iter().map(|p| self.at(p, d)).collect::<Vec<_>>()
         };
+        // A thin plate has no room for the whole bevel.
+        let bevel = if front > back {
+            bevel.min(0.8 * (front - back))
+        } else {
+            bevel
+        };
         let mut rings = vec![ring(0., back)];
         if bevel > 0. {
             rings.push(ring(0., front - bevel));

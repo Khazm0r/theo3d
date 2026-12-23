@@ -274,12 +274,12 @@ impl Den<'_> {
     /// Barrels, crates and sacks that were put down beside each other.
     fn heap(&mut self, width: f64, deep: bool, what: &[&'static str]) -> Group {
         let mut g = Group::default();
+        let mut front = 0f64;
         for row in 0..if deep { 2 } else { 1 } {
             let mut x = -0.5 * width;
-            let mut y0 = 0.;
+            let y0 = front;
             if row == 1 {
                 x += self.rng.between(0., 0.4 * width);
-                y0 = -0.74;
             }
             loop {
                 let k = (self.rng.unit() * what.len() as f64) as usize;
@@ -297,12 +297,13 @@ impl Den<'_> {
                     break;
                 }
                 let y = y0 - 0.5 * b - 0.02 - self.rng.between(0., 0.05);
+                front = front.min(y - 0.5 * b);
                 let i = g.put(thing, [x + 0.5 * a, y], yaw);
                 if thing == "crate" && self.chance(0.4) && self.floor.size[2] > 2.6 {
                     // A second one on top, or something small.
                     if self.chance(0.65) && !self.floor.snap {
                         let mut up = g.items[i].clone();
-                        up.at[2] = self.tops.top("crate", 0., 0.).unwrap_or(h);
+                        up.at[2] = self.tops.peak("crate").unwrap_or(h);
                         up.yaw += self.sway(16.);
                         up.base = false;
                         g.items.push(up);

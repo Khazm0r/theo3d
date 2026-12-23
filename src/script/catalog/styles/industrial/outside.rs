@@ -278,7 +278,7 @@ impl Kit<'_> {
         let gap = door.map(|o| [o.mid - o.half - 0.12, o.mid + o.half + 0.12]);
         let around = gap.map_or(vec![[0., l]], |g| vec![[0., g[0]], [g[1], l]]);
         if base > low + 0.1 {
-            for x in &around {
+            for x in around.iter().filter(|x| x[1] - x[0] > 0.02) {
                 let section = [
                     [-0.01, low],
                     [deep + 0.05, low],

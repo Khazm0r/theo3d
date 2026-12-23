@@ -613,7 +613,7 @@ impl Kit<'_> {
         let body = [
             [0.02, -0.03],
             [0.02, deep - 0.08],
-            [0.1, deep],
+            [0.1_f64.min(0.3 * rim), deep],
             [0.45 * rim, deep],
             [rim, 0.45 * deep],
             [rim, -0.03],
@@ -630,7 +630,9 @@ impl Kit<'_> {
         let glow = bar([-0.005, 0.05], [0.5 * deep, 0.5 * deep + 0.06]);
         t += &f.mould(&h.light, &line, &glow, false);
         let mark = bar([0.16, 0.3 * rim.max(0.6)], [deep - 0.02, deep + 0.012]);
-        t += &f.mould(&h.accent, &line, &mark, false);
+        if rim > 0.4 {
+            t += &f.mould(&h.accent, &line, &mark, false);
+        }
         // The step before the door.
         let [a, b] = [o.mid - o.half - 0.02, o.mid + o.half + 0.02];
         t += &f.strip(&h.frame, [a, b], [low.max(-0.35), -0.015], [-0.02, deep]);

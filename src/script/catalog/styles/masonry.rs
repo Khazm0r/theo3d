@@ -86,7 +86,9 @@ fn clip(poly: &[P2], keep: impl Fn(P2) -> f64) -> Vec<P2> {
     let mut out: Vec<P2> = vec![];
     for (i, a) in poly.iter().enumerate() {
         let b = poly[(i + 1) % poly.len()];
-        let (p, q) = (keep(*a), keep(b));
+        // A corner on the line is no crossing, or rounding adds flat corners.
+        let exact = |v: f64| if v.abs() < 1e-9 { 0. } else { v };
+        let (p, q) = (exact(keep(*a)), exact(keep(b)));
         if p >= 0. {
             out.push(*a);
         }
@@ -95,10 +97,11 @@ fn clip(poly: &[P2], keep: impl Fn(P2) -> f64) -> Vec<P2> {
             out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
         }
     }
-    out.dedup_by(|a, b| (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-5);
+    // Text has four decimals.
+    out.dedup_by(|a, b| (a[0] - b[0]).hypot(a[1] - b[1]) < 5e-4);
     while out.len() > 2 && {
         let (a, b) = (out[0], out[out.len() - 1]);
-        (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-5
+        (a[0] - b[0]).hypot(a[1] - b[1]) < 5e-4
     } {
         out.pop();
     }

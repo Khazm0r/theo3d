@@ -102,6 +102,8 @@ struct Area {
     tables: BTreeSet<String>,
     /// Floors of rooms, halls and caves by name, and what to put on them.
     insides: BTreeMap<String, furnish::Floor>,
+    /// The same for buildings, which may name their rooms alike.
+    dwellings: BTreeMap<[String; 2], furnish::Floor>,
     wishes: Vec<furnish::Wish>,
     /// Number of materials, counted while rooms are furnished.
     paints: Option<usize>,

@@ -647,6 +647,10 @@ impl Kit<'_> {
         for z in [z[0] - 0.02 * a, z[1] - 0.14 * a] {
             s += &block(&carve, [start, -1.25 * out, z], [end, 0.03, z + 0.12 * a]);
         }
+        // A ribbon needs room for its bends.
+        if end - start < 1.25 * a {
+            return s;
+        }
         let strands = if self.housed() { 2 } else { 3 };
         let mut b = self.nordic_braid_for(0.25 * a, end - start, strands);
         let mut long = end - start;

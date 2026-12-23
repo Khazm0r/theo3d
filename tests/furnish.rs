@@ -234,6 +234,44 @@ fn one_word_furnishes_a_building() {
 }
 
 #[test]
+fn buildings_may_name_their_rooms_alike() {
+    let text = unpack(
+        "building A style=stone\nroom Hall 8,9,4\nend\n\
+         building B style=stone at=30,0\nroom Hall 8,9,4\nend\nfurnish A tavern",
+    );
+    let list = pieces(&text);
+    assert!(list.len() > 5 && list.iter().all(|p| p.at[0] < 5.));
+}
+
+/// A word on the line of a room and a line of its own do the same, and the
+/// check looks at both.
+#[test]
+fn both_forms_give_the_same_sound_room() {
+    let run = |text: &str| -> Value {
+        let text = format!("world Same seed=1\n{text}");
+        serde_json::from_str(raw(&["script", "-", "--check"], &text, true).trim()).unwrap()
+    };
+    for (one, two) in [
+        (
+            "hall 12,14,6 id=East furnish=tavern",
+            "hall 12,14,6 id=East\nfurnish East tavern",
+        ),
+        (
+            "hall 12,14,6 id=East furnish=store",
+            "hall 12,14,6 id=East\nfurnish East store",
+        ),
+        (
+            "building K style=castle furnish=auto\nroom A 9,10,5\nroom B 8,8,4 right=A\nend",
+            "building K style=castle\nroom A 9,10,5\nroom B 8,8,4 right=A\nend\nfurnish K",
+        ),
+    ] {
+        let [a, b] = [one, two].map(run);
+        assert_eq!(a, b, "{two}");
+        assert!(a.get("hints").is_none(), "{two}\n{a}");
+    }
+}
+
+#[test]
 fn single_things_take_the_style_of_their_room() {
     let text = unpack(
         "style Frost from=castle\n mat Wood 334455\nend\n\

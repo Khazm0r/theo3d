@@ -105,7 +105,12 @@ impl Scene<'_> {
             }
             free += 1;
             if up.is_none() {
-                above[k] = true;
+                // Stairs into a yard on the next floor are open on purpose.
+                let higher = rooms.iter().any(|o| {
+                    let b = Vec3::new(p.x, p.y, o.at.z + 0.5);
+                    o.at.z > r.at.z + 0.8 * h && o.holds(b, 0.)
+                });
+                above[k] = !higher;
                 open += 1;
             }
             let lower = rooms.iter().any(|o| {
@@ -239,6 +244,8 @@ impl Scene<'_> {
             let n = ((long - 0.1) / step) as usize;
             for (z, name) in [(0.1, "foot"), (h - 0.08, "top")] {
                 let mut run = 0usize;
+                // Whether the last place without a slit was a doorway.
+                let (mut gate, mut before) = (false, false);
                 for i in 0..=n {
                     let s = 0.05 + i as f64 * step - 0.5 * long;
                     let [x, y] = turn(s, 0.5 * deep - 0.25f64.min(0.3 * deep));
@@ -258,12 +265,18 @@ impl Scene<'_> {
                             rooms.iter().any(|o| o.holds(q, 0.5) && !o.holds(r.at, 0.))
                         });
                     if open {
+                        if run == 0 {
+                            before = gate;
+                        }
                         run += 1;
                         continue;
                     }
                     let wide = run as f64 * step;
                     run = 0;
-                    if wide < 0.08 {
+                    gate =
+                        name == "foot" && i < n && self.see(wall, dir).is_none_or(|h| h.0 >= 1.5);
+                    // The mouth of a cave is wider at its foot.
+                    if wide < 0.08 || (before || gate) && wide < 0.3 {
                         continue;
                     }
                     let [x, y] = turn(s - 0.5 * wide - 0.5 * step, 0.5 * deep);

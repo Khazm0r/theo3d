@@ -136,6 +136,10 @@ impl World {
     pub fn top(&self, model: &str, x: f64, y: f64) -> Option<f64> {
         self.models.get(model)?.top(x, y)
     }
+    /// Its highest point, for what lies on the rim.
+    pub fn peak(&self, model: &str) -> Option<f64> {
+        Some(self.models.get(model)?.z[1])
+    }
 }
 
 /// A rectangle on the floor: middle, half its size, turn and height.

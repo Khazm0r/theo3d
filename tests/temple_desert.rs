@@ -74,7 +74,8 @@ fn no_doorway_takes_the_ceiling_or_a_lamp_away() {
         };
         // The outer roof has one piece for each bay as well.
         assert_eq!(count("Roof"), count("RoofOutTrim"), "{style}");
-        assert_eq!(count("Lamp"), 4, "{style}");
+        // One of them in the passage.
+        assert_eq!(count("Lamp"), 5, "{style}");
     }
 }
 

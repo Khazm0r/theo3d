@@ -169,6 +169,12 @@ impl Room<'_> {
         let ([p, q], [r, s]) = (self.within([a, c]), self.within([b, d]));
         Rect([p.min(r), p.max(r), q.min(s), q.max(s)])
     }
+    /// Stairs that rise from this floor, seen from the middle of the hall.
+    pub fn climbs(&self) -> Vec<[f64; 4]> {
+        let lanes = self.free.iter();
+        let rising = lanes.filter(|z| self.up.iter().any(|u| u.hits(**z)));
+        rising.map(|z| self.within_rect(*z).0).collect()
+    }
     fn levels(&self) -> [f64; 2] {
         let [w, _, h] = self.size;
         let above = match self.set.roof {
@@ -914,14 +920,15 @@ impl<'a> Plan<'a> {
     ) -> Result<()> {
         let name = self.rooms[i].name.clone();
         let sides = side.map_or(vec![0, 1, 3, 2], |s| vec![s]);
-        // A narrow place beside another room is the last choice.
-        let tries = [1.8, 1.4].into_iter();
-        for (least, s) in tries.flat_map(|w| sides.iter().map(move |s| (w, *s))) {
+        // A place right before the wall of another room, where no way fits,
+        // comes later, a narrow one beside it last.
+        let tries = [(1.8, 5.2), (1.8, 1.6), (1.4, 1.6)].into_iter();
+        for ((least, reach), s) in tries.flat_map(|w| sides.iter().map(move |s| (w, *s))) {
             let r = &self.rooms[i];
             let range = r.inner().side(s).1;
             let mid = 0.5 * (range[0] + range[1]);
             let near: Vec<_> = self
-                .neighbours(i, s, 1.6)
+                .neighbours(i, s, reach)
                 .into_iter()
                 .map(|n| n.1)
                 .collect();
@@ -1040,8 +1047,13 @@ impl<'a> Plan<'a> {
                 (away(s) * (q - p) > 0.).then_some(d.min(f) - c.max(e))
             });
             let shared = shared.fold(0., f64::max);
+            if let Door::Wide(w) = door {
+                width = width.max(w + 0.4);
+            }
             width = width.min(shared).max(2.);
         }
+        // A door as wide as the passage needs all of it before the wall.
+        let need = if door == Door::Usual { DOOR } else { width };
         let mut best: Option<(f64, Legs<'a>, Ends)> = None;
         let mut barrier = None;
         for sa in 0..4 {
@@ -1051,7 +1063,7 @@ impl<'a> Plan<'a> {
                         continue;
                     }
                     let Some((legs, at)) =
-                        self.route(pair, [sa, sb], bend, (hall, width, height), line)
+                        self.route(pair, [sa, sb], bend, (hall, width, height, need), line)
                     else {
                         continue;
                     };
@@ -1111,6 +1123,16 @@ impl<'a> Plan<'a> {
             let other = self.rooms[leg].inner().side(side).1;
             let range = [range[0].max(other[0]), range[1].min(other[1])];
             let wide = Self::width(door, range[1] - range[0]);
+            let most = 2. * (at - range[0]).min(range[1] - at) - 0.2;
+            if wide > most + 1e-6 {
+                return Err(error(format!(
+                    "a door of {} m does not fit between {} and its passage, there is room for {} m",
+                    neat(wide),
+                    self.rooms[i].name,
+                    (most * 100.).floor() / 100.
+                ))
+                .detail("option", "door"));
+            }
             let low = self.rooms[leg].size[2];
             self.pierce(&[(i, side)], range, at, wide, door == Door::Open, low)?;
             if let Some(o) = self.rooms[i].openings.last_mut() {
@@ -1146,7 +1168,7 @@ impl<'a> Plan<'a> {
         pair: [usize; 2],
         [sa, sb]: [usize; 2],
         bend: usize,
-        (hall, width, height): (Hall<'a>, f64, f64),
+        (hall, width, height, need): (Hall<'a>, f64, f64, f64),
         line: usize,
     ) -> Option<(Legs<'a>, Ends)> {
         let [a, b] = pair.map(|i| &self.rooms[i]);
@@ -1183,16 +1205,17 @@ impl<'a> Plan<'a> {
             }
             // Six other places may pass a room that stands in the way.
             let at = if bend == 0 {
-                self.choose(&[(pair[0], sa), (pair[1], sb)], range, mid(range), DOOR)
+                self.choose(&[(pair[0], sa), (pair[1], sb)], range, mid(range), need)
             } else {
                 let k = (bend - 5) as f64 / 5.;
-                range[0] + 1. + (range[1] - range[0] - 2.).max(0.) * k
+                let edge = if need > DOOR { half } else { 1. };
+                range[0] + edge + (range[1] - range[0] - 2. * edge).max(0.) * k
             };
             let way = vec![leg(axis_a, pa, pb, at, [false; 2])];
             return Some((way, [(sa, at), (sb, at)]));
         }
-        let ya = self.choose(&[(pair[0], sa)], ra, mid(ra), DOOR);
-        let yb = self.choose(&[(pair[1], sb)], rb, mid(rb), DOOR);
+        let ya = self.choose(&[(pair[0], sa)], ra, mid(ra), need);
+        let yb = self.choose(&[(pair[1], sb)], rb, mid(rb), need);
         let at = [(sa, ya), (sb, yb)];
         let out = half + t;
         let last = |from: f64| {

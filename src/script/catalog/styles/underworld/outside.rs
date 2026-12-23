@@ -974,7 +974,7 @@ impl Kit<'_> {
             ..o
         });
         if let (Some(o), true) = (wide, s.end) {
-            [solid, body] = self.underworld_end(o, true, h, [back, out], far);
+            [solid, body] = self.underworld_end(o, true, [s.from, l, h], [back, out], far);
         } else {
             solid = self.wall(&wall, l, h, [back, t], wide, 0.);
             if fine {

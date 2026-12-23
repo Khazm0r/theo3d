@@ -245,12 +245,13 @@ impl Kit<'_> {
                     [x, 0., z],
                 ]
             };
+            let round = 0.06_f64.min(0.35 * (v - u));
             s += &loft(
                 stone,
                 &[
                     ring(u + 0.006, 0.86),
-                    ring(u + 0.06, 1.),
-                    ring(v - 0.06, 1.),
+                    ring(u + round, 1.),
+                    ring(v - round, 1.),
                     ring(v - 0.006, 0.86),
                 ],
             );

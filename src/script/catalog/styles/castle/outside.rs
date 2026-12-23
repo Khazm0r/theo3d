@@ -310,7 +310,7 @@ impl Kit<'_> {
         let deep = (0.45 * o.half + 0.35).clamp(0.55, 1.2);
         let splay = (0.4 * side).min(0.4 * deep + 0.1);
         let half = o.half + side;
-        let shoulder = (o.top() + splay + 0.35).min(h - 0.35);
+        let shoulder = (o.top() + splay + 0.35).min(h - 0.35).max(o.top() + 0.12);
         let splay = splay.min(shoulder - o.top() - 0.12).max(0.05);
         let peak = (shoulder + 1.05 * half).min(h - 0.2);
         let mid = half;

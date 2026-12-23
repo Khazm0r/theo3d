@@ -158,7 +158,7 @@ put table 0,-1 in=Kitchen
 | `room NAME W,D,H` | `right`, `left`, `front`, `behind`, `above` or `under=ROOM`. `shift=2` slides it along the wall, `shift=x,y` over or under a room. `gap=3` leaves a distance and bridges it with a passage. `door=none\|open\|WIDTH`. `along=x` turns the length of the hall across. All options of `hall` but `doors` work here too. |
 | `link A B` | Another doorway between two rooms that touch, or stairs between two that lie above each other. `door=`, `shift=`. |
 | `corridor A B` | A way between two rooms that do not touch, straight or with bends. `width=`, `height=`, `style=`, `door=`. |
-| `entrance ROOM [SIDE]` | The way in, by default at the front of the first room. `entrance none` closes the house. |
+| `entrance ROOM [SIDE]` | The way in, by default at the front of the first room, or at another side where a room stands close before it. `entrance none` closes the house. |
 
 The first room stands in the middle of `at`. A doorway is 1.4 to 2.4 m wide and lies in the middle of the shared wall. Stairs start where both floors have room for them, with an opening in the ceiling and a rail. The slabs or boards of the upper floor are cut along the opening. A storey is as high as the lower room plus 0.6 m. `in=ROOM` after `put` counts from the middle of a room and turns with the house. Only rooms with the same floor height can touch in a doorway.
 
@@ -199,7 +199,7 @@ path -10,-70 to=Keep
 ```
 
 * `at=x,y` puts the entrance floor at the mean height of the ground below the house. `at=x,y,z` sets that height yourself. The ground becomes level below all rooms and runs out into the hills with a slope that a person can climb.
-* Cellars leave no ground inside. Stairs open the ground and its collision, so a player walks down. The cells of the ground get finer along walls and openings, the rest keeps its size.
+* Cellars have no windows, because earth lies behind their walls, and leave no ground inside. Stairs open the ground and its collision, so a player walks down. The cells of the ground get finer along walls and openings, the rest keeps its size.
 * Scattered plants, rocks, grass and trees of `biome` keep out of the house. Things you `put` stay where you put them. Without a camera line the scene shows the first house from outside, with no tree in front of it.
 * `path -10,-70 to=Keep` ends at the door, `path from=Keep 20,-40 to=Lodge` leads from one house to another. A straight part that would cross a building goes around it. Paths need soils, for example `ground=meadow` in a `landscape`.
 * Several buildings and all waters of the next section fit into one world. Water within the walls stands on the floor, all other water is dug into the ground. A house in a lake or beyond the ground is an error that names both.

@@ -186,6 +186,57 @@ fn the_scripts_of_an_area_run_in_the_engine() {
     assert!(run.status.success(), "{text}");
 }
 
+/// Stairs from a hall up into an open yard are no hole in its roof.
+#[test]
+fn a_stairwell_below_an_open_room_is_no_hole() {
+    let text = "world Yard seed=551\nquality blockout\nbuilding H style=castle\n\
+        room Hall 9,12,3.6\nroom Yard 9,12,4 above=Hall roof=open\nend\n";
+    silent("yard", text);
+}
+
+/// Each doorway of a wall draws its own piece, not the wall of the other.
+#[test]
+fn two_doorways_in_an_end_wall_stay_open() {
+    for roof in ["vault", "flat"] {
+        let text = format!(
+            "world Two seed=3\nbuilding H style=underworld roof={roof}\nroom Hall 12,9,5 along=y\n\
+             room Left 5,6,3.5 behind=Hall shift=-3.5\nroom Right 5,6,3.5 behind=Hall shift=3.5\nend\n"
+        );
+        silent(roof, &text);
+    }
+}
+
+/// The front of the first room looks at the wall of another one close by.
+#[test]
+fn a_path_finds_a_door_that_is_not_built_over() {
+    let text = "world Way seed=262\nquality blockout\nground size=160 cover=meadow\n\
+        building H style=nordic yaw=45\nroom A 10.1,7.8,4.6\n\
+        room B 5.9,5.4,3.6 front=A gap=2.2 style=desert roof=beams\nroom C 4.1,7.5,5.2 behind=A\nend\n\
+        path 0,-70 to=H\n";
+    silent("way", text);
+}
+
+/// Steps up to a low base are no steeper than others, and a path runs
+/// straight down them.
+#[test]
+fn every_base_has_steps_that_a_person_walks_up() {
+    std::thread::scope(|s| {
+        for style in ["temple", "desert"] {
+            for base in ["0.05", "0.1", "0.15", "0.2", "0.3", "0.5", "1.1", "2.7"] {
+                s.spawn(move || {
+                    let text = format!(
+                        "world Base seed=3\nquality blockout\nground size=120 cover=meadow\n\
+                         building H style={style} base={base}\nroom Hall 7,9,4\nend\n\
+                         building G style=timber at=30,0\nroom Hall 7,9,4\nend\n\
+                         path 0,-50 to=H\npath from=H to=G\n"
+                    );
+                    silent(&format!("{style} {base}"), &text);
+                });
+            }
+        }
+    });
+}
+
 /// The scripts of tools/engine build on each other. A name that one of them
 /// drops breaks the others only when Godot reads them.
 #[test]
@@ -220,4 +271,33 @@ fn the_tools_for_the_engine_parse() {
             "{name}\n{text}"
         );
     }
+}
+
+/// The side walls of a cave mouth lean outwards, so its foot is wider.
+#[test]
+fn the_wide_foot_of_a_cave_mouth_is_no_hole() {
+    silent("cave", "world Mouth seed=1907\ncave 16,20,8\n");
+}
+
+/// The passage of a gap gets as wide as its door and stays at the shared wall.
+#[test]
+fn a_gap_takes_every_door() {
+    std::thread::scope(|s| {
+        for style in ["stone", "temple", "station", "underworld"] {
+            for more in [
+                "gap=3 door=open",
+                "gap=1 door=open",
+                "gap=3 door=3",
+                "gap=2 door=5 shift=1",
+            ] {
+                s.spawn(move || {
+                    let text = format!(
+                        "world Gap seed=1\nquality blockout\nbuilding K style={style}\n\
+                         room A 8,9,4\nroom B 8,8,4 right=A {more}\nend\n"
+                    );
+                    silent(&format!("{style} {more}"), &text);
+                });
+            }
+        }
+    });
 }

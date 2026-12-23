@@ -1006,6 +1006,7 @@ impl Kit<'_> {
         let height = self.size[2];
         let gate = self.door(0.2, 1.3, 5., 1.7);
         let gates = self.gates();
+        let all = self.end_length();
         for (part, faced, open) in [("Door", "Gate", true), ("End", "Back", false)] {
             if gates.iter().all(|g| *g != open) {
                 continue;
@@ -1018,7 +1019,7 @@ impl Kit<'_> {
                 let mid = self.half[0] + t;
                 Hole::new(self.arch, mid, w, low + 0.03 * height, 0.84 * height)
             };
-            let [body, s] = self.underworld_end(o, open, high, [back, out], t + 0.05);
+            let [body, s] = self.underworld_end(o, open, [0., all, high], [back, out], t + 0.05);
             self.model(part, true, &body);
             self.model(faced, false, &s);
             for (near, _) in [true, false].into_iter().zip(gates).filter(|g| g.1 == open) {
@@ -1030,47 +1031,57 @@ impl Kit<'_> {
         }
     }
     /// An end wall around a doorway or a split. Solid parts, then the rest.
-    /// The frame of a doorway ends at `far`.
+    /// The frame of a doorway ends at `far`. Two doorways share the wall, so
+    /// each piece has a start and a length.
     fn underworld_end(
         &mut self,
         o: Hole,
         open: bool,
-        high: f64,
+        [from, l, high]: [f64; 3],
         [back, out]: [f64; 2],
         far: f64,
     ) -> [String; 2] {
         let [wall, stone, bone] = ["Wall", "Stone", "Bone"].map(|r| self.mat(r));
-        let (t, l) = (self.thick, self.end_length());
+        let (t, all) = (self.thick, self.end_length());
+        let [first, last] = [from < 1e-3, from + l > all - 1e-3];
+        let [a, b] = [
+            if first { t - 0.02 } else { 0. },
+            if last { l - t + 0.02 } else { l },
+        ];
         let fine = self.q != Quality::Blockout;
         let gate = o;
-        let mid = self.half[0] + t;
+        let mid = self.half[0] + t - from;
         // Half piers stand beside a doorway, never in it.
         let (r, up, _) = self.underworld_pier();
         let aisles: Vec<_> = [-self.aisle, self.aisle]
             .into_iter()
-            .filter(|x| self.columns > 0 && (!open || (mid + x - o.mid).abs() > o.half + 1.2 * r))
+            .filter(|x| self.columns > 0 && (0. ..l).contains(&(mid + x)))
+            .filter(|x| !open || (mid + x - o.mid).abs() > o.half + 1.2 * r)
             .collect();
         let mut body = self.wall(&wall, l, high, [back, t], open.then_some(gate), 0.);
         if fine {
             // Solid corners close the space that the shards fill.
-            for x in [0., l - t] {
-                body += &block(&wall, [x, 0., 0.], [x + t, 0.5 * (back + t), high]);
+            for (x, _) in [(0., first), (l - t, last)].iter().filter(|c| c.1) {
+                body += &block(&wall, [*x, 0., 0.], [x + t, 0.5 * (back + t), high]);
             }
             let rim = 0.3 * (0.13 * gate.half).clamp(0.09, 0.5);
             let door = [gate.mid - gate.half - rim, gate.mid + gate.half + rim];
             for x in if open {
-                vec![[t - 0.02, door[0]], [door[1], l - t + 0.02]]
+                vec![[a, door[0]], [door[1], b]]
             } else {
-                vec![[t - 0.02, l - t + 0.02]]
+                vec![[a, b]]
             } {
                 body += &self.underworld_ledge(x, high, back);
             }
             if self.roof == "vault" {
                 // The core of the last rib in both corners.
                 let [a, b] = [0.43 * out, 0.27 * out];
-                for x in [t - 0.02, l - t - b] {
+                for (x, _) in [(t - 0.02, first), (l - t - b, last)]
+                    .iter()
+                    .filter(|c| c.1)
+                {
                     let far = [x + b + 0.02, back + 0.02, 2.3_f64.min(self.top)];
-                    body += &block(&stone, [x, -a, 0.], far);
+                    body += &block(&stone, [*x, -a, 0.], far);
                 }
             }
             for x in &aisles {
@@ -1085,7 +1096,10 @@ impl Kit<'_> {
             let cut = Some((o, 0.5 * rim));
             // It ends inside the corners and below the top, so that nothing
             // shows outside.
-            let span = [0.5 * t, l - 0.5 * t];
+            let span = [
+                if first { 0.5 * t } else { 0. },
+                if last { l - 0.5 * t } else { l },
+            ];
             // The glow of a crack must not show in a doorway beside it.
             let cracks = if open && (o.mid - mid).abs() > 0.01 {
                 outside::clear(&[0.22, 0.83], l, cut, self.bay)
@@ -1101,7 +1115,7 @@ impl Kit<'_> {
         if open {
             s += &self.frame(&bone, o, -0.016, 0.7 * rim, [back - 0.02, far]);
         }
-        if fine && self.roof == "vault" {
+        if fine && first && self.roof == "vault" {
             // The last rib covers the joint between the vault and the end.
             let n = self.q.pick(8, 20, 32);
             let sweep = |cut: &[[f64; 2]]| -> Vec<Vec<[f64; 3]>> {

@@ -267,3 +267,21 @@ fn the_ground_before_a_porch_is_level() {
     let rooms = option(line(&unpack(text), "plot Shrine "), "rooms=");
     assert_eq!(rooms.len(), 8, "a room and its porch");
 }
+
+/// A cellar as wide as a tile leaves two pieces of ground there.
+#[test]
+fn an_opening_may_cut_a_tile_in_two() {
+    let text = "world Split seed=157\nquality blockout\nground size=160 cover=meadow\n\
+        building H style=industrial yaw=45\nroom Hall 10.7,10.4,4.5 columns=5\n\
+        room Cellar 9.5,7.4,5.5 under=Hall shift=-1.2 roof=beams along=x\nend\n";
+    let out = run(&["script", "-", "--check"], text, true);
+    assert!(out.contains("\"ok\":true"), "{out}");
+    // Openings that meet in one corner.
+    let text = "world Corner seed=2779\nquality blockout\n\
+        landscape 160,160 relief=7 ground=meadow edge=hills cover=oak\n\
+        building H style=desert yaw=20 base=0.4\nroom A 6.3,6.5,2.9\n\
+        room B 8.1,7.7,5.9 left=A shift=2.6 door=1.2 columns=3\nroom C 10.3,6.0,2.6 under=B\n\
+        room D 4.7,10.4,4.5 front=C gap=2.8\nend\n";
+    let out = run(&["script", "-", "--check"], text, true);
+    assert!(out.contains("\"ok\":true"), "{out}");
+}

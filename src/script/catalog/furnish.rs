@@ -186,12 +186,11 @@ impl Area {
             };
             list.push((name, floor));
         } else {
-            let house = |f: &Floor| f.house == target;
             if let Some(floor) = self.insides.get(target) {
                 list.push((target.to_owned(), floor.clone()));
             } else {
-                let rooms = self.insides.iter().filter(|(_, f)| house(f));
-                list.extend(rooms.map(|(n, f)| (n.clone(), f.clone())));
+                let rooms = self.dwellings.iter().filter(|([h, _], _)| h == target);
+                list.extend(rooms.map(|([_, n], f)| (n.clone(), f.clone())));
             }
             if list.is_empty() {
                 let names: Vec<_> = self.insides.keys().take(12).map(String::as_str).collect();

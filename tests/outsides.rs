@@ -136,3 +136,70 @@ fn barrels_of_castle_and_stone_differ_in_shape_and_material() {
         "{castle}"
     );
 }
+
+/// Earth lies behind the walls of a cellar, so no style may open a window.
+#[test]
+fn cellars_in_the_ground_have_no_windows() {
+    let house = |style: &str, ground: &str, windows: &str| {
+        unpack(&format!(
+            "world Deep seed=5\nquality blockout\n{ground}building H style={style}\nroom Hall 9,12,4\n\
+             room Cellar 7,8,3 under=Hall windows={windows}\nend\n"
+        ))
+    };
+    let ground = "ground size=80 cover=meadow\n";
+    for style in [
+        "stone",
+        "castle",
+        "temple",
+        "industrial",
+        "timber",
+        "elven",
+        "dwarven",
+        "desert",
+        "station",
+        "nordic",
+        "underworld",
+    ] {
+        let [tall, none] = ["tall", "none"].map(|w| house(style, ground, w));
+        assert_eq!(tall, none, "{style}");
+    }
+    // A station in space keeps the view from its lower deck.
+    assert_ne!(house("station", "", "tall"), house("station", "", "none"));
+}
+
+/// Pieces that once crossed themselves: ribbons and stones of narrow nordic
+/// walls, the collar and the doors of a small airlock, the last row of tiles,
+/// the porch of a low castle and leaves on a small hollow roof.
+#[test]
+fn narrow_walls_and_flat_corners_stay_sound() {
+    for text in [
+        "building H style=nordic\nroom Hall 10,14,6\nroom Kitchen 7,8,4 right=Hall\nroom Store 6,6,4 behind=Hall\nend",
+        "building H style=nordic\nroom A 9.5,10.7,3.4 roof=pitched windows=none\nroom B 10.3,12.4,4.3 right=A gap=3.4 roof=open\nroom C 10.3,7.9,4.7 behind=B shift=-1.1 door=1.2\nroom D 4.7,7.7,4.7 left=A\nend",
+        "quality blockout\nbuilding H style=station roof=vault windows=tall arch=round\nroom A 7.2,4.3,3.9 along=x\nroom B 18.0,9.1,6.7 right=A shift=0.3\nend",
+        "quality blockout\nbuilding H style=nordic yaw=90\nroom A 9.7,8.4,3.9\nroom B 21.3,12.3,8.3 right=A gap=3.9 style=stone\nend",
+        "building H style=castle\nroom A 18.2,20.2,9.4 style=station\nroom B 5.6,10.2,3.1 right=A gap=2.1 shift=0.4\nroom C 9.4,11.9,4.7 front=A shift=2.6\nroom D 5.1,3.8,4.9 behind=A style=industrial\nend",
+        "building H style=castle\nroom A 4.7,12.6,2.6 roof=flat\nroom B 9.6,6.0,3.3 above=A style=underworld\nend",
+        "quality hero\nbuilding H style=temple glass=true\nroom A 9.8,16.6,5.5 style=underworld columns=0\nroom B 10.1,4.6,4.4 left=A shift=0.5 style=stone\nend",
+        "quality blockout\nstyle Own from=industrial wall=1.18\nbuilding H style=Own\nroom A 3.3,3.8,4.1 along=x\nroom B 7.4,8.2,3.4 behind=A shift=1.2\nend",
+        "quality hero\nbuilding H style=station yaw=180 windows=high\nroom A 3.8,5.2,3.3 style=elven along=x\nroom B 4.4,10.5,5.9 behind=A shift=2.7 windows=none columns=2\nend",
+    ] {
+        let text = format!("world Sound seed=4\n{text}\n");
+        assert!(unpack(&text).contains("model H"));
+    }
+}
+
+/// The stairs of a small cellar stand in its middle, where the lamp would be.
+#[test]
+fn a_lamp_keeps_away_from_stairs() {
+    let text = unpack(
+        "world Deep seed=5\nquality blockout\nbuilding H style=temple\nroom Hall 9,12,4\n\
+         room Cellar 7,8,3 under=Hall\nend\n",
+    );
+    let lamps: Vec<_> = text
+        .lines()
+        .filter(|l| l.starts_with("light {\"at\""))
+        .collect();
+    let below: Vec<_> = lamps.iter().filter(|l| l.contains(",-1.74]")).collect();
+    assert_eq!(below.len(), 1, "{lamps:?}");
+    assert!(!below[0].contains("[0,0,-1.74]"), "{below:?}");
+}

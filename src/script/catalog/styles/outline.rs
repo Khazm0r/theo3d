@@ -65,15 +65,18 @@ impl Plan<'_> {
             _ => [a - deep, a, o.at - half, o.at + half],
         })
     }
-    pub fn house(&self, site: &Site) -> House {
+    pub fn house(&self, site: &Site, base: f64) -> House {
         let world = |x: f64, y: f64| {
             let [a, b] = site.turn(x, y);
             [site.at.x + a, site.at.y + b]
         };
         let rooms = self.ask(0.).rooms;
-        let rooms = rooms
-            .iter()
-            .map(|[a, b, c, d]| [world(*a, *c), world(*b, *c), world(*b, *d), world(*a, *d)]);
+        let outline =
+            |[a, b, c, d]: &[f64; 4]| [(a, c), (b, c), (b, d), (a, d)].map(|p| world(*p.0, *p.1));
+        let first = self.entrance.as_ref().map(|e| self.rooms[e.0].style.name);
+        let steps = self
+            .porch(base)
+            .filter(|_| base > 0. || first == Some("temple"));
         let door = self.entrance.as_ref().map(|(i, o)| {
             let [a, b, c, d] = self.rooms[*i].outer().0;
             let (p, v) = match o.side {
@@ -87,7 +90,8 @@ impl Plan<'_> {
         House {
             name: site.id.clone(),
             door,
-            rooms: rooms.collect(),
+            rooms: rooms.iter().map(outline).collect(),
+            steps: steps.as_ref().map(outline),
         }
     }
 }

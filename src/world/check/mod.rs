@@ -155,17 +155,16 @@ impl<'a> Scene<'a> {
                 let line = line.copied().or(from.map(|f| f.line)).unwrap_or(0);
                 same.0 = first;
                 let group = *names.entry((same, *copy)).or_insert(next);
+                let id = &input.job.prototypes[place.model].id;
                 items.push(Item {
                     place,
                     line,
                     group,
                     bounds: place.bounds(input.models[place.model].bounds)?,
-                    frame: input
-                        .facts
-                        .frames
-                        .iter()
-                        .any(|[a, b]| (*a..=*b).contains(&line)),
-                    ground: input.job.prototypes[place.model].id.starts_with('@'),
+                    // Furniture of `furnish=` shares the line of its hall.
+                    frame: !id.starts_with("Th_")
+                        && (input.facts.frames.iter()).any(|[a, b]| (*a..=*b).contains(&line)),
+                    ground: id.starts_with('@'),
                     built: from.is_none_or(things::built),
                 });
             }

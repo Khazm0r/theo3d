@@ -13,6 +13,8 @@ pub(super) struct House {
     pub door: Option<([f64; 2], [f64; 2])>,
     /// Corners of all rooms with their walls, in the world.
     pub rooms: Vec<[[f64; 2]; 4]>,
+    /// Columns and steps before the door, which a path only crosses straight.
+    pub steps: Option<[[f64; 2]; 4]>,
 }
 /// What a building tells about itself, in its own frame.
 pub(super) struct Ask {
@@ -38,6 +40,14 @@ pub(super) struct Land {
 fn list(v: &[f64]) -> String {
     let v: Vec<_> = v.iter().map(|x| neat(*x).to_string()).collect();
     v.join(",")
+}
+
+/// Whether a point lies in an outline that runs to the left.
+fn holds(q: &[[f64; 2]; 4], c: [f64; 2]) -> bool {
+    (0..4).all(|i| {
+        let (p, r) = (q[i], q[(i + 1) % 4]);
+        (r[0] - p[0]) * (c[1] - p[1]) - (r[1] - p[1]) * (c[0] - p[0]) > 0.
+    })
 }
 
 impl Land {
@@ -271,11 +281,32 @@ impl Area {
                 return Err(error(format!("{name} has no entrance")).detail("option", key));
             };
             let ahead = |d: f64| [door[0] + out[0] * d, door[1] + out[1] * d];
-            let far = 0.5 * width + 2.5;
+            // The podium and its steps cover the ground up to their edge.
+            let steps = house.steps.as_ref();
+            let mut start = 0.3;
+            while start < 30. && steps.is_some_and(|q| holds(q, ahead(start + 0.3))) {
+                start += 0.1;
+            }
+            // Straight down all steps of the porch.
+            let porch: Vec<_> = self
+                .outlines(0.5 * width + 0.6)
+                .zip(self.outlines(0.))
+                .filter(|(_, q)| holds(q, ahead(0.5)))
+                .map(|q| q.0)
+                .collect();
+            let mut near = 0.5 * width + 0.4;
+            while near < 30. && porch.iter().any(|q| holds(q, ahead(near))) {
+                near += 0.2;
+            }
+            // Less straight on where a wall stands ahead.
+            let mut far = near.max(0.5 * width + 2.5);
+            while far > near && self.outlines(0.5 * width).any(|q| holds(&q, ahead(far))) {
+                far -= 0.4;
+            }
             if key == "from" {
-                line.splice(0..0, [ahead(0.3), ahead(far)]);
+                line.splice(0..0, [ahead(start), ahead(far)]);
             } else {
-                line.extend([ahead(far), ahead(0.3)]);
+                line.extend([ahead(far), ahead(start)]);
             }
         }
         if line.len() < 3 {
@@ -285,7 +316,10 @@ impl Area {
         }
         let mut way = vec![line[0]];
         for p in line.windows(2) {
-            way.extend(self.around(p[0], p[1], 0.5 * width + 0.6));
+            // Between two houses a path may come closer to the walls.
+            let gaps = [0.6, 0.2, -0.2].map(|g| 0.5 * width + g);
+            let round = gaps.iter().find_map(|g| self.around(p[0], p[1], *g));
+            way.extend(round.unwrap_or_default());
             way.push(p[1]);
         }
         way.dedup_by(|a, b| libm::hypot(a[0] - b[0], a[1] - b[1]) < 0.3);
@@ -294,9 +328,13 @@ impl Area {
         text.extend(rest.iter().map(|s| (*s).to_owned()));
         Ok(format!("path {}", text.join(" ")))
     }
-    /// Corners to pass on the shortest way that keeps `gap` from all houses.
-    fn around(&self, a: [f64; 2], b: [f64; 2], gap: f64) -> Vec<[f64; 2]> {
-        let grown = |q: &[[f64; 2]; 4], d: f64| -> [[f64; 2]; 4] {
+    /// Outlines of all rooms, `d` larger on each side.
+    fn outlines(&self, d: f64) -> impl Iterator<Item = [[f64; 2]; 4]> + '_ {
+        let all = self
+            .houses
+            .iter()
+            .flat_map(|h| h.rooms.iter().chain(&h.steps));
+        all.map(move |q| {
             let mid = [0, 1].map(|k| 0.25 * q.iter().map(|p| p[k]).sum::<f64>());
             let axis = |i: usize, j: usize| {
                 let v = [q[j][0] - q[i][0], q[j][1] - q[i][1]];
@@ -306,9 +344,11 @@ impl Area {
             let ((u, w), (v, h)) = (axis(0, 1), axis(1, 2));
             [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)]
                 .map(|(s, t)| [0, 1].map(|k| mid[k] + s * w * u[k] + t * h * v[k]))
-        };
-        let all = || self.houses.iter().flat_map(|h| &h.rooms);
-        let walls: Vec<_> = all().map(|q| grown(q, gap - 0.1)).collect();
+        })
+    }
+    /// Corners to pass on the shortest way that keeps `gap` from all houses.
+    fn around(&self, a: [f64; 2], b: [f64; 2], gap: f64) -> Option<Vec<[f64; 2]>> {
+        let walls: Vec<_> = self.outlines(gap - 0.1).collect();
         // The part of a segment inside of a convex outline.
         let blocked = |a: [f64; 2], b: [f64; 2]| {
             walls.iter().any(|q| {
@@ -332,10 +372,10 @@ impl Area {
         };
         // The first and last metres before a door are always free.
         if !blocked(a, b) || libm::hypot(b[0] - a[0], b[1] - a[1]) < gap + 3.5 {
-            return vec![];
+            return Some(vec![]);
         }
         let mut nodes = vec![a, b];
-        nodes.extend(all().flat_map(|q| grown(q, gap)));
+        nodes.extend(self.outlines(gap).flatten());
         let n = nodes.len();
         let mut best = vec![(f64::INFINITY, 0); n];
         best[0].0 = 0.;
@@ -354,13 +394,16 @@ impl Area {
                 }
             }
         }
+        if best[1].0.is_infinite() {
+            return None;
+        }
         let mut way = vec![];
         let mut i = 1;
-        while best[1].0.is_finite() && best[i].1 != 0 {
+        while best[i].1 != 0 {
             i = best[i].1;
             way.push(nodes[i]);
         }
         way.reverse();
-        way
+        Some(way)
     }
 }
