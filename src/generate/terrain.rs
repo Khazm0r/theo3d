@@ -89,13 +89,15 @@ impl Terrain {
     }
     /// Whether all cells are whole.
     pub fn plain(&self) -> bool {
-        self.plots.is_empty()
+        self.plots.is_empty() && !self.water.split(self.size / self.cells as f64)
     }
     /// How often a cell of the whole ground splits.
     pub(super) fn power(&self, x: i32, y: i32) -> u8 {
         let step = self.size / self.cells as f64;
         let [x, y] = [x, y].map(|v| (f64::from(v) + 0.5) * step);
-        self.plots.power(x, y, step)
+        self.plots
+            .power(x, y, step)
+            .max(self.water.power(x, y, step))
     }
     /// Collision of a ground with buildings. Their cellars change the mesh.
     pub(super) fn field(&self, seed: u32) -> Option<HeightField> {

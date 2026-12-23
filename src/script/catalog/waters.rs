@@ -78,6 +78,25 @@ struct Body {
     wall: Option<String>,
 }
 
+/// Triangles that the ground may spend on the shores of a scene.
+const FINE: f64 = 60_000.;
+/// A shore needs this many squares, or it shows the grid of the ground.
+const SHORE: f64 = 2.6;
+/// Side of the squares of the ground along a shore of `long` metres. They
+/// get small enough for a natural bank as long as `most` triangles suffice.
+fn split(cell: f64, bank: f64, long: f64, most: f64) -> f64 {
+    let mut part = cell;
+    for _ in 0..4 {
+        let half = 0.5 * part;
+        let count = 2. * long * (bank.max(SHORE * half) + 1.6 * cell) / (half * half);
+        if SHORE * part <= bank || part <= 0.3 || count > most {
+            break;
+        }
+        part = half;
+    }
+    part
+}
+
 impl Area {
     /// What the whole script says about its ground, before the first line.
     pub(super) fn survey(&mut self, raw: &str) {
@@ -99,7 +118,7 @@ impl Area {
     }
     /// The plan of a water in open ground. A wrong line is reported later.
     pub(super) fn lake(&self, later: &Later, cell: f64) -> Option<Plan> {
-        let mut basin = self.read(later, cell).ok()?.basin;
+        let mut basin = self.read(later, cell, self.lakes.len()).ok()?.basin;
         basin.water = later.cmd.clone();
         basin.plan().ok()
     }
@@ -158,7 +177,7 @@ impl Area {
             // A water without any ground brings its own.
             let mut reach = 24_f64;
             for w in &all {
-                let body = self.read(w, 1.).map_err(|e| e.detail("line", w.line))?;
+                let body = self.read(w, 1., 1).map_err(|e| e.detail("line", w.line))?;
                 let plan = body.basin.plan()?;
                 let [lo, hi] = plan.frame();
                 let b = &plan.basin;
@@ -183,9 +202,12 @@ impl Area {
         }
         let cell = grain.or(own.map(|(s, c)| s / c as f64)).unwrap_or(0.);
         let mut ids = BTreeSet::new();
+        let count = all.len();
         for w in all {
             self.line = w.line;
-            let mut body = self.read(&w, cell).map_err(|e| e.detail("line", w.line))?;
+            let mut body = self
+                .read(&w, cell, count)
+                .map_err(|e| e.detail("line", w.line))?;
             let base = body.id.clone();
             let mut n = 2;
             while !ids.insert(body.id.clone()) {
@@ -203,7 +225,8 @@ impl Area {
         Ok(())
     }
 
-    fn read(&self, later: &Later, cell: f64) -> Result<Body> {
+    /// `shared` waters divide the fine squares of the ground among them.
+    fn read(&self, later: &Later, cell: f64, shared: usize) -> Result<Body> {
         let w = &mut Words::parse(&later.tail, later.unit)?;
         let cmd = later.cmd.as_str();
         let kind = match cmd {
@@ -333,12 +356,37 @@ impl Area {
             Kind::Sea => w.limited_len("beach", 10., 2., 80.)?,
             Kind::Canal => w.limited_len("bank", if raised { 0.35 } else { 0.9 }, 0.1, 20.)?,
             _ => {
-                let bank = (0.06 * small).clamp(0.6, 2.2);
+                let bank = if kind == Kind::River {
+                    0.4 + 0.2 * small
+                } else {
+                    0.06 * small
+                };
+                let bank = bank.clamp(0.6, 2.2);
                 w.limited_len("bank", if raised { 0.9 } else { bank }, 0.3, 40.)?
             }
         };
         // The bare shore hides the first sloping cells of the ground.
-        let bank = if raised { bank } else { bank.max(1.9 * cell) };
+        let mut fine = 0.;
+        let bank = if raised {
+            bank
+        } else {
+            let long = match kind {
+                Kind::River => {
+                    let pairs = course.windows(2);
+                    2.2 * pairs
+                        .map(|p| libm::hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]))
+                        .sum::<f64>()
+                }
+                Kind::Sea => 1.1 * size[0],
+                Kind::Canal => 2. * (size[0] + size[1]),
+                Kind::Lake => 1.7 * (size[0] + size[1]),
+            };
+            let part = split(cell, bank, long, FINE / shared.max(1) as f64);
+            if part < cell {
+                fine = neat(part + 1e-3);
+            }
+            bank.max(SHORE * part)
+        };
         let falls = if kind == Kind::River {
             w.whole("waterfalls", if wild { 2 } else { 0 }, 8)?
         } else {
@@ -453,6 +501,7 @@ impl Area {
         let mut basin = pool::parse(&mut again, start, "Water")?;
         basin.at = [at.x, at.y, neat(at.z + lift)];
         basin.yaw = yaw;
+        basin.fine = fine;
         Ok(Body {
             id,
             basin,
@@ -477,7 +526,15 @@ impl Area {
         let at = show(b.at);
         let yaw = neat(b.yaw);
         let level = b.at[2] - b.drop;
-        self.emit(&format!("dig {words} at={at} yaw={yaw} water={}", b.water))?;
+        let fine = if b.fine > 0. {
+            format!(" fine={}", neat(b.fine))
+        } else {
+            String::new()
+        };
+        self.emit(&format!(
+            "dig {words} at={at} yaw={yaw} water={}{fine}",
+            b.water
+        ))?;
         self.emit(&self.look(&body, &plan))?;
         let cells = q.pick(10, 18, 30);
         if let Some((dry, wet, grain, contrast)) = body.shore {
@@ -727,9 +784,10 @@ end"
         if b.raised == 0. && b.kind != Kind::Sea {
             for _ in 0..amount(0.55, 1., 420.) {
                 let t = rng.unit();
-                let p = place(t, -b.bank * rng.between(0.95, 1.4));
+                let bank = plan.spot(place(t, -b.bank)).bank;
+                let p = place(t, -bank * rng.between(0.95, 1.4));
                 let spot = plan.spot(p);
-                if spot.inside > -0.8 * b.bank {
+                if spot.inside > -0.8 * bank {
                     continue;
                 }
                 let scale = rng.between(0.6, 1.5);

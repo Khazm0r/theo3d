@@ -1,7 +1,7 @@
 //! Bodies of water. One description gives the shore, the bed, the level and
 //! the current at every position. The terrain, the meshes and the engine
 //! export all read it, so they always fit together.
-use super::{Result, craft::hash, invalid, range};
+use super::{Result, craft::hash, invalid, net::power, range};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -49,8 +49,15 @@ pub(crate) struct Basin {
     #[serde(default)]
     pub raised: f64,
     pub seed: u32,
+    /// Largest squares of the terrain along the shore. 0 leaves them whole.
+    #[serde(default, skip_serializing_if = "whole")]
+    pub fine: f64,
     /// Material of the surface.
     pub water: String,
+}
+
+fn whole(fine: &f64) -> bool {
+    *fine == 0.
 }
 
 /// One position of a body of water.
@@ -63,6 +70,8 @@ pub(crate) struct Spot {
     pub flow: [f64; 2],
     /// The same level with gentle slopes beside the falls.
     pub ramp: f64,
+    /// Width of the bare shore here.
+    pub bank: f64,
     /// Metres since the last fall, negative above the next one.
     pub fall: f64,
 }
@@ -122,6 +131,7 @@ impl Basin {
         range("water.waves", self.waves, 0., 3.)?;
         range("water.speed", self.speed, 0., 20.)?;
         range("water.raised", self.raised, 0., 5.)?;
+        range("water.fine", self.fine, 0., 50.)?;
         range("water.yaw", self.yaw, -360_000., 360_000.)?;
         if self.at.iter().any(|v| v.abs() > 1_000_000.) {
             return bad("position out of bounds");
@@ -257,7 +267,7 @@ impl Plan {
             let edge = |salt: u32| {
                 let wave = noise(run * 0.8 / p[2], 7.5, b.seed ^ salt)
                     + 0.55 * noise(run * 2.1 / p[2], 3.5, b.seed ^ salt);
-                wide * (1. + 0.3 * b.rough * wave)
+                wide * (1. + 0.42 * b.rough * wave)
             };
             let [left, right] = [edge(0), edge(0x3f1)];
             let dir = d.map(|v| v / l);
@@ -284,6 +294,62 @@ impl Plan {
     /// The lower end of a river lies at `at`.
     pub fn height(lips: &[f64], step: f64, run: f64) -> f64 {
         step * lips.iter().filter(|&&l| run < l).count() as f64
+    }
+
+    /// Level beside a river. A fall runs out into a slope that starts at its
+    /// lip and gets longer away from the water.
+    pub fn ramp(&self, run: f64, inside: f64) -> f64 {
+        let b = &self.basin;
+        let wide = 0.8 + 1.6 * (-inside - 0.5 * b.bank).max(0.);
+        let part = |l: &f64| smooth(1. + (l - run) / wide);
+        b.step * self.lips.iter().map(part).sum::<f64>()
+    }
+    /// Broad parts of a shore grow by up to about three times this width.
+    fn bar(&self) -> f64 {
+        let usual = self.basin.bank.min(1.1);
+        match self.basin.kind {
+            Kind::River => usual.max(0.35 * self.reach.min(8.)),
+            _ => 1.3 * usual,
+        }
+    }
+    /// Bare shore from place to place: narrow parts and broad bars in turn.
+    fn shore_width(&self, x: f64, y: f64, salt: u32) -> f64 {
+        let b = &self.basin;
+        if b.raised > 0. || b.rough == 0. {
+            return b.bank;
+        }
+        let seed = b.seed ^ salt;
+        let n = 0.5 + 0.35 * noise(x, y, seed) + 0.15 * noise(2.7 * x, 2.7 * y, seed ^ 5);
+        b.bank + b.rough * self.bar() * (0.5 * n + 2.8 * smooth((n - 0.42) / 0.36))
+    }
+    /// The same beside a river, on its left or right.
+    pub fn river_bank(&self, run: f64, left: bool) -> f64 {
+        let long = 2. + 1.5 * self.reach;
+        self.shore_width(run / long, 0.5, if left { 0x2a1 } else { 0x77b })
+    }
+    /// The same in a direction from the middle of a lake.
+    pub fn lake_bank(&self, p: [f64; 2]) -> f64 {
+        let k = self.reach / (3. + 0.4 * self.reach) / libm::hypot(p[0], p[1]).max(1e-6);
+        self.shore_width(p[0] * k, p[1] * k, 0x2a1)
+    }
+    /// The bare shore is nowhere wider.
+    fn widest(&self) -> f64 {
+        let b = &self.basin;
+        match b.kind {
+            Kind::Lake | Kind::River => b.bank + 3.3 * b.rough * self.bar(),
+            Kind::Sea | Kind::Canal => b.bank,
+        }
+    }
+    /// Side of the squares of the terrain along the shore.
+    fn grain(&self, step: f64) -> f64 {
+        step / f64::from(1 << self.splits(step))
+    }
+    fn splits(&self, step: f64) -> u8 {
+        if self.basin.fine > 0. && self.basin.raised == 0. {
+            power(step, self.basin.fine)
+        } else {
+            0
+        }
     }
 
     /// The shoreline of a sea over its width.
@@ -325,12 +391,14 @@ impl Plan {
                 let r = libm::hypot(p[0], p[1]).max(1e-6);
                 Spot {
                     inside: if odd { near } else { -near },
+                    bank: self.lake_bank(p),
                     flow: [-p[1] / r, p[0] / r],
                     ..Spot::default()
                 }
             }
             Kind::Sea => Spot {
                 inside: p[1] - self.coast(p[0]),
+                bank: b.bank,
                 flow: [0., -1.],
                 ..Spot::default()
             },
@@ -348,6 +416,7 @@ impl Plan {
                 };
                 Spot {
                     inside,
+                    bank: b.bank,
                     flow,
                     ..Spot::default()
                 }
@@ -373,10 +442,10 @@ impl Plan {
                 Spot {
                     inside,
                     level: Self::height(&self.lips, b.step, run),
-                    ramp: {
-                        let wide = 0.8 + 1.6 * (-inside - 0.5 * b.bank).max(0.);
-                        let part = |l: &f64| smooth(0.5 + (l - run) / wide);
-                        b.step * self.lips.iter().map(part).sum::<f64>()
+                    ramp: self.ramp(run, inside),
+                    bank: {
+                        let [x, y] = [p[0] - a.at[0], p[1] - a.at[1]];
+                        self.river_bank(run, a.dir[0] * y - a.dir[1] * x > 0.)
                     },
                     flow: std::array::from_fn(|k| a.dir[k] + (c.dir[k] - a.dir[k]) * t),
                     fall,
@@ -412,13 +481,15 @@ impl Plan {
             -b.drop - b.depth * (1. + pool) * t * (2. - t) + rise
         } else {
             // Out of the water, over a low edge and down below the grass.
-            let edge = b.bank * (1. + 0.22 * lump);
+            let edge = s.bank * (1. + 0.12 * lump);
             let t = -d / edge;
             let top = b.drop + 0.05 + 0.03 * lump;
             let out = 0.35 + b.raised;
             -b.drop + top * smooth(t / 0.62) - (out + 0.05) * smooth((t - 0.94) / 0.4)
         };
-        s.level + z
+        // The banks beside a fall slope down behind its lip.
+        let beside = smooth(-d / (0.35 * b.bank).min(0.6));
+        s.level + (s.ramp - s.level) * beside + z
     }
 
     /// Visible water. Waves are the state at time 0.
@@ -478,6 +549,8 @@ impl<'de> Deserialize<'de> for Waters {
 
 /// Free space between the drawn terrain and the bed above it.
 const GAP: f64 = 0.3;
+/// Up to this share of the shore no terrain comes to light.
+const HIDDEN: f64 = 0.3;
 
 impl Waters {
     pub fn is_empty(&self) -> bool {
@@ -493,7 +566,7 @@ impl Waters {
             }
             let p = plan.local(at[0], at[1]);
             let fade = (3. * relief).max(8.) + 3. * b.step * b.falls as f64;
-            if plan.outside(p) > b.bank + fade {
+            if plan.outside(p) > plan.widest() + fade {
                 continue;
             }
             let s = plan.spot(p);
@@ -501,9 +574,10 @@ impl Waters {
             let ground = b.at[2] + s.ramp;
             // Samples right behind the edge stay level, so that a smooth line
             // of the shore and not the grid ends the grass.
-            let edge = (b.bank - 1.1 * cell).max(0.3 * b.bank);
+            let fine = plan.grain(cell);
+            let edge = (0.88 * s.bank - 1.2 * fine).max(0.4 * s.bank);
             if out >= edge {
-                h = ground + (h - ground) * smooth((out - b.bank).max(0.) / fade);
+                h = ground + (h - ground) * smooth((out - s.bank).max(0.) / fade);
                 continue;
             }
             if walk && b.kind != Kind::Canal {
@@ -512,8 +586,9 @@ impl Waters {
             }
             // The next sample outwards may lie on the grass. Stay below the
             // bed all the way to it.
+            let next = if out < HIDDEN * s.bank { cell } else { fine };
             let deep = Spot {
-                inside: s.inside + 0.7 * cell,
+                inside: s.inside + 0.7 * next,
                 ..s
             };
             let low = plan.bed(p, s).min(plan.bed(p, deep)) - GAP;
@@ -530,11 +605,11 @@ impl Waters {
     pub fn dry(&self, x: f64, y: f64, soft: f64) -> f64 {
         let near = |plan: &Plan| {
             let p = plan.local(x, y);
-            let bank = plan.basin.bank;
-            if plan.basin.raised > 0. || plan.outside(p) > bank + soft {
+            if plan.basin.raised > 0. || plan.outside(p) > plan.widest() + soft {
                 return 1.;
             }
-            smooth((-plan.spot(p).inside - bank) / soft)
+            let s = plan.spot(p);
+            smooth((-s.inside - s.bank) / soft)
         };
         self.0.iter().map(near).fold(1., f64::min)
     }
@@ -542,9 +617,44 @@ impl Waters {
     pub fn wet(&self, x: f64, y: f64, margin: f64) -> bool {
         self.0.iter().any(|plan| {
             let p = plan.local(x, y);
-            let edge = plan.basin.bank + margin;
-            plan.outside(p) <= edge && plan.spot(p).inside > -edge
+            // A margin below zero counts from the water, not from bars.
+            if margin < 0. {
+                let edge = plan.basin.bank + margin;
+                return plan.outside(p) <= edge && plan.spot(p).inside > -edge;
+            }
+            plan.outside(p) <= plan.widest() + margin && {
+                let s = plan.spot(p);
+                s.inside > -s.bank - margin
+            }
         })
+    }
+    /// Whether any cell of a ground splits.
+    pub fn split(&self, step: f64) -> bool {
+        self.0.iter().any(|p| p.splits(step) > 0)
+    }
+    /// How often a cell splits. Its middle is given in metres.
+    pub fn power(&self, x: f64, y: f64, step: f64) -> u8 {
+        // From the middle to a corner, a little more where a river widens.
+        let half = 0.75 * step;
+        let near = |plan: &Plan| {
+            let power = plan.splits(step);
+            let p = plan.local(x, y);
+            let slope = if plan.lips.is_empty() {
+                0.
+            } else {
+                1.25 * step
+            };
+            if power == 0 || plan.outside(p) > plan.widest() + slope + half {
+                return 0;
+            }
+            let s = plan.spot(p);
+            let out = -s.inside;
+            // The slopes beside a fall are short close to the water.
+            let steep = s.fall.abs() < 2. * step + 0.8 && out < s.bank + slope + half;
+            let edge = out > HIDDEN * s.bank - half && out < s.bank + half;
+            if edge || steep && out > 0. { power } else { 0 }
+        };
+        self.0.iter().map(near).max().unwrap_or(0)
     }
 }
 impl Plan {

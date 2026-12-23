@@ -188,3 +188,42 @@ fn the_same_line_gives_the_same_water() {
         raw(&["script", "-", "--expand"], &text, true)
     );
 }
+
+#[test]
+fn a_shore_refines_coarse_ground() {
+    let dig = |size: u32| {
+        let text = scene(&format!(
+            "landscape {size},{size} cover=none\nriver stream course=0,40|3,0|0,-40 width=6"
+        ));
+        let text = raw(&["script", "-", "--unpack"], &text, true);
+        let line = text.lines().find(|l| l.starts_with("dig ")).unwrap();
+        let value = |k: &str| {
+            let v = line.split_once(&format!(" {k}="))?.1;
+            v.split(' ').next()?.parse::<f64>().ok()
+        };
+        (value("bank").unwrap(), value("fine"))
+    };
+    // The same bank on a ground of any size, only the squares get smaller.
+    let (bank, fine) = dig(400);
+    assert!(bank < 2.3 && fine.unwrap() < 0.9, "{bank} {fine:?}");
+    let v = json(
+        &["script", "-", "--check"],
+        &scene("ground size=30 cells=120\nlake 12,9"),
+        true,
+    );
+    assert_eq!(v["ok"], true);
+    let text = scene("ground size=30 cells=120\nlake 12,9");
+    assert!(!raw(&["script", "-", "--unpack"], &text, true).contains(" fine="));
+}
+
+#[test]
+fn wide_falls_never_cut_themselves() {
+    // Torn sheets and their froth used to cross in about one of four rivers.
+    for (seed, width) in [(6, 4), (8, 7), (2, 12), (6, 20)] {
+        let line = format!(
+            "landscape 300,300 cover=none\nriver mountain course=0,90|8,0|0,-90 width={width} waterfalls=4 seed={seed}"
+        );
+        let text = scene(&line).replace("blockout", "hero");
+        json(&["script", "-", "--check"], &text, true);
+    }
+}

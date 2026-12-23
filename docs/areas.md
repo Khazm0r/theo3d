@@ -169,6 +169,8 @@ A Godot export contains a `Marker3D` for each room below `Rooms/ID`, with its si
 
 A scene with rooms hides what lies behind closed walls. `world.gd` builds one `OccluderInstance3D` from the real wall and floor faces, so doors and windows stay open, and switches on `use_occlusion_culling` of its viewport. In a castle of 40 rooms this left 350 of 1,210 draw calls per view, shadows not counted. Web exports leave it out.
 
+Lamps with shadows are cheap as long as nothing in their light changes: Godot keeps their finished shadow. Setting `cast_shadow`, `shadow_enabled` or a mesh draws it anew, even with the same value, so set these only when the value differs. The scripts of the export follow this rule. In a castle of 40 rooms on a landscape it took a walk around and through all rooms from about 4,300 to 2,300 draw calls per frame.
+
 | Setting of the scene | Effect |
 |---|---|
 | `hide_rooms` | `false` leaves the viewport and all walls alone. Set it before the scene enters the tree. |
@@ -393,7 +395,7 @@ Each line lowers the ground, builds a bed that gets deeper, a bare wet bank and 
 
 Common options are `at=x,y,z yaw id seed depth`, `bank` for the width of the shore, `water=clear|green|dark|turquoise|blue` or a hex colour, `shore=gravel|sand|mud|rock`, `stones=0..3` and `reeds=0..3`. The materials are named after the line, for example `LakeWater`, `LakeShore` and `LakeBed`. A `river` with neither `course` nor `depth` still builds the raised brook of earlier versions, byte for byte. Add `depth=.6` to switch such a line to the new river.
 
-Narrow banks need a fine ground. The shore is at least about two cells of the ground wide, so use smaller cells for a narrow one.
+The ground gets finer along a shore by itself, so a river keeps narrow banks on a large landscape too, and the grass ends in a smooth line. The shore changes between narrow parts and broad bars, `rough=0` keeps it even. Beside a waterfall the banks slope down past the lip. All waters of a scene share a budget of fine squares: with many or very long ones the squares stay larger and the shore gets wider, at least 2.6 squares. `--unpack` shows both as `bank` and `fine` on the `dig` line.
 
 ### Water in Godot
 

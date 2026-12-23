@@ -38,6 +38,7 @@ pub(in super::super::super) fn parse(w: &mut Words<'_>, seed: u32, water: &str) 
         speed: w.limited("speed", 0.2, 0., 20.)?,
         raised: w.len("raised", 0.)?,
         seed,
+        fine: 0.,
         water: water.to_owned(),
     })
 }
@@ -94,6 +95,17 @@ fn row(plan: &Plan, s: &Station, bend: [f64; 2], offsets: &[f64]) -> Vec<([f64; 
         .map(|&o| {
             // Rows meet at the centre of a bend. Squeeze the inner bank
             // before it folds over.
+            let bank = plan.river_bank(s.run, o > 0.);
+            let over = (o.abs() - s.half).max(0.);
+            // The line between wet and dry wanders, both ends stay.
+            let t = (over / (1.42 * plan.basin.bank)).min(1.);
+            let wave = noise(
+                s.run / 1.7,
+                5.5,
+                plan.basin.seed ^ if o > 0. { 0x19 } else { 0x91 },
+            );
+            let wide = bank / plan.basin.bank * (1. + 0.7 * plan.basin.rough * wave * (1. - t));
+            let o = o + (over * (wide - 1.)).copysign(o);
             let o = o + s.shift;
             let radius = 1. / bend[usize::from(o < 0.)].max(1e-6);
             let over = o.abs() - 0.7 * radius;
@@ -108,7 +120,8 @@ fn row(plan: &Plan, s: &Station, bend: [f64; 2], offsets: &[f64]) -> Vec<([f64; 
             let spot = Spot {
                 inside: s.half - o.abs(),
                 level: s.level,
-                ramp: s.level,
+                ramp: plan.ramp(s.run, s.half - o.abs()),
+                bank,
                 flow: s.dir,
                 fall,
             };
@@ -142,8 +155,15 @@ fn reach(plan: &Plan, from: f64, to: f64, over: f64, n: usize, faces: bool) -> G
         .filter(|r| *r > from + 0.05 && *r < to - 0.05)
         .collect();
     if faces {
-        stops.retain(|r| plan.lips.iter().all(|l| (r - l).abs() > 0.4));
-        stops.extend(plan.lips.iter().flat_map(|l| [l - 0.001, l + 0.22]));
+        stops.retain(|r| {
+            let near = |l: &f64| (-0.7..1.9).contains(&(r - l));
+            !plan.lips.iter().any(near)
+        });
+        stops.extend(plan.lips.iter().flat_map(|l| {
+            // Close rows carry the slopes beside a fall.
+            [-0.5, -0.001, 0.22, 0.42, 0.62, 0.85, 1.2, 1.7].map(|d| l + d)
+        }));
+        stops.retain(|r| *r >= from && *r <= to);
     }
     stops.extend([from, to]);
     stops.sort_by(f64::total_cmp);
@@ -429,6 +449,9 @@ impl Builder<'_> {
                         let ahead = -0.12 + 0.22 * (t * 5.).min(1.) + throw * t + front * t.sqrt();
                         let down = (b.step + 0.1) * t * t * (1. - 0.16 * (1. - t))
                             - if i == 0 { 0.008 } else { 0.018 };
+                        // Below the lip the back lies straight behind the front.
+                        // Moved down too, it would cut through steep ribs.
+                        let under = (1. - 5. * t).max(0.);
                         let ragged = 1. - (0.02 + 0.08 * t) * (1. + noise(t * 6., 3.5, salt));
                         (0..=cols)
                             .map(|c| {
@@ -453,7 +476,7 @@ impl Builder<'_> {
                                         z,
                                     )
                                 };
-                                [at(a, top - down), at(a - thick, top - down - thick)]
+                                [at(a, top - down), at(a - thick, top - down - thick * under)]
                             })
                             .collect()
                     })
@@ -469,7 +492,8 @@ impl Builder<'_> {
                     (0..=cols)
                         .map(|c| {
                             let u = 2. * c as f64 / cols as f64 - 1.;
-                            let o = 1.03 * full * u * (1. - 0.05 * t);
+                            // Straight columns, so that the ragged tip never folds.
+                            let o = 1.03 * full * u;
                             let tip = far * (0.72 + 0.4 * noise(o * 1.7, 9.5, salt));
                             let a = throw - 0.16 + tip * t * (1. - 0.35 * u.powi(4));
                             let bump = 0.5 + 0.5 * noise(o * 5.5, a * 5.5, salt ^ 9);
@@ -589,7 +613,15 @@ fn rings_of(plan: &Plan, n: usize, shares: &[f64], outside: &[f64]) -> Grid {
             .collect::<Vec<_>>()
     };
     let mut rows: Vec<_> = shares.iter().map(|s| ring(&|_| *s)).collect();
-    rows.extend(outside.iter().map(|o| ring(&|r| 1. + 1.12 * o / r)));
+    for o in outside {
+        let row = edge.iter().map(|p| {
+            let wide = plan.lake_bank(*p) / plan.basin.bank;
+            let k = 1. + 1.12 * o * wide / libm::hypot(p[0], p[1]);
+            let q = p.map(|v| v * k);
+            (q, plan.spot(q))
+        });
+        rows.push(row.collect());
+    }
     rows
 }
 /// Rows along the coast, from `up` metres on the beach to the open sea.

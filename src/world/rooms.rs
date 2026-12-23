@@ -13,44 +13,17 @@ const SCENE: usize = 40_000;
 
 /// Number of the room around the middle of a placement.
 pub(super) fn room(zones: &[Zone], p: Vec3) -> Option<usize> {
-    within(zones, p, EDGE)
-}
-fn within(zones: &[Zone], p: Vec3, edge: f64) -> Option<usize> {
     zones.iter().position(|z| {
         let d = p - z.at;
         let (s, c) = libm::sincos(z.yaw.to_radians());
         let [x, y] = [c * d.x + s * d.y, c * d.y - s * d.x];
         // Doors have markers without a size.
         z.size.min_element() > 1.
-            && x.abs() < 0.5 * z.size.x + edge
-            && y.abs() < 0.5 * z.size.y + edge
-            && d.z > -edge
-            && d.z < z.size.z + edge
+            && x.abs() < 0.5 * z.size.x + EDGE
+            && y.abs() < 0.5 * z.size.y + EDGE
+            && d.z > -EDGE
+            && d.z < z.size.z + EDGE
     })
-}
-
-/// Batches that lie completely between the walls of a room.
-pub(super) fn indoor(models: &[Model], batches: &[Batch], zones: &[Zone]) -> Vec<usize> {
-    let inside = |b: &Batch| {
-        let box_ = models[b.model].bounds;
-        let corner = |k: usize| {
-            let pick = |i: usize| {
-                if k >> i & 1 == 0 {
-                    box_.min[i]
-                } else {
-                    box_.max[i]
-                }
-            };
-            Vec3::new(pick(0), pick(1), pick(2))
-        };
-        b.items
-            .iter()
-            .all(|p| (0..8).all(|k| within(zones, p.transform(corner(k)), 0.15).is_some()))
-    };
-    let all = batches.iter().enumerate();
-    all.filter(|(_, b)| !zones.is_empty() && inside(b))
-        .map(|(i, _)| i)
-        .collect()
 }
 
 /// Nine numbers per triangle and model, in axes of the engine. They are real

@@ -10,10 +10,12 @@ fn dig(tail: &str, unit: Unit) -> Result<Basin> {
     let yaw = w.opt("yaw", 0.)?;
     let sd = w.pop("seed").map_or(Ok(1), to_seed)?;
     let mat = ident(w.pop("water").unwrap_or("Water"))?;
+    let fine = w.len("fine", 0.)?;
     let mut basin = pool::parse(&mut w, sd, mat)?;
     w.finish()?;
     basin.at = at.to_array();
     basin.yaw = yaw;
+    basin.fine = fine;
     Ok(basin)
 }
 

@@ -102,7 +102,9 @@ put table 0,1 in=Hall",
         let n = list.as_array().unwrap().len();
         assert!(n > 0 && n % 9 == 0 && n <= 32 * 9);
     }
-    assert_ne!(value("indoor = PackedInt32Array"), "()");
+
+    // Lamps keep their finished shadows until something really changes.
+    assert!(scene.contains("if light.shadow_enabled != (share.y > 0.0):"));
 
     // A single hall stays as it was.
     let plain = exported("world A\nquality blockout\nhall 8,8,4 style=castle");

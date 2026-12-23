@@ -410,4 +410,88 @@ mod tests {
             }
         }
     }
+
+    /// A river with a fall on a ground of 32 m, with fine squares or without.
+    fn brook(cells: usize, fine: f64) -> Terrain {
+        use super::super::basin::{Basin, Kind, Waters};
+        let basin = Basin {
+            kind: Kind::River,
+            at: [16., 16., 0.],
+            yaw: 0.,
+            size: [0.; 2],
+            course: vec![[-3., 22., 5.], [2., 0., 5.], [-2., -22., 5.]],
+            falls: 1,
+            step: 1.1,
+            depth: 0.8,
+            bank: 1.75,
+            drop: 0.18,
+            rough: 0.5,
+            waves: 0.,
+            speed: 1.,
+            raised: 0.,
+            seed: 9,
+            fine,
+            water: "Water".into(),
+        };
+        Terrain {
+            plots: Plots::default(),
+            water: Waters(vec![basin.plan().unwrap()].into()),
+            ..terrain(cells)
+        }
+    }
+
+    #[test]
+    fn a_shore_splits_only_coarse_ground() {
+        assert!(brook(12, 0.).plain());
+        assert!(brook(50, 0.67).plain());
+        let t = brook(12, 0.67);
+        assert!(!t.plain());
+        let net = Net::tile(&t);
+        let split = (0..144).filter(|k| net.split(k % 12, k / 12).0 > 0).count();
+        assert!((30..110).contains(&split), "{split}");
+        for tile in [[0, 0], [0, -1]] {
+            let t = Terrain { tile, ..t.clone() };
+            let s = Surface::new(&t, 7, false);
+            s.body(&t.plots, 4., -5.).validate().unwrap();
+        }
+    }
+
+    #[test]
+    fn no_ground_shows_through_a_river() {
+        let t = brook(12, 0.67);
+        let plan = &t.water.0[0];
+        let s = Surface::new(&t, 7, false);
+        let mut seen = 0;
+        for f in &s.faces {
+            let p = f.map(|i| s.points[i as usize]);
+            for k in [[0.34, 0.33, 0.33], [0.5, 0.5, 0.], [0.8, 0.1, 0.1]] {
+                let m = p[0] * k[0] + p[1] * k[1] + p[2] * k[2];
+                let q = plan.local(m.x, m.y);
+                let spot = plan.spot(q);
+                if spot.inside < -0.3 * spot.bank || spot.fall.abs() < 1.5 {
+                    continue;
+                }
+                seen += 1;
+                let bed = plan.bed(q, spot);
+                assert!(m.z < bed, "{m:?} {bed} {}", spot.inside);
+            }
+        }
+        assert!(seen > 200, "{seen}");
+    }
+
+    #[test]
+    fn the_bank_beside_a_fall_is_a_slope() {
+        let t = brook(12, 0.67);
+        let plan = &t.water.0[0];
+        // Ground right behind the shore, every 10 cm past the lip.
+        let at = |run: f64| plan.ramp(run, -1.6);
+        let lip = plan.lips[0];
+        assert_eq!(at(lip), 1.1);
+        assert!(at(lip + 2.1) < 0.01);
+        for i in 0..20 {
+            let run = lip + 0.1 * i as f64;
+            let down = at(run) - at(run + 0.1);
+            assert!((0. ..0.12).contains(&down), "{run} {down}");
+        }
+    }
 }

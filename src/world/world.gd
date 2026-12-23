@@ -26,8 +26,6 @@ extends Node3D
 @export var hide_rooms := true
 ## Large faces of walls and floors by the number of the model.
 @export var occluders: Dictionary
-## Batches between the walls of a room. Far away they cast no shadow.
-@export var indoor: PackedInt32Array
 ## A thing disappears at this many times its own size, 0 never. 300 is about
 ## four pixels in Full HD.
 @export var small := 300.0
@@ -48,9 +46,6 @@ var _last := Vector3.INF
 ## Metres the camera can move before any batch changes, and for what.
 var _slack := 0.0
 var _rules := []
-var _calm := PackedByteArray()
-## Metres from which nobody sees the shadow of a chair in a house.
-const DARK := 24.0
 var _work: Array[int] = []
 
 func _ready() -> void:
@@ -129,11 +124,6 @@ func _ready() -> void:
         draws.append(draw)
         _centers.append(Vector3(batch[3], batch[4], batch[5]))
         active.append(-2)
-    _calm.resize(draws.size())
-    for i in indoor:
-        # Water and lamps without a shadow stay as they are.
-        if draws[i].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
-            _calm[i] = 1
     if hide_rooms and not occluders.is_empty() and not OS.has_feature("web"):
         _hide()
     select_local(eye)
@@ -397,10 +387,6 @@ func select_local(camera: Vector3) -> void:
             var limits: Array = levels[model]
             while level + 1 < limits.size() and distance >= float(limits[level + 1]):
                 level += 1
-        if _calm[i]:
-            _slack = minf(_slack, absf(distance - DARK))
-            draws[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if distance < DARK or full_detail \
-                else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         if active[i] == level:
             continue
         if level >= 0:

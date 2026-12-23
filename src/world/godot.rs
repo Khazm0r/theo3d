@@ -256,13 +256,6 @@ batches = {}"#,
     }
     if let Some(faces) = super::rooms::occluders(job, models, batches, zones) {
         writeln!(scene, "occluders = {faces}").unwrap();
-        let list = super::rooms::indoor(models, batches, zones);
-        writeln!(
-            scene,
-            "indoor = PackedInt32Array{}",
-            json!(list).to_string().replace('[', "(").replace(']', ")")
-        )
-        .unwrap();
     }
     live.properties(&mut scene);
     if let Some(s) = &soils {

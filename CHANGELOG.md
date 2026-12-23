@@ -4,9 +4,10 @@ This file follows the command line and file formats. Earlier measurements and de
 
 ## Unreleased
 
+* The ground gets finer along rivers, lakes and sea, so coarse landscapes no longer show their grid at the shore. River banks are narrower and change in width, the ground slopes down beside waterfalls, and wide waterfalls no longer fail with `intersection`. Scenes with these waters look different, all others stay the same. [Water in one line](docs/areas.md#water-in-one-line)
 * `cut CENTER SIZE` in a model takes a box out of the shapes above it. Floors with a stair keep their slabs up to the opening, in every style. [Shapes](docs/theoscript.md#shapes)
 * `--device auto` and `gpu` render grounds with soils and grass on the graphics card, with pictures that match the CPU. [Grounds with soils and grass](docs/world.md#grounds-with-soils-and-grass)
-* Buildings stay fluent in Godot: nothing is drawn behind closed walls, batches follow the rooms, and `Collision` of a scene with rooms is now a `Node3D` with one body per chunk. [Large buildings in Godot](docs/areas.md#large-buildings-in-godot)
+* Buildings stay fluent in Godot: nothing is drawn behind closed walls, batches follow the rooms, lamps keep their finished shadows while you walk, and `Collision` of a scene with rooms is now a `Node3D` with one body per chunk. [Large buildings in Godot](docs/areas.md#large-buildings-in-godot)
 * Larger worlds: 2,000,000 stored triangles, 32 MiB of expanded script, 32,768 collision shapes and waterfalls far from the origin. Landscapes with soils build in less than half the time, and a reached limit says what to change. [Large worlds](docs/world.md#large-worlds)
 * `style Frost from=castle` defines an own style for halls, buildings, single rooms, caves and furniture with `palette=`, `tint=`, defaults and single materials by role. Collections (`.thlib`) carry styles, `library sheet` draws one and `library list` without a file names the built-in ones. Collections also accept models with `cavern`, `gorge` and `ridge`. [Your own style](docs/areas.md#your-own-style)
 * Water in one line: `lake`, `pond`, `sea`, `canal`, `basin` and `river … course=x,y|x,y`. Each digs its own bed, and in Godot the game export gets moving water with depth, current, foam, spray and `water_at(point)`. [Water in one line](docs/areas.md#water-in-one-line)

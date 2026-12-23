@@ -124,7 +124,9 @@ func _process(delta: float) -> void:
         _share[i] = share
         var light: Light3D = _lit[i]
         light.light_energy = _energy[i] * energy * share.x * (_flame(i) if alive else 1.0)
-        light.shadow_enabled = share.y > 0.0
+        # Godot draws the shadow anew even when the same value is set.
+        if light.shadow_enabled != (share.y > 0.0):
+            light.shadow_enabled = share.y > 0.0
         light.shadow_opacity = share.y
         if share.x <= 0.0 and not _wanted.has(i):
             _drop(i)
