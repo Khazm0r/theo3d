@@ -801,21 +801,20 @@ end",
     }
 }
 /// Places for `n` lamps along the middle of a room. Beside stairs, given as
-/// x0, x1, y0, y1, a lamp moves to the nearest free place.
+/// x0, x1, y0, y1, a lamp moves to the nearest free place. The wall below the
+/// steps is as high as the lamp and turns white if it is too close.
 pub(super) fn lamp_spots([w, d]: [f64; 2], n: usize, stairs: &[[f64; 4]]) -> Vec<[f64; 2]> {
     let step = d / n.max(1) as f64;
-    let away = (0.1 * w).clamp(0.5, 1.1);
-    let free = |[x, y]: [f64; 2]| {
-        let hits = |r: &[f64; 4]| {
-            x > r[0] - away + 1e-6
-                && x < r[1] + away - 1e-6
-                && y > r[2] - away + 1e-6
-                && y < r[3] + away - 1e-6
+    let find = |at: [f64; 2], away: f64, wall: f64| {
+        let free = |[x, y]: [f64; 2]| {
+            let hits = |r: &[f64; 4]| {
+                x > r[0] - away + 1e-6
+                    && x < r[1] + away - 1e-6
+                    && y > r[2] - away + 1e-6
+                    && y < r[3] + away - 1e-6
+            };
+            !stairs.iter().any(hits)
         };
-        !stairs.iter().any(hits)
-    };
-    let one = |i: usize| {
-        let at = [0., -0.5 * d + (i as f64 + 0.5) * step];
         let beside = stairs.iter().flat_map(|r| {
             [
                 [r[0] - away, at[1]],
@@ -825,11 +824,20 @@ pub(super) fn lamp_spots([w, d]: [f64; 2], n: usize, stairs: &[[f64; 4]]) -> Vec
             ]
         });
         let far = |p: &[f64; 2]| (p[0] - at[0]).hypot(p[1] - at[1]);
-        let inside = |p: &[f64; 2]| p[0].abs() < 0.5 * w - 0.5 && p[1].abs() < 0.5 * d - 0.5;
+        let inside = |p: &[f64; 2]| p[0].abs() < 0.5 * w - wall && p[1].abs() < 0.5 * d - wall;
         std::iter::once(at)
             .chain(beside)
             .filter(|p| inside(p) && free(*p))
             .min_by(|a, b| far(a).total_cmp(&far(b)))
+    };
+    let one = |i: usize| {
+        let at = [0., -0.5 * d + (i as f64 + 0.5) * step];
+        // Not towards another wall either, nor into the rows of columns.
+        let wide = [0.25, 0.2, 0.15].into_iter().find_map(|part| {
+            let away = (part * w).clamp(0.5, 2.);
+            find(at, away, away).filter(|p| p[0].abs() < 0.25 * w)
+        });
+        wide.or_else(|| find(at, (0.1 * w).clamp(0.5, 1.1), 0.5))
             .unwrap_or(at)
     };
     (0..n).map(one).collect()
@@ -837,4 +845,34 @@ pub(super) fn lamp_spots([w, d]: [f64; 2], n: usize, stairs: &[[f64; 4]]) -> Vec
 pub(super) fn pick_bays(depth: f64, width: f64, height: f64) -> usize {
     let size = (0.3 * width.min(1.6 * height)).clamp(2., 9.);
     ((depth / size).round() as usize).clamp(1, 60)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lamp_spots;
+
+    #[test]
+    fn a_lamp_leaves_the_wall_of_stairs_dark_enough() {
+        // Cellars with stairs along one wall that end just before the middle.
+        for ([w, d], lane) in [
+            ([8., 8.], [-4., 2.1, -4., -0.85]),
+            ([7., 7.], [-3.5, 1.8, -3.5, -0.7]),
+            ([10., 12.], [-5., -0.9, -3., 3.]),
+        ] {
+            for [x, y] in lamp_spots([w, d], 1, &[lane]) {
+                let beside = |v: f64, a: f64, b: f64| (a - v).max(v - b).max(0.);
+                let gap = beside(x, lane[0], lane[1]).hypot(beside(y, lane[2], lane[3]));
+                assert!(gap > 1.7, "{w} x {d}: {gap}");
+                let wall = (0.5 * w - x.abs()).min(0.5 * d - y.abs());
+                assert!(wall > 1.7, "{w} x {d}: {wall} to the wall");
+            }
+        }
+        // Without stairs, or far from them, the row stays in the middle.
+        let row = [[0., -5.], [0., 0.], [0., 5.]];
+        assert_eq!(lamp_spots([14., 15.], 3, &[]), row);
+        assert_eq!(lamp_spots([14., 15.], 3, &[[-7., -5., -7., 7.]]), row);
+        // Where nothing is far enough away, the nearest free place remains.
+        let tight = lamp_spots([4., 4.], 1, &[[-2., 2., -2., 0.9]]);
+        assert_eq!(tight, [[0., 1.4]]);
+    }
 }
