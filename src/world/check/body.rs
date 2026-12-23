@@ -75,12 +75,15 @@ pub(super) struct Gait {
     pub climb: f64,
     /// Passes through placed things, but still stands on them.
     pub ghost: bool,
+    /// Also steps between the points of the grid.
+    pub aside: bool,
 }
 pub(super) const PERSON: Gait = Gait {
     radius: RADIUS,
     tall: TALL,
     climb: 0.12,
     ghost: false,
+    aside: true,
 };
 
 #[derive(Clone, Copy)]
@@ -301,8 +304,11 @@ impl<'a> Hall<'a> {
     }
     /// The next place to stand from here, at most a hand's breadth aside.
     fn step(&self, p: Vec3, x: f64, y: f64, g: Gait) -> Option<Vec3> {
-        self.tread(p, x, y, g)
-            .or_else(|| aside(x, y).find_map(|[x, y]| self.tread(p, x, y, g)))
+        let near = || {
+            let mut all = aside(x, y).filter(|_| g.aside);
+            all.find_map(|[x, y]| self.tread(p, x, y, g))
+        };
+        self.tread(p, x, y, g).or_else(near)
     }
     fn tread(&self, p: Vec3, x: f64, y: f64, g: Gait) -> Option<Vec3> {
         let climb = g.climb.max(CELL + 0.03);

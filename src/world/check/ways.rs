@@ -31,14 +31,23 @@ const HELP: [Gait; 7] = [
         tall: 0.9,
         climb: 1.3,
         ghost: false,
+        aside: false,
     },
     Gait {
         radius: 0.1,
         tall: 0.9,
         climb: 1.3,
         ghost: true,
+        aside: false,
     },
 ];
+
+/// First on the grid alone. Between its points a looser body also climbs over
+/// things that only stand in the way.
+fn helpers(list: &[Gait]) -> impl Iterator<Item = Gait> + '_ {
+    let all = [false, true].into_iter();
+    all.flat_map(move |aside| list.iter().map(move |g| Gait { aside, ..*g }))
+}
 
 pub(super) fn loose(scene: &Scene<'_>, rooms: &[Zone]) -> Vec<bool> {
     let small = |i: &Item<'_>| {
@@ -132,7 +141,7 @@ impl Walk<'_> {
                 .iter()
                 .filter(|r| within(&person, r).is_none())
                 .collect();
-            for g in HELP {
+            for g in helpers(&HELP) {
                 if lost.is_empty() {
                     break;
                 }
@@ -255,8 +264,8 @@ impl Walk<'_> {
         for part in parts[1..].iter().filter(|p| p.nodes.len() * 6 > all) {
             let start = parts[0].nodes[0].at;
             let goal = part.nodes[0].at;
-            let found = HELP[..5].iter().find_map(|g| {
-                let other = self.hall.flood(start, area, *g);
+            let found = helpers(&HELP[..5]).find_map(|g| {
+                let other = self.hall.flood(start, area, g);
                 let end = other
                     .nodes
                     .iter()
@@ -311,7 +320,7 @@ impl Walk<'_> {
         if close(&person, last).is_some() {
             return;
         }
-        for g in HELP {
+        for g in helpers(&HELP) {
             let other = self.hall.flood(start, area, g);
             let way = close(&other, last).map(|end| other.way(end));
             if let Some(t) = way.and_then(|w| self.hall.trouble(person.beyond(&w))) {
