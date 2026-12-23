@@ -126,3 +126,45 @@ fn shelves_and_chests_stay_light_at_standard_quality() {
         }
     }
 }
+
+/// Beside a higher room a roof goes on up to its wall instead of sloping down
+/// to it, and the blind windows there begin above that roof.
+#[test]
+fn roofs_lean_on_a_higher_room() {
+    for (style, name) in STYLES.into_iter().zip(["BIndustrial", "BStation"]) {
+        for roof in ["pitched", "vault"] {
+            let text = format!(
+                "world R seed=4\nquality standard\nbuilding B style={style}\n\
+                 room Low 7,12,5 roof={roof}\nroom Tall 8,9,11 right=Low roof=beams\nend\n"
+            );
+            let text = raw(&["script", "-", "--unpack"], &text);
+            let roofs = models(&text, &format!("{name}RoofOutTrim"));
+            let points = roofs.iter().flatten().flat_map(|l| {
+                let words = l.split_ascii_whitespace().filter(|w| !w.contains('='));
+                words.skip(2).flat_map(|w| w.split('|'))
+            });
+            let points = points.filter_map(|p| {
+                let v: Vec<f64> = p.split(',').filter_map(|v| v.parse().ok()).collect();
+                <[f64; 3]>::try_from(v).ok()
+            });
+            // The room is 7 m wide, its walls end at about 5 m.
+            let high = points.filter(|p| p[0] > 3.4 && (5.5..8.).contains(&p[2]));
+            assert!(high.count() > 0, "{style} {roof}");
+            if style == "station" {
+                continue;
+            }
+            let walls = models(&text, "BIndustrialFacadeTrim");
+            let panes = walls.iter().flatten().filter(|l| l.contains("Pane"));
+            let mut n = 0;
+            for l in panes {
+                let w: Vec<_> = l.split_ascii_whitespace().collect();
+                let z = |s: &str| s.rsplit(',').next().unwrap().parse::<f64>().unwrap();
+                let low = z(w[2]) - 0.5 * z(w[3]);
+                let ridge = if roof == "vault" { 5.7 } else { 6.6 };
+                assert!(low < 3. || low > ridge, "{roof}: a window from {low} m");
+                n += usize::from(low > 3.);
+            }
+            assert!(n > 0, "no window above the {roof} roof");
+        }
+    }
+}

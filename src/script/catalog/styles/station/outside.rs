@@ -1,5 +1,6 @@
 //! The hull of a station: doorways between its modules, and plates over dark
 //! ribs on all sides, so that it can also float without any ground.
+use super::super::leans::Lean;
 use super::super::openings::{Drawn, Span};
 use super::*;
 
@@ -501,6 +502,14 @@ impl Kit<'_> {
         } else if let Some(o) = door {
             *t += &self.station_airlock(&f, o, &spans, ends, rows, [low, band], &h);
         } else {
+            // Only a plain plate where the roof of a lower room ends.
+            let from = s.crest + 0.1;
+            let rows = if s.crest > 0. && from > rows[0] + 0.3 && from < rows[1] - 0.6 {
+                *t += &f.strip(&h.panel, ends, [rows[0], from - h.joint], [0., d]);
+                [from, rows[1]]
+            } else {
+                rows
+            };
             *t += &self.station_blind(&field, ends, rows, size, s, &h);
         }
         // Ribs close every piece.
@@ -768,9 +777,30 @@ impl Kit<'_> {
                 let (top, rise) = (self.top, self.ceiling - self.top);
                 let slope = rise / (0.5 * l);
                 let cover = (0.01 * self.size[0]).clamp(0.08, 0.3);
-                let edge = |x: f64| top + slope * (0.5 * l - (x - 0.5 * l).abs());
-                let line = [[0., top], [l, top], [0.5 * l, top + rise]];
-                t += &f.plate(&h.frame, &line, [-0.02, d - 0.04], 0.);
+                // It goes on to a higher room beside it, like the roof. U runs
+                // against the wall.
+                let [left, right] = self.leans_at(s.ends[1], top + rise + cover);
+                let sides = if s.ends[1] {
+                    [right, left]
+                } else {
+                    [left, right]
+                };
+                let ends = sides.map(|z| z.map_or(top, |z| z - cover));
+                let edge = |x: f64| {
+                    let end = ends[usize::from(x > 0.5 * l)];
+                    end + (top + rise - end) * (1. - (x - 0.5 * l).abs() / (0.5 * l))
+                };
+                for (k, end) in ends.into_iter().enumerate() {
+                    let x = k as f64 * l;
+                    let mut line = vec![[x, top], [0.5 * l, top], [0.5 * l, top + rise]];
+                    if end > top {
+                        line.push([x, end]);
+                    }
+                    if k == 1 {
+                        line.reverse();
+                    }
+                    t += &f.plate(&h.frame, &line, [-0.02, d - 0.04], 0.);
+                }
                 let n = (l / 2.2).round().clamp(2., 12.) as usize;
                 for i in 0..n {
                     let [a, b] = [i, i + 1].map(|i| l * i as f64 / n as f64);
@@ -779,8 +809,13 @@ impl Kit<'_> {
                 }
                 for side in [-1., 1.] {
                     let p = |x: f64, z: f64| f.at([0.5 * l + side * x, z], 0.5 * d);
-                    let e = 0.02 * l;
-                    let a = p(0.5 * l + e, top - slope * e + 0.4 * cover);
+                    let k = usize::from(side > 0.);
+                    let a = if sides[k].is_some() {
+                        p(0.5 * l, ends[k] + 0.4 * cover)
+                    } else {
+                        let e = 0.02 * l;
+                        p(0.5 * l + e, top - slope * e + 0.4 * cover)
+                    };
                     let b = p(0., top + rise + 0.4 * cover);
                     t += &beam(&h.shade, a, b, 1.6 * d, 1.5 * cover);
                 }
@@ -870,13 +905,36 @@ impl Kit<'_> {
                     }
                     t += &self.station_tiles(&f.raised(0.08), u, [0., w], [0.5 * l, w], &h);
                 }
+                let under: Vec<_> = (n / 2..=n).map(at).map(|[x, z]| [x.max(0.), z]).collect();
+                for o in self.leans(s, top + rise + e + 0.26) {
+                    t += &self.lean_body([&h.panel, &h.frame], &o, &under);
+                    t += &self.station_lean(&o, &h, &k);
+                }
             }
             "pitched" => {
                 let rise = self.ceiling - self.top;
                 let cover = (0.01 * self.size[0]).clamp(0.08, 0.3);
                 let eave = (0.03 * self.size[0] + 0.15).min(self.overhang);
                 let long = (out * out + rise * rise).sqrt();
-                for side in [-1., 1.] {
+                let ridge = self.ceiling + cover;
+                let leans = self.leans(s, ridge);
+                for o in &leans {
+                    let under = [[0., ridge], [out, self.top + cover]];
+                    t += &self.lean_body([&h.panel, &h.frame], o, &under);
+                    t += &self.station_lean(o, &h, &k);
+                }
+                let [y0, y1] = self.over_ends(s);
+                let free = |side: f64| !leans.iter().any(|o| o.covers(side, [0., l]));
+                for side in [-1., 1.].into_iter().filter(|side| free(*side)) {
+                    // The last strip of the roof lies on the wall below a higher room.
+                    for y in [[y0, 0.], [l, y1]].into_iter().filter(|y| y[1] > y[0]) {
+                        let p = |x: f64, z: f64| {
+                            [side * x, self.top + rise * (1. - x / out) + cover + z]
+                        };
+                        let e = out + eave;
+                        let line = [p(e, -cover), p(0., -cover), p(0., 0.08), p(e, 0.08)];
+                        t += &plate(&h.shade, &line, y);
+                    }
                     let v = [-side * out / long, 0., rise / long];
                     let f = Field {
                         o: [side * out, if side > 0. { 0. } else { l }, self.top + cover],
@@ -892,8 +950,8 @@ impl Kit<'_> {
                     }
                 }
                 let z = self.ceiling + cover;
-                t += &block(&h.frame, [-0.22, 0., z - 0.12], [0.22, l, z + 0.12]);
-                t += &block(&h.light, [-0.05, 0., z + 0.1], [0.05, l, z + 0.135]);
+                t += &block(&h.frame, [-0.22, y0, z - 0.12], [0.22, y1, z + 0.12]);
+                t += &block(&h.light, [-0.05, y0, z + 0.1], [0.05, y1, z + 0.135]);
             }
             _ => {
                 let f = Field {
@@ -956,6 +1014,25 @@ impl Kit<'_> {
             solid: String::new(),
             trim: t,
         }
+    }
+    /// Plates on a roof up to a higher wall, with a dark strip along it.
+    fn station_lean(&mut self, o: &Lean, h: &Hull, k: &Skin) -> String {
+        let out = self.half[0] + self.thick;
+        let [y0, y1] = o.y;
+        let (l, up) = (y1 - y0, o.z[1] - o.z[0]);
+        let long = (out * out + up * up).sqrt();
+        let f = Field {
+            o: [o.side * out, if o.side > 0. { y0 } else { y1 }, o.z[1]],
+            u: [0., o.side, 0.],
+            v: [-o.side * out / long, 0., -up / long],
+        };
+        let u = [k.rib, l - k.rib];
+        let w = [0.3, long - 0.25];
+        let mut t = self.station_tiles(&f.raised(0.05), u, w, [0.5 * l, 0.24 * long], h);
+        for u in [[0., k.rib], [l - k.rib, l]] {
+            t += &f.strip(&h.shade, u, [0., w[1]], [-0.08, 0.08]);
+        }
+        t + &f.strip(&h.shade, u, [0.02, 0.28], [-0.05, 0.14])
     }
     /// A mast, a dish, coolers and vents take turns.
     fn station_gear(

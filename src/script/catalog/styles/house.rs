@@ -424,6 +424,28 @@ impl Plan<'_> {
         let list = self.rooms.iter().filter(stands);
         list.map(Room::outer).collect()
     }
+    /// How far the roof of a room may rise above its named height, where it
+    /// ends at a higher wall.
+    fn crest(&self, i: usize) -> f64 {
+        let r = &self.rooms[i];
+        let [width, depth, height] = r.size;
+        let up = 0.025 * width;
+        let flat = (0.025 * width).clamp(0.2, 1.) + 0.1;
+        match r.set.roof {
+            _ if r.covered => 0.5,
+            "open" => 0.1,
+            "pitched" => (0.3 * width).min(0.26 * height).max(0.3) + 0.6 + up,
+            "vault" => 0.7 + up,
+            "beams" if r.style.name == "industrial" => {
+                let bays = r.style.grid(r.size, &r.set)[1];
+                let beams = (0.07 * width).clamp(0.3, 3.).min(0.2 * height);
+                // Saw teeth stand on the beams.
+                let teeth = (0.46 * depth / bays as f64).clamp(0.9, 3.);
+                beams + 0.46 + if width >= 6. { teeth } else { 0. }
+            }
+            _ => flat,
+        }
+    }
     /// What the roof of a room meets at both ends.
     fn roofs(&self, i: usize) -> Roofs {
         let r = &self.rooms[i];
@@ -611,6 +633,7 @@ impl Area {
         };
         // Rooms beside this one, by side of the hall.
         let mut beside: Near = Default::default();
+        let mut crests: [Vec<f64>; 4] = Default::default();
         let mut overhang = f64::INFINITY;
         for side in 0..4 {
             for (j, range) in plan.neighbours(index, side, 0.05) {
@@ -618,6 +641,7 @@ impl Area {
                 overhang = overhang.min(0.6 * o.thick);
                 let top = o.at[2] - r.at[2] + o.size[2];
                 beside[r.local(side)].push((range, top));
+                crests[r.local(side)].push(top + plan.crest(j));
             }
         }
         let own = [0, 2].map(|s| r.openings.iter().any(|o| o.own && r.local(o.side) == s));
@@ -808,6 +832,7 @@ impl Area {
             passage: r.passage,
             caps: r.caps,
             near: near.clone(),
+            crests,
             above: plan
                 .rooms
                 .iter()
@@ -1277,10 +1302,17 @@ impl Area {
                     if low >= height - 0.05 {
                         continue;
                     }
+                    let crest = near[side]
+                        .iter()
+                        .zip(&kit.place.crests[side])
+                        .filter(|(n, _)| hides(n))
+                        .map(|(_, z)| *z)
+                        .fold(0., f64::max);
                     let whole = m.len() == 2 && m[0] == a && m[1] == b && low == 0.;
                     let span = Span {
                         length: neat(m[1] - m[0]),
                         low: neat(low),
+                        crest: neat(crest),
                         hole: hole.filter(|_| whole).map(|h| Hole {
                             mid: neat(h.mid - a),
                             ..h

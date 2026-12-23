@@ -1,5 +1,6 @@
 //! The factory from outside: brick piers around the glazing, corbelled
 //! cornices, saw-tooth roofs, a stack, and doorways with steel frames.
+use super::super::leans::Lean;
 use super::super::openings::{Drawn, Span};
 use super::*;
 
@@ -371,7 +372,8 @@ impl Kit<'_> {
                 (0.2 * s.height)
                     .clamp(0.95, 2.6)
                     .max(base + 0.3)
-                    .max(s.low + 0.4),
+                    .max(s.low + 0.4)
+                    .max(s.crest + 0.25),
                 (0.78 * s.height).min(crest - 0.45),
             ];
             let zone = [inner[0] + 0.14 * wide, inner[1] - 0.14 * wide];
@@ -415,7 +417,7 @@ impl Kit<'_> {
         if fine && !passage && i % 3 == 1 && door.is_none() {
             // A downpipe beside the pier, with its hopper below the cornice.
             let (x, y, r) = (pier + 0.13, 0.14, 0.06);
-            let z = [base.max(low) + 0.1, crest - 0.24];
+            let z = [base.max(low).max(s.crest) + 0.1, crest - 0.24];
             let sides = self.q.pick(6, 10, 16);
             if z[1] - z[0] > 1. {
                 out.trim += &pipe(&metal, &[[x, y, z[0]], [x, y, z[1]]], r, sides);
@@ -648,7 +650,18 @@ impl Kit<'_> {
                 let cover = (0.01 * self.size[0]).clamp(0.08, 0.3);
                 // The gable stands a little higher than the roof behind it.
                 let up = cover + 0.16;
-                let edge = |x: f64| top + rise * (1. - (x - m).abs() / m) + up;
+                // It goes on to a higher room beside it, like the roof.
+                let [left, right] = self.leans_at(s.ends[1], top + rise + cover);
+                let sides = if s.ends[1] {
+                    [left, right]
+                } else {
+                    [right, left]
+                };
+                let low = sides.map(|z| z.map_or(top, |z| z - cover));
+                let edge = |x: f64| {
+                    let end = low[usize::from(x > m)];
+                    end + (top + rise - end) * (1. - (x - m).abs() / m) + up
+                };
                 trim += &plate(
                     &brick,
                     &[
@@ -662,7 +675,12 @@ impl Kit<'_> {
                 );
                 for k in [-1., 1.] {
                     let p = |x: f64| [m + k * x, 0.5 * (0.1 - t), edge(m + k * x) + 0.03];
-                    trim += &beam(&concrete, p(m + 0.12), p(-0.02), t + 0.24, 0.1);
+                    let more = if sides[usize::from(k > 0.)].is_some() {
+                        -0.02
+                    } else {
+                        0.12
+                    };
+                    trim += &beam(&concrete, p(m + more), p(0.001), t + 0.24, 0.1);
                 }
                 trim += &block(
                     &concrete,
@@ -731,8 +749,8 @@ impl Kit<'_> {
     /// The roof of one bay: a saw tooth, a flat roof with a skylight, folded
     /// sheets on slopes, or a barrel with seams.
     pub(super) fn industrial_roof(&mut self, s: &Span) -> Drawn {
-        let [felt, deck, frame, pane, metal] =
-            ["Felt", "Deck", "Frame", "Pane", "Pipe"].map(|r| self.mat(r));
+        let [felt, deck, frame, pane, metal, brick] =
+            ["Felt", "Deck", "Frame", "Pane", "Pipe", "Brick"].map(|r| self.mat(r));
         let l = s.length;
         let out = self.half[0] + self.thick;
         let fine = self.q != Quality::Blockout;
@@ -749,12 +767,41 @@ impl Kit<'_> {
                 let eave = (0.03 * self.size[0] + 0.15).min(self.overhang);
                 let slope = rise / out;
                 let n = (l / 0.5).round().max(1.) as usize;
+                let ridge = self.top + rise + cover;
+                let leans = self.leans(s, ridge);
+                let free = |k: f64, y: [f64; 2]| !leans.iter().any(|o| o.covers(k, y));
+                let [y0, y1] = self.over_ends(s);
+                for o in &leans {
+                    let under = [[0., ridge], [out, self.top + cover]];
+                    t += &self.lean_body([&brick, &deck], o, &under);
+                    t += &self.industrial_lean(o);
+                }
+                // The last strip of the roof lies on the wall below a higher room.
+                for [a, b] in [[y0, 0.], [l, y1]].into_iter().filter(|y| y[1] > y[0]) {
+                    for k in [-1., 1.].into_iter().filter(|k| free(*k, [a, b])) {
+                        let p = |x: f64, z: f64| [k * x, self.top + rise - slope * x + z];
+                        let e = out + eave - 0.01;
+                        let line = [p(e, 0.), p(0., 0.), p(0., cover), p(e, cover)];
+                        t += &plate(&deck, &line, [a, b]);
+                    }
+                }
                 for i in 0..n {
                     let y = l * (i as f64 + 0.5) / n as f64;
-                    for k in [-1., 1.] {
+                    for k in [-1., 1.].into_iter().filter(|k| free(*k, [y; 2])) {
                         let p = |x: f64| [k * x, y, self.top + rise - slope * x + cover + 0.02];
                         t += &beam(&deck, p(out + eave - 0.01), p(0.), 0.05, 0.07);
                     }
+                }
+                if self.leans_anywhere(ridge) {
+                    // Only a cap where the roof goes on to a wall.
+                    t += &beam(
+                        &frame,
+                        [0., y0, ridge + 0.05],
+                        [0., y1, ridge + 0.05],
+                        0.36,
+                        0.1,
+                    );
+                    return self.industrial_top(s, t, z);
                 }
                 // A raised ridge lets the hot air out.
                 let w = (0.06 * self.size[0]).clamp(0.25, 1.4);
@@ -763,16 +810,16 @@ impl Kit<'_> {
                 for k in [-1., 1.] {
                     t += &block(
                         &frame,
-                        [k * w - 0.03, 0., z - slope * w - 0.05],
-                        [k * w + 0.03, l, z + h],
+                        [k * w - 0.03, y0, z - slope * w - 0.05],
+                        [k * w + 0.03, y1, z + h],
                     );
                     if fine {
                         for i in 0..3 {
                             let z = z + h * (0.15 + 0.28 * i as f64);
                             t += &beam(
                                 &metal,
-                                [k * (w + 0.06), 0., z],
-                                [k * (w + 0.06), l, z],
+                                [k * (w + 0.06), y0, z],
+                                [k * (w + 0.06), y1, z],
                                 0.08,
                                 0.03,
                             );
@@ -786,8 +833,8 @@ impl Kit<'_> {
                         [0., y, z + h + 0.32 * w],
                     ]
                 };
-                t += &loft(&deck, &[ring(0.), ring(l)]);
-                for (y, on) in [(0., first), (l, last)] {
+                t += &loft(&deck, &[ring(y0), ring(y1)]);
+                for (y, on) in [(y0, first), (y1, last)] {
                     if on {
                         t += &block(
                             &frame,
@@ -820,6 +867,12 @@ impl Kit<'_> {
                         })
                         .collect();
                     t += &loft(&metal, &rings);
+                }
+                let under: Vec<_> = (n / 2..=n).map(|i| at(i, 0., 0.)).collect();
+                let under: Vec<_> = under.iter().map(|p| [p[0].max(0.), p[2]]).collect();
+                for o in self.leans(s, top + rise + 0.08) {
+                    t += &self.lean_body([&brick, &deck], &o, &under);
+                    t += &self.industrial_lean(&o);
                 }
             }
             _ if self.industrial_shed() => t += &self.industrial_tooth(l, z, first),
@@ -872,6 +925,35 @@ impl Kit<'_> {
                 }
             }
         }
+        self.industrial_top(s, t, z)
+    }
+    /// Seams on a roof up to a higher wall, and a strip of metal along it.
+    fn industrial_lean(&self, o: &Lean) -> String {
+        let [deck, frame] = ["Deck", "Frame"].map(|r| self.mat(r));
+        let out = self.half[0] + self.thick;
+        let [y0, y1] = o.y;
+        let n = ((y1 - y0) / 0.5).round().max(1.) as usize;
+        let mut t = String::new();
+        for i in 0..n {
+            let y = y0 + (y1 - y0) * (i as f64 + 0.5) / n as f64;
+            let [a, b] = o.z.map(|z| z + 0.02);
+            t += &beam(&deck, [0., y, a], [o.side * (out - 0.02), y, b], 0.05, 0.07);
+        }
+        let x = [out - 0.24, out - 0.01].map(|x| o.side * x);
+        t + &block(
+            &frame,
+            [x[0].min(x[1]), y0, o.z[1] - 0.05],
+            [x[0].max(x[1]), y1, o.z[1] + 0.16],
+        )
+    }
+    /// What stands on the roof of a bay whose parts so far are `t`.
+    fn industrial_top(&self, s: &Span, mut t: String, z: f64) -> Drawn {
+        let l = s.length;
+        let out = self.half[0] + self.thick;
+        let fine = self.q != Quality::Blockout;
+        let sides = self.q.pick(8, 14, 22);
+        let last = s.at[0] + l > s.at[1] - 1e-3;
+        let i = (s.at[0] / l).round() as usize;
         // One stack per hall of some size.
         let area = self.size[0] * self.size[1];
         if last && area >= 120. && !self.place.passage && l > 1.5 {

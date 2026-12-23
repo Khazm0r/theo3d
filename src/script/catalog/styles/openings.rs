@@ -18,6 +18,8 @@ pub(super) struct Span {
     pub thick: f64,
     /// Another room hides the outside below this height.
     pub low: f64,
+    /// The roof of that room may reach up to here.
+    pub crest: f64,
     /// Doorway or window, `mid` from the start of the span.
     pub hole: Option<Hole>,
     /// The hole is a doorway.
@@ -59,6 +61,7 @@ impl Span {
         height: 0.,
         thick: 0.,
         low: 0.,
+        crest: 0.,
         hole: None,
         door: false,
         end: false,
@@ -162,6 +165,8 @@ pub(super) struct Place {
     /// Rooms behind each wall: near, right, far, left. Their range along it as
     /// in a span, then their free height above this floor.
     pub near: [Vec<([f64; 2], f64)>; 4],
+    /// How high the roofs of these rooms reach, in the same order.
+    pub crests: [Vec<f64>; 4],
     /// Outlines of the rooms above, x0, x1, y0, y1 from the middle.
     pub above: Vec<[f64; 4]>,
 }

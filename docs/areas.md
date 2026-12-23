@@ -266,7 +266,7 @@ end
 * `industrial`: brick piers with tall glazed bays, cornices, downpipes, a canopy over the entrance. The default roof is a saw tooth with glass, `roof=flat` brings skylights, `pitched` and `vault` sheet metal. Halls from 120 m² on get a chimney.
 * `station`: hull plates between ribs, lines of light, airlocks, coolers, dishes and masts. The underside is finished too, so a station may hang in space: `building Base style=station at=0,0,40`. A `corridor` or `gap=3` becomes a tube with windows.
 
-Their roofs do not lean on a higher neighbour, so give rooms side by side the same height or a `gap`. Both have stairs and rails of their own. The largest cost is outside: a station with ten rooms has about twice the triangles of its rooms alone.
+Beside a higher room a `pitched` or `vault` roof goes on from its ridge up to the wall. Two such roofs side by side leave a valley, so give one a `flat` roof or use a `gap`. Both have stairs and rails of their own. The largest cost is outside: a station with ten rooms has about twice the triangles of its rooms alone.
 
 ### Temples and desert houses
 
