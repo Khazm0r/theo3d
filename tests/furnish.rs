@@ -448,3 +448,50 @@ fn a_small_camp_has_at_least_its_fire() {
     let text = unpack("hall 3.8,4.2,3 style=desert id=R furnish=camp");
     assert!(has(&text, "campfire"), "{text}");
 }
+
+/// Rooms of a station have goods of their own, and no sacks, swords or
+/// candles. The largest room without a word is where it is steered from.
+#[test]
+fn a_station_is_furnished_like_one() {
+    let wants = [
+        ("tavern", "shelf_station_25"),
+        ("kitchen", "counter_station_22"),
+        ("bedroom", "bed_station_21"),
+        ("dormitory", "bed_station_21"),
+        ("dining", "wardrobe_station_21"),
+        ("study", "counter_station_21"),
+        ("library", "shelf_station_21"),
+        ("store", "shelf_station_23"),
+        ("treasury", "wardrobe_station"),
+        ("throne", "table_station_21"),
+        ("guard", "counter_station_21"),
+        ("workshop", "stove_station_21"),
+        ("camp", "crate_station_21"),
+        ("auto", "table_station_21"),
+    ];
+    for (kind, want) in wants {
+        let text = unpack(&format!("hall 9,12,4.5 style=station furnish={kind}"));
+        assert!(text.contains(&format!("put Th_{want} ")), "{kind}: {want}");
+        for old in ["sack", "candle"] {
+            assert!(!has(&text, old), "{kind}: {old}");
+        }
+        // The middle of the room holds something in all of them.
+        let near = |p: &Piece| p.at[0].abs() < 2.5 && p.at[1].abs() < 3.;
+        assert!(pieces(&text).iter().any(near), "{kind}");
+    }
+    let house = |style: &str| {
+        let text = unpack(&format!(
+            "building B style={style} furnish=auto\nroom Middle 13,18,5\n\
+             room Side 8,8,4 right=Middle furnish=study\nend"
+        ));
+        let list = pieces(&text).into_iter().filter(|p| p.at[0] < 6.5);
+        list.map(|p| p.kind).collect::<Vec<_>>()
+    };
+    let deck = house("station");
+    assert!(deck.iter().any(|k| k == "throne") && deck.iter().any(|k| k == "counter"));
+    assert!(deck.iter().all(|k| k != "plate"), "{deck:?}");
+    assert!(house("industrial").iter().any(|k| k == "plate"));
+    // Such forms are only for the style they were made for.
+    let text = unpack("hall 9,12,4.5 style=industrial furnish=throne");
+    assert!(!text.contains("_21 "), "{text}");
+}

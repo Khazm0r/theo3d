@@ -3,6 +3,7 @@
 //! builds and places stays free. `map` knows the floor and its ways, `kinds`
 //! what belongs into a room, and this file reads the lines and writes the
 //! placements.
+mod deck;
 mod kinds;
 mod map;
 use super::spaces::{neat, show};
@@ -98,12 +99,19 @@ pub(super) struct Wish {
 #[derive(Clone, Debug)]
 struct Item {
     thing: &'static str,
+    /// Another form of it on board of a station, 0 for the usual one.
+    form: usize,
     at: [f64; 3],
     yaw: f64,
     /// Stands on the floor and takes its place there.
     base: bool,
     /// People sit or sleep here.
     seat: bool,
+}
+impl Item {
+    fn shape(&self) -> &'static goods::Thing {
+        goods::shape(self.thing, self.form)
+    }
 }
 
 fn known(kind: &str) -> Result<&'static str> {
@@ -243,7 +251,13 @@ impl Area {
         }
         let line = self.line;
         // Rooms of a building in the order of their size.
+        let built = |w: &Wish| self.styles.get(&w.floor.style).map(|o| o.hall());
+        let built = |w: &Wish| built(w).unwrap_or(&w.floor.style) == "station";
+        let decks: Vec<_> = (0..wishes.len())
+            .filter(|i| wishes[*i].kind == "auto" && built(&wishes[*i]))
+            .collect();
         kinds::guess(&mut wishes);
+        deck::guess(&mut wishes, &decks);
         let world = World::read(&link(Source {
             text: Cow::Borrowed(&self.text),
             origins: self.origins.clone(),
@@ -348,7 +362,7 @@ impl Area {
             [floor.at.x + x * c - y * s, floor.at.y + x * s + y * c]
         };
         for item in &den.items {
-            let thing = goods::find(item.thing).unwrap();
+            let thing = item.shape();
             let all = goods::variants(item.thing);
             // Neighbours never look the same.
             let next = turn
@@ -356,6 +370,7 @@ impl Area {
                 .or_insert_with(|| seed(item.thing, den.rng.0) as usize);
             *next += 1;
             let which = match item.thing {
+                _ if item.form > 0 => item.form,
                 "shelf" => 4 * den.shelves + *next % 4,
                 _ => *next % all,
             };
@@ -375,7 +390,7 @@ impl Area {
         }
         for item in den.items.iter().filter(|i| i.seat) {
             let [x, y] = place([item.at[0], item.at[1]]);
-            let [w, d, _] = goods::find(item.thing).unwrap().size;
+            let [w, d, _] = item.shape().size;
             text += &format!(
                 "# seat {} {}{}\n",
                 show([x, y, floor.at.z + item.at[2]]),
@@ -438,8 +453,12 @@ struct Group {
 }
 impl Group {
     fn put(&mut self, thing: &'static str, at: [f64; 2], yaw: f64) -> usize {
+        self.form(thing, 0, at, yaw)
+    }
+    fn form(&mut self, thing: &'static str, form: usize, at: [f64; 2], yaw: f64) -> usize {
         self.items.push(Item {
             thing,
+            form,
             at: [at[0], at[1], 0.],
             yaw,
             base: true,
@@ -450,7 +469,7 @@ impl Group {
     /// People come to the front of this piece.
     fn used(&mut self, i: usize) {
         let item = &self.items[i];
-        let d = goods::find(item.thing).unwrap().size[1];
+        let d = item.shape().size[1];
         let p = turned(item.yaw, [0., -0.5 * d - 0.5]);
         self.marks
             .push(([item.at[0] + p[0], item.at[1] + p[1]], 0.4));
@@ -475,11 +494,11 @@ fn turned(yaw: f64, [x, y]: [f64; 2]) -> [f64; 2] {
     [x * c - y * s, x * s + y * c]
 }
 /// Things with a flame count as lamps.
-fn burns(thing: &str) -> bool {
-    matches!(thing, "candle" | "stove" | "campfire")
+fn burns(item: &Item) -> bool {
+    item.form == 0 && matches!(item.thing, "candle" | "stove" | "campfire")
 }
 fn quad(item: &Item) -> Quad {
-    let [w, d, h] = goods::find(item.thing).unwrap().size;
+    let [w, d, h] = item.shape().size;
     Quad::new(
         [item.at[0], item.at[1]],
         [0.5 * w, 0.5 * d],
@@ -622,7 +641,13 @@ impl<'a> Den<'a> {
                 2 => Quad::new([mid, k], [half, 0.4], 0., 0.),
                 _ => Quad::new([-k, mid], [0.4, half], 0., 0.),
             };
-            q.top > p.sill - 0.02 && zone.hits(q)
+            // The windows of a station begin low, and consoles belong there.
+            let sill = if self.base == "station" {
+                p.sill.max(1.22)
+            } else {
+                p.sill
+            };
+            q.top > sill - 0.02 && zone.hits(q)
         })
     }
     /// The group moved to a place on the floor.
@@ -699,7 +724,7 @@ impl<'a> Den<'a> {
             return false;
         }
         self.map.add(&quads, &g.marks);
-        let lit = g.items.iter().filter(|i| burns(i.thing)).count();
+        let lit = g.items.iter().filter(|i| burns(i)).count();
         self.flames = self.flames.saturating_sub(lit);
         let n = quads.len().max(1) as f64;
         let sum = quads
@@ -851,6 +876,7 @@ impl<'a> Den<'a> {
                 done.push(q);
                 self.items.push(Item {
                     thing: "hooks",
+                    form: 0,
                     at: [at[0], at[1], low],
                     yaw,
                     base: false,
@@ -941,7 +967,7 @@ impl<'a> Den<'a> {
         if self.floor.snap && at != [0.; 2] {
             return;
         }
-        let lit = g.items.iter().filter(|i| burns(i.thing)).count();
+        let lit = g.items.iter().filter(|i| burns(i)).count();
         let thing = if thing == "candle" && lit >= self.flames {
             "cup"
         } else {
@@ -982,6 +1008,7 @@ impl<'a> Den<'a> {
                 let p = turned(base.yaw, at);
                 g.items.push(Item {
                     thing,
+                    form: 0,
                     at: [base.at[0] + p[0], base.at[1] + p[1], base.at[2] + m],
                     yaw: base.yaw + yaw,
                     base: false,

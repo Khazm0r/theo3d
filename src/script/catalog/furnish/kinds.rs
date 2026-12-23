@@ -13,55 +13,72 @@ pub(super) const SURFACES: [&str; 7] = [
     "chest",
 ];
 
+const NAMES: [(&str, &str); 45] = [
+    ("kitchen", "kitchen"),
+    ("bakery", "kitchen"),
+    ("scullery", "kitchen"),
+    ("tavern", "tavern"),
+    ("inn", "tavern"),
+    ("bar", "tavern"),
+    ("pub", "tavern"),
+    ("taproom", "tavern"),
+    ("throne", "throne"),
+    ("court", "throne"),
+    ("audience", "throne"),
+    ("treasur", "treasury"),
+    ("vault", "treasury"),
+    ("hoard", "treasury"),
+    ("dorm", "dormitory"),
+    ("barrack", "dormitory"),
+    ("bunk", "dormitory"),
+    ("crew", "dormitory"),
+    ("ward", "dormitory"),
+    ("bed", "bedroom"),
+    ("chamber", "bedroom"),
+    ("solar", "bedroom"),
+    ("cabin", "bedroom"),
+    ("quarters", "bedroom"),
+    ("librar", "library"),
+    ("archive", "library"),
+    ("stud", "study"),
+    ("office", "study"),
+    ("scriptorium", "study"),
+    ("stor", "store"),
+    ("cellar", "store"),
+    ("pantry", "store"),
+    ("larder", "store"),
+    ("shed", "store"),
+    ("barn", "store"),
+    ("guard", "guard"),
+    ("gate", "guard"),
+    ("tower", "guard"),
+    ("watch", "guard"),
+    ("armo", "guard"),
+    ("work", "workshop"),
+    ("smith", "workshop"),
+    ("forge", "workshop"),
+    ("craft", "workshop"),
+    ("camp", "camp"),
+];
+/// What a name says about a room, in small letters.
+fn meaning(low: &str) -> Option<&'static str> {
+    // `Bar` is one, `Barracks` is none.
+    let hit = NAMES.iter().find(|(key, _)| {
+        if key.len() < 4 && *key != "bed" {
+            low.trim_end_matches(|c: char| c.is_ascii_digit()) == *key
+        } else {
+            low.contains(key)
+        }
+    });
+    hit.map(|(_, kind)| *kind)
+}
+/// Whether a name says anything about a room.
+pub(super) fn named(low: &str) -> bool {
+    meaning(low).is_some() || low.contains("dining")
+}
+
 /// Choose a kind for rooms that ask for `auto`: by name, then by size.
 pub(super) fn guess(wishes: &mut [Wish]) {
-    const NAMES: [(&str, &str); 45] = [
-        ("kitchen", "kitchen"),
-        ("bakery", "kitchen"),
-        ("scullery", "kitchen"),
-        ("tavern", "tavern"),
-        ("inn", "tavern"),
-        ("bar", "tavern"),
-        ("pub", "tavern"),
-        ("taproom", "tavern"),
-        ("throne", "throne"),
-        ("court", "throne"),
-        ("audience", "throne"),
-        ("treasur", "treasury"),
-        ("vault", "treasury"),
-        ("hoard", "treasury"),
-        ("dorm", "dormitory"),
-        ("barrack", "dormitory"),
-        ("bunk", "dormitory"),
-        ("crew", "dormitory"),
-        ("ward", "dormitory"),
-        ("bed", "bedroom"),
-        ("chamber", "bedroom"),
-        ("solar", "bedroom"),
-        ("cabin", "bedroom"),
-        ("quarters", "bedroom"),
-        ("librar", "library"),
-        ("archive", "library"),
-        ("stud", "study"),
-        ("office", "study"),
-        ("scriptorium", "study"),
-        ("stor", "store"),
-        ("cellar", "store"),
-        ("pantry", "store"),
-        ("larder", "store"),
-        ("shed", "store"),
-        ("barn", "store"),
-        ("guard", "guard"),
-        ("gate", "guard"),
-        ("tower", "guard"),
-        ("watch", "guard"),
-        ("armo", "guard"),
-        ("work", "workshop"),
-        ("smith", "workshop"),
-        ("forge", "workshop"),
-        ("craft", "workshop"),
-        ("camp", "camp"),
-    ];
     let area = |w: &Wish| w.floor.size[0] * w.floor.size[1];
     let mut order: Vec<_> = (0..wishes.len())
         .filter(|i| wishes[*i].kind == "auto")
@@ -77,17 +94,9 @@ pub(super) fn guess(wishes: &mut [Wish]) {
     let mut turn = 0;
     for i in &order {
         let low = wishes[*i].name.to_ascii_lowercase();
-        // `Bar` is one, `Barracks` is none.
-        let hit = NAMES.iter().find(|(key, _)| {
-            if key.len() < 4 && *key != "bed" {
-                low.trim_end_matches(|c: char| c.is_ascii_digit()) == *key
-            } else {
-                low.contains(key)
-            }
-        });
         if wishes[*i].floor.passage {
             wishes[*i].kind = "passage";
-        } else if let Some((_, kind)) = hit {
+        } else if let Some(kind) = meaning(&low) {
             wishes[*i].kind = kind;
         } else if low.contains("hall") || low.contains("dining") || low.contains("mess") {
             wishes[*i].kind = "dining";
@@ -111,7 +120,7 @@ pub(super) fn guess(wishes: &mut [Wish]) {
 
 /// What lies on a table.
 #[derive(Clone, Copy, PartialEq)]
-enum Laid {
+pub(super) enum Laid {
     Meal,
     Drinks,
     Work,
@@ -121,6 +130,9 @@ enum Laid {
 
 impl Den<'_> {
     pub(super) fn furnish(&mut self, kind: &str) {
+        if self.base == "station" {
+            return self.deck(kind);
+        }
         self.shelves = match kind {
             "study" | "library" => 1,
             "kitchen" | "tavern" | "dining" => 2,
@@ -144,21 +156,21 @@ impl Den<'_> {
             _ => self.empty(),
         }
     }
-    fn sway(&mut self, most: f64) -> f64 {
+    pub(super) fn sway(&mut self, most: f64) -> f64 {
         self.rng.between(-most, most)
     }
     /// Steps of a quarter turn for things that belong to the walls.
     fn square(&mut self) -> [f64; 4] {
         [0., 90., 180., 270.].map(|a| a + self.rng.between(-3., 3.))
     }
-    fn loose(&mut self) -> Vec<f64> {
+    pub(super) fn loose(&mut self) -> Vec<f64> {
         (0..6)
             .map(|i| 30. * i as f64 + self.rng.between(-15., 15.))
             .collect()
     }
 
     /// Tables in a row with seats around them.
-    fn tables(&mut self, n: usize, seats: &'static str, laid: Laid) -> Group {
+    pub(super) fn tables(&mut self, n: usize, seats: &'static str, laid: Laid) -> Group {
         let mut g = Group::default();
         // Oval tables do not join to a long one.
         let n = if self.base == "elven" { 1 } else { n };
@@ -256,7 +268,7 @@ impl Den<'_> {
         }
     }
     /// A small table with two or three stools.
-    fn round(&mut self, seats: &'static str) -> Group {
+    pub(super) fn round(&mut self, seats: &'static str) -> Group {
         let mut g = Group::default();
         let i = g.put("stand", [0.; 2], 0.);
         let n = if self.chance(0.5) { 2 } else { 3 };
@@ -272,7 +284,7 @@ impl Den<'_> {
         g
     }
     /// Barrels, crates and sacks that were put down beside each other.
-    fn heap(&mut self, width: f64, deep: bool, what: &[&'static str]) -> Group {
+    pub(super) fn heap(&mut self, width: f64, deep: bool, what: &[&'static str]) -> Group {
         let mut g = Group::default();
         let mut front = 0f64;
         for row in 0..if deep { 2 } else { 1 } {
@@ -317,7 +329,7 @@ impl Den<'_> {
         }
         g
     }
-    fn stores(&mut self, n: usize, what: &[&'static str], spot: Spot) {
+    pub(super) fn stores(&mut self, n: usize, what: &[&'static str], spot: Spot) {
         for _ in 0..n {
             for wide in [2.2, 1.5, 0.8] {
                 let width = wide + self.sway(0.2);
@@ -330,7 +342,7 @@ impl Den<'_> {
         }
     }
     /// One piece at a wall with something on it.
-    fn piece(&mut self, thing: &'static str, on: &[&'static str], spot: Spot) -> bool {
+    pub(super) fn piece(&mut self, thing: &'static str, on: &[&'static str], spot: Spot) -> bool {
         let mut g = Group::default();
         let [w, d, _] = goods::find(thing).unwrap().size;
         let i = g.put(thing, [0., -0.5 * d - 0.01], 0.);
@@ -372,7 +384,7 @@ impl Den<'_> {
         self.wall(1.6, &g, spot)
     }
     /// A run of counters along the wall, as in a kitchen.
-    fn sideboard(&mut self, n: usize, on: &[&'static str], spot: Spot) -> bool {
+    pub(super) fn sideboard(&mut self, n: usize, on: &[&'static str], spot: Spot) -> bool {
         for n in (1..=n).rev() {
             let mut g = Group::default();
             for k in 0..n {
@@ -497,7 +509,7 @@ impl Den<'_> {
         self.hang(n);
     }
     /// A bed with its head at the wall and what stands around it.
-    fn bed(&mut self, full: bool) -> Group {
+    pub(super) fn bed(&mut self, full: bool) -> Group {
         let mut g = Group::default();
         let i = g.put("bed", [0., -1.06], 0.);
         g.items[i].seat = true;
@@ -910,7 +922,10 @@ impl Den<'_> {
         let n = self.many(18.).clamp(1, 8);
         self.stores(n, &["crate", "crate", "barrel", "sack"], Spot::Corner);
     }
-    fn camp(&mut self) {
+    pub(super) fn camp(&mut self) {
+        // Nobody ties sacks on board of a station.
+        let deck = self.base == "station";
+        let sack = if deck { "crate" } else { "sack" };
         let mut g = Group::default();
         g.put("campfire", [0.; 2], 0.);
         // Benches on two or three sides of the fire.
@@ -950,7 +965,7 @@ impl Den<'_> {
                 g.used(i);
                 if self.chance(0.6) {
                     let x = if self.chance(0.5) { 2.05 } else { -2.05 };
-                    let thing = ["crate", "sack", "barrel", "chest"];
+                    let thing = ["crate", sack, "barrel", "chest"];
                     let pick = (self.rng.unit() * 4.) as usize;
                     g.put(thing[pick], [x, self.sway(1.)], self.sway(20.));
                 }
@@ -962,12 +977,15 @@ impl Den<'_> {
         }
         for _ in 0..self.many(30.).clamp(1, 8) {
             let width = self.rng.between(0.9, 1.9);
-            let g = self.heap(width, false, &["crate", "barrel", "sack", "sack"]);
+            let g = self.heap(width, false, &["crate", "barrel", sack, sack]);
             let yaws = self.loose();
             self.open(&g, &yaws, Spot::Spread);
         }
         if self.area() > 70. {
-            let g = self.tables(1, "bench", Laid::Meal);
+            let mut g = self.tables(1, "bench", Laid::Meal);
+            if deck {
+                deck::bare(&mut g);
+            }
             let yaws = self.loose();
             self.open(&g, &yaws, Spot::Spread);
         }

@@ -8,6 +8,7 @@ mod outside;
 mod seats;
 mod stores;
 mod worked;
+pub(super) use seats::decks;
 
 /// One thing of the catalog: centred on the floor at height 0, front towards
 /// -Y. Its size is the same in every style, so a plan fits all of them.
@@ -18,6 +19,12 @@ pub(super) struct Thing {
     /// Boxes for collisions, one is enough for most. Small things have none.
     pub boxes: usize,
     make: fn(&mut Good),
+}
+impl Thing {
+    fn build(&self, g: &mut Good) {
+        let own = decks::instead(g.style, self.name).filter(|_| g.variant < decks::FORM);
+        own.unwrap_or(self.make)(g);
+    }
 }
 /// How many copies of a thing differ, in what they hold or how cloth falls.
 pub(super) fn variants(name: &str) -> usize {
@@ -232,6 +239,13 @@ pub(super) const THINGS: [Thing; 33] = [
 ];
 pub(super) fn find(kind: &str) -> Option<&'static Thing> {
     THINGS.iter().find(|t| t.name == kind)
+}
+
+/// A copy of a thing. High numbers are the forms of a station.
+pub(super) fn shape(kind: &str, variant: usize) -> &'static Thing {
+    let forms = decks::FORMS.iter().filter(|(n, _)| *n == variant);
+    let own = forms.map(|(_, t)| t).find(|t| t.name == kind);
+    own.unwrap_or_else(|| find(kind).unwrap())
 }
 
 /// Colours of the things in one style. `Wood` has its grain upright, `Board`
@@ -452,9 +466,11 @@ pub(super) fn look(style: &str) -> Vec<(String, String)> {
 pub(super) fn extras(style: &str) -> Vec<(String, String)> {
     let look = LOOKS.iter().find(|l| l.style == style).unwrap_or(&LOOKS[0]);
     let mut all = std::collections::BTreeMap::new();
-    for thing in &THINGS {
-        let mut g = Good::new(look, thing, Quality::Hero, 0);
-        (thing.make)(&mut g);
+    let forms = decks::FORMS.iter().filter(|_| style == "station");
+    let usual = THINGS.iter().map(|t| (0, t));
+    for (variant, thing) in usual.chain(forms.map(|(n, t)| (*n, t))) {
+        let mut g = Good::new(look, thing, Quality::Hero, variant);
+        thing.build(&mut g);
         for (name, s) in g.own.into_iter().filter(|m| !m.0.starts_with(COMMON)) {
             let role = name.strip_prefix(look.prefix).unwrap_or(&name).to_owned();
             let line = declare(&role, &s);
@@ -666,7 +682,7 @@ impl Area {
             return Err(error(format!("use style={}", all.join(", "))).detail("option", "style"));
         };
         let mut g = Good::new(look, thing, self.quality, variant);
-        (thing.make)(&mut g);
+        thing.build(&mut g);
         let mut all: Vec<_> = look
             .materials
             .iter()

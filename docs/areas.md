@@ -237,6 +237,7 @@ Kinds are `tavern kitchen bedroom dormitory dining study library store treasury 
 * Doorways, stairs and links stay connected by ways at least 1 m wide where the room allows it. The first 1.4 m behind a doorway stay free. Every bed, chair and stool can be reached. High pieces do not stand before windows.
 * Candles, hearths and stoves are [lamps](#lamps-in-the-game) and share the light of the scene.
 * Shelves in one room hold different things: books in a library, food and dishes in a kitchen.
+* In `station` the same words give what belongs on board: consoles around a display for `throne`, computers for `library`, bunks and lockers for `dormitory`, freight for `store`, suits for `guard`. There `auto` makes the largest room without a word such a bridge, and `rack` holds suits, `hoard` crystals, and `campfire` is a heater.
 * A scene holds 256 materials. When they run short, furniture uses similar ones that are already there. Nine styles in one scene still fit.
 * Rooms that are too full or too small get less. A hall above 40 by 60 m is furnished around its middle.
 * `theo script FILE --unpack` prints every piece as a `put` line, to move or delete single ones.
