@@ -119,11 +119,12 @@ fn known(kind: &str) -> Result<&'static str> {
 impl Area {
     /// `furnish=` of a room or building.
     pub(super) fn wish(&mut self, line: usize, name: &str, kind: &str) -> Result<()> {
+        let floor = self.insides[name].clone();
         if kind == "none" {
+            self.bare.insert([floor.house, name.to_owned()]);
             return Ok(());
         }
         let kind = known(kind)?;
-        let floor = self.insides[name].clone();
         self.wishes.push(Wish {
             line,
             name: name.to_owned(),
@@ -188,6 +189,19 @@ impl Area {
         } else {
             if let Some(floor) = self.insides.get(target) {
                 list.push((target.to_owned(), floor.clone()));
+                // Rooms of the same name in the buildings before, unless
+                // another line has decided about them.
+                for (key, other) in &self.dwellings {
+                    let [house, name] = key;
+                    let known = |w: &Wish| w.name == *name && w.floor.house == *house;
+                    if name == target
+                        && *house != floor.house
+                        && !self.bare.contains(key)
+                        && !self.wishes.iter().any(known)
+                    {
+                        list.push((target.to_owned(), other.clone()));
+                    }
+                }
             } else {
                 let rooms = self.dwellings.iter().filter(|([h, _], _)| h == target);
                 list.extend(rooms.map(|([_, n], f)| (n.clone(), f.clone())));

@@ -241,6 +241,22 @@ fn buildings_may_name_their_rooms_alike() {
     );
     let list = pieces(&text);
     assert!(list.len() > 5 && list.iter().all(|p| p.at[0] < 5.));
+
+    // The name of a room means each of them that has no word of its own.
+    let sides = |first: &str, line: &str| {
+        let text = unpack(&format!(
+            "building A style=stone\nroom Hall 8,9,4 {first}\nend\n{line}\n\
+             building B style=stone at=30,0\nroom Hall 8,9,4\nend\nfurnish Hall store"
+        ));
+        let list = pieces(&text);
+        let near = list.iter().filter(|p| p.at[0] < 5.).count();
+        [near, list.len() - near]
+    };
+    let [a, b] = sides("", "");
+    assert!(a > 5 && b > 5);
+    assert_eq!(sides("furnish=none", ""), [0, b]);
+    assert_eq!(sides("", "furnish Hall bedroom")[1], b);
+    assert_ne!(sides("", "furnish Hall bedroom")[0], a);
 }
 
 /// A word on the line of a room and a line of its own do the same, and the

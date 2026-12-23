@@ -249,6 +249,7 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<(Vec<Value>, Option<Value>)> 
     let mut list = ways::inspect(&scene, &rooms);
     list.extend(sight::inspect(&scene, &rooms));
     list.extend(things::inspect(&scene, &rooms));
+    list.extend(things::houses(&rooms));
     list.extend(twins::inspect(&scene));
     // Without a floor nobody gets there, one of the two is enough.
     let holes: Vec<_> = (list.iter().filter(|f| f.why == "hole"))

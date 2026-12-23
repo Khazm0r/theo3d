@@ -285,3 +285,30 @@ fn an_opening_may_cut_a_tile_in_two() {
     let out = run(&["script", "-", "--check"], text, true);
     assert!(out.contains("\"ok\":true"), "{out}");
 }
+
+/// The roots of an old oak reach more than three metres from its trunk.
+#[test]
+fn the_roots_of_an_ancient_forest_stay_out_of_a_house() {
+    let mut n = 0;
+    for seed in 1..6 {
+        let text = format!(
+            "world T seed={seed}\nquality blockout\nbiome ancient_forest\n\
+             building A style=stone at=12,14\nroom Hall 9,10,4\nend\n\
+             building B style=timber at=-15,12\nroom Hall 8,9,4\nend\n"
+        );
+        let job: Value =
+            serde_json::from_str(&run(&["script", "-", "--expand"], &text, true)).unwrap();
+        let list = job["place"].as_array().unwrap().iter();
+        for p in list.filter(|p| p["id"].as_str().unwrap_or("").starts_with("ThCanopy")) {
+            let [x, y] = [0, 1].map(|k| p["at"][k].as_f64().unwrap());
+            for (at, half) in [([12., 14.], [4.5, 5.]), ([-15., 12.], [4., 4.5])] {
+                let [a, b] = [f64::abs(x - at[0]) - half[0], f64::abs(y - at[1]) - half[1]];
+                let away = a.max(0.).hypot(b.max(0.));
+                let reach = 3.2 * p["scale"].as_f64().unwrap_or(1.);
+                assert!(away > reach, "seed {seed}: an oak {away} m from a house");
+            }
+            n += 1;
+        }
+    }
+    assert!(n > 60, "{n}");
+}

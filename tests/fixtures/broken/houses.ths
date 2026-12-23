@@ -1,0 +1,9 @@
+# Two buildings stand in each other.
+# expect inside 8
+world Twice seed=1
+building A style=stone
+room Hall 8,9,4
+end
+building B style=timber at=3,1
+room Saal 8,9,4
+end

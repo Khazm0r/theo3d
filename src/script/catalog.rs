@@ -105,6 +105,8 @@ struct Area {
     /// The same for buildings, which may name their rooms alike.
     dwellings: BTreeMap<[String; 2], furnish::Floor>,
     wishes: Vec<furnish::Wish>,
+    /// Rooms with `furnish=none`, by building and name.
+    bare: BTreeSet<[String; 2]>,
     /// Number of materials, counted while rooms are furnished.
     paints: Option<usize>,
     /// Materials of furniture so far, with their settings.

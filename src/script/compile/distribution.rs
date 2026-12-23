@@ -64,6 +64,8 @@ pub(super) struct Layout {
     /// Nor into buildings. Names that lost a copy to them.
     pub plots: Plots,
     pub skipped: BTreeSet<String>,
+    /// The trees of an ancient forest stand on wide roots.
+    rooted: bool,
 }
 fn inside([x0, y0, x1, y1]: [f64; 4], p: Vec3) -> bool {
     p.x >= x0 && p.y >= y0 && p.x <= x1 && p.y <= y1
@@ -127,8 +129,11 @@ impl Layout {
             "put" => {
                 let p = Placement::new(id, w.place()?, w)?;
                 // The old roots of a forest give way to a house.
-                if id == "ThVault" && self.built(id, p.at, 2. * p.scale) {
-                    return Ok(());
+                if id == "ThVault" {
+                    self.rooted = true;
+                    if self.built(id, p.at, 4. * p.scale) {
+                        return Ok(());
+                    }
                 }
                 self.put(p)
             }
@@ -246,6 +251,11 @@ impl Layout {
         if guide.is_empty() {
             return Err(error("trail needs two or more points"));
         }
+        let reach = if self.rooted && id == "ThCanopy" {
+            3.3
+        } else {
+            1.5
+        };
         let mut k = 0;
         for i in 0..n {
             let u = if n == 1 {
@@ -262,7 +272,7 @@ impl Layout {
             let at = p.lerp(q, (t - start) / step) + side * rng.between(-jitter, jitter);
             let yaw = (q.y - p.y).atan2(q.x - p.x).to_degrees() + rng.between(a, b);
             let scale = rng.between(lo, hi);
-            if self.water.wet(at.x, at.y, 0.4 * scale) || self.built(id, at, 1.5 * scale) {
+            if self.water.wet(at.x, at.y, 0.4 * scale) || self.built(id, at, reach * scale) {
                 continue;
             }
             self.put(Placement {

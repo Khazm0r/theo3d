@@ -301,3 +301,15 @@ fn a_gap_takes_every_door() {
         }
     });
 }
+
+#[test]
+fn neighbours_wall_to_wall_and_a_turned_house_are_no_fault() {
+    let two = |more: &str| {
+        format!(
+            "world T seed=1\nbuilding A style=stone\nroom Hall 8,9,4\nend\n\
+             building B style=stone {more}\nroom Other 8,9,4\nend\n"
+        )
+    };
+    silent("beside", &two("at=9.5,0"));
+    silent("turned", &two("at=11.5,0 yaw=45"));
+}

@@ -56,6 +56,44 @@ pub(super) fn inspect(scene: &Scene<'_>, rooms: &[Zone]) -> Vec<Finding> {
         .collect()
 }
 
+/// Buildings whose rooms run into each other. One entry for each pair.
+pub(super) fn houses(rooms: &[Zone]) -> Vec<Finding> {
+    /// Walls and small bays of neighbours may share this much.
+    const SHARED: f64 = 0.5;
+    let meet = |a: &Zone, b: &Zone| {
+        let high = (a.at.z + a.size.z).min(b.at.z + b.size.z) - a.at.z.max(b.at.z);
+        // Along the walls of both, their middles must lie far enough apart.
+        let flat = [(a, b), (b, a)].into_iter().all(|(a, b)| {
+            let [x, y] = a.local(b.at);
+            let (s, c) = libm::sincos((b.yaw - a.yaw).to_radians());
+            let [w, d] = [0.5 * b.size.x, 0.5 * b.size.y];
+            let across = 0.5 * a.size.x + c.abs() * w + s.abs() * d - x.abs();
+            let along = 0.5 * a.size.y + s.abs() * w + c.abs() * d - y.abs();
+            across.min(along) > SHARED
+        });
+        high > SHARED && flat
+    };
+    let mut pairs = BTreeMap::new();
+    for (i, b) in rooms.iter().enumerate() {
+        for a in &rooms[..i] {
+            if !a.group.is_empty() && !b.group.is_empty() && a.group != b.group && meet(a, b) {
+                pairs.entry([&a.group, &b.group]).or_insert((a, b));
+            }
+        }
+    }
+    let tell = |([one, two], (a, b)): ([&String; 2], (&Zone, &Zone))| {
+        let why = format!(
+            "building {two} stands in {one}, room {} in {}: move one with at=",
+            b.name, a.name
+        );
+        let mut f = Finding::new("inside", b.at, b.line, why);
+        f.near = (a.line > 0).then_some(a.line);
+        f.room.clone_from(&b.name);
+        f
+    };
+    pairs.into_iter().map(tell).collect()
+}
+
 impl Scene<'_> {
     /// Next surface of something else, its distance and whether it is seen
     /// from its inner side.
