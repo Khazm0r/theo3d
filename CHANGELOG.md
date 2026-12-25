@@ -29,6 +29,10 @@ This version refines what 1.4.0 brought. Rooms with `furnish=` look different af
 * Iron, steel, copper, brass and gold catch the light in rooms and outside, the same in Godot and in the preview. Iron is no longer nearly black.
 * Elven rooms have 25 to 33 % fewer triangles, station rooms about 24 %, tents, beds and seats 6 to 10 %, jugs and candles in `quality hero` about a fifth.
 
+### Tools
+
+* The window of `walk`, `godot` and `pace.py` leaves the focus where it is, so you can work on while Godot runs.
+
 ## 1.4.1
 
 [Patch Notes auf Deutsch](docs/patchnotes-1.4.1.md)

@@ -18,7 +18,7 @@ def main():
         shutil.copytree(args.directory, project / "models/area")
         (project / "project.godot").write_text(
             'config_version=5\n[application]\nconfig/name="Theo pace"\n[display]\n'
-            "window/size/viewport_width=320\nwindow/size/viewport_height=180\nwindow/vsync/vsync_mode=0\n"
+            "window/size/viewport_width=320\nwindow/size/viewport_height=180\nwindow/vsync/vsync_mode=0\nwindow/size/no_focus=true\n"
             '[rendering]\nocclusion_culling/use_occlusion_culling=true\n', encoding="utf-8")
         shutil.copyfile(Path(__file__).with_name("pace.gd"), project / "pace.gd")
         env = os.environ.copy()

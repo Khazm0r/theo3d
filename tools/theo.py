@@ -348,7 +348,7 @@ def godot(exe, argv):
         size = [max(1, round(n * 1280 / max(w, h))) for n in (w, h)]
         (project / "project.godot").write_text(
             'config_version=5\n[application]\nconfig/name="Theo picture"\n[audio]\ndriver/driver="Dummy"\n[display]\n'
-            'window/size/viewport_width=320\nwindow/size/viewport_height=180\n'
+            'window/size/viewport_width=320\nwindow/size/viewport_height=180\nwindow/size/no_focus=true\n'
             f'[rendering]\nrenderer/rendering_method="{args.renderer}"\n', encoding="utf-8")
         shutil.copyfile(ROOT / "tools/engine/picture.gd", project / "picture.gd")
         env = dict(os.environ)

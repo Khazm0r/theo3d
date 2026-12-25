@@ -85,10 +85,10 @@ def check(args, godot, extra, width, height):
             shutil.copyfile(HERE / script, project / script)
         env = dict(os.environ)
         env.update({k: name for k in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME")})
-        # Silent unless --audio-driver stands after --.
+        # Silent unless --audio-driver stands after --. The window leaves the focus where it is.
         (project / "project.godot").write_text(
             'config_version=5\n[application]\nconfig/name="Theo walk"\n[audio]\ndriver/driver="Dummy"\n[display]\n'
-            f'window/size/viewport_width={width}\nwindow/size/viewport_height={height}\nwindow/vsync/vsync_mode=0\n',
+            f'window/size/viewport_width={width}\nwindow/size/viewport_height={height}\nwindow/vsync/vsync_mode=0\nwindow/size/no_focus=true\n',
             encoding="utf-8")
 
         def start(*step):
