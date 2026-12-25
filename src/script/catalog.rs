@@ -128,6 +128,8 @@ struct Area {
     /// How far the building of this line stands above the ground.
     lift: f64,
     frames: Vec<[usize; 2]>,
+    /// Names of the finished models of all buildings by their content.
+    parts: BTreeMap<String, String>,
 }
 
 pub(super) fn head(raw: &str) -> (&str, &str) {

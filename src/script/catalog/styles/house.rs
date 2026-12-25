@@ -18,7 +18,8 @@ const FLOORS: [&str; 4] = ["Paving", "Floor", "Flags", "Lines"];
 /// Below this height a doorway and the way before it stay free.
 const HEAD: f64 = 2.05;
 
-/// Finished models of one building by their content.
+/// Finished models by their content. All buildings of a scene share them, so
+/// that a street of equal houses costs as much as one.
 struct Shelf {
     name: String,
     /// Own style of the current room. Its models have other materials.
@@ -536,7 +537,7 @@ impl Area {
         let mut shelf = Shelf {
             name: name.to_owned(),
             look: String::new(),
-            models: BTreeMap::new(),
+            models: std::mem::take(&mut self.parts),
             taken: BTreeMap::new(),
         };
         let lights = self.share_lamps(&plan);
@@ -551,6 +552,7 @@ impl Area {
             self.line = s.line;
             self.stairs(&site, &plan, s, &mut shelf)?;
         }
+        self.parts = shelf.models;
         for r in &plan.rooms {
             if let Some(kind) = r.furnish.or(usual) {
                 self.wish(r.line, &r.name, kind)
@@ -1837,6 +1839,22 @@ pub(super) mod tests {
         },
         ..STYLES[0]
     };
+
+    #[test]
+    fn equal_buildings_share_their_parts() {
+        let house = |id: &str, x: i32, w: i32| {
+            format!("building {id} style=timber at={x},0\nroom R {w},8,3\nroom K 5,6,3 left=R\nend\n")
+        };
+        let models = |houses: &str| {
+            let text = format!("world A\nquality blockout\n{houses}");
+            let out = expand(&text, &Default::default()).unwrap().text.into_owned();
+            out.lines().filter(|l| l.starts_with("model ")).count()
+        };
+        let one = models(&house("A", 0, 7));
+        assert_eq!(models(&(house("A", 0, 7) + &house("B", 40, 7))), one);
+        // Another size brings its own walls.
+        assert!(models(&(house("A", 0, 7) + &house("B", 40, 9))) > one);
+    }
 
     #[test]
     fn hooks_draw_outdoors_only() {
