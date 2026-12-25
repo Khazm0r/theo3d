@@ -32,7 +32,7 @@ fn moved(text: &str, swap: bool, to: &dyn Fn([f64; 3]) -> [f64; 3]) -> String {
         let one = one || kind == "spray";
         for (i, word) in line.split_ascii_whitespace().enumerate() {
             s += if i == 0 { "  " } else { " " };
-            if let Some(p) = word.strip_prefix("at=").and_then(&turn) {
+            if let Some(p) = word.strip_prefix("at=").and_then(turn) {
                 s += "at=";
                 s += &p;
                 continue;
