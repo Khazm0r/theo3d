@@ -125,6 +125,7 @@ Defaults are Stone, Bronze, Copper, Gold, Bark, Moss, Leaf, Iron, Water, Foam an
 | `trail ID N V V ... jitter=0` | N positions at equal arc lengths, endpoints included. A single copy sits at half length. Local X follows the path. Jitter is a lateral distance. |
 | `scatter ID N xmin,ymin,xmax,ymax` | Reproducible scatter. Optional `z=0`, `exclude=xmin,ymin,xmax,ymax` and `spacing=0`. |
 | `clear xmin,ymin,xmax,ymax` | Reserve a rectangle for all following scatter commands. Explicit rows, trails and individual placements can cross it. |
+| `site NAME KIND V W,D` · `fits ID PLACES` | What an open place is, and where a model belongs. See [places and what belongs there](#places-and-what-belongs-there). |
 | `plan room W,D,H` · `gauge ID door` | Planned size of the space and of known things, measured in every receipt. See [plan the space first](areas.md#plan-the-space-first). |
 | `move ID INDEX V turn=0 factor=1` | Shift a previous placement by V. Index counts copies of ID from 1, before chunk sorting. Optionally add yaw and multiply scale. |
 
@@ -148,6 +149,22 @@ put Crate on=Crate:1 yaw=15
 * `gap` is the free distance between the two outer bounds. A negative one overlaps. `shift=x,y,z` then moves the copy along the same axes.
 * Beside a copy with `snap=true` the new one stands on the terrain too. `snap=false` keeps it level with the other instead. `on` and `under` follow the other copy. These two and `snap=false` need the `ground` line above them.
 * The position is fixed at this line. A later `move` of the other copy does not take it along.
+
+### Places and what belongs there
+
+```text
+site Cemetery graveyard 20,-8 18,12 yaw=30
+fits Cauldron kitchen,store
+fits Statue anywhere
+row Grave 5 14,-8 3,0 snap=true
+put Grave 1,1 in=Study odd=true
+```
+
+These words change no model and no export. The [check](check.md#things-in-odd-places) reads them to tell a gravestone in a graveyard from one in a bedroom.
+
+* `site NAME KIND x,y W,D yaw=0` names an open place around its middle. Kinds are `graveyard`, `garden`, `market`, `farm`, `harbour`, `camp`, `forest` and `yard`. It is no room, so nobody looks for a roof or lamps there. Where two overlap the smaller one counts.
+* `fits NAME PLACES` says where a model belongs and replaces the usual rule for it. PLACES is a list with commas of `anywhere`, `inside`, `outside`, the kinds of a site, and the kinds of rooms `tavern`, `kitchen`, `bedroom`, `dormitory`, `dining`, `living`, `study`, `library`, `store`, `treasury`, `throne`, `guard`, `workshop`, `bath`, `church`, `crypt`, `barn`, `greenhouse` and `cave`. NAME is a model of the script or a word of the catalog, above or below this line.
+* `odd=true` on `put`, `row`, `grid`, `ring`, `trail`, `scatter` or beside `at=` means that the copies of this line stand there on purpose.
 
 ### Repeat a group
 

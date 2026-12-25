@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const CODES: [&str; 11] = [
+const CODES: [&str; 12] = [
     "unreachable",
     "blocked",
     "narrow",
@@ -16,6 +16,7 @@ const CODES: [&str; 11] = [
     "floating",
     "sunken",
     "inside",
+    "odd",
 ];
 const STYLES: [&str; 11] = [
     "stone",
@@ -368,4 +369,147 @@ fn only_the_floor_counts_as_a_part_of_a_room() {
     std::fs::write(&file, format!("{hall}{row}")).unwrap();
     let list = faults(&file);
     assert!(list.iter().any(|h| h["model"] == "C"), "{list:?}");
+}
+
+/// A village with a graveyard, a market and a camp. `more` goes below it,
+/// with the models that it names.
+fn village(more: &str) -> String {
+    let models = [
+        ("Grave ", "box Stone 0,0,.5 .6,.15,1"),
+        ("Well ", "orb Stone 0,0,.4 .8,.8,.4"),
+        ("Inkwell ", "box Stone 0,0,.5 .6,.6,1"),
+        ("FlowerBed ", "box Moss 0,0,.3 2,1,.6"),
+    ];
+    let used = models.iter().filter(|(name, _)| more.contains(name));
+    let models: String = used
+        .map(|(name, shape)| format!("model {name}\n{shape}\nend\n"))
+        .collect();
+    format!(
+        "world Village seed=3\nquality blockout\nground size=140 cover=meadow\n\
+         building House style=timber\n  room Kitchen 7,8,3.4\n  \
+         room Bedroom 6,6,3.4 right=Kitchen\n  room Side 6,6,3.4 left=Kitchen\n  \
+         room Yard 7,7,3 behind=Kitchen roof=open\nend\n\
+         site Cemetery graveyard 0,-28 14,10\nsite Fair market 28,-20 16,12 yaw=20\n\
+         site Fires camp -30,-20 16,14\n{models}{more}\n"
+    )
+}
+
+#[test]
+fn things_at_their_place_stay_silent() {
+    let text = village(
+        "row Grave 3 -3,-28 2,0 snap=true\nput Well 1,1 in=Yard\nput bed 1,1 in=Bedroom\n\
+         put bed -34,-22 snap=true\nput campfire -30,-19 snap=true\nput tent -26,-20 snap=true\n\
+         put shelf 28,-20 snap=true\nput FlowerBed 12,-12 snap=true\nput Inkwell 1,-1 in=Bedroom\n\
+         put Grave 1,1 in=Side\nput shelf 1,3.7 in=Kitchen",
+    );
+    silent("at home", &text);
+}
+
+/// `odd=true` on each kind of placement line, also inside of `repeat`.
+#[test]
+fn what_is_meant_so_stays_silent() {
+    let odd = "put Grave 1,1 in=Bedroom odd=true\nrow Grave 2 7,0 1,0 odd=true\n\
+        grid Grave 2,1 7,-1 1,1 odd=true\nring Grave 2 8,1.5 .8 odd=true\n\
+        trail Grave 2 27,-20 29,-20 odd=true\nscatter Grave 1 26,-23,30,-21 odd=true\n\
+        repeat 2 by=.8,0\nput Grave 6,2.4 odd=true\nend\nprefab Nest bed at=14,-10 odd=true\n";
+    let list = |text: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("area.ths");
+        std::fs::write(&file, village(text)).unwrap();
+        let mut list = faults(&file);
+        list.retain(|h| h["why"] == "odd");
+        list
+    };
+    assert_eq!(list(odd), Vec::<Value>::new());
+    assert_eq!(list(&odd.replace("odd=true", "odd=false")).len(), 8);
+    // A line of the script replaces the usual rule, wherever it stands.
+    let own = |places: &str| list(&format!("put Grave 1,1 in=Bedroom\nfits Grave {places}"));
+    for places in ["anywhere", "inside", "crypt,bedroom"] {
+        assert_eq!(own(places), Vec::<Value>::new(), "{places}");
+    }
+    let hit = own("market,outside");
+    assert!(hit[0]["fix"].as_str().unwrap().contains("Fair"), "{hit:?}");
+    // Centimetres, and the positions of the finding in the same unit.
+    let hit = list("unit cm\nsite Row harbour 3000,3000 800,600\nput Grave 3100,3100 snap=true");
+    assert_eq!(hit[0]["room"], "Row");
+    assert!((hit[0]["at"][0].as_f64().unwrap() - 3100.).abs() < 1.);
+}
+
+/// The words stay in the written-out script, and the world is the same.
+#[test]
+fn sites_change_nothing_but_the_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |text: &str, mode: &str| {
+        let file = dir.path().join("area.ths");
+        std::fs::write(&file, text).unwrap();
+        let run = Command::new(env!("CARGO_BIN_EXE_theo"))
+            .arg("script")
+            .args([file.to_str().unwrap(), mode])
+            .output()
+            .unwrap();
+        let text = String::from_utf8(run.stdout).unwrap();
+        (run.status.success(), text)
+    };
+    let more = "fits Grave anywhere\nput Grave 1,1 in=Bedroom odd=true";
+    let (_, unpacked) = run(&village(more), "--unpack");
+    let lines = ["site Fires camp -30,-20 16,14", "fits Grave anywhere"];
+    for line in lines {
+        assert!(
+            unpacked.lines().any(|u| u.trim() == line),
+            "{unpacked:.400}"
+        );
+    }
+    assert!(unpacked.contains("odd=true"));
+    let plain: String = (village("put Grave 1,1 in=Bedroom").lines())
+        .filter(|l| !l.trim().starts_with("site"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    assert_eq!(run(&village(more), "--expand").1, run(&plain, "--expand").1);
+    for (line, part) in [
+        ("site Cemetery yard 0,0 4,4", "duplicate site"),
+        ("site Moor swamp 0,0 4,4", "use graveyard, garden"),
+        ("fits Grave cupboard", "use anywhere, inside"),
+        ("fits Grav anywhere", "unknown model Grav"),
+        ("put Grave 0,0 odd=maybe", "true or false"),
+    ] {
+        let (good, text) = run(&village(line), "--check");
+        assert!(!good && text.contains(part), "{line}: {text}");
+    }
+}
+
+/// Everything that the catalog places itself belongs there.
+#[test]
+fn furnished_rooms_of_every_kind_and_style_are_never_odd() {
+    let kinds = [
+        "tavern",
+        "kitchen",
+        "bedroom",
+        "dormitory",
+        "dining",
+        "study",
+        "library",
+        "store",
+        "treasury",
+        "throne",
+        "guard",
+        "workshop",
+        "bath",
+        "camp",
+    ];
+    std::thread::scope(|s| {
+        for (i, style) in STYLES.iter().enumerate() {
+            s.spawn(move || {
+                let mut text = format!("world Full seed={i}\nquality blockout\n");
+                for (k, kind) in kinds.iter().enumerate() {
+                    let x = 30 * k;
+                    text += &format!("hall 9,11,4 id=H{k} at={x},0 style={style} furnish={kind}\n");
+                }
+                let dir = tempfile::tempdir().unwrap();
+                let file = dir.path().join("area.ths");
+                std::fs::write(&file, text).unwrap();
+                let list = faults(&file);
+                assert!(list.iter().all(|h| h["why"] != "odd"), "{style}: {list:?}");
+            });
+        }
+    });
 }

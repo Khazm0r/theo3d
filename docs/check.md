@@ -17,12 +17,33 @@ Theo looks at an area the way a player would and says what is wrong, where, and 
 | `hole` | The sky shows through floor, roof or a slit in a wall of a closed room. |
 | `dark` | A room without window, lamp or `glow`. |
 | `floating` `sunken` `inside` | A thing hangs in the air, lies in the ground or in a wall, runs through another one or stands there twice. |
+| `odd` | A thing that does not belong where it stands, see [things in odd places](#things-in-odd-places). |
 | `flicker` | Two materials share one plane. |
 | `heavy` | More than 6 million triangles in one view or 6,000 collision boxes. |
 
 * `at` is the place in the unit of the scene, `size` the free width, height or gap there, `line` the line to change, `near` the other thing. Equal findings are one entry with a `count`.
 * Rooms are those of a `building`, every `hall`, `cave` and `canyon`, a `plan room`, and any `zone HOUSE NAME x,y,z W,D,H` of your own. `zone HOUSE entrance x,y,z 0,0,0` is where the walk begins. Only models with `colliders=` block the way and carry a person.
 * All findings are advice and change no file. In doubt the check stays silent, so an empty list is no proof. Things inside of plants, rocks and catalog pieces are not reported, nor are lamps that are only badly placed.
+
+## Things in odd places
+
+```json
+{"why":"odd","line":14,"at":[7.98,1,0],"model":"Gravestone","room":"Bedroom","fix":"Gravestone stands in a bedroom, a grave belongs in Cemetery (line 13). If meant so: odd=true"}
+```
+
+| Reported | Where |
+| --- | --- |
+| Graves, wells, fountains, trees, carts, boats, campfires, gallows, pillories, market stalls, haystacks, ploughs, beehives, tents, fences | In a room with a roof whose kind does not suit them. A well may stand in a kitchen or cellar, a cart in a barn, a tree in a throne room. |
+| Beds, wardrobes, shelves, desks, thrones, stoves, bathtubs | Under the open sky, in a scene that has rooms. A camp or market may have most of them. |
+| Anvils, forges, toilets | In a bedroom, dining room, library and the like. |
+| Campfires | Right beside a tent, cart, stall, haystack, bed, shelf or curtain. |
+| Wells | On or right beside a grave, or in a graveyard. |
+| `shelf` `wardrobe` `chest` `stove` `hooks` `throne` of the catalog | With the front to a wall closer than 0.45 m. |
+
+* The name of a model says what it is, in English or German. Its last word decides: `StoneWell`, `well_2` and `Steinbrunnen` are wells, `WellStone` and `Inkwell` are not. A `prefab` or `asset` is what its kind says, whatever its name. Words with two meanings and things below 0.5 m are left out.
+* A room is what `furnish=` made of it and what its name says: `Bedroom`, `Throne_Room`, `Schlafzimmer`. If the two differ, both have to find the thing odd. In a room called `Side` or `Hall` without `furnish=` nothing is odd. Yards, gardens and caves count as outside.
+* What `furnish` places is never reported.
+* Meant so? Add `odd=true` to the placement line, or say with [`fits`](theoscript.md#places-and-what-belongs-there) where a model belongs. `site` names open places such as a graveyard.
 
 ## A walk through the engine
 

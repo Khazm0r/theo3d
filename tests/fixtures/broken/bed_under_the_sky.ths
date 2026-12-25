@@ -1,0 +1,10 @@
+world Broken seed=3
+# expect odd 10
+quality blockout
+ground size=120 cover=meadow
+building House style=timber
+  room Kitchen 7,8,3.4
+  room Bedroom 6,6,3.4 right=Kitchen
+  room Study 6,6,3.4 left=Kitchen
+end
+put bed 14,-9 snap=true
