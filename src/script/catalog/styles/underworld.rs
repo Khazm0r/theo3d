@@ -901,6 +901,10 @@ impl Kit<'_> {
                     line.push((outer, arc(f, -k), wide * (0.84 - 0.1 * f)));
                 }
             }
+            // A room above stands on them.
+            "open" if self.place.covered => {
+                line.push(([-back, h + 0.01], [p, h + 0.01], 0.8 * wide))
+            }
             "open" => {
                 // Free horns above the wall.
                 let tall = (0.34 * h).clamp(0.6, 0.5 * self.size[0].max(3.));

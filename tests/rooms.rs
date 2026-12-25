@@ -354,6 +354,38 @@ fn underworld_end_walls_carry_bones() {
     assert!(!model(&plain, "Door").contains("tube"));
 }
 
+/// The horns of an open hall would come through the floor of a room above it,
+/// and furniture then closes the ways between them.
+#[test]
+fn underworld_ribs_end_below_the_room_above() {
+    let low = unpack(&script(
+        "style=underworld",
+        "room A 9,12,4\nroom K 7,9,3 under=A",
+    ));
+    let ribs = low
+        .lines()
+        .find(|l| l.contains("Claw") && l.contains(",-3.6 "));
+    let name = ribs.expect("ribs of the cellar").split(' ').nth(1).unwrap();
+    let from = low.find(&format!("model {name}\n")).unwrap();
+    let body = &low[from..from + low[from..].find("\nend").unwrap()];
+    let heights = body
+        .split([' ', '|', '\n'])
+        .filter(|p| p.split(',').count() == 3)
+        .filter_map(|p| p.split(',').nth(2)?.parse::<f64>().ok());
+    let top = heights.fold(0., f64::max);
+    assert!((2.9..3.1).contains(&top), "{top}");
+    for seed in 1..=4 {
+        let text = format!(
+            "world T seed={seed}\nquality blockout\nbuilding B style=underworld furnish=auto\n\
+             room A 7.6,13,4.9 furnish=kitchen\nroom K 6.5,7.2,4.1 under=A furnish=store\n\
+             room O 6.9,11.4,2.8 above=A furnish=kitchen\n\
+             room N 7.2,6.6,2.8 right=A furnish=store\nend\n"
+        );
+        let v = check(&text);
+        assert!(v.get("hints").is_none(), "{seed}: {}", v["hints"]);
+    }
+}
+
 #[test]
 fn stairs_lead_through_the_ceiling() {
     let text = script(
