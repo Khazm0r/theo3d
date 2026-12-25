@@ -1,4 +1,4 @@
-# Theo3D 1.4.2 command line
+# Theo3D 1.4.3 command line
 
 For a complete area use [TheoScript](theoscript.md). Run `theo script examples/script/grove.ths --check` and `theo spec script` for the short reference.
 

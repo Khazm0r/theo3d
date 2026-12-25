@@ -2,6 +2,28 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
+## 1.4.3
+
+[Patch Notes auf Deutsch](docs/patchnotes-1.4.3.md)
+
+This version is about large areas and speed. A village of 100 furnished houses on 1000 x 1000 m now fits into one script.
+
+### Large areas
+
+* Equal parts are shared between all buildings of a scene. Up to 1,024 buildings shape the ground, and rooms are furnished on all cores.
+* `landscape` grows its trees and rocks with the area, up to 15,000 trees and 3,000 rocks (1,200 and 500 before). Landscapes that ran into the old limits get more of them.
+* Every room of a large village is lit. So far a scene had 160 lamps, and the rooms after them stayed dark. A `glow` line outside a model places a single light.
+
+### Speed in Godot
+
+* Buildings more than 90 m away are drawn as one simple model each.
+* The scene looks at a group of things again only when its detail can change.
+* Together the village with 100 houses takes 3.2 instead of 14.5 ms per picture, and 7.1 instead of 39.9 ms in the slowest hundredth (2560 x 1440, RTX 4080 Super).
+
+### Pictures
+
+* Without `--device`, pictures with more than about a second of work go to a graphics card with ray queries. Short ones, and all without such a card, stay on the CPU. Both agree closely but not in every bit. Name `cpu` where the bits matter.
+
 ## 1.4.2
 
 [Patch Notes auf Deutsch](docs/patchnotes-1.4.2.md)

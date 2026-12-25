@@ -11,7 +11,7 @@ Eine `.thlib` ist eine Textdatei mit Bauanweisungen. Ihr könnt verschiedene Kon
 Entpacke den Quellstand in einen eigenen Ordner und öffne dort das Terminal. Du brauchst Python ab 3.10, Rust mit Cargo ab 1.85 und einen passenden Linker. Beim ersten Start holt Cargo bei Bedarf die in `Cargo.lock` festgelegten Abhängigkeiten und baut Theo. Der erstmalige Build kann länger dauern. Auf manchen Systemen heißt der Python-Befehl `python3`. Verwende für jede Ausgabe einen neuen Namen.
 
 ```sh
-python tools/theo.py doctor -o Abgleich01 --against docs/1.4.2/doctor.json
+python tools/theo.py doctor -o Abgleich01 --against docs/1.4.3/doctor.json
 python tools/theo.py info --check
 python tools/theo.py library check examples/library/sun.thlib
 python tools/theo.py library list examples/library/sun.thlib --find bea --details
