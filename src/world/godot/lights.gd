@@ -50,7 +50,18 @@ var _time := 0.0
 # Godot 4.4 or later.
 var _masks := ClassDB.class_has_method("Light3D", "set_shadow_caster_mask")
 
+var _made := false
+
 func _ready() -> void:
+    var world := get_parent()
+    if not world.is_node_ready():
+        await world.ready
+    if not _made:
+        prepare(world)
+
+## Read all lamps. A thread can do this once the world is prepared.
+func prepare(world: Node) -> void:
+    _made = true
     for child in get_children():
         if child is Light3D:
             _fixed.append(child)
@@ -60,9 +71,6 @@ func _ready() -> void:
                 float(child.get_meta("flicker", 0.0)))
     for i in range(0, glows.size(), STRIDE):
         _add(Vector3(glows[i], glows[i+1], glows[i+2]), glows[i+6], glows[i+7], glows[i+8])
-    var world := get_parent()
-    if not world.is_node_ready():
-        await world.ready
     _open(world)
 
 func _add(at: Vector3, power: float, reach: float, calm: float) -> void:

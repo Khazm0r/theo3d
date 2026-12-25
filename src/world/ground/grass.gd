@@ -48,16 +48,23 @@ var _chunks: Dictionary = {}
 var _spare: Array[MeshInstance3D] = []
 var _last := Vector2i.MAX
 var _bent := false
+var _made := false
 
 func _ready() -> void:
     visible = enabled
-    for level in LEVELS.size():
-        _meshes.append(_mesh(level))
-    material.set_shader_parameter("heights", _heights())
+    if not _made:
+        prepare()
     _tell("amount", density)
     _tell("reach", reach)
     _tell("wind", Vector2(wind.x, -wind.y))
     _tell("origin", global_position)
+
+## Build what needs no scene tree. A thread can do this beforehand.
+func prepare() -> void:
+    _made = true
+    for level in LEVELS.size():
+        _meshes.append(_mesh(level))
+    material.set_shader_parameter("heights", _heights())
 
 func _tell(key: String, value: Variant) -> void:
     if material:

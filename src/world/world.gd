@@ -60,12 +60,32 @@ var _due := {}
 var _soon: Array[int] = []
 var _rules := []
 var _work: Array[int] = []
+var _made := false
+# The only scene with this library. Its meshes need no copy, for which the
+# graphics card would have to stop and hand them back.
+var _alone := false
+var _gate: Semaphore
+var _portion := 0
 
 func _ready() -> void:
     if full_detail and RenderingServer.get_current_rendering_method() == "gl_compatibility":
         for child in get_children():
             if child is Light3D and child.has_meta("theo_compat_energy"):
                 child.light_energy = float(child.get_meta("theo_compat_energy"))
+    if not _made:
+        prepare(eye)
+    for soil in grounds.values():
+        if soil is ShaderMaterial:
+            soil.set_shader_parameter("origin", global_position)
+    if has_node("Walls"):
+        get_viewport().use_occlusion_culling = true
+
+## Build everything that needs no scene tree. A thread can do this before the
+## world is added, with the place from which the camera will see it.
+func prepare(camera: Vector3, gate: Semaphore = null) -> void:
+    _made = true
+    _alone = gate != null
+    _gate = gate
     var resources := library.instantiate()
     for i in levels.size():
         var meshes: Array[Mesh] = []
@@ -83,6 +103,7 @@ func _ready() -> void:
                 mesh = _flow(mesh, mesh != item.mesh)
             meshes.append(mesh)
         _models.append(meshes)
+        _rest(4)
     for i in homes.size():
         var item := resources.find_child("F%03d" % int(homes[i][0]), true, false) as MeshInstance3D
         if item == null or item.mesh == null:
@@ -95,6 +116,7 @@ func _ready() -> void:
         house.rotation.y = deg_to_rad(home[8])
         house.visible = false
         add_child(house)
+        _rest(1)
         _houses.append(house)
         _own.append([])
     if _houses.size() != homes.size():
@@ -110,15 +132,19 @@ func _ready() -> void:
         instances.use_custom_data = not details.is_empty()
         instances.mesh = _models[int(batch[0])][0]
         instances.instance_count = int(batch[2])
+        # All copies at once: three rows of the transform, then the first place,
+        # which patterns keep so that they stay still on moving copies.
+        var data := PackedFloat32Array()
         for i in instances.instance_count:
             var k := 5 * (int(batch[1]) + i)
-            var p := Vector3(placements[k], placements[k+1], placements[k+2])
-            var basis := Basis(Vector3.UP, deg_to_rad(placements[k+3]))
-            basis = basis.scaled(Vector3.ONE * placements[k+4])
-            instances.set_instance_transform(i, Transform3D(basis, p))
-            # Patterns keep this first place, so they stay still on moving copies.
+            var turn := deg_to_rad(placements[k+3])
+            var c := cos(turn) * placements[k+4]
+            var s := sin(turn) * placements[k+4]
+            data.append_array([c, 0.0, s, placements[k], 0.0, placements[k+4], 0.0, placements[k+1],
+                -s, 0.0, c, placements[k+2]])
             if instances.use_custom_data:
-                instances.set_instance_custom_data(i, Color(p.x, -p.z, p.y, deg_to_rad(placements[k+3])))
+                data.append_array([placements[k], -placements[k+2], placements[k+1], turn])
+        instances.buffer = data
         if full_detail:
             draw.lod_bias = 128.0
         elif small > 0.0:
@@ -135,9 +161,21 @@ func _ready() -> void:
         _wait.append(-1)
         if batch.size() > 7 and not homes.is_empty():
             _own[int(batch[7])].append(draws.size() - 1)
+        _rest(1)
     if hide_rooms and not occluders.is_empty() and not OS.has_feature("web"):
         _hide()
-    select_local(eye)
+    select_local(camera)
+
+# What a thread hands to the renderer is done at the start of the next frame.
+# Small portions keep that frame short: the gate opens once per frame.
+func _rest(work: int) -> void:
+    _portion += work
+    if _gate == null or _portion < 16:
+        return
+    _portion = 0
+    while _gate.try_wait():
+        pass
+    _gate.wait()
 
 func _dress(shared: Mesh) -> Mesh:
     var mesh := shared
@@ -194,7 +232,6 @@ func _hide() -> void:
     node.name = "Walls"
     node.occluder = walls
     add_child(node)
-    get_viewport().use_occlusion_culling = true
 
 func _soil(mesh: Mesh) -> Mesh:
     var own := mesh
@@ -202,11 +239,9 @@ func _soil(mesh: Mesh) -> Mesh:
         var mat := mesh.surface_get_material(k)
         if mat and grounds.has(mat.resource_name):
             # Preserve the shared import for other scene instances.
-            if own == mesh:
+            if own == mesh and not _alone:
                 own = mesh.duplicate() as Mesh
-            var soil := grounds[mat.resource_name] as ShaderMaterial
-            soil.set_shader_parameter("origin", global_position)
-            own.surface_set_material(k, soil)
+            own.surface_set_material(k, grounds[mat.resource_name] as ShaderMaterial)
     return own
 
 ## The material to show in place of the imported `mat`.
