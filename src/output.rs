@@ -38,7 +38,7 @@ pub struct Visual {
     /// Primary samples per pixel (1..512). ID always uses one centre ray.
     #[arg(long)]
     samples: Option<u32>,
-    /// PNG backend. CPU is the deterministic default, gpu requires Vulkan ray queries.
+    /// PNG backend. By default short pictures use the cpu, long ones auto. cpu is deterministic.
     #[arg(long, value_parser = ["cpu", "gpu", "auto"])]
     device: Option<String>,
     /// CPU render and reconstruction threads (1..64, default automatic up to 32).
@@ -118,10 +118,16 @@ impl Visual {
     }
 
     fn settings(&self) -> Result<Look> {
-        let mut look = match &self.look {
-            Some(file) => Look::parse(&read_limited(File::open(file)?)?)?,
-            None => Look::default(),
-        };
+        let text = self
+            .look
+            .as_ref()
+            .map(|file| read_limited(File::open(file)?))
+            .transpose()?;
+        let mut look = text
+            .as_deref()
+            .map(Look::parse)
+            .transpose()?
+            .unwrap_or_default();
         if let Some(size) = &self.size {
             look.size = dimensions(size)?;
         }
@@ -131,9 +137,6 @@ impl Visual {
         }
         if let Some(samples) = self.samples {
             look.samples = samples;
-        }
-        if let Some(device) = &self.device {
-            look.device = device.parse()?;
         }
         if let Some(threads) = self.threads {
             look.threads = Some(threads);
@@ -156,6 +159,7 @@ impl Visual {
         if let Some(e) = self.exposure {
             look.exposure = e;
         }
+        crate::device(&mut look, self.device.as_deref(), text.as_deref())?;
         Ok(look)
     }
 }

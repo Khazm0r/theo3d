@@ -140,6 +140,25 @@ fn reference(topics: &[String]) -> Result<String> {
         .join("\n"))
 }
 
+/// The device for pictures: a flag wins, then the look. Without either, long
+/// pictures go to a graphics card if there is one.
+pub(crate) fn device(
+    look: &mut theo_render::Look,
+    flag: Option<&str>,
+    text: Option<&str>,
+) -> Result<()> {
+    if let Some(device) = flag {
+        look.device = device.parse()?;
+        return Ok(());
+    }
+    let named = text
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok())
+        .is_some_and(|v| v.get("device").is_some());
+    if !named {
+        look.hand_over();
+    }
+    Ok(())
+}
 fn read_limited(input: impl Read) -> Result<String> {
     read_up_to(input, MAX_BYTES)
 }

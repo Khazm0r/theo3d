@@ -85,7 +85,7 @@ pub(crate) struct Args {
     /// Include rendered PNGs using the supplied look or a quick default.
     #[arg(long)]
     preview: bool,
-    /// Render device. The default is cpu. GPU requires Vulkan ray queries.
+    /// Render device. By default short pictures use the cpu, long ones auto.
     #[arg(long, requires = "preview", value_parser = ["cpu", "gpu", "auto"])]
     device: Option<String>,
     /// Include a Godot 4 scene, distance selector and static collision shapes.
@@ -344,9 +344,7 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
         (None, Some(g)) => Look::parse(&g.look)?,
         _ => read_look(None)?,
     };
-    if let Some(device) = &args.device {
-        look.device = device.parse()?;
-    }
+    crate::device(&mut look, args.device.as_deref(), look_text.as_deref())?;
     let atlas = args.atlas.map(|size| theo_render::AtlasOptions {
         size,
         padding: args.padding.unwrap_or(2),

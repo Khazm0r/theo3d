@@ -32,7 +32,7 @@ pub(crate) struct Args {
     /// Render a studio view with the generated materials.
     #[arg(long, requires = "out")]
     preview: bool,
-    /// Render device. The default is cpu. GPU requires Vulkan ray queries.
+    /// Render device. By default short pictures use the cpu, long ones auto.
     #[arg(long, requires = "preview", value_parser = ["cpu", "gpu", "auto"])]
     device: Option<String>,
 }
@@ -236,9 +236,7 @@ pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
     let scene = result.scene()?;
     scene.check_output(Format::Glb)?;
     let mut look = Look::parse(&result.look)?;
-    if let Some(device) = &args.device {
-        look.device = device.parse()?;
-    }
+    crate::device(&mut look, args.device.as_deref(), Some(&result.look))?;
     if let Some(stage) = stage {
         let mut report = result.save(stage.dir(), &scene)?;
         if args.preview {

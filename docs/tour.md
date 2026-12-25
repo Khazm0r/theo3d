@@ -34,7 +34,7 @@ Use `theo info --devices --check` to test camera rays against an instanced scene
 theo -f examples/tide-lantern.json --look examples/looks/tide-lantern-dusk.json --device auto --size 396x480 --samples 8 --stats -o dusk.png
 ```
 
-Read `image.renderer.device` in the result. `auto` uses the GPU when possible and reports a CPU fallback. Request `--device gpu` to require Vulkan ray queries. A job without a device setting uses the CPU. The [rendering guide](gpu.md) covers adapter selection, precision, memory limits and building without GPU support.
+Read `image.renderer.device` in the result. `auto` uses the GPU when possible and reports a CPU fallback. Request `--device gpu` to require Vulkan ray queries. A job without a device setting uses the CPU for short pictures and `auto` for long ones. The [rendering guide](gpu.md) covers adapter selection, precision, memory limits and building without GPU support.
 
 <img src="atelier/tide-lantern-dusk.png" alt="The weathered lantern at dusk with warm light on the metal and a blue rim highlight" width="370">
 

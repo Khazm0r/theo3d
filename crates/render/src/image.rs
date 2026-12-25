@@ -222,24 +222,7 @@ pub(crate) fn studio_limits(look: &Look, device: Option<crate::Device>) -> Resul
                 max: crate::filter::MAX_FILTERED,
             });
         }
-        // Share the primary hit and its shadows. Each additional path spends
-        // a full secondary traversal and direct lighting budget per bounce.
-        let steps = (look.bounces as usize)
-            .saturating_mul(look.indirect.paths.max(1) as usize)
-            .saturating_add(1);
-        let scattering = look
-            .atmosphere
-            .as_ref()
-            .filter(|a| a.density > 0.)
-            .map_or(0, |a| {
-                (a.steps as usize)
-                    .saturating_mul(look.lights.iter().filter(|l| l.volume > 0.).count())
-            });
-        let per_primary = steps
-            .saturating_mul(crate::world::lamp_rays(look) + 1)
-            .saturating_add(scattering)
-            .saturating_add(usize::from(look.indirect.sky_exit) * look.indirect.paths as usize)
-            .saturating_add(usize::from(look.bounces == 0 && look.occlusion > 0.));
+        let per_primary = look.paths();
         // The explicit GPU route runs bounded strips. Auto retains the
         // original ceiling so that CPU fallback never exceeds its budget.
         let max_queries = if matches!(device, None | Some(crate::Device::Gpu)) {
@@ -268,9 +251,45 @@ pub(crate) fn studio_limits(look: &Look, device: Option<crate::Device>) -> Resul
     Ok(())
 }
 
+/// Ray queries that take a processor with 16 cores about a second.
+const LONG: u64 = 60_000_000;
+
 impl Look {
     pub(crate) fn reconstruct(&self) -> bool {
         (self.denoise && self.samples > 1) || self.bloom.as_ref().is_some_and(|b| b.strength > 0.)
+    }
+    /// Ray queries of one sample of a finished picture.
+    fn paths(&self) -> usize {
+        // Share the primary hit and its shadows. Each additional path spends
+        // a full secondary traversal and direct lighting budget per bounce.
+        let steps = (self.bounces as usize)
+            .saturating_mul(self.indirect.paths.max(1) as usize)
+            .saturating_add(1);
+        let scattering = self
+            .atmosphere
+            .as_ref()
+            .filter(|a| a.density > 0.)
+            .map_or(0, |a| {
+                (a.steps as usize)
+                    .saturating_mul(self.lights.iter().filter(|l| l.volume > 0.).count())
+            });
+        steps
+            .saturating_mul(crate::world::lamp_rays(self) + 1)
+            .saturating_add(scattering)
+            .saturating_add(usize::from(self.indirect.sky_exit) * self.indirect.paths as usize)
+            .saturating_add(usize::from(self.bounces == 0 && self.occlusion > 0.))
+    }
+    /// Let a graphics card draw a picture that takes a processor long. It
+    /// needs about half a second to start, so short ones stay where they are.
+    pub fn hand_over(&mut self) {
+        let [w, h] = self.size.map(u64::from);
+        let rays = w
+            .saturating_mul(h)
+            .saturating_mul(u64::from(self.samples))
+            .saturating_mul(self.paths() as u64);
+        if self.pass == Pass::Beauty && self.device == crate::Device::Cpu && rays >= LONG {
+            self.device = crate::Device::Auto;
+        }
     }
     pub(crate) fn sample_count(&self) -> u32 {
         if self.pass == Pass::Id {

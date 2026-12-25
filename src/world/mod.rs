@@ -58,7 +58,7 @@ pub(crate) struct Args {
     /// Trace both full-detail and distance-selected layouts.
     #[arg(long)]
     pub(crate) preview: bool,
-    /// Render device. The default is cpu. GPU requires Vulkan ray queries.
+    /// Render device. By default short pictures use the cpu, long ones auto.
     #[arg(long, requires = "preview", value_parser = ["cpu", "gpu", "auto"])]
     pub(crate) device: Option<String>,
     /// Optional studio look. Camera position is specified by the job's view.
@@ -445,9 +445,6 @@ pub(crate) fn execute(
                 ..Default::default()
             }
         };
-        if let Some(device) = &args.device {
-            look.device = device.parse()?;
-        }
         // Batch workers divide THEO_JOBS across processes. Apply the same
         // budget during script previews and ID passes as during baking.
         // Leave invalid explicit values for normal studio validation.
@@ -468,6 +465,7 @@ pub(crate) fn execute(
         {
             return Err(fail("look.camera", "camera position comes from view"));
         }
+        crate::device(&mut look, args.device.as_deref(), studio_text)?;
         look.camera.eye = Some(job.view.map(f64::from));
         if look.camera.height.is_none() && look.camera.fov.is_none() {
             look.camera.fov = Some(42.);

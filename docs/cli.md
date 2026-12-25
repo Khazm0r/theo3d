@@ -57,7 +57,7 @@ Use `--best` with `agent` or `game` to keep a valid intermediate output when a t
 
 ## Render device
 
-Use `--device cpu|auto|gpu` for PNG and for `--preview` with `world`, `game` or `generate`. A device flag overrides the look. An unspecified device uses the CPU. Read `image.renderer` in PNG stats or [inspect the manifest](gpu.md#control-a-job) for previews. A strict GPU failure returns exit code 2 with `err` equal to `device`. Invalid settings are reported separately.
+Use `--device cpu|auto|gpu` for PNG and for `--preview` with `world`, `game` or `generate`. A device flag overrides the look. Without a flag or a `device` in the look, the CPU draws short pictures, and from about a second of work on `auto` applies: a graphics card with ray queries takes over, or the CPU carries on and names the reason. Name `cpu` when pictures must be the same on every computer. Read `image.renderer` in PNG stats or [inspect the manifest](gpu.md#control-a-job) for previews. A strict GPU failure returns exit code 2 with `err` equal to `device`. Invalid settings are reported separately.
 
 The [studio guide](gpu.md) covers thin-lens perspective, rectangular sources, layered materials and tone mapping. These settings extend the existing look format. Keep the look alongside exported files.
 
