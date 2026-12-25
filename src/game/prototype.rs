@@ -27,7 +27,7 @@ pub(crate) struct Bake {
 /// Triangles of all models of a world. One model keeps the limit of a part.
 pub(crate) const STORED: usize = 2_000_000;
 pub(crate) const PAYLOAD: usize = 160 * 1024 * 1024;
-pub(crate) const EXPANDED: u64 = 100_000_000;
+pub(crate) const EXPANDED: u64 = 1_000_000_000;
 
 #[derive(Default, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -571,7 +571,7 @@ mod tests {
         assert!(Catalog::default().planned(&models, &[1; 26]).is_none());
         assert!(
             Catalog::default()
-                .planned(&models[..8], &[201; 8])
+                .planned(&models[..8], &[2001; 8])
                 .is_none()
         );
     }

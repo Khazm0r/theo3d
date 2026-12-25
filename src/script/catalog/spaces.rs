@@ -764,7 +764,7 @@ end",
             neat(y + 1.)
         );
         let amount = |per: f64, max: f64| (area / per).round().min(max) as usize;
-        let trees = amount(if cover == "oak" { 420. } else { 170. }, 1200.);
+        let trees = amount(if cover == "oak" { 420. } else { 170. }, 15_000.);
         // Hundreds of copies do without the finest twigs.
         let fine = self.quality;
         if fine == Quality::Hero {
@@ -777,7 +777,7 @@ end",
                 if cover == "oak" { 6 } else { 3 }
             ))?;
         }
-        let rocks = amount(700., 500.);
+        let rocks = amount(700., 3_000.);
         if rocks > 1 {
             self.piece("ThBoulder", "river_rock", " variants=2 colliders=1")?;
             self.emit(&format!("scatter ThBoulder {rocks} {zone} scale=.6,2.6"))?;
