@@ -356,6 +356,39 @@ fn a_kitchen_hangs_its_pans_and_shelves_differ() {
     }
 }
 
+/// The cook works close to the fire, food stands together, and a large kitchen
+/// has more than one place to work.
+#[test]
+fn a_kitchen_is_a_place_to_work() {
+    let away = |a: &Piece, b: &Piece| (a.at[0] - b.at[0]).hypot(a.at[1] - b.at[1]);
+    let (mut ovens, mut stores) = (0, 0);
+    for style in STYLES.into_iter().filter(|s| *s != "station") {
+        for (size, tables, fires) in [("7,8,4", 2, 1), ("9,12,4.5", 3, 2)] {
+            let text = unpack(&format!("hall {size} style={style} id=R furnish=kitchen"));
+            let all = pieces(&text);
+            let some = |kind: &str| all.iter().filter(|p| p.kind == kind).collect::<Vec<_>>();
+            let why = format!("{style} {size}");
+            assert!(some("table").len() >= tables, "{why}");
+            assert!(some("stove").len() <= fires, "{why}");
+            ovens += usize::from(some("stove").len() == 2);
+            assert!(!some("counter").is_empty(), "{why}");
+            let near = |a: &str, b: &str, far: f64| {
+                let b = some(b);
+                some(a).iter().any(|a| b.iter().any(|b| away(a, b) < far))
+            };
+            assert!(near("table", "stove", 3.6), "{why}");
+            stores += usize::from(near("sack", "shelf", 2.));
+            // Crockery on tables and counters alike.
+            let low = |p: &&&Piece| (0.7..0.9).contains(&p.at[2]);
+            let bowls = some("bowl");
+            let n = bowls.iter().filter(low).count();
+            assert!(n > 0 && n < bowls.len(), "{why}");
+        }
+    }
+    // Windows and pilasters leave no room for a second fire in some.
+    assert!(ovens > 6 && stores > 14, "{ovens} {stores}");
+}
+
 #[test]
 fn rooms_of_many_styles_fit_into_one_scene() {
     let kinds = ["kitchen", "bedroom", "library", "tavern", "store", "guard"];
@@ -398,6 +431,10 @@ fn full_rooms_stay_open_and_nothing_overlaps() {
         hall("5,6,3.5", "nordic", "library", 1, ""),
         hall("12,14,6", "stone", "workshop", 1, ""),
         hall("7,8,4", "timber", "kitchen", 1, ""),
+        // Piles of plates, tables below windows and two fires.
+        hall("3,4,2.8", "elven", "kitchen", 2, ""),
+        hall("6,7,3", "castle", "kitchen", 3, ""),
+        hall("12,9,4", "nordic", "kitchen", 1, ""),
         house(
             1302,
             "timber",

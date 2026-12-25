@@ -845,8 +845,9 @@ impl<'a> Den<'a> {
         }
         false
     }
-    /// Boards with pans and herbs on free walls, first above the counters.
-    fn hang(&mut self, n: usize) {
+    /// Boards with pans and herbs on free walls, first above the counters or
+    /// only there.
+    fn hang(&mut self, n: usize, only: bool) {
         let [w, d, h] = goods::find("hooks").unwrap().size;
         let (low, half) = (1.42, 0.5 * w);
         if self.floor.rough || self.floor.snap || self.floor.size[2] < low + h + 0.2 {
@@ -881,18 +882,28 @@ impl<'a> Den<'a> {
                 let away = counters
                     .map(|i| libm::hypot(i.at[0] - at[0], i.at[1] - at[1]))
                     .fold(1., f64::min);
+                if only && away > 0.8 {
+                    continue;
+                }
                 let cost = 4. * away;
-                list.push((cost + self.rng.unit(), at, yaw, deep));
+                let board = Pane {
+                    side,
+                    range: [s - half, s + half],
+                    sill: low,
+                };
+                list.push((cost + self.rng.unit(), at, yaw, deep, board));
             }
         }
         list.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut done: Vec<Quad> = vec![];
-        for (_, at, yaw, q) in list {
+        for (_, at, yaw, q, board) in list {
             if done.len() == n {
                 break;
             }
             if done.iter().all(|o| !o.hits(&q)) {
                 done.push(q);
+                // Nothing tall stands before it later on.
+                self.panes.push(board);
                 self.items.push(Item {
                     thing: "hooks",
                     form: 0,

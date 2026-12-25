@@ -118,6 +118,9 @@ pub(super) fn guess(wishes: &mut [Wish]) {
     }
 }
 
+/// How much higher each plate of a pile lies.
+const PLATE: f64 = 0.019;
+
 /// What lies on a table.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Laid {
@@ -479,34 +482,237 @@ impl Den<'_> {
             self.piece("bench", &[], Spot::Any);
         }
     }
+    /// The fire with the counters beside it, the table of the cook before both,
+    /// and the food together in its own corner.
     fn kitchen(&mut self) {
+        let area = self.area();
         self.must(|den| den.hearth(false, Spot::Far));
         let near = self.groups.first().map_or(Spot::Any, |p| Spot::Near(*p));
-        let n = if self.area() > 26. { 2 } else { 1 };
-        self.sideboard(n, &["bowl", "jug", "plate", "cup", "bowl"], near);
-        for k in 0..self.many(36.).clamp(1, 4) {
-            let mut g = self.tables(1, "stool", Laid::Work);
-            // Cooks stand, one stool is enough.
-            let mut left = 1;
-            g.items.retain(|i| {
-                let keep = i.thing != "stool" || left > 0;
-                left -= i32::from(i.thing == "stool");
-                keep
-            });
-            g.marks = vec![([0., -0.95], 0.4), ([0., 0.95], 0.4)];
+        let n = 1 + usize::from(area > 26.) + usize::from(area > 80.);
+        if !self.dresser(n, near) {
+            self.dresser(1, Spot::Any);
+        }
+        self.cook();
+        // Pans hang above the counters before a shelf takes the wall.
+        let pans = self.many(14.).clamp(2, 6);
+        self.hang(pans / 2, true);
+        // Large ones have an oven as well, with a table of its own.
+        let oven = area > 80. && self.hearth(false, Spot::Spread);
+        // Food stands together, later ones beside the first.
+        let mut spot = Spot::Corner;
+        for _ in 0..self.many(34.).clamp(1, 4) {
+            if self.larder(spot) {
+                spot = self.groups.last().map_or(spot, |p| Spot::Near(*p));
+            }
+        }
+        for k in 1..self.many(30.).clamp(1, 5) {
+            // Those who work here eat here as well.
+            let g = if k == 2 {
+                self.tables(1, "bench", Laid::Meal)
+            } else {
+                self.workplace(true)
+            };
             let yaws = self.square();
-            let spot = if k == 0 { Spot::Middle } else { Spot::Spread };
-            if !self.open(&g, &yaws, spot) {
+            let near = self.fireside().filter(|_| oven && k == 1);
+            if near.is_some_and(|p| self.open(&g, &yaws, Spot::Near(p))) {
+                continue;
+            }
+            if !self.open(&g, &yaws, Spot::Spread) {
                 break;
             }
         }
-        for _ in 0..self.many(22.).clamp(1, 5) {
-            self.piece("shelf", &[], Spot::Any);
+        // The long walls that are still empty.
+        for k in 0..self.many(22.).min(6) {
+            match k % 4 {
+                0 => self.ledge(Spot::Spread),
+                1 => self.dresser(1 + usize::from(area > 50.), Spot::Spread),
+                2 => self.piece("shelf", &[], Spot::Spread),
+                _ => self.piece("wardrobe", &[], Spot::Spread),
+            };
         }
-        let n = self.many(16.).clamp(1, 6);
-        self.stores(n, &["sack", "barrel", "crate", "sack"], Spot::Corner);
-        let n = self.many(14.).clamp(2, 5);
-        self.hang(n);
+        for k in 0..self.many(18.).min(6) {
+            match k % 3 {
+                0 => self.piece("bench", &[], Spot::Spread),
+                1 => self.piece("stand", &["jug"], Spot::Spread),
+                _ => self.piece("chest", &["bowl"], Spot::Spread),
+            };
+        }
+        self.hang(pans - pans / 2, false);
+    }
+    /// The main table of a kitchen, near the fire if the ways allow it.
+    fn cook(&mut self) {
+        let g = self.workplace(false);
+        let yaws = self.square();
+        let near = self.fireside().map_or(Spot::Middle, Spot::Near);
+        if self.open(&g, &yaws, near) || self.open(&g, &yaws, Spot::Middle) {
+            return;
+        }
+        // A narrow kitchen has it at the wall.
+        if !self.ledge(Spot::Any) {
+            self.piece("stand", &["jug"], Spot::Any);
+        }
+    }
+    /// A table at the wall. Unlike a counter it also fits below a window.
+    fn ledge(&mut self, spot: Spot) -> bool {
+        let mut g = Group::default();
+        let i = g.put("table", [0., -0.46], 0.);
+        g.used(i);
+        self.spread(&mut g, i, 4);
+        self.wall(1.8, &g, spot)
+    }
+    /// The floor before the last fire.
+    fn fireside(&self) -> Option<[f64; 2]> {
+        let fire = self.items.iter().rfind(|i| i.thing == "stove")?;
+        let [x, y] = turned(fire.yaw, [0., -2.1]);
+        Some([fire.at[0] + x, fire.at[1] + y])
+    }
+    /// A table to work at. Cooks stand, one stool is enough.
+    fn workplace(&mut self, stock: bool) -> Group {
+        let mut g = Group::default();
+        let i = g.put("table", [0.; 2], 0.);
+        self.spread(&mut g, i, 4);
+        let side = if self.chance(0.5) { 1. } else { -1. };
+        let at = [0.45 * side + self.sway(0.1), side * (0.7 + self.sway(0.05))];
+        let yaw = self.sway(20.);
+        g.seat("stool", at, yaw);
+        if stock {
+            // Flour or water within reach.
+            let kind = (self.rng.unit() * 4.) as usize;
+            let yaw = self.sway(12.);
+            match kind {
+                0 if self.base != "industrial" => {
+                    g.put("barrel", [-side * 1.3, self.sway(0.08)], yaw);
+                }
+                1 => {
+                    let i = g.put("crate", [-side * 1.34, self.sway(0.06)], yaw);
+                    self.top(&mut g, i, "bowl", [0.; 2], 40.);
+                }
+                _ => {
+                    for y in [-0.24, 0.27] {
+                        let at = [-side * 1.22, y + self.sway(0.02)];
+                        g.put("sack", at, self.sway(9.));
+                    }
+                }
+            }
+        }
+        g.marks = vec![([0., -0.95], 0.4), ([0., 0.95], 0.4)];
+        g
+    }
+    /// Work in progress in `n` places along a table or counter.
+    fn spread(&mut self, g: &mut Group, i: usize, n: usize) {
+        let [w, d, _] = goods::find(g.items[i].thing).unwrap().size;
+        let from = (self.rng.unit() * 5.) as usize;
+        for k in 0..n {
+            let x = ((k as f64 + 0.5) / n as f64 - 0.5) * (w - 0.1) + self.sway(0.03);
+            let y = self.sway(0.5 * d - 0.27);
+            let flip = if self.chance(0.5) { 1. } else { -1. };
+            let yaw = self.rng.between(0., 360.);
+            match (from + k) % 5 {
+                0 => self.pile(g, i, [x, y]),
+                1 => {
+                    self.top(g, i, "jug", [x, y], yaw);
+                    for (u, v) in [(0.14, 0.13), (-0.07, 0.18), (0.19, -0.03)] {
+                        if self.chance(0.8) {
+                            let yaw = self.rng.between(0., 360.);
+                            self.top(g, i, "cup", [x + flip * u, y - v * y.signum()], yaw);
+                        }
+                    }
+                }
+                2 => {
+                    self.top(g, i, "candle", [x, y], yaw);
+                    self.top(g, i, "plate", [x + 0.05, y - 0.22 * y.signum()], 0.);
+                }
+                _ => {
+                    // Bread and fruit, one bowl behind the other.
+                    self.top(g, i, "bowl", [x, 0.15 * flip], yaw);
+                    if self.chance(0.6) {
+                        let at = [x + self.sway(0.05), -0.15 * flip];
+                        self.top(g, i, "bowl", at, yaw + 70.);
+                    }
+                }
+            }
+        }
+    }
+    /// Plates in each other.
+    fn pile(&mut self, g: &mut Group, i: usize, at: [f64; 2]) {
+        let n = g.items.len();
+        self.top(g, i, "plate", at, 0.);
+        if g.items.len() > n && !self.floor.snap {
+            for k in 1..3 + (self.rng.unit() * 4.) as usize {
+                let mut next = g.items[n].clone();
+                next.at[2] += PLATE * k as f64;
+                g.items.push(next);
+            }
+        }
+    }
+    /// Counters in a row with crockery and food on them.
+    fn dresser(&mut self, n: usize, spot: Spot) -> bool {
+        (1..=n).rev().any(|n| {
+            let mut g = Group::default();
+            for k in 0..n {
+                let x = (k as f64 - 0.5 * (n - 1) as f64) * 1.61;
+                let i = g.put("counter", [x, -0.36], 0.);
+                g.used(i);
+                self.spread(&mut g, i, 3);
+            }
+            self.wall(1.61 * n as f64, &g, spot)
+        })
+    }
+    /// A shelf with food between barrels, crates and sacks.
+    fn larder(&mut self, spot: Spot) -> bool {
+        let rows: [&[&'static str]; 5] = [
+            &["sack", "barrel", "shelf", "crate", "sack", "sack"],
+            &["barrel", "shelf", "sack", "sack"],
+            &["shelf", "sack", "sack"],
+            &["shelf"],
+            &["barrel", "sack", "sack"],
+        ];
+        let flip = self.chance(0.5);
+        for row in rows {
+            let mut g = Group::default();
+            let mut x = 0.;
+            for &thing in row {
+                // Its barrels are drums of oil.
+                let oil = thing == "barrel" && self.base == "industrial";
+                let thing = if oil { "crate" } else { thing };
+                let [w, d, _] = goods::find(thing).unwrap().size;
+                let yaw = match thing {
+                    "shelf" => 0.,
+                    "barrel" => self.rng.between(0., 360.),
+                    _ => self.sway(9.),
+                };
+                let (s, c) = libm::sincos(yaw.to_radians());
+                let [a, b] = [w * c.abs() + d * s.abs(), w * s.abs() + d * c.abs()];
+                let i = g.put(thing, [x + 0.5 * a, -0.5 * b - 0.01], yaw);
+                match thing {
+                    "shelf" => g.used(i),
+                    "crate" => self.top(&mut g, i, "bowl", [0.; 2], 40.),
+                    _ => {}
+                }
+                x += a + self.rng.between(0.02, 0.06);
+            }
+            for i in &mut g.items {
+                i.at[0] -= 0.5 * x;
+                if flip {
+                    i.at[0] = -i.at[0];
+                }
+            }
+            for (p, _) in &mut g.marks {
+                p[0] -= 0.5 * x;
+                if flip {
+                    p[0] = -p[0];
+                }
+            }
+            if self.wall(x, &g, spot) {
+                if row.len() == 1 {
+                    // No room beside it, but close by.
+                    let near = self.groups.last().map_or(spot, |p| Spot::Near(*p));
+                    self.stores(1, &["sack", "sack", "crate"], near);
+                }
+                return true;
+            }
+        }
+        false
     }
     /// A bed with its head at the wall and what stands around it.
     pub(super) fn bed(&mut self, full: bool) -> Group {
