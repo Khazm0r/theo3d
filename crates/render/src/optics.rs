@@ -256,8 +256,12 @@ impl Effects {
                     optics.glass = (g.amount > 0.).then_some(g);
                 }
             }
-            let finish = [l.rough, metal * l.bare];
-            (l.color, if opposite { n } else { b }, finish, optics)
+            let b = if opposite { n } else { b };
+            // The rest keeps its highlights, so the colour makes up for it.
+            let metal = metal * l.bare;
+            let room = metal * crate::detail::mirrored(b, v, l.rough);
+            let color = (l.color / (1. - room)).min(Vec3::ONE);
+            (color, b, [l.rough, metal - room], optics)
         } else {
             (base, n, finish, optics)
         }

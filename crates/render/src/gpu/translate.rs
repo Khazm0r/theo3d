@@ -3,7 +3,7 @@
 
 /// Host declarations that differ in more than spelling.
 const HEAD: &str = "
-struct Fields { f:array<vec4f,7> }
+struct Fields { f:array<vec4f,9> }
 struct Craft { slope:vec3f, value:f32, tint:f32, gloss:f32, fill:f32 }
 struct Aged { color:vec3f, slope:vec3f, under:vec3f, rough:f32, bare:f32, metal:f32 }
 ";

@@ -55,8 +55,8 @@ fn shader(details: &Value) -> String {
             at = start - 1;
         }
     }
-    let layers = (0..7).rfind(|i| craft.contains(&format!("(i == {i})")));
-    let craft = craft.replace("i < 7;", &format!("i < {};", layers.unwrap_or(0) + 1));
+    let layers = (0..9).rfind(|i| craft.contains(&format!("(i == {i})")));
+    let craft = craft.replace("i < 9;", &format!("i < {};", layers.unwrap_or(0) + 1));
     let parts: String = parts.iter().map(|p| format!("#define {p}\n")).collect();
     include_str!("surface.gdshader")
         .replace("//PARTS\n", &parts)

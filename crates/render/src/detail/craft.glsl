@@ -64,6 +64,9 @@ vec4 scale_of(int kind, int i) {
         if (i == 3) {
             return vec4(32.75, 32.75, 32.75, 0.0);
         }
+        if (i == 4) {
+            return vec4(101.0, 101.0, 101.0, 0.0);
+        }
     }
     if (kind == 2) {
         if (i == 0) {
@@ -230,6 +233,12 @@ vec4 scale_of(int kind, int i) {
         if (i == 6) {
             return vec4(0.61, 0.61, 0.61, 1.0);
         }
+        if (i == 7) {
+            return vec4(83.0, 83.0, 83.0, 1.0);
+        }
+        if (i == 8) {
+            return vec4(190.0, 190.0, 190.0, 1.0);
+        }
     }
     if (kind == 14) {
         if (i == 0) {
@@ -252,6 +261,12 @@ vec4 scale_of(int kind, int i) {
         }
         if (i == 6) {
             return vec4(0.61, 0.61, 0.61, 1.0);
+        }
+        if (i == 7) {
+            return vec4(83.0, 83.0, 83.0, 1.0);
+        }
+        if (i == 8) {
+            return vec4(190.0, 190.0, 190.0, 1.0);
         }
     }
     if (kind == 15) {
@@ -374,7 +389,7 @@ Fields layers(int kind, vec3 p, uint seed, float px) {
     vec3 c = vec3(0.48, 0.64, 0.6);
     vec3 tilted = vec3(dot(a, p), dot(b, p), dot(c, p));
     Fields o;
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < 9; i++) {
         vec4 s = scale_of(kind, i);
         float w = fade(px * max(s.x, max(s.y, s.z)));
         o.f[i] = vec4(0.0);
@@ -543,12 +558,19 @@ Craft hewn(vec3 p, uint seed, float body, float px, Fields noise) {
     vec4 ramp = vec4(p.x * 9.7 + p.y * 6.1 + p.z * 11.3, 9.7, 6.1, 11.3);
     vec4 cut = wav(ramp + mid * 3.4 + broad * 4.0, px);
     vec4 area = soft(noise.f[4], -0.05, 0.45, px);
-    vec4 pit = soft(noise.f[5] + sand * 0.2, 0.44, 0.9, px);
-    vec4 h = broad * 0.1 + mid * 0.05 + small * 0.026 + sand * 0.009 + mul(cut, area) * 0.026 - pit * 0.024;
-    float v = 0.3 * broad.x + 0.3 * mid.x + 0.38 * small.x + 0.5 * sand.x - 0.85 * pit.x
-        + 0.16 * cut.x * area.x + 0.8 * (fract(body * 29.3) - 0.5);
+    vec4 grit = noise.f[7];
+    vec4 dust = noise.f[8];
+    // Ragged hollows in patches, flakes with a sharp rim, pores and grains.
+    vec4 pit = soft(noise.f[5] * 0.8 + sand * 0.42 + grit * 0.24 + noise.f[4] * 0.3, 0.46, 0.82, px);
+    vec4 chip = soft(small + sand * 0.3 + grit * 0.12, 0.56, 0.66, px);
+    vec4 pore = soft(grit * -1.0 + dust * 0.4 + sand * 0.25, 0.5, 0.78, px);
+    float spark = soft(grit + dust * 0.6, 0.42, 0.8, px).x;
+    vec4 h = broad * 0.1 + mid * 0.05 + small * 0.026 + sand * 0.011 + grit * 0.003 + dust * 0.0009 - pore * 0.004
+        + mul(cut, area) * 0.026 - pit * 0.012 - chip * 0.0016;
+    float v = 0.3 * broad.x + 0.3 * mid.x + 0.38 * small.x + 0.56 * sand.x - 0.6 * pit.x
+        + 0.52 * grit.x + 0.46 * dust.x + 0.5 * spark - 0.36 * pore.x + 0.2 * chip.x + 0.16 * cut.x * area.x + 0.8 * (fract(body * 29.3) - 0.5);
     float t = clamp(0.4 + 0.9 * noise.f[6].x + 0.4 * mid.x, 0.0, 1.0);
-    return Craft(h.yzw, v, t, 0.0, 0.7 * pit.x);
+    return Craft(h.yzw, v, t, 0.1 * pit.x - 0.16 * spark, 0.7 * pit.x);
 }
 // Courses half a cell high, every second one shifted. First the uneven
 // joints, then where a point lies in them and the number of its block.
@@ -574,7 +596,7 @@ Craft blocks(vec3 p, vec3 n, uint seed, float px, vec4 shake, Craft w) {
     vec4 pillow = mul(soft(da, 0.0, 0.11, px), soft(db, 0.0, 0.11, px));
     vec3 g = back_on(pillow.yzw * 0.035 - gap.yzw * 0.02, k) + w.slope * (1.0 - 0.7 * gap.x);
     float v = w.value * (1.0 - gap.x) + 0.3 * shake.x * 60.0 * gap.x - 0.25 * (1.0 - pillow.x);
-    return Craft(g, v, mix(0.3 * w.tint, 1.0, gap.x), 0.15 * gap.x, max(gap.x, w.fill));
+    return Craft(g, v, mix(0.3 * w.tint, 1.0, gap.x), mix(w.gloss, 0.15, gap.x), max(gap.x, w.fill));
 }
 Craft plaster(vec3 p, uint seed, float px, Fields noise) {
     vec4 broad = noise.f[0];
@@ -603,6 +625,15 @@ Craft marble(vec3 p, uint seed, float body, float px, Fields noise) {
     float v = 0.2 * a.x + 0.16 * c.x + 0.1 * d.x + 0.12 * noise.f[6].x + 0.3 * (fract(body * 29.3) - 0.5);
     float t = clamp(0.95 * strong + 0.55 * thin + 0.2 * haze - 0.08, 0.0, 1.0);
     return Craft(a.yzw * 0.012 + c.yzw * 0.004, v, t, 0.0, 0.0);
+}
+// Share of its surroundings that a metal shows, by the direction it mirrors:
+// lit walls and sky above, a dark floor below. It takes the light that falls
+// on the metal itself, as no engine knows a room without pictures of it.
+float mirrored(vec3 n, vec3 v, float rough) {
+    vec3 r = n * (2.0 * dot(n, v)) - v;
+    float w = 0.12 + 0.5 * rough;
+    float t = clamp(0.5 + 0.5 * (r.z + 0.1) / w, 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t) * (0.4 + 0.24 * r.x * r.y);
 }
 Craft granite(vec3 p, uint seed, float body, float px, Fields noise) {
     vec4 a = noise.f[0];

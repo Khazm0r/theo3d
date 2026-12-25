@@ -259,23 +259,40 @@ fn hewn(at: Vec3, seed: u32, body: f64) -> Craft {
     let mid = oct(p, 2.7, s(1));
     let small = oct(p, 7.9, s(2));
     let sand = oct(p, 29., s(3));
+    let grit = oct(p, 83., s(7));
+    let dust = oct(p, 190., s(8));
     let dir = v3(9.7, 6.1, 11.3);
     let cut = (field(p.dot(dir), dir) + mid * 3.4 + broad * 4.).wave();
-    let area = soft(oct(p, 1.31, s(4)), -0.05, 0.45);
-    let pit = soft(oct(p, 12.3, s(5)) + sand * 0.2, 0.44, 0.9);
+    let patch = oct(p, 1.31, s(4));
+    let area = soft(patch, -0.05, 0.45);
+    // Ragged hollows in patches, flakes with a sharp rim, pores and grains.
+    let hollow = oct(p, 12.3, s(5)) * 0.8 + sand * 0.42 + grit * 0.24 + patch * 0.3;
+    let pit = soft(hollow, 0.46, 0.82);
+    let chip = soft(small + sand * 0.3 + grit * 0.12, 0.56, 0.66);
+    let pore = soft(grit * -1. + dust * 0.4 + sand * 0.25, 0.5, 0.78);
+    let spark = soft(grit + dust * 0.6, 0.42, 0.8).f;
     let h = broad * 0.1
         + mid * 0.05
         + small * 0.026
-        + sand * 0.009
+        + sand * 0.011
+        + grit * 0.003
+        + dust * 0.0009
+        + pore * -0.004
         + mul(cut, area) * 0.026
-        + pit * -0.024;
+        + pit * -0.012
+        + chip * -0.0016;
     Craft {
         slope: h.grad,
-        value: 0.3 * broad.f + 0.3 * mid.f + 0.38 * small.f + 0.5 * sand.f - 0.85 * pit.f
+        value: 0.3 * broad.f + 0.3 * mid.f + 0.38 * small.f + 0.56 * sand.f - 0.6 * pit.f
+            + 0.52 * grit.f
+            + 0.46 * dust.f
+            + 0.5 * spark
+            - 0.36 * pore.f
+            + 0.2 * chip.f
             + 0.16 * cut.f * area.f
             + 0.8 * (fract(body * 29.3) - 0.5),
         tint: unit(0.4 + 0.9 * oct(p, 0.61, s(6)).f + 0.4 * mid.f),
-        gloss: 0.,
+        gloss: 0.1 * pit.f - 0.16 * spark,
         fill: 0.7 * pit.f,
     }
 }
@@ -299,7 +316,7 @@ fn blocks(p: Vec3, n: Vec3, seed: u32) -> Craft {
         slope: back_on(pillow.grad * 0.035 - gap.grad * 0.02, k) + w.slope * (1. - 0.7 * gap.f),
         value: w.value * (1. - gap.f) + 18. * shake.f * gap.f - 0.25 * (1. - pillow.f),
         tint: mix(0.3 * w.tint, 1., gap.f),
-        gloss: 0.15 * gap.f,
+        gloss: mix(w.gloss, 0.15, gap.f),
         fill: gap.f.max(w.fill),
     }
 }
@@ -351,6 +368,15 @@ fn marble(at: Vec3, seed: u32, body: f64) -> Craft {
         gloss: 0.,
         fill: 0.,
     }
+}
+/// Share of its surroundings that a metal shows, by the direction it mirrors:
+/// lit walls and sky above, a dark floor below. It takes the light that falls
+/// on the metal itself, as no engine knows a room without pictures of it.
+pub(crate) fn mirrored(n: Vec3, v: Vec3, rough: f64) -> f64 {
+    let r = n * (2. * n.dot(v)) - v;
+    let w = 0.12 + 0.5 * rough;
+    let t = unit(0.5 + 0.5 * (r.z + 0.1) / w);
+    t * t * (3. - 2. * t) * (0.4 + 0.24 * r.x * r.y)
 }
 fn granite(at: Vec3, seed: u32, body: f64) -> Craft {
     let s = |i: u32| seed.wrapping_add(991 * i);
@@ -534,5 +560,35 @@ mod tests {
                 .sum::<f64>()
         };
         assert!(change(Vec3::Y * 0.01) > 3. * change(Vec3::Z * 0.01));
+    }
+
+    #[test]
+    fn metal_shows_more_of_the_room_above_than_below() {
+        let eye = Vec3::Y;
+        for rough in [0.05, 0.4, 1.] {
+            let share = |z: f64| mirrored(v3(0., 1., z).normalize(), eye, rough);
+            assert!(share(0.5) > share(0.) && share(0.) > share(-0.5));
+            for i in 0..200 {
+                let a = f64::from(i);
+                let n = v3(a.sin(), 1.02 + a.cos(), (a * 2.3).sin()).normalize();
+                assert!((0. ..=0.53).contains(&mirrored(n, eye, rough)));
+            }
+        }
+    }
+
+    #[test]
+    fn hewn_stone_has_grain_below_a_hand_width() {
+        // Curvature over a small step keeps the grain and drops broad shapes.
+        let value = |x: f64| craft(FinishPattern::Hewn, v3(x, 0.37, 1.13), Vec3::Y, 7, 0.4).value;
+        let d = 0.006;
+        let grain = (0..400)
+            .map(|i| {
+                let x = f64::from(i) * 0.053;
+                (value(x + d) + value(x - d) - 2. * value(x)).abs()
+            })
+            .sum::<f64>()
+            / 400.;
+        println!("grain {grain}");
+        assert!(grain > 0.25, "{grain}");
     }
 }

@@ -7,6 +7,7 @@ mod age;
 mod craft;
 pub use age::AgeSpec;
 pub(crate) use age::{Mark, NO_MARK, Site, marks};
+pub(crate) use craft::mirrored;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -580,10 +581,17 @@ impl Detail {
                 let grain = noise(3.21, 1);
                 let sand = noise(10.41, 2);
                 let fine = noise(32.75, 3);
+                let grit = noise(101., 4);
                 let vein = (body + grain * 0.36 + sand * 0.09).ridge(340.);
-                let h = body * 0.38 + grain * 0.22 + sand * 0.089 + fine * 0.026 + vein * (-0.066);
+                let h = body * 0.38
+                    + grain * 0.22
+                    + sand * 0.089
+                    + fine * 0.026
+                    + grit * 0.006
+                    + vein * (-0.066);
                 let v =
-                    body.f * 0.54 + grain.f * 0.52 + sand.f * 0.83 + fine.f * 0.5 - vein.f * 0.63;
+                    body.f * 0.54 + grain.f * 0.52 + sand.f * 0.83 + fine.f * 0.5 + grit.f * 0.36
+                        - vein.f * 0.63;
                 (h, v, (0.32 - body.f * 0.72 + grain.f * 0.4).clamp(0., 1.))
             }
             FinishPattern::Bark => {

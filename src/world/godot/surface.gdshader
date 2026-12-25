@@ -51,7 +51,7 @@ varying flat vec3 view_y;
 varying flat vec3 view_z;
 
 struct Fields {
-    vec4 f[7];
+    vec4 f[9];
 };
 struct Craft {
     vec3 slope;
@@ -116,9 +116,10 @@ Craft older(vec3 p, uint s, float px) {
         vec4 mid = noise.f[1];
         vec4 sand = noise.f[2];
         vec4 fine = noise.f[3];
+        vec4 grit = noise.f[4];
         vec4 vein = rdg(body + mid * 0.36 + sand * 0.09, 340.0, px);
-        vec4 h = body * 0.38 + mid * 0.22 + sand * 0.089 + fine * 0.026 - vein * 0.066;
-        float v = body.x * 0.54 + mid.x * 0.52 + sand.x * 0.83 + fine.x * 0.5 - vein.x * 0.63;
+        vec4 h = body * 0.38 + mid * 0.22 + sand * 0.089 + fine * 0.026 + grit * 0.006 - vein * 0.066;
+        float v = body.x * 0.54 + mid.x * 0.52 + sand.x * 0.83 + fine.x * 0.5 + grit.x * 0.36 - vein.x * 0.63;
         return Craft(h.yzw, v, clamp(0.32 - body.x * 0.72 + mid.x * 0.4, 0.0, 1.0), 0.0, 0.0);
     }
 #endif
@@ -369,9 +370,14 @@ void fragment() {
     // the eye they stand alone, and a lamp along the wall turns them black.
     slope *= mix(0.4, 1.0, smoothstep(0.3, 2.5, length(VERTEX)));
     n = normalize(n - slope * inversesqrt(1.0 + dot(slope, slope) * 0.32));
-    color = clamp(color, vec3(0.0), vec3(1.0));
+    vec3 eye = vec3(dot(VIEW, view_x), dot(VIEW, view_y), dot(VIEW, view_z));
+    float metal = metallic * bare;
+    float room = metal * mirrored(outward(n), outward(eye), rough);
+    metal -= room;
+    // The rest keeps its highlights, so the colour makes up for it.
+    color = clamp(clamp(color, vec3(0.0), vec3(1.0)) / (1.0 - room), vec3(0.0), vec3(1.0));
     ALBEDO = encoded ? to_srgb(color) : color;
-    METALLIC = metallic * bare;
+    METALLIC = metal;
     ROUGHNESS = rough;
     EMISSION = encoded ? to_srgb(emission) : emission;
     NORMAL = normalize(view_x * n.x + view_y * n.y + view_z * n.z);

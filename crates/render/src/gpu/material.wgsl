@@ -43,9 +43,10 @@ fn pattern(p:vec3f,seed:u32,kind:u32,phase:vec3f)->Pattern{
             let grain=field(p,vec3f(3.21),seed,1u);
             let sand=field(p,vec3f(10.41),seed,2u);
             let fine=field(p,vec3f(32.75),seed,3u);
+            let grit=field(p,vec3f(101.),seed,4u);
             let vein=ridge(body+grain*.36+sand*.09,340.);
-            let h=body*.38+grain*.22+sand*.089+fine*.026-vein*.066;
-            let v=body.x*.54+grain.x*.52+sand.x*.83+fine.x*.5-vein.x*.63;
+            let h=body*.38+grain*.22+sand*.089+fine*.026+grit*.006-vein*.066;
+            let v=body.x*.54+grain.x*.52+sand.x*.83+fine.x*.5+grit.x*.36-vein.x*.63;
             return Pattern(h.yzw,v,saturate(.32-body.x*.72+grain.x*.4));
         }
         case 2u:{
@@ -265,7 +266,8 @@ fn detail_on(m:Finish,point:vec3f,n:vec3f,ng:vec3f,v:vec3f,base:vec3f,site:Site)
     }
     let b=unit(n-slope*inverseSqrt(1.+dot(slope,slope)*.32));
     let bn=select(b,n,dot(b,ng)<.02 || dot(b,v)<=1e-8);
-    return Layer(saturate(color),bn,rough,foam,bare);
+    let share=mirrored(bn,v,rough);
+    return Layer(saturate(saturate(color)/(1.-m.emission.w*bare*share)),bn,rough,foam,bare*(1.-share));
 }
 fn texel(start:u32,n:u32,x:u32,y:u32,raw:bool)->vec3f{
     let t=texels[start+(x&(n-1u))+(y&(n-1u))*n];
