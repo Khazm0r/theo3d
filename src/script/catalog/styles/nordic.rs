@@ -38,6 +38,7 @@ mat ThNordicGrass 8a8748 detail=moss frequency=2 contrast=.3 rough=1"#,
         gable: Some(|k, s| k.nordic_gable(s)),
         roof: Some(|k, s| k.nordic_cover(s)),
         rail: Some(|k, long| k.nordic_banister(long)),
+        side: Some(|k, d| k.nordic_side(d)),
         ..Hooks::NONE
     },
 };

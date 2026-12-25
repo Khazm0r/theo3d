@@ -35,6 +35,7 @@ mat ThElvenMoss 72906f detail=hewn bump=.3 edges=.2 rough=.6 smooth=24"#,
         gable: Some(|k, s| k.elven_gable(s)),
         roof: Some(|k, s| k.elven_cover(s)),
         rail: Some(|k, long| k.elven_banister(long)),
+        side: Some(|k, d| k.elven_side(d)),
         ..Hooks::NONE
     },
 };

@@ -1552,11 +1552,31 @@ impl Area {
         let n = if s.turns { s.steps / 2 } else { s.steps };
         let step = s.rise / s.steps as f64;
         let (run, w) = (s.run(), s.width);
+        // Styles with a side of their own close the space below the steps with
+        // it, in front of a core. Beside a wall nobody would see it.
+        let side = r.style.hooks.side.filter(|_| kit.q != Quality::Blockout);
+        let [far, long] = s.footprint();
+        let seen = |x: f64, y: f64| {
+            let near = s.rect(Rect([x - 0.45, x + 0.45, y - 0.45, y + 0.45]));
+            side.is_some() && r.inner().holds(near)
+        };
+        let [mx, my] = [0.5 * far, 0.5 * long];
+        // Left, right, start and end.
+        let open = [
+            seen(0., my),
+            seen(far, my),
+            s.turns && seen(mx, 0.),
+            seen(mx, long),
+        ];
+        let back = open.map(|o| if o { flights::DEEP } else { 0. });
+        // The second flight shows its inner side above the first one.
+        let inner = side.map_or(0., |_| flights::DEEP);
         let mut flight = String::new();
         for i in 0..n {
             let (y, z) = (i as f64 * s.tread, i as f64 * step);
             let (end, top) = (y + s.tread, z + step - 0.04);
-            flight += &block(&p.stairs, [0., y, 0.], [w, end, top]);
+            let low = if side.is_some() { z } else { 0. };
+            flight += &block(&p.stairs, [0., y, low], [w, end, top]);
             flight += &block(&p.trim, [-0.01, y - 0.02, top], [w + 0.01, end, z + step]);
         }
         let more = r.style.hooks.steps;
@@ -1568,23 +1588,98 @@ impl Area {
             let id = shelf.share(&steps, "", &more, &mut models);
             lines += &spot.put(&id, [0.; 2], 0., 0.);
         }
+        // Below the steps, between `x` across and up to `end`.
+        let wedge = |x: [f64; 2], end: f64| {
+            if side.is_none() {
+                return String::new();
+            }
+            let top = n as f64 * step * end / run;
+            let ring = |x: f64| vec![[x, 0., 0.], [x, end, 0.], [x, end, top]];
+            loft(&p.stairs, &[ring(x[0]), ring(x[1])])
+        };
         let ramp = " colliders=1 ramp=true";
-        let id = shelf.share(&format!("{prefix}Flight"), ramp, &flight, &mut models);
+        let part = format!("{prefix}Flight");
+        let body = if s.turns {
+            wedge([back[0], w], run)
+        } else {
+            wedge([back[0], w - back[1]], run - back[3])
+        };
+        let id = shelf.share(&part, ramp, &(flight.clone() + &body), &mut models);
         lines += &spot.put(&id, [0.; 2], 0., 0.);
+        let mid = n as f64 * step;
         if s.turns {
-            let mid = n as f64 * step;
-            let far = 2. * w + GAP;
-            let mut body = block(&p.stairs, [0., run, 0.], [far, run + w, mid - 0.04]);
-            body += &block(&p.trim, [0., run, mid - 0.04], [far, run + w, mid]);
-            // The second flight stands on a wall.
-            body += &block(&p.stairs, [w + GAP, 0., 0.], [far, run, mid]);
-            let id = shelf.solid(&format!("{prefix}Landing"), &body, &mut models);
-            lines += &spot.put(&id, [0.; 2], 0., 0.);
-            let id = shelf.share(&format!("{prefix}Flight"), ramp, &flight, &mut models);
+            let landing = format!("{prefix}Landing");
+            let slab = block(&p.trim, [0., run, mid - 0.04], [far, run + w, mid]);
+            if side.is_some() {
+                // One box each, as large as its slab or its foot.
+                let mut put = |body: String| {
+                    let id = shelf.share(&landing, " colliders=1", &body, &mut models);
+                    lines += &spot.put(&id, [0.; 2], 0., 0.);
+                };
+                let [a, b] = [
+                    [back[0], run, 0.],
+                    [far - back[1], long - back[3], mid - 0.04],
+                ];
+                put(block(&p.stairs, a, b) + &slab);
+                let a = [w + GAP + inner, back[2], 0.];
+                let body = block(&p.stairs, a, [far - back[1], run, mid]);
+                let foot = block(&p.stairs, [w + GAP, 0., 0.], [far, run, 0.02]);
+                put(foot + &body);
+            } else {
+                let mut body = block(&p.stairs, [0., run, 0.], [far, run + w, mid - 0.04]);
+                body += &slab;
+                // The second flight stands on a wall.
+                body += &block(&p.stairs, [w + GAP, 0., 0.], [far, run, mid]);
+                let id = shelf.solid(&landing, &body, &mut models);
+                lines += &spot.put(&id, [0.; 2], 0., 0.);
+            }
+            let end = run - back[2];
+            let id = shelf.share(
+                &part,
+                ramp,
+                &(flight + &wedge([back[1], w - inner], end)),
+                &mut models,
+            );
             lines += &spot.put(&id, [far, run], mid, 180.);
             if !more.is_empty() {
                 let id = shelf.share(&steps, "", &more, &mut models);
                 lines += &spot.put(&id, [far, run], mid, 180.);
+            }
+        }
+        if let Some(draw) = side {
+            let flat = mid - 0.04;
+            let bend = 0.04 * run / mid;
+            // The ceiling hides the rest.
+            let high = r.size[2];
+            // The long sides own the corners, both ends lie between them.
+            let across = |x: [f64; 2], z: f64| vec![[x[0], z], [x[1], z]];
+            let [left, right] = if s.turns {
+                [
+                    vec![[0., flat], [w + bend, flat], [long, 0.]],
+                    vec![[0., 2. * mid], [run + bend, flat], [long, flat]],
+                ]
+            } else {
+                [vec![[0., mid], [run, 0.]], vec![[0., 0.], [run, mid]]]
+            };
+            let start = across([inner, w - back[1]], high);
+            let between = vec![[0., mid], [run, 2. * mid]];
+            let top = if s.turns { flat } else { high };
+            let end = across([back[1], far - back[0]], top);
+            for (i, (line, at, yaw)) in [
+                (left, [0., long], 270.),
+                (right, [far, 0.], 90.),
+                (start, [w + GAP, 0.], 0.),
+                (end, [far, long], 180.),
+                (between, [w + GAP, run], 270.),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if open.get(i).copied().unwrap_or(s.turns) {
+                    let body = draw(&kit, &flights::Side(line));
+                    let id = shelf.share(&format!("{prefix}Side"), "", &body, &mut models);
+                    lines += &spot.put(&id, at, 0., yaw);
+                }
             }
         }
         // Rails: along both sides and before the start of the opening. They

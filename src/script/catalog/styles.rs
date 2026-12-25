@@ -34,6 +34,7 @@
 //! | `roof`    | the roof of one bay from above    | X across from the middle, Y along the bay from 0 to `length` |
 //! | `below`   | the underside of one bay          | as `roof`                      |
 //! | `rail`, `steps` | a rail, more parts of a flight of stairs | X along the rail, across the stairs |
+//! | `side`  | a free side of stairs             | see `flights`                  |
 //! | `whole`   | the outside of a room, once       | the hall: X across and Y along from the middle |
 //!
 //! `doorway` replaces the plain piece of wall in `openings`, the others draw
@@ -61,6 +62,7 @@ mod covers;
 mod desert;
 mod dwarven;
 mod elven;
+mod flights;
 mod house;
 mod industrial;
 mod leans;

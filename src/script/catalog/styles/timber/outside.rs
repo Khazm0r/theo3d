@@ -622,50 +622,6 @@ impl Kit<'_> {
         s
     }
 
-    /// Boarded sides of a flight of stairs: a string along the steps, which
-    /// stands on a sill and on studs.
-    pub(super) fn timber_steps(&self, [w, run, rise]: [f64; 3], n: usize) -> String {
-        let oak = self.mat("Post");
-        let up = rise / run;
-        let (above, below) = (0.05, 0.2);
-        let mut s = String::new();
-        // The opening in the floor above is hardly wider than the steps.
-        for [out, inner] in [[-0.034, 0.012], [w + 0.034, w - 0.012]] {
-            let x = [out.min(inner), out.max(inner)];
-            let step = rise / n as f64;
-            let line = [
-                [-0.03, 0.],
-                [-0.03, step + above],
-                [(run - (step + above) / up).max(0.), rise],
-                [run, rise],
-                [run, rise - below],
-                [below / up, 0.],
-            ];
-            let ring = |x: f64| line.iter().map(|[y, z]| [x, *y, *z]).collect();
-            s += &loft(&oak, &[ring(x[0]), ring(x[1])]);
-            // Sill and studs lie a little behind the string.
-            let k = if out < 0. {
-                [-0.024, 0.01]
-            } else {
-                [w - 0.01, w + 0.024]
-            };
-            s += &block(&oak, [k[0], 0.5 * below / up, 0.], [k[1], run, 0.11]);
-            let m = (run / 0.95).round().max(1.) as usize;
-            for i in 1..=m {
-                let y = run * i as f64 / m as f64 - 0.045;
-                let z = up * y - below + 0.06;
-                if z > 0.2 {
-                    s += &block(
-                        &oak,
-                        [k[0] + 0.003, y - 0.04, 0.1],
-                        [k[1] - 0.003, y + 0.04, z],
-                    );
-                }
-            }
-        }
-        s
-    }
-
     pub(super) fn timber_corner(&mut self, s: &Span) -> Drawn {
         let [oak, stone] = ["Post", "Stone"].map(|r| self.mat(r));
         let b = self.timber_bay(s);

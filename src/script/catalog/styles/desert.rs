@@ -28,6 +28,7 @@ mat ThDesertFlame ffb866 glow=1.9,.86,.24 rough=.5"#,
         corner: Some(|kit, s| kit.desert_corner(s)),
         roof: Some(|kit, s| kit.desert_roof(s)),
         rail: Some(|kit, long| kit.desert_rail(long)),
+        side: Some(|k, d| k.desert_side(d)),
         materials: outside::MATERIALS,
         terrace: true,
         ..Hooks::NONE

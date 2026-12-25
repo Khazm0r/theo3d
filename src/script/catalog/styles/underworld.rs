@@ -158,7 +158,7 @@ pub(super) fn vein(mat: &str, line: &[[f64; 3]], y: [f64; 2]) -> String {
     loft(mat, &rings)
 }
 /// An outline moved inwards, each edge by its own distance.
-fn inset(p: &[[f64; 2]], by: &[f64]) -> Vec<[f64; 2]> {
+pub(super) fn inset(p: &[[f64; 2]], by: &[f64]) -> Vec<[f64; 2]> {
     let n = p.len();
     let edge = |i: usize| {
         let (a, b) = (p[i], p[(i + 1) % n]);

@@ -238,15 +238,67 @@ fn every_style_has_its_own_rail_in_the_same_box() {
 #[test]
 fn stairs_of_a_timber_house_are_wood() {
     // Short rooms get stairs with a landing.
-    for rooms in [
-        "room Low 7,9,3\nroom Up 7,9,3 above=Low",
-        "room Low 6,5,3\nroom Up 6,5,3 above=Low",
+    for (style, wood, stone) in [
+        ("timber", "ThTimberBoard", "ThTimberStone"),
+        ("nordic", "ThNordicWall", "ThNordicStone"),
     ] {
-        let plain = unpack(&script("style=timber", rooms));
-        for part in ["Flight", "Landing"] {
-            assert!(!model(&plain, part).contains("ThTimberStone"), "{part}");
+        for rooms in [
+            "room Low 7,9,3\nroom Up 7,9,3 above=Low",
+            "room Low 6,5,3\nroom Up 6,5,3 above=Low",
+        ] {
+            let rough = script(&format!("style={style}"), rooms);
+            for text in [rough.replace("blockout", "standard"), rough] {
+                let plain = unpack(&text);
+                for part in ["Flight", "Landing"] {
+                    assert!(!model(&plain, part).contains(stone), "{style} {part}");
+                }
+                assert!(model(&plain, "Flight").contains(wood), "{style}");
+            }
         }
-        assert!(model(&plain, "Flight").contains("ThTimberBoard"));
+    }
+}
+
+#[test]
+fn free_sides_of_stairs_are_built_like_the_style() {
+    for style in STYLES {
+        let rooms = "room Up 9,11,4\nroom Low 8,8,4 under=Up";
+        let text = script(&format!("style={style}"), rooms).replace("blockout", "standard");
+        let plain = unpack(&text);
+        let sides = plain
+            .lines()
+            .filter(|l| l.starts_with("put B") && l.split(' ').nth(1).unwrap().contains("Side"));
+        assert!(sides.count() >= 3, "{style}");
+        let body = model(&plain, "Side");
+        assert!(body.matches("  ").count() > 12, "{style}");
+        // The boxes belong to the steps alone.
+        let boxed = |l: &str| l.contains("Side") && l.contains("colliders");
+        let mut models = plain.lines().filter(|l| l.starts_with("model B"));
+        assert!(!models.any(boxed), "{style}");
+        // Landing and foot of the second flight keep their whole boxes.
+        let starts: Vec<[f64; 2]> = plain
+            .lines()
+            .filter(|l| l.starts_with("put B") && l.split(' ').nth(1).unwrap().contains("Flight"))
+            .map(|l| {
+                let mut at = l.split([' ', ',']).skip(2).map(|v| v.parse().unwrap());
+                [at.next().unwrap(), at.next().unwrap()]
+            })
+            .collect();
+        let [first, second] = starts[..] else {
+            panic!("{style} {starts:?}");
+        };
+        let wide = second[0] - first[0];
+        let (walls, _) = Walls::of(&text);
+        let boxed = |x: f64, long: bool| {
+            walls.0.iter().any(|(at, half, _)| {
+                let hit = (at[0] + half[0] - second[0]).abs() < 0.03;
+                let deep = if long { 2.5..4. } else { 0.8..1.4 };
+                hit && half[2] > 0.8
+                    && (2. * half[0] - x).abs() < 0.21
+                    && deep.contains(&(2. * half[1]))
+            })
+        };
+        assert!(boxed(wide, false), "{style} landing");
+        assert!(boxed(0.5 * wide, true), "{style} foot");
     }
 }
 

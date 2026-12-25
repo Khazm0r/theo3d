@@ -30,6 +30,7 @@ mat ThIndustrialLight ffe3b0 glow=6,4.4,2.6 rough=.4"#,
         gable: Some(|k, s| k.industrial_parapet(s)),
         roof: Some(|k, s| k.industrial_roof(s)),
         rail: Some(|k, l| k.industrial_rail(l)),
+        side: Some(|k, d| k.industrial_side(d)),
         steps: Some(|k, s, n| k.industrial_steps(s, n)),
         materials: outside::MATERIALS,
         ..Hooks::NONE

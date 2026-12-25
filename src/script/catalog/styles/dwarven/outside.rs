@@ -12,6 +12,7 @@ pub(super) const HOOKS: Hooks = Hooks {
     roof: Some(|k, s| k.dwarven_slabs(s)),
     whole: None,
     rail: Some(|k, long| k.dwarven_rail(long)),
+    side: Some(|k, d| k.dwarven_side(d)),
     ..Hooks::NONE
 };
 

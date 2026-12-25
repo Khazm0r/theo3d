@@ -32,6 +32,7 @@ mat ThStationLight dcecff glow=1.6,2.05,2.4 rough=.4"#,
         roof: Some(|k, s| k.station_roof(s)),
         below: Some(|k, s| k.station_keel(s)),
         rail: Some(|k, l| k.station_rail(l)),
+        side: Some(|k, d| k.station_side(d)),
         steps: Some(|k, s, n| k.station_steps_trim(s, n)),
         ..Hooks::NONE
     },

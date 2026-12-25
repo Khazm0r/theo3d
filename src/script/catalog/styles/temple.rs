@@ -29,6 +29,7 @@ mat ThTempleFlame ffcf80 glow=5,2.5,.7 rough=.4"#,
         gable: Some(|kit, s| kit.temple_gable(s)),
         roof: Some(|kit, s| kit.temple_roof(s)),
         rail: Some(|kit, long| kit.temple_rail(long)),
+        side: Some(|k, d| k.temple_side(d)),
         materials: outside::MATERIALS,
         terrace: true,
         ..Hooks::NONE

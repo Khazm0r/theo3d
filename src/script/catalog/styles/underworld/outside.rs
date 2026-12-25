@@ -13,6 +13,7 @@ pub(super) const HOOKS: Hooks = Hooks {
     roof: Some(|k, s| k.underworld_slates(s)),
     whole: None,
     rail: Some(|k, long| k.underworld_rail(long)),
+    side: Some(|k, d| k.underworld_side(d)),
     ..Hooks::NONE
 };
 

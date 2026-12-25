@@ -33,6 +33,7 @@ mat ThCastleFlame ffc466 glow=5,2.1,.42 rough=.4"#,
         corner: Some(|k, s| k.castle_corner(s)),
         whole: Some(|k, s| k.castle_whole(s)),
         rail: Some(|k, long| k.castle_rail(long)),
+        side: Some(|k, d| k.castle_side(d)),
         ..Hooks::NONE
     },
 };

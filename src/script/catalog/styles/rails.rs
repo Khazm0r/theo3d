@@ -51,7 +51,7 @@ fn fields(long: f64, about: f64) -> (usize, f64) {
     let n = (long / about).round().max(1.);
     (n as usize, long / n)
 }
-fn tube(mat: &str, line: &[([f64; 3], f64)], sides: usize) -> String {
+pub(super) fn tube(mat: &str, line: &[([f64; 3], f64)], sides: usize) -> String {
     let line: Vec<_> = line
         .iter()
         .map(|(p, r)| format!("{},{}", show(*p), neat(*r)))

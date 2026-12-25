@@ -149,7 +149,6 @@ pub(super) fn outwards(text: &str, shift: f64) -> String {
     }
     out
 }
-pub(super) type Steps = fn(&Kit<'_>, [f64; 3], usize) -> String;
 /// Where a room stands. Hooks for the outside find it in `kit.place`.
 #[derive(Clone, Default)]
 pub(super) struct Place {
@@ -170,6 +169,7 @@ pub(super) struct Place {
     /// Outlines of the rooms above, x0, x1, y0, y1 from the middle.
     pub above: Vec<[f64; 4]>,
 }
+pub(super) type Steps = fn(&Kit<'_>, [f64; 3], usize) -> String;
 pub(super) type Draw = fn(&mut Kit<'_>, &Span) -> Drawn;
 #[derive(Clone, Copy)]
 pub(super) struct Hooks {
@@ -189,6 +189,8 @@ pub(super) struct Hooks {
     /// More parts of a flight of stairs: its width, run and rise, then the
     /// number of steps. X runs across it, Y forwards.
     pub steps: Option<Steps>,
+    /// A free side of stairs in the lower room, see `flights`.
+    pub side: Option<fn(&Kit<'_>, &super::flights::Side) -> String>,
     /// Materials that only connected rooms need.
     pub materials: &'static str,
 }
@@ -205,6 +207,7 @@ impl Hooks {
         below: None,
         rail: None,
         steps: None,
+        side: None,
         materials: "",
     };
 }
@@ -274,7 +277,7 @@ impl Kit<'_> {
             _ => trim.clone(),
         };
         let stairs = match self.style.name {
-            "timber" => wall.clone(),
+            "timber" | "nordic" => wall.clone(),
             _ => base.clone(),
         };
         Plain {

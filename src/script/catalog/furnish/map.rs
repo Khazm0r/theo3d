@@ -273,6 +273,12 @@ impl Map {
             let Some(shape) = world.models.get(&p.id) else {
                 continue;
             };
+            // Mouldings on the sides of stairs take no room from the furniture.
+            let name =
+                p.id.trim_end_matches(|c: char| c == '_' || c.is_ascii_digit());
+            let side = !floor.house.is_empty()
+                && name.starts_with(&*floor.house)
+                && name.ends_with("Side");
             let [x, y] = [p.at[0] - floor.at.x, p.at[1] - floor.at.y];
             if libm::hypot(x, y) > wide_reach + shape.reach * p.scale {
                 continue;
@@ -294,7 +300,8 @@ impl Map {
                 )
             };
             for t in &shape.mesh {
-                let t = t.map(place);
+                let flat = |v: Vec3| Vec3::new(v.x, if side { v.y.max(0.) } else { v.y }, v.z);
+                let t = t.map(|v| place(flat(v)));
                 map.draw(&t, band);
                 if floor.shut {
                     map.face(&t);

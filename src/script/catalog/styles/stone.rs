@@ -30,6 +30,7 @@ mat ThHouseGlow ffcf7d glow=4,2.1,.6 rough=.4"#,
         corner: Some(|k, s| k.stone_corner(s)),
         whole: Some(|k, s| k.stone_whole(s)),
         rail: Some(|k, long| k.stone_rail(long)),
+        side: Some(|k, d| k.stone_side(d)),
         ..Hooks::NONE
     },
 };
