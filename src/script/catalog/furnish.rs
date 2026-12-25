@@ -684,6 +684,16 @@ impl<'a> Den<'a> {
                 })
             })
         };
+        // In a large room people walk around a table and a rail.
+        let table = self.area() > 70. && g.items.iter().any(|i| i.thing == "table");
+        let near = |q: &Quad| {
+            table
+                && self.floor.holes.iter().any(|[a, b, c, d]| {
+                    let half = [b - a, d - c].map(|l| 0.5 * l + 0.8);
+                    let mid = [0.5 * (a + b), 0.5 * (c + d)];
+                    Quad::new(mid, half, 0., 0.).hits(q)
+                })
+        };
         // Boards of this style stick out a little.
         let more = if self.base == "castle" { 0.01 } else { 0. };
         g.items.iter().filter(|i| i.base).all(|i| {
@@ -695,6 +705,7 @@ impl<'a> Den<'a> {
             inside(&q)
                 && q.top < self.floor.size[2] - 0.05
                 && !self.keep.iter().any(|k| k.hits(&q))
+                && !near(&q)
                 && (i.thing == "throne" || self.allowed(&q))
                 && !self.quads.iter().any(|o| o.hits(&wide))
                 && self.map.free(&q)

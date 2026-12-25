@@ -508,3 +508,44 @@ fn a_throne_faces_the_way_in() {
     let throne = all.iter().find(|p| p.kind == "throne").unwrap();
     assert!(throne.at[1] > 8. && throne.yaw.abs() < 1., "{throne:?}");
 }
+
+/// People walk between a table of a large room and the rail around its stairs.
+#[test]
+fn tables_leave_a_way_along_the_rail_of_a_stair() {
+    for seed in 1..=3 {
+        rail_and_tables(seed);
+    }
+}
+fn rail_and_tables(seed: u32) {
+    let text = format!(
+        "world T seed={seed}\nquality blockout\nbuilding B style=temple\n\
+         room Hall 13,20,8 furnish=auto\nroom Crypt 8,8,4 under=Hall furnish=auto\nend\n",
+    );
+    let text = raw(&["script", "-", "--unpack"], &text, true);
+    let rails = |l: &&str| l.starts_with("put B") && l.contains("Rail");
+    let ends: Vec<Vec<f64>> = text
+        .lines()
+        .filter(rails)
+        .map(|l| {
+            let at = l.split(' ').nth(2).unwrap().split(',');
+            at.map(|v| v.parse().unwrap()).collect()
+        })
+        .collect();
+    let edge =
+        |i: usize, far: fn(f64, f64) -> f64, from: f64| ends.iter().map(|p| p[i]).fold(from, far);
+    let low = [0, 1].map(|i| edge(i, f64::min, 99.));
+    let high = [0, 1].map(|i| edge(i, f64::max, -99.));
+    let tables = pieces(&text).into_iter().filter(|p| p.kind == "table");
+    let mut n = 0;
+    for t in tables.filter(|t| t.at[2] > -0.1) {
+        let half = if (t.yaw.to_radians().sin()).abs() > 0.7 {
+            [0.4, 0.9]
+        } else {
+            [0.9, 0.4]
+        };
+        let gap = |i: usize| (low[i] - t.at[i]).max(t.at[i] - high[i]) - half[i];
+        assert!(gap(0).max(gap(1)) > 0.65, "{t:?} {low:?} {high:?}");
+        n += 1;
+    }
+    assert!(n > 3, "{n}");
+}
