@@ -277,6 +277,30 @@ fn deep_styles_keep_their_goods_light() {
     }
 }
 
+/// One model of a furnished room with its materials, as an ordinary one.
+fn alone(room: &str, name: &str, quality: &str) -> String {
+    let head = format!("model Th_{name} ");
+    // Models without a box have no options.
+    let from = room
+        .find(&head)
+        .or_else(|| room.find(&format!("model Th_{name}\n")));
+    let from = from.unwrap_or_else(|| panic!("no {name}"));
+    let len = room[from..].find("\nend").unwrap() + 5;
+    let model = &room[from..from + len];
+    let mats = room
+        .lines()
+        .filter(|l| l.starts_with("mat ") || l.starts_with("material "));
+    let used = mats.filter(|l| {
+        let own = l.split(' ').nth(1).unwrap();
+        model.split([' ', '/', '\n', '=']).any(|w| w == own)
+    });
+    let used: Vec<_> = used.collect();
+    format!(
+        "world A\nquality {quality}\n{}\n{model}put Th_{name} 0,0\n",
+        used.join("\n")
+    )
+}
+
 /// Forms of a thing that only the rooms of a station use, with their size.
 const FORMS: [(&str, &str, [f64; 3]); 15] = [
     ("throne", "counter_station_21", [1.6, 0.8, 1.08]),
@@ -305,21 +329,7 @@ fn forms_of_a_station_are_sound_and_light() {
                     "world A seed=3\nquality {quality}\nhall 10,13,5 style=station furnish={kind}"
                 ))
             });
-            // The model alone with its materials, as an ordinary one.
-            let head = format!("model Th_{name} ");
-            let from = room.find(&head).unwrap_or_else(|| panic!("no {name}"));
-            let len = room[from..].find("\nend").unwrap() + 5;
-            let mats = room.lines().filter(|l| l.starts_with("mat "));
-            let used = mats.filter(|l| {
-                let own = l.split(' ').nth(1).unwrap();
-                room[from..from + len].split_whitespace().any(|w| w == own)
-            });
-            let used: Vec<_> = used.collect();
-            let src = format!(
-                "world A\nquality {quality}\n{}\n{}put Th_{name} 0,0\n",
-                used.join("\n"),
-                &room[from..from + len]
-            );
+            let src = alone(room, name, quality);
             let v = check(&src);
             assert!(v.get("hints").is_none(), "{name} {quality}: {}", v["hints"]);
             let most = if quality == "hero" { 9000 } else { 4000 };
@@ -337,6 +347,75 @@ fn forms_of_a_station_are_sound_and_light() {
     std::thread::scope(|s| {
         for quality in ["blockout", "standard", "hero"] {
             s.spawn(move || test(quality));
+        }
+    });
+}
+
+/// Things that only a bath has, with their size.
+const BATH: [(&str, [f64; 3]); 10] = [
+    ("tub", [1.7, 0.85, 0.62]),
+    ("washstand", [0.9, 0.5, 1.72]),
+    ("towels", [0.9, 0.36, 0.98]),
+    ("bucket", [0.36, 0.33, 0.38]),
+    ("mat", [0.62, 1., 0.022]),
+    ("pool", [3.2, 2.4, 0.46]),
+    ("pool_2", [5., 3.4, 0.46]),
+    ("water", [2.68, 1.88, 0.158]),
+    ("water_2", [4.48, 2.88, 0.158]),
+    ("shower", [1., 1., 2.12]),
+];
+/// Every style builds them in their size, without loose parts and no heavier
+/// than its bed.
+#[test]
+fn things_of_a_bath_are_sound_and_light() {
+    let test = |style: &str| {
+        for quality in ["blockout", "standard", "hero"] {
+            let room = unpack(&format!(
+                "world A seed=3\nquality {quality}\n\
+                 building B style={style} furnish=empty\nroom M 6,6,4\n\
+                 room Large 12,12,5 right=M furnish=bath\n\
+                 room Small 9,9,4 left=M furnish=bath\nend\n\
+                 hall 5,6,3.5 style={style} id=C at=80,0,0 furnish=bath\n"
+            ));
+            let bed = check(&format!(
+                "world A\nquality {quality}\nprefab X bed style={style} at=0,0,0\n"
+            ));
+            for (name, want) in BATH {
+                if name == "shower" && style != "station" {
+                    continue;
+                }
+                let (kind, number) = name.split_once('_').unwrap_or((name, ""));
+                let mut name = format!("{kind}_{style}");
+                if !number.is_empty() {
+                    name += &format!("_{number}");
+                }
+                let src = alone(&room, &name, quality);
+                let v = check(&src);
+                assert!(v.get("hints").is_none(), "{name} {quality}: {}", v["hints"]);
+                let [n, most] = [&v, &bed].map(|v| v["triangles"].as_u64().unwrap());
+                assert!(
+                    kind == "pool" || n <= most.max(700),
+                    "{name} {quality}: {n}"
+                );
+                assert!(n < 9000, "{name} {quality}: {n}");
+                if quality == "hero" {
+                    continue;
+                }
+                let all = bounds(&src, &format!("{name}-{quality}"));
+                let (_, size, low) = &all[0];
+                for i in 0..3 {
+                    let slack = (0.12 * want[i]).max(0.02);
+                    let why = format!("{name} {quality}: {size:?}, want {want:?}");
+                    assert!((size[i] - want[i]).abs() <= slack, "{why}");
+                }
+                let foot = if kind == "water" { 0.202 } else { 0. };
+                assert!((low - foot).abs() <= 0.012, "{name} {quality}: {low}");
+            }
+        }
+    };
+    std::thread::scope(|s| {
+        for part in STYLES.chunks(3) {
+            s.spawn(move || part.iter().for_each(|style| test(style)));
         }
     });
 }

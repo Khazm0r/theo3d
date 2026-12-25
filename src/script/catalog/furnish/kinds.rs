@@ -154,6 +154,7 @@ impl Den<'_> {
             "throne" => self.throne(),
             "guard" => self.guard(),
             "workshop" => self.workshop(),
+            "bath" => self.bath(),
             "camp" => self.camp(),
             "passage" => self.passage(),
             _ => self.empty(),
@@ -363,7 +364,7 @@ impl Den<'_> {
         self.wall(w, &g, spot)
     }
     /// A fire with chairs before it.
-    fn hearth(&mut self, cosy: bool, spot: Spot) -> bool {
+    pub(super) fn hearth(&mut self, cosy: bool, spot: Spot) -> bool {
         let warm = matches!(self.base, "station");
         let mut g = Group::default();
         let d = goods::find("stove").unwrap().size[1];

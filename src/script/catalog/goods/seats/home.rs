@@ -2,6 +2,7 @@
 //! Each idea has one shape. Its supports, tops and fronts come from `Set`,
 //! which knows how a style builds these, so that all pieces match its table.
 use super::*;
+pub(in super::super::super) mod bath;
 
 /// Materials of a style and the way it joins them.
 struct Set {

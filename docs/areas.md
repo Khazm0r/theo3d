@@ -231,13 +231,14 @@ furnish 0,-30,0 camp size=18,18
 | `furnish ROOM [KIND]` | A room, a hall or cave by its `id` (`ThHall` and `ThCave` without one), or all rooms of a building. Replaces the word on the line above. Settings: `density=.1..2`, `seed=`, `style=` |
 | `furnish x,y,z KIND size=W,D` | A free rectangle, also outside. `yaw=` turns it. On a `ground` the pieces follow its height |
 
-Kinds are `tavern kitchen bedroom dormitory dining study library store treasury throne guard workshop camp passage empty`. `empty` leaves a few things behind. `auto`, the default, goes by the name of the room (`Kitchen`, `Cellar`, `Guardroom`, `Smithy`) and otherwise by its size.
+Kinds are `tavern kitchen bedroom dormitory dining study library store treasury throne guard workshop bath camp passage empty`. `empty` leaves a few things behind. `auto`, the default, goes by the name of the room (`Kitchen`, `Cellar`, `Guardroom`, `Smithy`, `Bath`) and otherwise by its size.
 
 * The furniture comes after all other lines. It leaves room for what the script puts into the room and for benches, thrones and columns of the hall.
 * Doorways, stairs and links stay connected by ways at least 1 m wide where the room allows it. The first 1.4 m behind a doorway stay free. Every bed, chair and stool can be reached. High pieces do not stand before windows.
 * Candles, hearths and stoves are [lamps](#lamps-in-the-game) and share the light of the scene.
 * Shelves in one room hold different things: books in a library, food and dishes in a kitchen.
-* In `station` the same words give what belongs on board: consoles around a display for `throne`, computers for `library`, bunks and lockers for `dormitory`, freight for `store`, suits for `guard`. There `auto` makes the largest room without a word such a bridge, and `rack` holds suits, `hoard` crystals, and `campfire` is a heater.
+* `bath` has a tub full of water in the look of the style, a stand with a bowl and a mirror, towels and pails. From about 42 m² on it is a bath house with a pool, benches along the walls and more tubs in the largest. `auto` finds it by `Bad`, `Badezimmer`, `Bath`, `Baths`, `Bathroom`, `Therme`, `Waschraum` or `Washroom`. The water moves in Godot, and the walls of a pool have boxes, its water has none.
+* In `station` the same words give what belongs on board: consoles around a display for `throne`, computers for `library`, bunks and lockers for `dormitory`, freight for `store`, suits for `guard`, cabins with showers for `bath`. There `auto` makes the largest room without a word such a bridge, and `rack` holds suits, `hoard` crystals, and `campfire` is a heater.
 * A scene holds 256 materials. When they run short, furniture uses similar ones that are already there. Nine styles in one scene still fit.
 * Rooms that are too full or too small get less. A hall above 40 by 60 m is furnished around its middle.
 * `theo script FILE --unpack` prints every piece as a `put` line, to move or delete single ones.

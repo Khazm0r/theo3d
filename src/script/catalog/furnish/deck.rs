@@ -104,6 +104,7 @@ impl Den<'_> {
             "dining" => self.mess(),
             "tavern" => self.lounge(),
             "passage" => self.gangway(),
+            "bath" => self.washroom(),
             "camp" => self.outpost(),
             _ => self.spare(),
         }

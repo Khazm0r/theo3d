@@ -3,6 +3,7 @@
 //! builds and places stays free. `map` knows the floor and its ways, `kinds`
 //! what belongs into a room, and this file reads the lines and writes the
 //! placements.
+mod bath;
 mod deck;
 mod kinds;
 mod map;
@@ -14,7 +15,7 @@ use map::{Map, Quad, World};
 const MOST: [f64; 2] = [40., 60.];
 /// Free depth before a doorway.
 const DOOR: f64 = 1.4;
-pub(super) const KINDS: [&str; 16] = [
+pub(super) const KINDS: [&str; 17] = [
     "tavern",
     "kitchen",
     "bedroom",
@@ -27,6 +28,7 @@ pub(super) const KINDS: [&str; 16] = [
     "throne",
     "guard",
     "workshop",
+    "bath",
     "camp",
     "passage",
     "empty",
@@ -258,8 +260,13 @@ impl Area {
         let decks: Vec<_> = (0..wishes.len())
             .filter(|i| wishes[*i].kind == "auto" && built(&wishes[*i]))
             .collect();
+        let baths = bath::named_so(&wishes);
         kinds::guess(&mut wishes);
         deck::guess(&mut wishes, &decks);
+        // Afterwards, so that a bath changes nothing for the other rooms.
+        for i in baths {
+            wishes[i].kind = "bath";
+        }
         let world = World::read(&link(Source {
             text: Cow::Borrowed(&self.text),
             origins: self.origins.clone(),
@@ -1015,7 +1022,7 @@ impl<'a> Den<'a> {
             let z = spots.map(up);
             let near = |i: &Item| {
                 let p = turned(base.yaw, at);
-                let [a, b, _] = goods::find(i.thing).unwrap().size;
+                let [a, b, _] = i.shape().size;
                 let d = libm::hypot(i.at[0] - base.at[0] - p[0], i.at[1] - base.at[1] - p[1]);
                 !i.base && d < 0.5 * (a.max(b) + w.max(deep)) + 0.005
             };

@@ -8,7 +8,7 @@ mod outside;
 mod seats;
 mod stores;
 mod worked;
-pub(super) use seats::decks;
+pub(super) use seats::{decks, home::bath};
 
 /// One thing of the catalog: centred on the floor at height 0, front towards
 /// -Y. Its size is the same in every style, so a plan fits all of them.
@@ -241,9 +241,11 @@ pub(super) fn find(kind: &str) -> Option<&'static Thing> {
     THINGS.iter().find(|t| t.name == kind)
 }
 
-/// A copy of a thing. High numbers are the forms of a station.
+/// A copy of a thing. High numbers are the forms of a station, and the things
+/// of a bath are only here.
 pub(super) fn shape(kind: &str, variant: usize) -> &'static Thing {
-    let forms = decks::FORMS.iter().filter(|(n, _)| *n == variant);
+    let forms = decks::FORMS.iter().chain(&bath::FORMS);
+    let forms = forms.filter(|(n, _)| *n == variant);
     let own = forms.map(|(_, t)| t).find(|t| t.name == kind);
     own.unwrap_or_else(|| find(kind).unwrap())
 }
@@ -468,6 +470,7 @@ pub(super) fn extras(style: &str) -> Vec<(String, String)> {
     let mut all = std::collections::BTreeMap::new();
     let forms = decks::FORMS.iter().filter(|_| style == "station");
     let usual = THINGS.iter().map(|t| (0, t));
+    let forms = forms.chain(&bath::FORMS);
     for (variant, thing) in usual.chain(forms.map(|(n, t)| (*n, t))) {
         let mut g = Good::new(look, thing, Quality::Hero, variant);
         thing.build(&mut g);
@@ -528,7 +531,12 @@ fn alike<'a>(all: &'a [(String, String)], settings: &str, strict: bool) -> Optio
     };
     let same = |s: &str| {
         let look = [["detail", "pattern"], ["direction", "axis"]];
-        let kind = [["glow", "emission"], ["metal", "metal"]];
+        // Water stays water.
+        let kind = [
+            ["glow", "emission"],
+            ["metal", "metal"],
+            ["transmission", "transmission"],
+        ];
         (!strict || look.iter().all(|k| word(s, *k) == word(settings, *k)))
             && kind
                 .iter()

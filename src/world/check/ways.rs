@@ -223,12 +223,15 @@ impl Walk<'_> {
         f
     }
 
-    /// Whether a place is the top of a bed or a chest. Nobody has to get there.
+    /// Whether a place is the top of a bed or a chest, or belongs to the pool
+    /// of a bath. Nobody has to get there.
     fn upon(&self, foot: Vec3, r: &Zone) -> bool {
         let on = self.hall.under(foot).filter(|i| self.hall.loose[*i]);
         on.is_some_and(|i| {
-            let b = self.scene.items[i].bounds;
-            foot.z - r.at.z > 0.3 && (b.max - b.min).max_element() < 3.
+            let item = &self.scene.items[i];
+            let size = item.bounds.max - item.bounds.min;
+            foot.z - r.at.z > 0.3 && size.max_element() < 3.
+                || self.scene.name(item).starts_with("Th_pool_")
         })
     }
 

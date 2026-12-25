@@ -18,7 +18,7 @@ const STYLES: [&str; 11] = [
     "nordic",
     "underworld",
 ];
-const KINDS: [&str; 13] = [
+const KINDS: [&str; 14] = [
     "tavern",
     "kitchen",
     "bedroom",
@@ -31,6 +31,7 @@ const KINDS: [&str; 13] = [
     "throne",
     "guard",
     "workshop",
+    "bath",
     "empty",
 ];
 
@@ -111,6 +112,7 @@ fn every_kind_has_its_furniture() {
         "throne" => "throne",
         "guard" => "rack",
         "workshop" => "workbench",
+        "bath" => "washstand",
         _ => "",
     };
     std::thread::scope(|s| {
@@ -503,6 +505,7 @@ fn a_station_is_furnished_like_one() {
         ("throne", "table_station_21"),
         ("guard", "counter_station_21"),
         ("workshop", "stove_station_21"),
+        ("bath", "shower_station"),
         ("camp", "crate_station_21"),
         ("auto", "table_station_21"),
     ];
@@ -585,4 +588,70 @@ fn rail_and_tables(seed: u32) {
         n += 1;
     }
     assert!(n > 3, "{n}");
+}
+
+/// A room called so becomes a bath in every style: a tub in a small one, a
+/// pool in a large one, and never a cabin with a shower off a station.
+#[test]
+fn a_bath_has_water_and_goes_by_its_name() {
+    std::thread::scope(|s| {
+        for part in STYLES.chunks(3) {
+            s.spawn(move || {
+                for style in part {
+                    let house = |name: &str, size: &str| {
+                        unpack(&format!(
+                            "building B style={style} furnish=auto\nroom Middle 9,10,4.5\n\
+                             room {name} {size} right=Middle\nend"
+                        ))
+                    };
+                    let small = house("Bad", "4,5,3");
+                    for need in ["tub", "washstand", "towels"] {
+                        assert!(has(&small, need), "{style}: {need}");
+                    }
+                    assert_eq!(has(&small, "shower"), *style == "station");
+                    let large = house("Therme", "9,12,4.5");
+                    for need in ["pool", "water", "washstand", "towels", "bench"] {
+                        assert!(has(&large, need), "{style}: {need}");
+                    }
+                    // The water lies in its pool.
+                    let all = pieces(&large);
+                    let find = |kind| all.iter().find(|p| p.kind == kind).unwrap();
+                    let (pool, water) = (find("pool"), find("water"));
+                    assert_eq!((pool.at, pool.yaw), (water.at, water.yaw));
+                    // The name decides, and only for its own room.
+                    let other = house("Badlands", "4,5,3");
+                    assert!(!has(&other, "washstand"), "{style}");
+                    let rest = |s: &str| -> Vec<_> {
+                        let all = pieces(s).into_iter();
+                        let all = all.filter(|p| p.at[0] < 4.5);
+                        all.map(|p| (p.kind, p.at)).collect()
+                    };
+                    assert_eq!(rest(&small), rest(&other), "{style}");
+                }
+            });
+        }
+    });
+}
+
+#[test]
+fn baths_of_all_sizes_are_sound() {
+    let sizes = ["3,3,2.8", "4,5,3", "7,8,4", "12,9,4.5"];
+    std::thread::scope(|s| {
+        for part in STYLES.chunks(3) {
+            s.spawn(move || {
+                for style in part {
+                    for (seed, size) in sizes.iter().enumerate() {
+                        let text = format!(
+                            "world A seed={seed}\nquality blockout\n\
+                             hall {size} style={style} furnish=bath\n"
+                        );
+                        let v: Value =
+                            serde_json::from_str(&raw(&["script", "-", "--check"], &text, true))
+                                .unwrap();
+                        assert!(v.get("hints").is_none(), "{text}{}", v["hints"]);
+                    }
+                }
+            });
+        }
+    });
 }
