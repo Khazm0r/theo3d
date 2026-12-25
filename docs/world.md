@@ -130,6 +130,22 @@ Measured with 16 workers on a busy desktop. Rooms of the same size and style sha
 
 Copy `world.tscn`, `world.gd` and `library.glb` into one project directory. Allow import to finish and instance `world.tscn`. A script creates a [MultiMesh](https://docs.godotengine.org/en/stable/classes/class_multimesh.html) per spatial batch at run time, changes its mesh reference as the camera moves, and hides distant batches. For smooth edges, set `rendering/anti_aliasing/quality/msaa_3d` to 4x: in a village at 1440p it halved the flicker of roofs, twigs and grass for 0.4 ms on a fast graphics card. TAA costs about the same and blurs grass and walls in motion, FXAA is the cheapest. Keep the world root at unit scale for metre-based thresholds. Rotation and translation of the root are supported. From 90 m on, a furnished building of a script is one simple model without the contents of its closed rooms, and equal buildings share it. `reach` changes this distance, but details can show when it is smaller, and `reach = 0` always draws all parts. `automatic = false` and `select_local(Vector3(...))` enable manual selection. Static collision stays active at all distances. The levels remain resident. This scene does not include player logic, a sun or a camera. [Lamps](areas.md#lamps-in-the-game) of a script are part of it.
 
+### Tiles for a large area
+
+```sh
+theo script area.ths -o out/area --godot-only --tiles 250
+```
+
+`--tiles METRES` splits the scene into squares of 50 to 2000 m. Theo builds and checks the area as a whole first, so nothing changes at the edges, and a building stays in one piece. `world.tscn` keeps the ground, grass, water, lamps and rooms. Its node `Tiles` reads the `tile_*.tscn` files around the camera in the background and adds them in small portions. Copy all files into one directory.
+
+| Property of `Tiles` | Meaning |
+| --- | --- |
+| `budget` | Milliseconds that a frame spends on new and old tiles, 1.5 by default. |
+| `margin` | Metres by which a loaded tile stays longer. |
+| `automatic`, `eye` | Without `automatic`, tiles load around `eye` in place of the camera. |
+
+Things are drawn as far as `far` of the world. Walls and furniture become solid within 150 m of the camera, the ground everywhere. The signal `loaded(tile)` reports a finished tile, `settled()` of the root node is true once all tiles in reach are there.
+
 Materials with a `detail` pattern and without a baked atlas receive their structure from one shared shader in `world.tscn`: colour, roughness, normals, moss, wear, wet edges and [traces of use](surfaces.md#patterns-and-traces-of-use), as in Theo's own renderer. It needs no image file and is complete in the first frame, `settled()` on the world node is true at once. Only moving water patterns and transmission stay plain. Give your own materials by name in `materials` on the world node, or set `surfaces = false` for plain ones.
 
 For compact export without the Godot files, omit `--godot`. The [measurements](ergebnisse-0.9.md) include an independent Blender import, a Godot camera replay and process memory.

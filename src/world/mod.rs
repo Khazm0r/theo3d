@@ -55,6 +55,9 @@ pub(crate) struct Args {
     /// Leave all lamps out of the Godot scene.
     #[arg(long, requires = "godot")]
     pub(crate) no_lights: bool,
+    /// Split the Godot scene into tiles of this many metres that load around the camera.
+    #[arg(long, requires = "godot", value_name = "METRES", value_parser = tile_side)]
+    pub(crate) tiles: Option<f64>,
     /// Trace both full-detail and distance-selected layouts.
     #[arg(long)]
     pub(crate) preview: bool,
@@ -67,6 +70,15 @@ pub(crate) struct Args {
     /// Include wall times on stdout only.
     #[arg(short, long)]
     pub(crate) stats: bool,
+}
+
+/// Side of a tile.
+pub(crate) fn tile_side(text: &str) -> std::result::Result<f64, String> {
+    let side: f64 = text.parse().map_err(|_| "expected metres")?;
+    if !(50.0..=2000.).contains(&side) {
+        return Err("use 50 to 2000 metres".into());
+    }
+    Ok(side)
 }
 
 /// A named place in a scene, such as a room. Its position is the middle of
@@ -114,6 +126,7 @@ impl Instance {
         Ok(Bounds { min, max })
     }
 }
+#[derive(Clone)]
 struct Batch {
     /// Number of the building it belongs to.
     home: Option<usize>,
@@ -711,7 +724,14 @@ pub(crate) fn execute(
                 &batches,
                 !delta,
                 staging,
-                (actors.as_ref(), ground.as_ref(), s.zones, &lamps, &far),
+                (
+                    actors.as_ref(),
+                    ground.as_ref(),
+                    s.zones,
+                    &lamps,
+                    &far,
+                    args.tiles.filter(|_| !s.staged && !s.delta),
+                ),
             )?;
             if let Some((look, _)) = staging {
                 summary["stage"] = json!({"camera":"TheoCamera","lights":look.lights.len(),"size":look.size,"full_detail":true,"lighting":"approximate"});
@@ -726,7 +746,7 @@ pub(crate) fn execute(
             if actors.is_some() {
                 names.extend(["actors.glb", "actors.gd"]);
             }
-            names.extend(grounds);
+            names.extend(grounds.iter().map(String::as_str));
             summary["files"] = json!(names);
             if let Some(report) = report {
                 summary["anima"] = report;
@@ -788,7 +808,14 @@ pub(crate) fn execute(
             &batches,
             true,
             None,
-            (actors.as_ref(), ground.as_ref(), zones, &lamps, &far),
+            (
+                actors.as_ref(),
+                ground.as_ref(),
+                zones,
+                &lamps,
+                &far,
+                args.tiles,
+            ),
         )?;
         Some("world.tscn")
     } else {

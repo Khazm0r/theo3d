@@ -1,12 +1,14 @@
 extends Node3D
 ## Loads the tiles of a large area around the camera and lets go of those far
-## behind, without a pause. Reading and building happens in the background.
+## behind, without a pause. Switch off `automatic` to lead it with `eye`. Reading and building happens in the background.
 ## Each frame adds a few finished parts.
 
-## A tile is a list of its scene, the X and Z of its corner and its side.
+## A tile is a list of its scene, the X and Z of its corner, its side and the
+## metres from the camera at which it is loaded. A sixth entry moves it.
 @export var tiles: Array = []
-## Metres from the camera to a tile that is loaded.
-@export var reach := 1200.0
+@export var automatic := true
+## Place of the camera, in the coordinates of this node.
+@export var eye := Vector3.ZERO
 ## Loaded tiles stay this much longer, so that turning back costs nothing.
 @export var margin := 200.0
 ## Milliseconds that a frame spends on new and old tiles.
@@ -20,10 +22,14 @@ var _task := -1
 var _made: Node3D
 # Opens once per frame for the work in the background.
 var _gate := Semaphore.new()
-var _eye := Vector3.ZERO
+var _settings := {}
 
+# Tiles look like the scene they belong to.
 func _ready() -> void:
-    set_process(true)
+    for key in ["cutoff", "full_detail", "surfaces", "small", "water", "hide_rooms"]:
+        var value: Variant = get_parent().get(key)
+        if value != null:
+            _settings[key] = value
 
 ## True when every tile in reach is complete.
 func settled() -> bool:
@@ -32,38 +38,47 @@ func settled() -> bool:
 func _away(i: int) -> float:
     var tile: Array = tiles[i]
     var low := Vector2(tile[1], tile[2])
-    var here := Vector2(_eye.x, _eye.z)
+    var here := Vector2(eye.x, eye.z)
     return here.distance_to(here.clamp(low, low + Vector2.ONE * float(tile[3])))
 
 func _next() -> int:
     var best := -1
+    var nearest := INF
     for i in tiles.size():
-        if not _worlds.has(i) and _away(i) <= reach and (best < 0 or _away(i) < _away(best)):
+        var away := _away(i)
+        if away < nearest and away <= float(tiles[i][4]) and not _worlds.has(i):
             best = i
+            nearest = away
     return best
+
+func _path(i: int) -> String:
+    var path: String = tiles[i][0]
+    var world := get_parent()
+    return path if path.contains("://") or world.scene_file_path.is_empty() \
+        else world.scene_file_path.get_base_dir().path_join(path)
 
 func _process(_delta: float) -> void:
     var camera := get_viewport().get_camera_3d()
-    if camera:
-        _eye = to_local(camera.global_position)
+    if automatic and camera:
+        eye = to_local(camera.global_position)
     var until := Time.get_ticks_usec() + int(budget * 1000.0)
     for i in _worlds.keys():
-        if _away(i) > reach + margin:
+        if _away(i) > float(tiles[i][4]) + margin:
             _drop(i)
     _attach(until)
     while not _old.is_empty() and Time.get_ticks_usec() < until:
         _clear()
     if _job < 0:
         _job = _next()
-        if _job >= 0 and ResourceLoader.load_threaded_request(tiles[_job][0]) != OK:
+        if _job >= 0 and ResourceLoader.load_threaded_request(_path(_job)) != OK:
             push_error("Cannot read " + str(tiles[_job][0]))
             _job = -1
             set_process(false)
     elif _task < 0:
-        var state := ResourceLoader.load_threaded_get_status(tiles[_job][0])
+        var state := ResourceLoader.load_threaded_get_status(_path(_job))
         if state == ResourceLoader.THREAD_LOAD_LOADED:
-            var scene: PackedScene = ResourceLoader.load_threaded_get(tiles[_job][0])
-            _task = WorkerThreadPool.add_task(_build.bind(scene, _eye - _corner(_job)))
+            var scene: PackedScene = ResourceLoader.load_threaded_get(_path(_job))
+            _task = WorkerThreadPool.add_task(_build.bind(scene, eye - _place(_job)))
         elif state != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
             push_error("Cannot read " + str(tiles[_job][0]))
             _job = -1
@@ -71,20 +86,22 @@ func _process(_delta: float) -> void:
     elif WorkerThreadPool.is_task_completed(_task):
         WorkerThreadPool.wait_for_task_completion(_task)
         _task = -1
-        _made.position = _corner(_job)
+        _made.position = _place(_job)
         _worlds[_job] = _made
         _job = -1
     else:
         _gate.post()
 
-func _corner(i: int) -> Vector3:
-    var half := 0.5 * float(tiles[i][3])
-    return Vector3(tiles[i][1] + half, 0.0, tiles[i][2] + half)
+func _place(i: int) -> Vector3:
+    return tiles[i][5] if tiles[i].size() > 5 else Vector3.ZERO
 
 # In a thread: nothing here is part of the scene tree yet.
-func _build(scene: PackedScene, eye: Vector3) -> void:
+func _build(scene: PackedScene, from: Vector3) -> void:
     var world: Node3D = scene.instantiate()
-    world.prepare(eye, _gate)
+    if world.has_method("prepare"):
+        for key in _settings:
+            world.set(key, _settings[key])
+        world.prepare(from, _gate)
     for name in ["Grass", "Lights"]:
         var part := world.get_node_or_null(name)
         if part:

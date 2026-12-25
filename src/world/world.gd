@@ -43,6 +43,9 @@ extends Node3D
 @export var homes: Array
 ## Metres from a building at which that happens, 0 never.
 @export var reach := 0.0
+## Models with a flame of `Lights`, in the scene of a tile. Their body must
+## not hide the light.
+@export var bearers: PackedInt32Array
 var draws: Array[MultiMeshInstance3D] = []
 var _houses: Array[MeshInstance3D] = []
 var _own: Array = []
@@ -61,6 +64,7 @@ var _soon: Array[int] = []
 var _rules := []
 var _work: Array[int] = []
 var _made := false
+var _walls := false
 # The only scene with this library. Its meshes need no copy, for which the
 # graphics card would have to stop and hand them back.
 var _alone := false
@@ -77,7 +81,7 @@ func _ready() -> void:
     for soil in grounds.values():
         if soil is ShaderMaterial:
             soil.set_shader_parameter("origin", global_position)
-    if has_node("Walls"):
+    if _walls:
         get_viewport().use_occlusion_culling = true
 
 ## Build everything that needs no scene tree. A thread can do this before the
@@ -87,8 +91,15 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
     _alone = gate != null
     _gate = gate
     var resources := library.instantiate()
+    var used := {}
+    for batch in batches:
+        used[int(batch[0])] = true
     for i in levels.size():
         var meshes: Array[Mesh] = []
+        if not used.has(i):
+            # Another tile shows it.
+            _models.append(meshes)
+            continue
         for j in levels[i].size():
             var key := "P%03dL%d" % [i, j]
             var item := resources.find_child(key, true, false) as MeshInstance3D
@@ -153,6 +164,8 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
             # Light passes through and waves leave the box of the mesh.
             draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             draw.extra_cull_margin = 2.0
+        if int(batch[0]) in bearers:
+            _bear(draw)
         draw.multimesh = instances
         add_child(draw)
         draws.append(draw)
@@ -202,6 +215,13 @@ func _dress(shared: Mesh) -> Mesh:
                 mesh.surface_set_material(k, river_preview)
     return mesh
 
+func _bear(draw: MultiMeshInstance3D) -> void:
+    # Godot 4.4 or later. Lamps leave this layer out of their shadows.
+    if ClassDB.class_has_method("Light3D", "set_shadow_caster_mask"):
+        draw.layers = 1 << 19
+    else:
+        draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 func _fade(draw: MultiMeshInstance3D, instances: MultiMesh, batch: Array) -> void:
     var most := 0.0
     for i in instances.instance_count:
@@ -232,6 +252,7 @@ func _hide() -> void:
     node.name = "Walls"
     node.occluder = walls
     add_child(node)
+    _walls = true
 
 func _soil(mesh: Mesh) -> Mesh:
     var own := mesh
@@ -289,7 +310,8 @@ func _finish(mat: Material) -> Material:
 
 ## True as soon as all surfaces show their final pattern.
 func settled() -> bool:
-    return is_node_ready() and _work.is_empty()
+    var tiles := get_node_or_null("Tiles")
+    return is_node_ready() and _work.is_empty() and (tiles == null or tiles.settled())
 
 ## A copy of the mesh with the materials of the water.
 func _flow(mesh: Mesh, own: bool) -> Mesh:

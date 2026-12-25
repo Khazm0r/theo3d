@@ -3,10 +3,12 @@
 mod ground;
 pub(super) mod studio;
 mod surface;
+mod tiles;
 mod water;
 use super::{Batch, Bounds, Job, Model, Path, Result, Value, Zone, fs, json, point};
 use crate::game::collision::{godot_size, godot_vec};
 use std::fmt::Write as _;
+use theo_geom::Vec3;
 
 /// Figures from Anima. They live in their own file and keep all their clips.
 pub(super) struct Actors {
@@ -117,106 +119,14 @@ fn places(scene: &mut String, zones: &[Zone]) {
     }
 }
 
-/// Further contents of a scene: figures, the ground, rooms and lamps.
-type Extras<'a> = (
-    Option<&'a Actors>,
-    Option<&'a super::ground::Ground>,
-    &'a [Zone],
-    &'a super::lamps::Lamps,
-    &'a super::far::Far,
-);
-
-pub(super) fn save(
-    dir: &Path,
+/// The root node with all placements.
+fn placed(
+    scene: &mut String,
     job: &Job,
     models: &[Model],
     batches: &[Batch],
-    write_script: bool,
-    staged: Option<(&theo_render::Look, Bounds)>,
-    (actors, dressed, zones, lamps, far): Extras<'_>,
-) -> Result<Vec<&'static str>> {
-    let soils = ground::Soils::new(job, dressed);
-    if let Some(s) = &soils {
-        s.save(dir)?;
-    }
-    if actors.is_some() {
-        if !dir.join("actors.glb").is_file() {
-            return Err(crate::script::error(crate::script::OLD_RUNTIME));
-        }
-        fs::write(dir.join("actors.gd"), include_str!("actors.gd"))?;
-    }
-    let shapes: usize = models
-        .iter()
-        .map(|m| m.boxes.len() + m.terrain.as_ref().map_or(0, |h| h.count()))
-        .sum();
-    let mut scene = String::new();
-    let water = staged.is_some() && studio::water(job);
-    let live = water::Water::new(job);
-    let details = surface::details(job, models);
-    let extra = live.resource_count()
-        + usize::from(details.is_some())
-        + usize::from(staged.is_some())
-        + 2 * usize::from(water)
-        + 2 * usize::from(actors.is_some())
-        + usize::from(!lamps.is_empty())
-        + soils.as_ref().map_or(0, |s| s.steps());
-    writeln!(
-        scene,
-        "[gd_scene load_steps={} format=3]\n",
-        shapes + 3 + extra
-    )
-    .unwrap();
-    writeln!(
-        scene,
-        r#"[ext_resource type="Script" path="world.gd" id="1_script"]
-[ext_resource type="PackedScene" path="library.glb" id="2_mesh"]"#
-    )
-    .unwrap();
-    if actors.is_some() {
-        scene.push_str(
-            "[ext_resource type=\"PackedScene\" path=\"actors.glb\" id=\"3_actors\"]\n\
-             [ext_resource type=\"Script\" path=\"actors.gd\" id=\"4_actors\"]\n",
-        );
-    }
-    if let Some(s) = &soils {
-        s.external(&mut scene);
-        s.materials(&mut scene);
-    }
-    if let Some(v) = &details {
-        surface::resource(&mut scene, v);
-    }
-    if let Some((look, _)) = staged {
-        studio::resources(&mut scene, look, water);
-    }
-    live.resources(&mut scene, staged.map(|(look, _)| look));
-    if !lamps.is_empty() {
-        lamps.resource(&mut scene);
-    }
-    let mut fields = std::collections::BTreeMap::new();
-    for (i, m) in models.iter().enumerate() {
-        for (j, b) in m.boxes.iter().enumerate() {
-            if m.ramp {
-                writeln!(scene, "\n{}", b.ramp(&format!("B{i}_{j}"))).unwrap();
-                continue;
-            }
-            writeln!(
-                scene,
-                "\n[sub_resource type=\"BoxShape3D\" id=\"B{i}_{j}\"]\nsize = {}",
-                godot_size(b.shape().1)
-            )
-            .unwrap();
-        }
-        if let Some(h) = &m.terrain {
-            fields.insert(
-                i,
-                h.shapes(
-                    &mut scene,
-                    &format!("H{i}"),
-                    soils.as_ref().is_some_and(|s| s.blades()),
-                ),
-            );
-        }
-    }
+    far: &super::far::Far,
+) {
     let levels: Vec<_> = models
         .iter()
         .map(|m| m.levels.iter().map(|l| l.distance).collect::<Vec<_>>())
@@ -290,12 +200,206 @@ batches = {}"#,
         )
         .unwrap();
     }
+}
+
+/// Older materials and the walls that hide what is behind them.
+fn looks(scene: &mut String, job: &Job, models: &[Model], batches: &[Batch], zones: &[Zone]) {
     if let Some(text) = finishes(job, models) {
         writeln!(scene, "finishes = {text}").unwrap();
     }
     if let Some(faces) = super::rooms::occluders(job, models, batches, zones) {
         writeln!(scene, "occluders = {faces}").unwrap();
     }
+}
+
+fn boxes(scene: &mut String, models: &[Model], used: impl Fn(usize) -> bool) {
+    for (i, m) in models.iter().enumerate().filter(|(i, _)| used(*i)) {
+        for (j, b) in m.boxes.iter().enumerate() {
+            if m.ramp {
+                writeln!(scene, "\n{}", b.ramp(&format!("B{i}_{j}"))).unwrap();
+                continue;
+            }
+            writeln!(
+                scene,
+                "\n[sub_resource type=\"BoxShape3D\" id=\"B{i}_{j}\"]\nsize = {}",
+                godot_size(b.shape().1)
+            )
+            .unwrap();
+        }
+    }
+}
+
+/// Collision heights of a model: resource, middle and scale.
+type Fields = std::collections::BTreeMap<usize, Vec<(String, Vec3, f64)>>;
+
+/// Shapes below the node `parent`, or below the root of the scene. `split`
+/// gives every chunk a body of its own.
+fn bodies(
+    scene: &mut String,
+    models: &[Model],
+    batches: &[Batch],
+    fields: &Fields,
+    split: bool,
+    parent: Option<&str>,
+) {
+    let base = parent.map_or(String::new(), |p| format!("{p}/"));
+    let mut bodies = std::collections::BTreeSet::new();
+    let mut count = 0;
+    for (cell, inst) in batches
+        .iter()
+        .flat_map(|b| b.items.iter().map(|p| (b.cell, p)))
+    {
+        let i = inst.model;
+        let m = &models[i];
+        let mut body = parent.unwrap_or(".").to_owned();
+        if split && (!m.boxes.is_empty() || fields.contains_key(&i)) {
+            let name = format!("Chunk_{}_{}", cell[0], cell[1]);
+            if bodies.insert(cell) {
+                writeln!(
+                    scene,
+                    "\n[node name=\"{name}\" type=\"StaticBody3D\" parent=\"{body}\"]"
+                )
+                .unwrap();
+            }
+            body = format!("{base}{name}");
+        }
+        let mut add = |id: String, center, step: f64| {
+            let scale = inst.scale as f64 * step;
+            writeln!(
+                scene,
+                r#"
+[node name="Shape{count}" type="CollisionShape3D" parent="{body}"]
+position = {}
+rotation = Vector3(0,{},0)
+scale = Vector3({scale},{scale},{scale})
+shape = SubResource("{id}")"#,
+                godot_vec(inst.transform(center)),
+                (inst.yaw as f64).to_radians()
+            )
+            .unwrap();
+            count += 1;
+        };
+        for (j, b) in m.boxes.iter().enumerate() {
+            add(format!("B{i}_{j}"), b.shape().0, 1.);
+        }
+        for (id, center, step) in fields.get(&i).into_iter().flatten() {
+            add(id.clone(), *center, *step);
+        }
+    }
+}
+
+/// Further contents of a scene: figures, the ground, rooms, lamps
+/// and the side of a tile.
+type Extras<'a> = (
+    Option<&'a Actors>,
+    Option<&'a super::ground::Ground>,
+    &'a [Zone],
+    &'a super::lamps::Lamps,
+    &'a super::far::Far,
+    Option<f64>,
+);
+
+pub(super) fn save(
+    dir: &Path,
+    job: &Job,
+    models: &[Model],
+    batches: &[Batch],
+    write_script: bool,
+    staged: Option<(&theo_render::Look, Bounds)>,
+    (actors, dressed, zones, lamps, far, tiles): Extras<'_>,
+) -> Result<Vec<String>> {
+    let parted = tiles.map(|side| (side, tiles::split(job, models, batches, far, side)));
+    let (batches, far) = parted.as_ref().map_or((batches, far), |(_, (rest, _))| {
+        (&rest.batches[..], &rest.far)
+    });
+    let streamed = parted
+        .as_ref()
+        .map(|(side, (_, parts))| {
+            tiles::save(dir, job, models, zones, parts, *side, !lamps.is_empty())
+        })
+        .transpose()?;
+    let soils = ground::Soils::new(job, dressed);
+    if let Some(s) = &soils {
+        s.save(dir)?;
+    }
+    if actors.is_some() {
+        if !dir.join("actors.glb").is_file() {
+            return Err(crate::script::error(crate::script::OLD_RUNTIME));
+        }
+        fs::write(dir.join("actors.gd"), include_str!("actors.gd"))?;
+    }
+    // Tiles bring the shapes of their models.
+    let here: std::collections::BTreeSet<_> = batches.iter().map(|b| b.model).collect();
+    let solid = |i: usize| tiles.is_none() || here.contains(&i);
+    let shapes: usize = models
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| solid(*i))
+        .map(|(_, m)| m.boxes.len() + m.terrain.as_ref().map_or(0, |h| h.count()))
+        .sum();
+    let mut scene = String::new();
+    let water = staged.is_some() && studio::water(job);
+    let live = water::Water::new(job);
+    let details = surface::details(job, models);
+    let extra = live.resource_count()
+        + usize::from(details.is_some())
+        + usize::from(staged.is_some())
+        + 2 * usize::from(water)
+        + 2 * usize::from(actors.is_some())
+        + usize::from(!lamps.is_empty())
+        + usize::from(streamed.is_some())
+        + soils.as_ref().map_or(0, |s| s.steps());
+    writeln!(
+        scene,
+        "[gd_scene load_steps={} format=3]\n",
+        shapes + 3 + extra
+    )
+    .unwrap();
+    writeln!(
+        scene,
+        r#"[ext_resource type="Script" path="world.gd" id="1_script"]
+[ext_resource type="PackedScene" path="library.glb" id="2_mesh"]"#
+    )
+    .unwrap();
+    if actors.is_some() {
+        scene.push_str(
+            "[ext_resource type=\"PackedScene\" path=\"actors.glb\" id=\"3_actors\"]\n\
+             [ext_resource type=\"Script\" path=\"actors.gd\" id=\"4_actors\"]\n",
+        );
+    }
+    if streamed.is_some() {
+        scene.push_str("[ext_resource type=\"Script\" path=\"stream.gd\" id=\"6_stream\"]\n");
+    }
+    if let Some(s) = &soils {
+        s.external(&mut scene);
+        s.materials(&mut scene);
+    }
+    if let Some(v) = &details {
+        surface::resource(&mut scene, v);
+    }
+    if let Some((look, _)) = staged {
+        studio::resources(&mut scene, look, water);
+    }
+    live.resources(&mut scene, staged.map(|(look, _)| look));
+    if !lamps.is_empty() {
+        lamps.resource(&mut scene);
+    }
+    boxes(&mut scene, models, solid);
+    let mut fields = std::collections::BTreeMap::new();
+    for (i, m) in models.iter().enumerate() {
+        if let Some(h) = &m.terrain {
+            fields.insert(
+                i,
+                h.shapes(
+                    &mut scene,
+                    &format!("H{i}"),
+                    soils.as_ref().is_some_and(|s| s.blades()),
+                ),
+            );
+        }
+    }
+    placed(&mut scene, job, models, batches, far);
+    looks(&mut scene, job, models, batches, zones);
     live.properties(&mut scene);
     if let Some(s) = &soils {
         s.property(&mut scene);
@@ -319,49 +423,14 @@ batches = {}"#,
             "\n[node name=\"Collision\" type=\"{kind}\" parent=\".\"]"
         )
         .unwrap();
-        let mut bodies = std::collections::BTreeSet::new();
-        let mut count = 0;
-        for (cell, inst) in batches
-            .iter()
-            .flat_map(|b| b.items.iter().map(|p| (b.cell, p)))
-        {
-            let i = inst.model;
-            let m = &models[i];
-            let mut body = "Collision".to_owned();
-            if split && (!m.boxes.is_empty() || fields.contains_key(&i)) {
-                let name = format!("Chunk_{}_{}", cell[0], cell[1]);
-                body = format!("Collision/{name}");
-                if bodies.insert(cell) {
-                    writeln!(
-                        scene,
-                        "\n[node name=\"{name}\" type=\"StaticBody3D\" parent=\"Collision\"]"
-                    )
-                    .unwrap();
-                }
-            }
-            let mut add = |id: String, center, step: f64| {
-                let scale = inst.scale as f64 * step;
-                writeln!(
-                    scene,
-                    r#"
-[node name="Shape{count}" type="CollisionShape3D" parent="{body}"]
-position = {}
-rotation = Vector3(0,{},0)
-scale = Vector3({scale},{scale},{scale})
-shape = SubResource("{id}")"#,
-                    godot_vec(inst.transform(center)),
-                    (inst.yaw as f64).to_radians()
-                )
-                .unwrap();
-                count += 1;
-            };
-            for (j, b) in m.boxes.iter().enumerate() {
-                add(format!("B{i}_{j}"), b.shape().0, 1.);
-            }
-            for (id, center, step) in fields.get(&i).into_iter().flatten() {
-                add(id.clone(), *center, *step);
-            }
-        }
+        bodies(
+            &mut scene,
+            models,
+            batches,
+            &fields,
+            split,
+            Some("Collision"),
+        );
     }
     live.nodes(&mut scene);
     if !lamps.is_empty() {
@@ -371,9 +440,14 @@ shape = SubResource("{id}")"#,
         actors.node(&mut scene);
     }
     places(&mut scene, zones);
+    if let Some((_, node)) = &streamed {
+        scene.push_str(node);
+    }
     fs::write(dir.join("world.tscn"), scene)?;
     if write_script {
         fs::write(dir.join("world.gd"), include_str!("world.gd"))?;
     }
-    Ok(soils.map_or(vec![], |s| s.files()))
+    let mut files = streamed.map_or(vec![], |(names, _)| names);
+    files.extend(soils.iter().flat_map(|s| s.files()).map(str::to_owned));
+    Ok(files)
 }

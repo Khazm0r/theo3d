@@ -63,6 +63,9 @@ pub(crate) struct Args {
     /// Leave the lamps out of the Godot scene, as before version 1.4.
     #[arg(long, requires = "out")]
     no_lights: bool,
+    /// Split a large Godot scene into tiles of this many metres that load around the camera.
+    #[arg(long, requires = "out", conflicts_with = "delta", value_name = "METRES", value_parser = world::tile_side)]
+    tiles: Option<f64>,
     /// Three-file Godot inspection scene with camera, lights and full detail.
     #[arg(long, requires="out", conflicts_with_all=["preview","review","godot","godot_only","draft","meshopt"])]
     godot_stage: bool,
@@ -165,6 +168,7 @@ fn execute_expanded(
         out: dest.to_owned(),
         godot: args.godot || args.godot_only || args.godot_stage,
         no_lights: args.no_lights,
+        tiles: args.tiles,
         meshopt: args.meshopt,
         preview: args.preview,
         device: args.device.clone(),

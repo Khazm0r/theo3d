@@ -81,6 +81,7 @@ impl<'a> Buildings<'a> {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Home {
     pub at: Vec3,
     pub yaw: f64,

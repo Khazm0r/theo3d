@@ -239,7 +239,7 @@ fn check(g: &Glow) -> Result<()> {
 
 /// Models with a glow. A large one is split, and its flame may be in any of
 /// the pieces.
-fn bearers<'a>(job: &'a Job, models: &[Model]) -> impl Iterator<Item = usize> + 'a {
+pub(super) fn bearers<'a>(job: &'a Job, models: &[Model]) -> impl Iterator<Item = usize> + 'a {
     let lamps: Vec<_> = job
         .prototypes
         .iter()
