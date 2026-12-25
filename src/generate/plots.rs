@@ -97,31 +97,95 @@ impl Plot {
     }
 }
 
+/// Buildings of one scene.
+pub(crate) const MAX_PLOTS: usize = 1024;
+/// A circle around the walls, cellars and openings of a building.
+#[derive(Clone, Copy, Debug)]
+struct Ring {
+    at: [f64; 2],
+    radius: f64,
+}
+impl Ring {
+    fn new(p: &Plot) -> Self {
+        let all = || p.rooms.iter().chain(&p.cellars).chain(&p.holes);
+        let end = |f: fn(f64, f64) -> f64, i: usize, from: f64| all().map(|r| r[i]).fold(from, f);
+        let (a, b) = (
+            end(f64::min, 0, f64::INFINITY),
+            end(f64::max, 1, f64::NEG_INFINITY),
+        );
+        let (c, d) = (
+            end(f64::min, 2, f64::INFINITY),
+            end(f64::max, 3, f64::NEG_INFINITY),
+        );
+        Self {
+            at: p.world([0.5 * (a + b), 0.5 * (c + d)]),
+            // A little more than needed, so that rounding hides no wall.
+            radius: 0.5 * libm::hypot(b - a, d - c) + 1e-3,
+        }
+    }
+    /// No wall is nearer than this. Negative inside of the circle.
+    fn away(&self, x: f64, y: f64) -> f64 {
+        let [u, v] = [x - self.at[0], y - self.at[1]];
+        (u * u + v * v).sqrt() - self.radius
+    }
+}
+#[derive(Debug, Default)]
+struct Quarter {
+    list: Vec<Plot>,
+    rings: Vec<Ring>,
+    /// Lowest and highest level of the ground below the houses.
+    levels: [f64; 2],
+}
+
 /// All buildings of a scene, shared by the terrain tiles.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Plots(pub Arc<Vec<Plot>>);
+pub(crate) struct Plots(Arc<Quarter>);
 impl Serialize for Plots {
     fn serialize<S: Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
-        self.0.as_ref().serialize(s)
+        self.0.list.serialize(s)
     }
 }
 impl<'de> Deserialize<'de> for Plots {
     fn deserialize<D: Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
-        crate::document::value::bounded::<_, _, 64>(d).map(|v| Self(Arc::new(v)))
+        crate::document::value::bounded::<_, _, MAX_PLOTS>(d).map(Self::new)
     }
 }
 impl Plots {
+    pub fn new(list: Vec<Plot>) -> Self {
+        let rings = list.iter().map(Ring::new).collect();
+        let levels = list.iter().map(|p| p.level - SILL);
+        let levels = levels.fold([f64::INFINITY, f64::NEG_INFINITY], |[a, b], l| {
+            [a.min(l), b.max(l)]
+        });
+        Self(Arc::new(Quarter {
+            list,
+            rings,
+            levels,
+        }))
+    }
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.0.list.is_empty()
+    }
+    /// Buildings whose circle is less than `gap` away.
+    fn near(&self, x: f64, y: f64, gap: f64) -> impl Iterator<Item = &Plot> + '_ {
+        let all = self.0.rings.iter().zip(&self.0.list);
+        all.filter(move |(r, _)| r.away(x, y) < gap).map(|(_, p)| p)
     }
     pub fn check(&self) -> Result<()> {
-        self.0.iter().try_for_each(Plot::check)
+        self.0.list.iter().try_for_each(Plot::check)
     }
     /// Height of the ground with all buildings. `cell` is the distance of its
     /// samples: every square that touches a house is level.
     pub fn shape(&self, mut h: f64, [x, y]: [f64; 2], cell: f64, water: &Waters) -> f64 {
         let flat = (1.5 * cell / f64::from(1 << power(cell, WALL))).max(0.9);
-        let mut near: Vec<_> = self.0.iter().map(|p| (p.away(x, y), p)).collect();
+        // Each house moves the ground towards its own level only, so the height
+        // stays between the present one and the levels of all houses. Banks
+        // further away than this cannot change it.
+        let [low, high] = self.0.levels;
+        let most = h.max(high) - h.min(low) + 1e-3;
+        let reach = flat + 4. * most / SLOPE;
+        let near = self.near(x, y, reach);
+        let mut near: Vec<_> = near.map(|p| (p.away(x, y), p)).collect();
         // The nearest house has the last word.
         near.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (away, p) in near {
@@ -149,13 +213,13 @@ impl Plots {
     }
     /// Whether a point lies in a house or less than `gap` beside it.
     pub fn covers(&self, x: f64, y: f64, gap: f64) -> bool {
-        self.0
-            .iter()
-            .any(|p| p.away(x, y) < gap || p.hides(x, y, gap))
+        let mut views = self.0.list.iter().filter(|p| p.view.is_some());
+        self.near(x, y, gap).any(|p| p.away(x, y) < gap) || views.any(|p| p.hides(x, y, gap))
     }
     /// Whether a cellar lies below a point or less than `gap` beside it.
     pub fn dug(&self, x: f64, y: f64, gap: f64) -> bool {
-        self.0.iter().any(|p| p.beside(&p.cellars, x, y) < gap)
+        self.near(x, y, gap)
+            .any(|p| p.beside(&p.cellars, x, y) < gap)
     }
     /// How often a cell splits. Its middle is given in metres.
     pub fn power(&self, x: f64, y: f64, step: f64) -> u8 {
@@ -177,10 +241,11 @@ impl Plots {
             });
             if deep { 0 } else { power(step, WALL) }
         };
-        self.0.iter().map(near).max().unwrap_or(0)
+        // The same distance as above, and rounding.
+        self.near(x, y, step + 4.01).map(near).max().unwrap_or(0)
     }
     pub fn holes(&self) -> impl Iterator<Item = [[f64; 2]; 4]> + '_ {
-        self.0.iter().flat_map(Plot::holes)
+        self.0.list.iter().flat_map(Plot::holes)
     }
 }
 
@@ -242,7 +307,7 @@ pub(super) mod tests {
             plaza: 0.,
             water: Waters::default(),
             shape: Arc::default(),
-            plots: Plots(Arc::new(vec![plot])),
+            plots: Plots::new(vec![plot]),
         }
     }
     #[test]
@@ -256,7 +321,7 @@ pub(super) mod tests {
         for y in 0..=32 {
             for x in 0..=32 {
                 let (h, old) = (t.sample(7, x, y), bare.sample(7, x, y));
-                let away = t.plots.0[0].away(f64::from(x), f64::from(y));
+                let away = t.plots.0.list[0].away(f64::from(x), f64::from(y));
                 if away < 1.4 {
                     assert!((h - 1.46).abs() < 1e-9, "{x},{y}: {h}");
                 } else {

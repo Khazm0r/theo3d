@@ -1,7 +1,7 @@
 //! `plot` lines tell where buildings stand. Like `dig` they are read before
 //! all others, so that terrain and scattered plants make room for them.
 use super::*;
-use crate::generate::plots::{Plot, Plots};
+use crate::generate::plots::{MAX_PLOTS, Plot, Plots};
 
 fn plot(tail: &str, unit: Unit) -> Result<Plot> {
     let mut w = Words::parse(tail, unit)?;
@@ -40,15 +40,17 @@ pub(super) fn find(source: &super::super::catalog::Source<'_>) -> Result<Plots> 
             // A wrong unit is reported later with its line.
             "unit" if !inside => unit = Unit::parse(tail).unwrap_or(unit),
             "plot" if !inside => {
-                if plots.len() == 64 {
-                    return Err(Diagnostic::limit("plots", 64).detail("line", source.line(i)));
+                if plots.len() == MAX_PLOTS {
+                    return Err(
+                        Diagnostic::limit("plots", MAX_PLOTS).detail("line", source.line(i))
+                    );
                 }
                 plots.push(plot(tail, unit).map_err(|e| e.detail("line", source.line(i)))?);
             }
             _ => {}
         }
     }
-    Ok(Plots(Arc::new(plots)))
+    Ok(Plots::new(plots))
 }
 
 impl State {

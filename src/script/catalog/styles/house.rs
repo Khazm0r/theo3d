@@ -1843,11 +1843,16 @@ pub(super) mod tests {
     #[test]
     fn equal_buildings_share_their_parts() {
         let house = |id: &str, x: i32, w: i32| {
-            format!("building {id} style=timber at={x},0\nroom R {w},8,3\nroom K 5,6,3 left=R\nend\n")
+            format!(
+                "building {id} style=timber at={x},0\nroom R {w},8,3\nroom K 5,6,3 left=R\nend\n"
+            )
         };
         let models = |houses: &str| {
             let text = format!("world A\nquality blockout\n{houses}");
-            let out = expand(&text, &Default::default()).unwrap().text.into_owned();
+            let out = expand(&text, &Default::default())
+                .unwrap()
+                .text
+                .into_owned();
             out.lines().filter(|l| l.starts_with("model ")).count()
         };
         let one = models(&house("A", 0, 7));
