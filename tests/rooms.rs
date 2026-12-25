@@ -325,7 +325,11 @@ fn bowls_of_embers_light_the_aisles_of_a_dwarven_hall() {
         );
     }
     let lit = check(&many)["lamps"]["glow"].as_u64().unwrap();
-    assert!((140..=160).contains(&lit), "{lit}");
+    // No hall goes without, also beyond the 160 lamps of earlier versions.
+    let one = check(&text("12,18,8 furnish=tavern"))["lamps"]["glow"]
+        .as_u64()
+        .unwrap();
+    assert!(lit > 160 && lit >= 10 * one, "{lit} {one}");
 }
 
 #[test]
