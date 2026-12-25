@@ -690,6 +690,7 @@ impl Area {
             let all: Vec<_> = LOOKS.iter().map(|l| l.style).collect();
             return Err(error(format!("use style={}", all.join(", "))).detail("option", "style"));
         };
+        self.known.things.insert(name.to_owned(), thing.name);
         let mut g = Good::new(look, thing, self.quality, variant);
         thing.build(&mut g);
         let mut all: Vec<_> = look

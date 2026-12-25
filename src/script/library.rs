@@ -297,6 +297,7 @@ impl Library {
             styles: source.styles,
             spaces: source.spaces,
             frames: source.frames,
+            known: source.known,
         })
     }
 

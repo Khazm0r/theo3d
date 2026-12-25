@@ -15,6 +15,7 @@ pub(in crate::script) mod ground;
 mod lighting;
 mod plot;
 mod relation;
+mod site;
 mod water;
 use distribution::{Layout, Placement};
 
@@ -188,6 +189,7 @@ struct State {
     aliases: BTreeMap<String, Vec<String>>,
     families: BTreeMap<String, Vec<String>>,
     locations: Locations,
+    known: crate::world::check::fit::Known,
     materials: BTreeMap<String, Value>,
     custom_materials: BTreeSet<String>,
     layout: Layout,
@@ -671,6 +673,8 @@ impl State {
                     | "clear"
                     | "plan"
                     | "gauge"
+                    | "site"
+                    | "fits"
                     | "actor"
                     | "walk"
                     | "cast"
@@ -830,6 +834,7 @@ impl State {
                 }
                 if let Some(at) = w.pop("at") {
                     let at = w.unit.place(at)?;
+                    self.meant(&mut w)?;
                     self.layout.put(Placement::new(id, at, &mut w)?)?;
                 }
                 if cmd == "model" {
@@ -858,6 +863,9 @@ impl State {
                     });
                 } else {
                     let kind = w.next("asset kind")?;
+                    if let Some(kind) = ASSETS.iter().find(|a| **a == kind) {
+                        self.known.things.insert(id.to_owned(), kind);
+                    }
                     let make = recipe(kind, &mut w)?;
                     let nature = match kind {
                         "pine" | "oak" | "grass" => Nature::Soft,
@@ -881,6 +889,8 @@ impl State {
                 }
                 self.plan = Some(super::plan::room(&mut w, line)?);
             }
+            "site" => self.site(&mut w, line)?,
+            "fits" => self.fits(&mut w)?,
             // Rooms of a building for games and checks.
             "zone" => {
                 let zone = crate::world::Zone {
@@ -954,6 +964,7 @@ pub(super) fn compile(
         draft,
         cache,
         previous: previous.cloned().unwrap_or_default(),
+        known: source.known.clone(),
         ..State::default()
     };
     scene.materials = default_materials();
@@ -998,6 +1009,7 @@ pub(super) fn compile(
     if scene.name.is_empty() {
         return Err(error("expected world NAME").detail("line", 1));
     }
+    scene.fitting()?;
     if !scene.layout.water.is_empty() {
         scene.job["water"] = json!(scene.layout.water);
     }
@@ -1065,6 +1077,7 @@ pub(super) fn compile(
             all: std::env::var_os("THEO_CHECK_ALL").is_some(),
             route: false,
             shores,
+            known: scene.known,
         },
     })
 }

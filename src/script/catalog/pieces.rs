@@ -68,6 +68,9 @@ impl Area {
 
     pub(super) fn piece(&mut self, name: &str, kind: &str, options: &str) -> Result<()> {
         ident(name)?;
+        if let Some(kind) = PREFABS.iter().find(|p| **p == kind) {
+            self.known.things.insert(name.to_owned(), kind);
+        }
         let q = self.quality;
         let close = matches!(
             kind,

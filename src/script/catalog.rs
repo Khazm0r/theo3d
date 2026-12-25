@@ -13,6 +13,7 @@ mod waters;
 pub(super) use styles::own::{Own, Styles, builtin, scan};
 
 use super::{Diagnostic, Result, compile::ASSETS, error, words::*};
+use crate::world::check::fit::Known;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -29,6 +30,8 @@ pub(super) struct Source<'a> {
     pub spaces: Vec<crate::world::Zone>,
     /// First and last line of every space and building.
     pub frames: Vec<[usize; 2]>,
+    /// What rooms and models are, for the check of the scene.
+    pub known: Known,
 }
 
 impl Source<'_> {
@@ -131,6 +134,7 @@ struct Area {
     /// How far the building of this line stands above the ground.
     lift: f64,
     frames: Vec<[usize; 2]>,
+    known: Known,
     /// Names of the finished models of all buildings by their content.
     parts: BTreeMap<String, String>,
     /// What equal rooms of all buildings need again.
@@ -562,6 +566,7 @@ impl Area {
                     "bake",
                     "lod",
                     "colliders",
+                    "odd",
                 ] {
                     let Some(v) = w.pop(k) else { continue };
                     // Lengths go into a metric block.
@@ -639,6 +644,7 @@ pub(super) fn expand_with<'a>(
             styles: Styles::new(),
             spaces: vec![],
             frames: vec![],
+            known: Known::default(),
         });
     }
     let mut scene = Area {
@@ -783,5 +789,6 @@ pub(super) fn expand_with<'a>(
         styles: own,
         spaces: scene.spaces,
         frames: scene.frames,
+        known: scene.known,
     })
 }

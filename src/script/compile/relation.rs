@@ -218,7 +218,7 @@ impl State {
         )
     }
 
-    fn known(&self, id: &str) -> Result<()> {
+    fn defined(&self, id: &str) -> Result<()> {
         if !self.aliases.contains_key(id) {
             return Err(error(format!("define model {id} before using it")));
         }
@@ -229,13 +229,16 @@ impl State {
         if cmd == "clear" {
             return self.layout.command(cmd, w, self.seed);
         }
-        self.known(w.clone().name()?)?;
+        self.defined(w.clone().name()?)?;
+        if cmd != "move" {
+            self.meant(w)?;
+        }
         // The catalog draws copies of one thing in a few variants.
         let looks: Vec<_> = w
             .pop("look")
             .map_or(vec![], |s| s.split('/').map(str::to_owned).collect());
         for name in &looks {
-            self.known(name)?;
+            self.defined(name)?;
         }
         let first = self.layout.members.len();
         let mut links = SIDES
@@ -278,7 +281,7 @@ impl State {
         };
         // `put` defines a catalog model, a target has to stand there already.
         if !crate::script::catalog::listed(name) {
-            self.known(name)?;
+            self.defined(name)?;
         }
         let to = self.layout.find(name, number)?.ok_or_else(|| {
             error(match number {

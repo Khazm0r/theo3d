@@ -6,6 +6,7 @@
 //! A finding that is wrong costs more trust than one that is missing. In
 //! doubt a check stays silent.
 mod body;
+pub(crate) mod fit;
 pub(crate) mod route;
 mod sight;
 mod things;
@@ -43,6 +44,7 @@ pub(crate) struct Facts {
     /// Return the way for a walk in a game engine as well.
     pub route: bool,
     pub shores: Vec<route::Shore>,
+    pub known: fit::Known,
 }
 type Place = (usize, [u32; 5]);
 pub(super) type Lines = HashMap<Place, Vec<usize>>;
@@ -271,6 +273,7 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<(Vec<Value>, Option<Value>)> 
     list.extend(things::inspect(&scene, &rooms));
     list.extend(things::houses(&rooms));
     list.extend(twins::inspect(&scene));
+    list.extend(fit::inspect(&scene, &rooms));
     // Without a floor nobody gets there, one of the two is enough.
     let holes: Vec<_> = (list.iter().filter(|f| f.why == "hole"))
         .map(|f| f.room.clone())

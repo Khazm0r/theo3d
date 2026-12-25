@@ -205,16 +205,20 @@ impl Area {
         self.emit(&format!("camera {a} {b} fov={fov}"))
     }
     /// Remember the free inside of a space for the check of the scene.
-    fn note(&mut self, site: &Site, size: [f64; 3]) {
+    fn note(&mut self, site: &Site, size: [f64; 3], kind: &'static str) {
         self.frames.push([self.line; 2]);
-        self.spaces.push(crate::world::Zone {
+        let zone = crate::world::Zone {
             group: String::new(),
             name: site.id.clone(),
             at: site.at,
             size: Vec3::from_array(size),
             yaw: site.yaw,
             line: self.line,
-        });
+        };
+        if !kind.is_empty() {
+            self.known.rooms.push((zone.clone(), kind));
+        }
+        self.spaces.push(zone);
     }
     /// Lamps that are left for all spaces of a scene. The only place that
     /// reads the limit.
@@ -280,7 +284,7 @@ impl Area {
         let [width, depth, height] = all;
         let site = Site::parse(w, "ThHall")?;
         self.inhabit(&site, [width, depth]);
-        self.note(&site, all);
+        self.note(&site, all, "");
         let style = w.pop("style").unwrap_or("stone");
         if style != "stone" {
             if w.pop("floor").is_some() {
@@ -612,7 +616,7 @@ impl Area {
         let [width, depth, height] = all;
         let site = Site::parse(w, "ThCave")?;
         self.inhabit(&site, [width, depth]);
-        self.note(&site, all);
+        self.note(&site, all, "cave");
         let lamps = w.whole("lamps", self.spare_lamps(), 4)?;
         let mut more = String::new();
         for k in ["mouth", "clear", "passage"] {
@@ -673,7 +677,7 @@ end",
         let [width, depth, height] = all;
         let site = Site::parse(w, "ThCanyon")?;
         self.inhabit(&site, [width, depth]);
-        self.note(&site, all);
+        self.note(&site, all, "canyon");
         let mut more = String::new();
         if let Some(v) = w.pop("sway") {
             more += &format!(" sway={}", w.unit.len(v)?);

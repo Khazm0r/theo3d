@@ -107,7 +107,13 @@ pub(super) fn houses(rooms: &[Zone]) -> Vec<Finding> {
 impl Scene<'_> {
     /// Next surface of something else, its distance and whether it is seen
     /// from its inner side.
-    fn other(&self, p: Vec3, dir: Vec3, group: usize, reach: f64) -> Option<(f64, bool, usize)> {
+    pub(super) fn other(
+        &self,
+        p: Vec3,
+        dir: Vec3,
+        group: usize,
+        reach: f64,
+    ) -> Option<(f64, bool, usize)> {
         let mut gone = 0.;
         for _ in 0..24 {
             let hit = (self.probe).cast_within(p + dir * gone, dir, reach - gone)?;

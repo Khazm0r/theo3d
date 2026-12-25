@@ -283,6 +283,17 @@ impl Area {
         for i in baths {
             wishes[i].kind = "bath";
         }
+        for w in &wishes {
+            let zone = crate::world::Zone {
+                group: w.floor.house.clone(),
+                name: w.name.clone(),
+                at: w.floor.at,
+                size: Vec3::from_array(w.floor.size),
+                yaw: w.floor.yaw,
+                line: w.line,
+            };
+            self.known.rooms.push((zone, w.kind));
+        }
         let world = World::read(&link(Source {
             text: Cow::Borrowed(&self.text),
             origins: self.origins.clone(),
@@ -291,6 +302,7 @@ impl Area {
             styles: Styles::new(),
             spaces: vec![],
             frames: vec![],
+            known: Known::default(),
         })?)?;
         let mats = |l: &&str| matches!(head(l).0, "mat" | "material");
         self.paints = Some(self.text.lines().filter(mats).count());
@@ -374,6 +386,7 @@ impl Area {
             styles: Styles::new(),
             spaces: vec![],
             frames: vec![],
+            known: Known::default(),
         })
     }
     fn deliver(&mut self, floor: &Floor, room: &Filled) -> Result<()> {
