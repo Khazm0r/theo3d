@@ -155,7 +155,7 @@ struct Collection {
 
 fn collect(file: &Path, packs: &Library) -> Result<Collection> {
     let text = crate::read_source(None, Some(file))?;
-    let original = catalog::expand_with(&text, &packs.styles, &|s| packs.expand(s))?;
+    let original = catalog::expand_with(&text, &packs.styles, &|s| packs.expand(s), None)?;
     let styles = original.styles.clone();
     let mut imported = BTreeSet::new();
     for line in text.trim_start_matches('\u{feff}').lines() {
@@ -249,9 +249,12 @@ fn split(file: &Path, out: &Path, paths: &[String]) -> Result<Value> {
     let mut receipt = models.write(&path)?;
     // Verify the exact data being handed to a teammate, including serialization.
     let lib = Library::file(&path, 1)?.0;
-    let restored = lib.expand(catalog::expand_with(&short, &Styles::new(), &|s| {
-        lib.expand(s)
-    })?)?;
+    let restored = lib.expand(catalog::expand_with(
+        &short,
+        &Styles::new(),
+        &|s| lib.expand(s),
+        None,
+    )?)?;
     let a = compile::compile(
         &catalog::expand(&source, &Styles::new())?,
         false,

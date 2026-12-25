@@ -3,15 +3,23 @@
 use super::{Catalog, Diagnostic, Job, Model, Result};
 use crate::game::prototype::{EXPANDED, PAYLOAD, STORED};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 pub(crate) struct Built {
     keys: Vec<String>,
     pub(super) models: Vec<Model>,
     pub(super) catalog: Catalog,
     pub(super) reused: usize,
+    /// Far models of its houses.
+    pub(super) far: std::sync::OnceLock<super::far::Kept>,
 }
 
 impl Built {
+    /// What these models are made of, if the scene stays open for edits.
+    pub(super) fn recipes(&self, models: &BTreeSet<usize>) -> Option<Vec<(usize, String)>> {
+        let recipe = |i: &usize| Some((*i, self.keys.get(*i)?.clone()));
+        models.iter().map(recipe).collect()
+    }
     pub(super) fn build(
         job: &Job,
         counts: &[usize],
@@ -27,6 +35,7 @@ impl Built {
                 catalog,
                 models,
                 reused: 0,
+                far: Default::default(),
             });
         }
         let mut catalog = Catalog::default();
@@ -72,6 +81,7 @@ impl Built {
             catalog,
             models,
             reused,
+            far: Default::default(),
         })
     }
 }

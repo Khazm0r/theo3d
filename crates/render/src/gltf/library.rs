@@ -177,6 +177,10 @@ impl Library {
         self.meshes.push((name, Arc::new(mesh)));
         self.meshes.len() - 1
     }
+    /// Append a mesh that others hold as well.
+    pub fn share(&mut self, name: String, mesh: Arc<JoinedMesh>) {
+        self.meshes.push((name, mesh));
+    }
     /// Retain the immutable geometry of an unchanged level between scene edits.
     pub fn share_level(&mut self, other: &Self, index: usize) -> Option<(usize, usize)> {
         let pair = other.meshes.get(index)?;

@@ -653,7 +653,11 @@ pub(crate) fn execute(
     let mut far = far::Far::default();
     let godot = args.godot || prepared.as_ref().is_some_and(|s| s.only && !s.staged);
     if godot && !prepared.as_ref().is_some_and(|s| s.delta || s.review) {
-        far = far::Far::new(&job, models, &catalog.library, &batches, zones, bounds);
+        let old = last.and_then(|l| l.far.get());
+        far = far::Far::new(&job, &scene, &batches, zones, bounds, old);
+        if let Some(kept) = far.kept.take() {
+            let _ = scene.far.set(kept);
+        }
     }
     let levels = models.iter().map(|m| m.levels.len()).sum();
     let joined = (!far.homes.is_empty()).then(|| far.join(&catalog.library, levels));

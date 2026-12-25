@@ -1,6 +1,7 @@
 //! Area shorthand lowers to ordinary TheoScript, before the existing checked
 //! compiler. No imports, script-side paths, network or platform detection.
 mod furnish;
+pub(super) use furnish::Memory;
 mod goods;
 mod pieces;
 mod places;
@@ -603,13 +604,14 @@ impl Area {
 }
 
 pub(super) fn expand<'a>(text: &'a str, packs: &Styles) -> Result<Source<'a>> {
-    expand_with(text, packs, &|s| Ok(s))
+    expand_with(text, packs, &|s| Ok(s), None)
 }
 /// `link` adds the models of libraries, which furniture has to walk around.
 pub(super) fn expand_with<'a>(
     text: &'a str,
     packs: &Styles,
     link: furnish::Link<'_>,
+    memory: Option<&furnish::Memory>,
 ) -> Result<Source<'a>> {
     let raw = text.trim_start_matches('\u{feff}');
     let named = declared(raw);
@@ -761,7 +763,7 @@ pub(super) fn expand_with<'a>(
         return Err(error("missing end for building").detail("line", start));
     }
     scene.waters()?;
-    scene.fulfil(link)?;
+    scene.fulfil(link, memory)?;
     Ok(Source {
         text: Cow::Owned(scene.text),
         origins: scene.origins,

@@ -82,6 +82,16 @@ pub(super) struct Floor {
     pub snap: bool,
 }
 impl Floor {
+    /// A point `deep` metres inside a doorway.
+    fn before(&self, d: &Door, deep: f64) -> [f64; 2] {
+        let k = 0.5 * self.size[1 - d.side % 2] - deep;
+        match d.side {
+            0 => [d.at, -k],
+            1 => [k, d.at],
+            2 => [d.at, k],
+            _ => [-k, d.at],
+        }
+    }
     /// One window in each bay of both side walls.
     pub fn windows(&mut self, bays: usize, bay: f64, half: f64, sill: f64) {
         for side in [1, 3] {
@@ -254,7 +264,7 @@ impl Area {
     }
 
     /// Fill all rooms at the end of the script.
-    pub(super) fn fulfil(&mut self, link: Link<'_>) -> Result<()> {
+    pub(super) fn fulfil(&mut self, link: Link<'_>, memory: Option<&Memory>) -> Result<()> {
         let mut wishes = std::mem::take(&mut self.wishes);
         if wishes.is_empty() {
             return Ok(());
@@ -320,16 +330,16 @@ impl Area {
                 group.iter(),
                 WORK * group.len(),
                 |w| (w.floor.size[0] * w.floor.size[1]) as usize,
-                |_, w| Ok::<_, Diagnostic>(plan(w, &world, &tops, sd, before)),
+                |_, w| Ok::<_, Diagnostic>(kept(w, &world, &tops, sd, before, memory)),
             )?;
-            for (wish, (mut den, mut used, most)) in group.iter().zip(all) {
+            for (wish, mut room) in group.iter().zip(all) {
                 self.line = wish.line;
                 let left = self.left_lamps();
-                if left.min(most) != before.min(most) {
-                    (den, used, _) = plan(wish, &world, &tops, sd, left);
+                if left.min(room.most) != before.min(room.most) {
+                    room = kept(wish, &world, &tops, sd, left, memory);
                 }
-                self.lamps += used;
-                self.deliver(&wish.floor, &den)
+                self.lamps += room.used;
+                self.deliver(&wish.floor, &room)
                     .map_err(|e| told(e, wish.line))?;
             }
         }
@@ -366,7 +376,7 @@ impl Area {
             frames: vec![],
         })
     }
-    fn deliver(&mut self, floor: &Floor, den: &Den<'_>) -> Result<()> {
+    fn deliver(&mut self, floor: &Floor, room: &Filled) -> Result<()> {
         let mut turn = BTreeMap::new();
         let mut text = String::new();
         let place = |[x, y]: [f64; 2]| {
@@ -374,13 +384,13 @@ impl Area {
             [floor.at.x + x * c - y * s, floor.at.y + x * s + y * c]
         };
         let mut shelves: Vec<([f64; 2], usize)> = vec![];
-        for item in &den.items {
+        for item in &room.items {
             let thing = item.shape();
             let all = goods::variants(item.thing);
             // Neighbours never look the same.
             let next = turn
                 .entry(item.thing)
-                .or_insert_with(|| seed(item.thing, den.rng.0) as usize);
+                .or_insert_with(|| seed(item.thing, room.turn) as usize);
             *next += 1;
             let which = match item.thing {
                 _ if item.form > 0 => item.form,
@@ -400,7 +410,7 @@ impl Area {
                         }
                     }
                     shelves.push((p, copy));
-                    den.shelves.variant(copy)
+                    room.shelves.variant(copy)
                 }
                 _ => *next % all,
             };
@@ -414,11 +424,11 @@ impl Area {
         // Notes for tools/engine/walk.py. The compiler skips them.
         for door in &floor.doors {
             for deep in [0.7, -0.9] {
-                let [x, y] = place(den.before(door, deep));
+                let [x, y] = place(floor.before(door, deep));
                 text += &format!("# door {}\n", show([x, y, floor.at.z]));
             }
         }
-        for item in den.items.iter().filter(|i| i.seat) {
+        for item in room.items.iter().filter(|i| i.seat) {
             let [x, y] = place([item.at[0], item.at[1]]);
             let [w, d, _] = item.shape().size;
             text += &format!(
@@ -430,6 +440,91 @@ impl Area {
         }
         self.metric(|s| s.emit(&text))
     }
+}
+/// What stands in a finished room.
+#[derive(Clone)]
+struct Filled {
+    items: Vec<Item>,
+    turn: u32,
+    shelves: goods::Hold,
+    used: usize,
+    most: usize,
+}
+/// Finished rooms of a script that stays open for edits. Each one is known by
+/// everything that its furniture depends on.
+#[derive(Default)]
+pub(in crate::script) struct Memory(std::sync::Mutex<Rooms>);
+#[derive(Default)]
+struct Rooms {
+    /// Numbers for the long recipes of models.
+    texts: BTreeMap<String, usize>,
+    size: usize,
+    rooms: BTreeMap<String, Filled>,
+}
+impl Rooms {
+    fn number(&mut self, text: &str) -> usize {
+        if let Some(n) = self.texts.get(text) {
+            return *n;
+        }
+        self.size += text.len();
+        self.texts.insert(text.to_owned(), self.texts.len());
+        self.texts.len() - 1
+    }
+}
+/// More characters are forgotten at once.
+const MEMORY: usize = 64 << 20;
+
+/// Furnish a room, or take it from the memory if nothing around it changed.
+fn kept(
+    wish: &Wish,
+    world: &World,
+    tops: &BTreeMap<String, (World, String)>,
+    sd: u32,
+    left: usize,
+    memory: Option<&Memory>,
+) -> Filled {
+    let make = || {
+        let (den, used, most) = plan(wish, world, tops, sd, left);
+        Filled {
+            items: den.items,
+            turn: den.rng.0,
+            shelves: den.shelves,
+            used,
+            most,
+        }
+    };
+    let Some(memory) = memory else {
+        return make();
+    };
+    let lock = || memory.0.lock().unwrap_or_else(|e| e.into_inner());
+    let key = {
+        let mut all = lock();
+        if all.size > MEMORY {
+            *all = Rooms::default();
+        }
+        let (tops, base) = &tops[&wish.floor.style];
+        // Numbers print with all of their digits.
+        let mut key = format!(
+            "{} {} {} {sd} {} {} {base} {:?}",
+            wish.name,
+            wish.kind,
+            wish.density,
+            wish.seed,
+            left.min(MOST_LAMPS),
+            wish.floor
+        );
+        world.around(&wish.floor, &mut key, |text| all.number(text));
+        tops.all(&mut key, |text| all.number(text));
+        key
+    };
+    if let Some(room) = lock().rooms.get(&key) {
+        return room.clone();
+    }
+    let room = make();
+    let mut all = lock();
+    all.size += key.len();
+    all.rooms.insert(key, room.clone());
+    room
 }
 /// Furnish one room with at most `left` lamps. Returns the lamps it uses and
 /// how many it would take at most.
@@ -662,15 +757,8 @@ impl<'a> Den<'a> {
         den.map = map;
         den
     }
-    /// A point `deep` metres inside a doorway.
     fn before(&self, d: &Door, deep: f64) -> [f64; 2] {
-        let k = 0.5 * self.floor.size[1 - d.side % 2] - deep;
-        match d.side {
-            0 => [d.at, -k],
-            1 => [k, d.at],
-            2 => [d.at, k],
-            _ => [-k, d.at],
-        }
+        self.floor.before(d, deep)
     }
     fn area(&self) -> f64 {
         4. * self.half[0] * self.half[1]

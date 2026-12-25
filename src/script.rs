@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use std::io::{self, BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::Instant;
 
 #[derive(Debug, Default, clap::Args)]
@@ -116,6 +117,8 @@ pub(crate) fn error(why: impl Into<String>) -> Diagnostic {
 }
 
 struct Revision {
+    /// Furnished rooms, for as long as the script stays open.
+    memory: Arc<catalog::Memory>,
     templates: compile::Templates,
     built: world::Built,
 }
@@ -131,10 +134,13 @@ fn execute(
     if args.draft && !args.preview && !args.review && !args.check {
         return Err(error("--draft requires --check, --review or --preview"));
     }
-    let expanded = libs.expand(catalog::expand_with(script, &libs.styles, &|s| {
-        libs.expand(s)
-    })?)?;
-    execute_expanded(args, script, &expanded, dest, prev, t)
+    let memory = (args.interactive).then(|| prev.map_or_else(Arc::default, |p| p.memory.clone()));
+    let kept = memory.as_deref();
+    let short = catalog::expand_with(script, &libs.styles, &|s| libs.expand(s), kept)?;
+    let expanded = libs.expand(short)?;
+    let (value, mut made) = execute_expanded(args, script, &expanded, dest, prev, t)?;
+    made.memory = memory.unwrap_or_default();
+    Ok((value, made))
 }
 
 fn execute_expanded(
@@ -227,6 +233,7 @@ fn execute_expanded(
     Ok((
         value,
         Revision {
+            memory: Arc::default(),
             templates: scene.templates,
             built,
         },

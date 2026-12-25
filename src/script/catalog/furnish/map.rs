@@ -13,6 +13,8 @@ const STEP: f64 = 0.1;
 const EDGE: f64 = 1.2;
 /// So many triangles of a model are left out at once.
 const FEW: usize = 24;
+/// A model that reaches farther than this is known by its parts.
+const WIDE: f64 = 30.;
 /// Farther than this no obstacle matters.
 const FAR: f32 = 1.5;
 /// Rows of the pictures of the walls, one step each.
@@ -60,6 +62,8 @@ struct Head {
 }
 /// Triangles and collision boxes of a model.
 struct Shape {
+    /// What it is made of.
+    recipe: String,
     mesh: Vec<[Vec3; 3]>,
     /// A ball around each few triangles, neighbours in most models.
     balls: Vec<(Vec3, f64)>,
@@ -68,7 +72,7 @@ struct Shape {
     z: [f64; 2],
 }
 impl Shape {
-    fn new(scene: &Scene, colliders: usize) -> Result<Self> {
+    fn new(scene: &Scene, head: &Head, recipe: &str) -> Result<Self> {
         let mut mesh = vec![];
         let (mut reach, mut z) = (0_f64, [f64::INFINITY, f64::NEG_INFINITY]);
         for part in scene.parts() {
@@ -80,7 +84,7 @@ impl Shape {
             let corners = |t: &[u32; 3]| t.map(|i| m.vertices[i as usize]);
             mesh.extend(m.triangles.iter().map(corners));
         }
-        let boxes = crate::game::collision::groups(scene, colliders, None)?
+        let boxes = crate::game::collision::groups(scene, head.colliders, None)?
             .iter()
             .map(|g| [g.bounds.min, g.bounds.max])
             .collect();
@@ -92,6 +96,7 @@ impl Shape {
             (mid, points().fold(0., |r: f64, p| r.max(mid.distance(*p))))
         };
         Ok(Self {
+            recipe: recipe.to_owned(),
             balls: mesh.chunks(FEW).map(ball).collect(),
             mesh,
             boxes,
@@ -145,7 +150,7 @@ impl World {
             |(_, data)| data.len(),
             |_, (head, data)| {
                 crate::game::prototype::solid(data, 0)
-                    .and_then(|scene| Shape::new(&scene, head.colliders))
+                    .and_then(|scene| Shape::new(&scene, head, data))
                     .map(|shape| (head.id.clone(), shape))
                     .map_err(|e| {
                         let e = e.detail("prototype", head.id.clone());
@@ -158,6 +163,52 @@ impl World {
             place: job.place,
             models,
         })
+    }
+    /// Whether a thing may reach into the plan of a floor.
+    fn reaches(&self, floor: &Floor, p: &Placed, shape: &Shape) -> bool {
+        let edge = if floor.shut { 0. } else { EDGE };
+        let [w, d] = [floor.size[0], floor.size[1]].map(|v| 0.5 * v + edge);
+        let far = libm::hypot(p.at[0] - floor.at.x, p.at[1] - floor.at.y);
+        far <= libm::hypot(w, d) + shape.reach * p.scale
+    }
+    /// Describe everything that the plan of a floor depends on.
+    pub fn around(&self, floor: &Floor, key: &mut String, mut number: impl FnMut(&str) -> usize) {
+        for p in &self.place {
+            let Some(shape) = self.models.get(&p.id) else {
+                continue;
+            };
+            if !self.reaches(floor, p, shape) {
+                continue;
+            }
+            if shape.reach > WIDE && shape.boxes.is_empty() {
+                // Of the land around a village only the part below the room.
+                *key += &format!(
+                    "\n{} {:?} {} {} {} {} {:?}",
+                    p.id, p.at, p.yaw, p.scale, p.snap, shape.reach, shape.z
+                );
+                let (s, c) = libm::sincos(p.yaw.to_radians());
+                let more = libm::hypot(floor.size[0], floor.size[1]) * 0.5 + 2. * (EDGE + BEHIND);
+                for (few, (mid, r)) in shape.mesh.chunks(FEW).zip(&shape.balls) {
+                    let x = p.at[0] + (c * mid.x - s * mid.y) * p.scale - floor.at.x;
+                    let y = p.at[1] + (s * mid.x + c * mid.y) * p.scale - floor.at.y;
+                    if libm::hypot(x, y) > more + r * p.scale {
+                        continue;
+                    }
+                    for v in few.iter().flatten() {
+                        *key += &format!(" {} {} {}", v.x, v.y, v.z);
+                    }
+                }
+            } else {
+                let n = number(&shape.recipe);
+                *key += &format!("\n{} {n} {:?} {} {} {}", p.id, p.at, p.yaw, p.scale, p.snap);
+            }
+        }
+    }
+    /// The same for all of its models.
+    pub fn all(&self, key: &mut String, mut number: impl FnMut(&str) -> usize) {
+        for (id, shape) in &self.models {
+            *key += &format!("\n{id} {}", number(&shape.recipe));
+        }
     }
     /// The highest surface of a model at a point of its plan.
     pub fn top(&self, model: &str, x: f64, y: f64) -> Option<f64> {
@@ -292,15 +343,14 @@ impl Map {
             1.95_f64.min(floor.size[2] - 0.05),
         ];
         let (s, c) = libm::sincos((-floor.yaw).to_radians());
-        let wide_reach = libm::hypot(0.5 * w + edge, 0.5 * d + edge);
         for p in &world.place {
             let Some(shape) = world.models.get(&p.id) else {
                 continue;
             };
-            let [x, y] = [p.at[0] - floor.at.x, p.at[1] - floor.at.y];
-            if libm::hypot(x, y) > wide_reach + shape.reach * p.scale {
+            if !world.reaches(floor, p, shape) {
                 continue;
             }
+            let [x, y] = [p.at[0] - floor.at.x, p.at[1] - floor.at.y];
             // On terrain everything starts at the ground below it.
             let z = p.at[2] - if p.snap && floor.snap { 0. } else { floor.at.z };
             if z + shape.z[1] * p.scale < band[0] - 0.5 || z + shape.z[0] * p.scale > band[1] {

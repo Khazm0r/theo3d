@@ -110,6 +110,48 @@ fn a_moved_house_changes_its_own_tile_only() {
     // The tile and its solid parts.
     assert_eq!(tiles.count(), 2, "{changed:?}");
 }
+/// What a session keeps between edits must not show in its files.
+#[test]
+fn an_edited_area_equals_a_fresh_one() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.ths");
+    std::fs::write(&file, VILLAGE).unwrap();
+    let edits = [
+        ("at=96,-4 yaw=90", "at=92,-7 yaw=90"),
+        ("Hut 7,8,3 furnish=kitchen", "Hut 7,9,3 furnish=kitchen"),
+        ("mat Wall c8bca4", "mat Wall a8bca4"),
+    ];
+    let mut session = Command::new(env!("CARGO_BIN_EXE_theo"))
+        .arg("script")
+        .arg(&file)
+        .args(["-i", "--godot-only", "--tiles", "100", "-o"])
+        .arg(dir.path().join("open"))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut input = session.stdin.take().unwrap();
+    for (old, new) in edits {
+        writeln!(input, "{}", serde_json::json!({"replace": [old, new]})).unwrap();
+    }
+    drop(input);
+    assert!(session.wait().unwrap().success());
+    let mut text = VILLAGE.to_owned();
+    for (i, (old, new)) in edits.iter().enumerate() {
+        assert_eq!(text.matches(old).count(), 1);
+        text = text.replace(old, new);
+        let fresh = dir.path().join(format!("fresh{i}"));
+        let receipt = theo(&text, &fresh, &["--tiles", "100"]);
+        let kept = dir.path().join(format!("open/{:04}", i + 1));
+        for f in receipt["files"].as_array().unwrap() {
+            let f = f.as_str().unwrap();
+            let same =
+                std::fs::read(fresh.join(f)).unwrap() == std::fs::read(kept.join(f)).unwrap();
+            assert!(same, "edit {i}: {f}");
+        }
+    }
+}
 #[test]
 fn tiles_hold_every_thing_once() {
     let dir = tempfile::tempdir().unwrap();
