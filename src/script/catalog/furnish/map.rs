@@ -273,12 +273,6 @@ impl Map {
             let Some(shape) = world.models.get(&p.id) else {
                 continue;
             };
-            // Mouldings on the sides of stairs take no room from the furniture.
-            let name =
-                p.id.trim_end_matches(|c: char| c == '_' || c.is_ascii_digit());
-            let side = !floor.house.is_empty()
-                && name.starts_with(&*floor.house)
-                && name.ends_with("Side");
             let [x, y] = [p.at[0] - floor.at.x, p.at[1] - floor.at.y];
             if libm::hypot(x, y) > wide_reach + shape.reach * p.scale {
                 continue;
@@ -288,6 +282,12 @@ impl Map {
             if z + shape.z[1] * p.scale < band[0] - 0.5 || z + shape.z[0] * p.scale > band[1] {
                 continue;
             }
+            // Mouldings on the sides of stairs take no room from the furniture.
+            let name =
+                p.id.trim_end_matches(|c: char| c == '_' || c.is_ascii_digit());
+            let side = !floor.house.is_empty()
+                && name.starts_with(&*floor.house)
+                && name.ends_with("Side");
             let at = [x * c - y * s, x * s + y * c];
             let (sn, cs) = libm::sincos((p.yaw - floor.yaw).to_radians());
             let place = |v: Vec3| {

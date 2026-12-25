@@ -13,6 +13,12 @@ use map::{Map, Quad, World};
 
 /// A larger room is furnished around its middle.
 const MOST: [f64; 2] = [40., 60.];
+/// Rooms that are furnished at the same time.
+const GROUP: usize = 64;
+/// Candles and fires of one room.
+const MOST_LAMPS: usize = 14;
+/// Work of one room for the scheduler, in triangles.
+const WORK: usize = 4096;
 /// Free depth before a doorway.
 const DOOR: f64 = 1.4;
 pub(super) const KINDS: [&str; 17] = [
@@ -279,60 +285,57 @@ impl Area {
         let mats = |l: &&str| matches!(head(l).0, "mat" | "material");
         self.paints = Some(self.text.lines().filter(mats).count());
         let sd = self.world_seed;
-        let mut tops: BTreeMap<String, World> = BTreeMap::new();
-        for wish in wishes {
+        let told = |e: Diagnostic, line: usize| {
+            if e.field("line").is_null() {
+                e.detail("line", line)
+            } else {
+                e
+            }
+        };
+        // Surfaces of a style, and the built-in one behind it.
+        let mut tops: BTreeMap<String, (World, String)> = BTreeMap::new();
+        for wish in &wishes {
             self.line = wish.line;
-            let done = self.fill(&wish, &world, &mut tops, sd);
-            done.map_err(|e| {
-                if e.field("line").is_null() {
-                    e.detail("line", wish.line)
-                } else {
-                    e
+            if !tops.contains_key(&wish.floor.style) {
+                let made = self.surfaces(&wish.floor.style);
+                let made = made.map_err(|e| told(e, wish.line))?;
+                let own = self.styles.get(&wish.floor.style);
+                let base = own
+                    .map_or(wish.floor.style.as_str(), |o| o.hall())
+                    .to_owned();
+                tops.insert(wish.floor.style.clone(), (made, base));
+            }
+        }
+        // Rooms depend on each other only by the lamps that are left. Those of a
+        // group are furnished at the same time with what is left before it, and
+        // once more where that has changed what a room may take.
+        let mut rest = &wishes[..];
+        while !rest.is_empty() {
+            let before = self.left_lamps();
+            let scarce = (1..GROUP * MOST_LAMPS).contains(&before);
+            let n = if scarce { GROUP / 8 } else { GROUP };
+            let (group, later) = rest.split_at(n.min(rest.len()));
+            rest = later;
+            let all = theo_geom::try_parts(
+                group.iter(),
+                WORK * group.len(),
+                |w| (w.floor.size[0] * w.floor.size[1]) as usize,
+                |_, w| Ok::<_, Diagnostic>(plan(w, &world, &tops, sd, before)),
+            )?;
+            for (wish, (mut den, mut used, most)) in group.iter().zip(all) {
+                self.line = wish.line;
+                let left = self.left_lamps();
+                if left.min(most) != before.min(most) {
+                    (den, used, _) = plan(wish, &world, &tops, sd, left);
                 }
-            })?;
+                self.lamps += used;
+                self.deliver(&wish.floor, &den)
+                    .map_err(|e| told(e, wish.line))?;
+            }
         }
         self.line = line;
         self.paints = None;
         Ok(())
-    }
-    fn fill(
-        &mut self,
-        wish: &Wish,
-        world: &World,
-        tops: &mut BTreeMap<String, World>,
-        sd: u32,
-    ) -> Result<()> {
-        let floor = &wish.floor;
-        if !tops.contains_key(&floor.style) {
-            let made = self.surfaces(&floor.style)?;
-            tops.insert(floor.style.clone(), made);
-        }
-        let start = seed(&format!("{} {}", floor.house, wish.name), sd ^ 0xf0_12)
-            .wrapping_add(wish.seed.wrapping_mul(0x9e37_79b1));
-        let base = self
-            .styles
-            .get(&floor.style)
-            .map_or(floor.style.as_str(), |o| o.hall());
-        let base = base.to_owned();
-        let left = self.left_lamps();
-        let fresh = |whole: bool| {
-            let mut den = Den::new(floor, &base, world, &tops[&floor.style], Rng(start));
-            den.density = wish.density;
-            den.flames = left.min((den.area() / 9.).clamp(3., 14.) as usize);
-            den.map.whole = whole;
-            let before = den.flames;
-            den.furnish(wish.kind);
-            let used = before - den.flames;
-            (den, used)
-        };
-        let (mut den, mut used) = fresh(false);
-        if den.map.split() {
-            // Once more with an eye on the parts of the floor between things.
-            (den, used) = fresh(true);
-        }
-        den.align();
-        self.lamps += used;
-        self.deliver(floor, &den)
     }
     /// The pieces on which others stand, to measure their upper sides.
     fn surfaces(&self, style: &str) -> Result<World> {
@@ -427,6 +430,38 @@ impl Area {
         }
         self.metric(|s| s.emit(&text))
     }
+}
+/// Furnish one room with at most `left` lamps. Returns the lamps it uses and
+/// how many it would take at most.
+fn plan<'a>(
+    wish: &'a Wish,
+    world: &World,
+    tops: &'a BTreeMap<String, (World, String)>,
+    sd: u32,
+    left: usize,
+) -> (Den<'a>, usize, usize) {
+    let floor = &wish.floor;
+    let start = seed(&format!("{} {}", floor.house, wish.name), sd ^ 0xf0_12)
+        .wrapping_add(wish.seed.wrapping_mul(0x9e37_79b1));
+    let (tops, base) = &tops[&floor.style];
+    let fresh = |whole: bool| {
+        let mut den = Den::new(floor, base, world, tops, Rng(start));
+        den.density = wish.density;
+        let most = (den.area() / 9.).clamp(3., MOST_LAMPS as f64) as usize;
+        den.flames = left.min(most);
+        den.map.whole = whole;
+        let before = den.flames;
+        den.furnish(wish.kind);
+        let used = before - den.flames;
+        (den, used, most)
+    };
+    let mut done = fresh(false);
+    if done.0.map.split() {
+        // Once more with an eye on the parts of the floor between things.
+        done = fresh(true);
+    }
+    done.0.align();
+    done
 }
 /// Adds the models of libraries to a script.
 pub(in crate::script) type Link<'a> = &'a dyn for<'b> Fn(Source<'b>) -> Result<Source<'b>>;
