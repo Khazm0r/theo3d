@@ -39,6 +39,11 @@ var _again := false
 var _fresh := true
 var _free: Array[OmniLight3D] = []
 var _eye := Vector3.INF
+# Lamps that can matter within the next steps of the camera, and where they
+# were gathered. A town has thousands.
+const STEP := 12.0
+var _near := PackedInt32Array()
+var _from := Vector3.INF
 var _ahead := Vector3.ZERO
 var _set: Array = []
 var _time := 0.0
@@ -66,6 +71,7 @@ func _add(at: Vector3, power: float, reach: float, calm: float) -> void:
     _range.append(reach)
     _flicker.append(calm)
     _off.append(0)
+    _from = Vector3.INF
 
 ## Switch the lamp nearest to a position of this area, for example a candle.
 func switch(at: Vector3, on: bool) -> void:
@@ -112,6 +118,8 @@ func _process(delta: float) -> void:
         _ahead = ahead
         _again = false
         _set = now
+        if changed or eye.distance_squared_to(_from) > STEP * STEP:
+            _gather(eye)
         _choose(eye, ahead)
     for i in _lit.keys():
         var share: Vector2 = _share[i]
@@ -139,13 +147,20 @@ func _flame(i: int) -> float:
     var t := _time + 7.31 * i
     return 1.0 + _flicker[i] * (0.5 * sin(2.3 * t) + 0.3 * sin(5.9 * t + i) + 0.2 * sin(13.7 * t + 2.0 * i))
 
+func _gather(eye: Vector3) -> void:
+    _from = eye
+    _near.clear()
+    for i in _at.size():
+        if eye.distance_to(_at[i]) - _range[i] < distance + STEP:
+            _near.append(i)
+
 func _choose(eye: Vector3, ahead: Vector3) -> void:
     # Nearness counts in relation to the range, so a chandelier across the
     # room comes before a candle. Lamps that only light what lies behind the
     # camera step back.
     var order := PackedVector2Array()
     if enabled:
-        for i in _at.size():
+        for i in _near:
             var way := _at[i] - eye
             var d := way.length()
             var reach := _range[i]

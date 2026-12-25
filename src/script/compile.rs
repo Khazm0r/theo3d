@@ -180,6 +180,7 @@ struct State {
     job: Value,
     studio: Value,
     tags: crate::world::lamps::Tags,
+    glows: Vec<Value>,
     prototypes: Vec<Arc<RawValue>>,
     previous: Templates,
     templates: Templates,
@@ -662,6 +663,7 @@ impl State {
                 "camera"
                     | "studio"
                     | "light"
+                    | "glow"
                     | "shaft"
                     | "bounce"
                     | "ground"
@@ -740,6 +742,11 @@ impl State {
                     .insert(format!("lights[{}]", lights.len()), line);
                 self.locations.studio.insert("lights".into(), line);
                 lights.push(value);
+                return Ok(());
+            }
+            "glow" => {
+                let light = glow::glow(tail, self.unit)?;
+                self.glows.push(light);
                 return Ok(());
             }
             "proto" | "program" => {
@@ -993,6 +1000,9 @@ pub(super) fn compile(
     }
     if !scene.layout.water.is_empty() {
         scene.job["water"] = json!(scene.layout.water);
+    }
+    if !scene.glows.is_empty() {
+        scene.job["glow"] = Value::Array(std::mem::take(&mut scene.glows));
     }
     scene.prune();
     let studio = (!scene.studio.as_object().unwrap().is_empty()).then(|| scene.studio.to_string());

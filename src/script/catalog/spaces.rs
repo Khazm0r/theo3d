@@ -19,7 +19,10 @@ mat ThHouseBeam 63452e detail=wood age=.2";
 /// Lamps in a scene of single halls, caves and canyons.
 const LAMPS: usize = 6;
 /// Lamps in a scene with a building. Pictures and games choose among them.
-const HOUSE_LAMPS: usize = 160;
+const HOUSE_LAMPS: usize = 4096;
+/// Room lamps that are lines of light in every picture. Further ones only
+/// count where they are near the camera, and leave room for candles.
+const LINES: usize = 160;
 
 /// The place of a space in the world.
 pub(super) struct Site {
@@ -240,7 +243,9 @@ impl Area {
         gain: f64,
         stairs: &[[f64; 4]],
     ) -> Result<()> {
+        let first = self.lines;
         self.lamps += n;
+        self.lines += n;
         let (color, gain) = self.lamp(color, gain);
         let [w, d, h] = size;
         let step = d / n.max(1) as f64;
@@ -251,14 +256,20 @@ impl Area {
             .max(step)
             .max(h.min(2.4 * w).max(0.5 * h))
             .min(3. * z + 6.);
-        for [x, y] in lamp_spots([w, d], n, stairs) {
+        for (i, [x, y]) in lamp_spots([w, d], n, stairs).into_iter().enumerate() {
             let p = site.point(x, y, z);
-            self.emit(&format!(
-                "light {{\"at\":[{p}],\"power\":{},\"radius\":{},\"range\":{},\"color\":\"{color}\"}}",
-                neat(0.42 * gain * strong * strong),
-                neat((0.02 * reach).clamp(0.1, 1.5)),
-                neat(2.2 * reach)
-            ))?;
+            let power = neat(0.42 * gain * strong * strong);
+            let size = (0.02 * reach).clamp(0.1, 1.5);
+            let range = neat(2.2 * reach);
+            self.emit(&if first + i < LINES {
+                let size = neat(size);
+                format!(
+                    "light {{\"at\":[{p}],\"power\":{power},\"radius\":{size},\"range\":{range},\"color\":\"{color}\"}}"
+                )
+            } else {
+                let size = neat(2. * size);
+                format!("glow {p} power={power} radius={size} range={range} color={color}")
+            })?;
         }
         Ok(())
     }

@@ -474,7 +474,7 @@ prefab Post lamp at=-2,2 lit=true
 light at=0,3,3 power=20 range=9 flicker=.05
 ```
 
-`glow POINT` inside a model is a light that every placed copy carries. Defaults are `power=.4`, a `range` that fits the power, `color=ffc070`, `radius=.05` and `flicker=0`. A model takes eight. A copy at twice the size has four times the power and twice the range. The shapes of a flame or glass stay as they are, so give them a material with `glow`. The catalog `lamp` lights up with `lit=true`.
+`glow POINT` inside a model is a light that every placed copy carries. Defaults are `power=.4`, a `range` that fits the power, `color=ffc070`, `radius=.05` and `flicker=0`. A model takes eight. A copy at twice the size has four times the power and twice the range. The shapes of a flame or glass stay as they are, so give them a material with `glow`. The catalog `lamp` lights up with `lit=true`. Outside a model the same line places a single light in the world, up to 4,096 of them. Rooms get theirs this way once a scene has more than 160 room lamps.
 
 `--godot` and `--godot-only` write the `at` lamps of a script, those of `hall`, `cave` and `canyon` and every glow into the node `Lights`. An `area` light becomes a wide spot. Suns, the sky and `shaft` stay in the preview. `game=false` on a `light` keeps it there too, `game=true` sends a shaft along. `--no-lights` writes the scene without lamps, as before version 1.4.
 

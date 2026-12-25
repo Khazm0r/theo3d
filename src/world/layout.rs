@@ -48,7 +48,15 @@ pub(super) struct Job {
     /// Lakes, rivers, sea and canals. The ground is lowered below them.
     #[serde(default)]
     pub water: Waters,
+    /// Lights without a model.
+    #[serde(
+        default,
+        deserialize_with = "crate::document::value::bounded::<_, _, MAX_GLOWS>"
+    )]
+    pub glow: Vec<super::lamps::Glow>,
 }
+/// Lights that a world names one by one.
+const MAX_GLOWS: usize = 4096;
 fn one() -> f32 {
     1.
 }

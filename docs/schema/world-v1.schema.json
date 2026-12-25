@@ -106,25 +106,107 @@
             "maxItems": 256
           },
           "texture_size": {
-            "enum": [16,32,64,128,256,512,1024]
+            "enum": [
+              16,
+              32,
+              64,
+              128,
+              256,
+              512,
+              1024
+            ]
           },
           "bake_normals": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "cage": {"type": "number", "minimum": 1e-12, "maximum": 1e12},
-              "surface": {"type":"boolean"},
-              "max_miss": {"type": "number", "minimum": 0, "maximum": 1},
+              "cage": {
+                "type": "number",
+                "minimum": 1e-12,
+                "maximum": 1000000000000.0
+              },
+              "surface": {
+                "type": "boolean"
+              },
+              "max_miss": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
               "high": {
                 "oneOf": [
-                  {"$ref": "model-v1.schema.json"},
-                  {"$ref": "model-v3.schema.json"}
+                  {
+                    "$ref": "model-v1.schema.json"
+                  },
+                  {
+                    "$ref": "model-v3.schema.json"
+                  }
                 ]
               }
             }
           },
           "atlas": {
-            "enum": [32,64,128,256,512,1024,2048]
+            "enum": [
+              32,
+              64,
+              128,
+              256,
+              512,
+              1024,
+              2048
+            ]
+          },
+          "glow": {
+            "type": "array",
+            "maxItems": 8,
+            "description": "Lights at every placed copy.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -100000,
+                    "maximum": 100000
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "power": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "range": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 100000
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{6}$"
+                },
+                "radius": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000
+                },
+                "flicker": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "at",
+                "power",
+                "range",
+                "color",
+                "radius"
+              ]
+            }
           }
         },
         "additionalProperties": false,
@@ -148,7 +230,11 @@
             ]
           }
         ],
-        "dependentRequired": {"bake_normals": ["atlas"]},
+        "dependentRequired": {
+          "bake_normals": [
+            "atlas"
+          ]
+        },
         "not": {
           "required": [
             "texture_size",
@@ -480,6 +566,58 @@
           "speed",
           "seed",
           "water"
+        ]
+      }
+    },
+    "glow": {
+      "type": "array",
+      "maxItems": 4096,
+      "description": "Lights without a model.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -100000,
+              "maximum": 100000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "power": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "range": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 100000
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{6}$"
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "flicker": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "at",
+          "power",
+          "range",
+          "color",
+          "radius"
         ]
       }
     }

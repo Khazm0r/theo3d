@@ -61,6 +61,17 @@ impl Lamps {
             }
         }
         let mut flames = vec![];
+        for g in &job.glow {
+            check(g)?;
+            flames.push(Flame {
+                at: Vec3::from_array(g.at),
+                power: g.power,
+                range: g.range,
+                radius: g.radius,
+                flicker: g.flicker,
+                color: Color::Hex(g.color.clone()),
+            });
+        }
         for inst in instances {
             let s = f64::from(inst.scale);
             for g in &job.prototypes[inst.model].glow {

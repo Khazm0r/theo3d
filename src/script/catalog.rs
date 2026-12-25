@@ -75,6 +75,8 @@ struct Area {
     overrides: BTreeSet<String>,
     camera: bool,
     lamps: usize,
+    /// Those of rooms.
+    lines: usize,
     season: String,
     unit: Unit,
     inside: bool,
