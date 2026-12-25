@@ -79,7 +79,7 @@ pub(super) fn hewn(mat: &str, a: [f64; 3], b: [f64; 3], cut: f64) -> String {
     )
 }
 /// A convex stone in X and Z with a chamfer around its front, towards -Y.
-fn facet(mat: &str, outline: &[[f64; 2]], [front, back]: [f64; 2], cut: f64) -> String {
+pub(super) fn facet(mat: &str, outline: &[[f64; 2]], [front, back]: [f64; 2], cut: f64) -> String {
     let n = outline.len();
     let next = |i: usize| outline[(i + 1) % n];
     let turn: f64 = (0..n)
@@ -806,12 +806,69 @@ impl Kit<'_> {
                     signs += &facet(&ember, &core, front, 0.1 * w);
                 }
             }
+            s += &self.dwarven_brazier(side, crest);
             let mid = 0.5 * edge;
             s += &outside::placed(&signs, side * 45., [side * mid, -mid, 0.]);
             self.model(part, false, &s);
             self.text += &self.site.put(part, -side * x, y, 0.);
             self.text += &self.site.put(part, side * x, -y, 180.);
         }
+    }
+    /// A bowl of embers on a stepped corbel, which lights the end of an aisle.
+    /// It hangs above the heads of people and needs no box either.
+    fn dwarven_brazier(&self, side: f64, crest: f64) -> String {
+        let [width, _, height] = self.size;
+        let r = (0.04 * width).min(0.16 * self.bay).clamp(0.24, 0.6);
+        let z = (0.36 * height).clamp(2.4 + 0.5 * r, 3.6);
+        // Only rows of piers keep the light of the lamps out.
+        if self.columns == 0 || z + 2. * r > crest {
+            return String::new();
+        }
+        let [trim, bronze, iron, flame, ember] =
+            ["Trim", "Bronze", "Iron", "Flame", "Ember"].map(|r| self.mat(r));
+        // A corner of the room with a slanted front.
+        let ring = |k: f64, z: f64| {
+            let (a, b) = (k * r, 0.42 * k * r);
+            [[-0.04, 0.04], [a, 0.04], [a, -b], [b, -a], [-0.04, -a]]
+                .map(|[u, v]| [side * u, v, z])
+                .to_vec()
+        };
+        let part = |mat: &str, rings: &[[f64; 2]]| {
+            let rings: Vec<_> = rings.iter().map(|[k, f]| ring(*k, z + f * r)).collect();
+            loft(mat, &rings)
+        };
+        let mut s = part(&trim, &[[0.36, -1.], [0.5, -0.9], [0.5, -0.62]]);
+        s += &part(&trim, &[[0.6, -0.64], [0.74, -0.55], [0.74, -0.24]]);
+        s += &part(&iron, &[[0.8, -0.26], [1., 0.], [1., 0.12]]);
+        s += &part(
+            &bronze,
+            &[[0.98, 0.1], [1.07, 0.14], [1.07, 0.24], [0.98, 0.28]],
+        );
+        s += &part(&ember, &[[0.9, 0.2], [0.86, 0.34]]);
+        // Glowing lumps in a heap.
+        for (u, v, a, f, mat) in [
+            (0.3, 0.3, 0.2, 0.62, &flame),
+            (0.62, 0.22, 0.15, 0.5, &ember),
+            (0.22, 0.62, 0.15, 0.5, &flame),
+            (0.5, 0.5, 0.14, 0.46, &flame),
+        ] {
+            let [x, y] = [side * u * r, -v * r];
+            let a = a * r;
+            let [low, high] = [z + 0.28 * r, z + f * r];
+            s += &hewn(mat, [x - a, y - a, low], [x + a, y + a, high], 0.4 * a);
+        }
+        // Light from the middle of the heap would burn out the walls.
+        let out = r + 0.03 * width;
+        let power = (0.075 * width * width).clamp(3., 18.);
+        if !self.bowls {
+            return s;
+        }
+        s + &format!(
+            "  glow {} power={} range={} color=ff9e54 flicker=.12 radius=.1\n",
+            show([side * out, -out, z + r]),
+            neat(power),
+            neat((0.7 * width).clamp(5., 14.))
+        )
     }
     /// The stones of an end wall stand a little behind the end of the roof.
     /// This strip inside the roof keeps the sky out of the seam.

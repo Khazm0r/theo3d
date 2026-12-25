@@ -251,6 +251,32 @@ fn stairs_of_a_timber_house_are_wood() {
 }
 
 #[test]
+fn bowls_of_embers_light_the_aisles_of_a_dwarven_hall() {
+    let text =
+        |size: &str| format!("world T seed=4\nbuilding B style=dwarven\nroom A {size}\nend\n");
+    let hall = unpack(&text("12,18,8"));
+    assert_eq!(model(&hall, "NookL").matches("  glow ").count(), 1);
+    // The lamps reach every corner of a room without piers.
+    assert!(!unpack(&text("6,7,4")).contains("  glow "));
+    // They count as lamps, and a dark hall stays dark.
+    assert!(!unpack(&text("12,18,8 lamps=0")).contains("  glow "));
+    let mut many = text("12,18,8 furnish=tavern");
+    for i in 1..12 {
+        let (side, of) = if i % 4 > 0 {
+            ("right", i - 1)
+        } else {
+            ("behind", i - 4)
+        };
+        many = many.replace("room A", "room R0").replace(
+            "\nend",
+            &format!("\nroom R{i} 12,18,8 {side}=R{of} furnish=tavern\nend"),
+        );
+    }
+    let lit = check(&many)["lamps"]["glow"].as_u64().unwrap();
+    assert!((140..=160).contains(&lit), "{lit}");
+}
+
+#[test]
 fn dwarven_corners_are_pale_and_leave_doorways_free() {
     let one = "world T seed=4\nbuilding B style=dwarven\nroom Main 9,12,4.5\nend\n";
     let count = |text: &str| {

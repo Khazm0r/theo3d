@@ -288,7 +288,7 @@ impl<'a> Sheet<'a> {
         room: &Room<'a>,
         quality: Quality,
         windows: &'a str,
-        (own, lamps, overhang, large): ([bool; 2], usize, f64, f64),
+        (own, lamps, bowls, overhang, large): ([bool; 2], usize, bool, f64, f64),
     ) -> Result<Self> {
         let set = Setup {
             windows,
@@ -301,6 +301,7 @@ impl<'a> Sheet<'a> {
         kit.entries = Some(own);
         kit.overhang = overhang;
         kit.large = large;
+        kit.bowls = bowls;
         // A building of twenty rooms shares the boxes of a scene.
         kit.boxes = 240;
         kit.place = Place {
@@ -539,9 +540,12 @@ impl Area {
             taken: BTreeMap::new(),
         };
         let lights = self.share_lamps(&plan);
-        for (i, lit) in lights.into_iter().enumerate() {
+        for (i, lit) in lights.iter().enumerate() {
             self.line = plan.rooms[i].line;
-            self.raise(&site, &plan, i, lit, &mut shelf)?;
+            // Lamps of all rooms come before bowls in their corners.
+            let later: usize = lights[i..].iter().map(|l| l[1]).sum();
+            let bowls = lit[1] > 0 && self.left_lamps() >= later + CORNERS;
+            self.raise(&site, &plan, i, (*lit, bowls), &mut shelf)?;
         }
         for s in &plan.stairs {
             self.line = s.line;
@@ -620,7 +624,7 @@ impl Area {
         site: &Site,
         plan: &Plan<'_>,
         index: usize,
-        [hung, lit]: [usize; 2],
+        ([hung, lit], bowls): ([usize; 2], bool),
         shelf: &mut Shelf,
     ) -> Result<()> {
         let r = &plan.rooms[index];
@@ -652,7 +656,7 @@ impl Area {
         // Twenty rooms have to fit into one world, a cottage may be finer.
         let ground: f64 = plan.rooms.iter().map(|r| r.size[0] * r.size[1]).sum();
         let large = (ground / 350.).sqrt().clamp(1., 1.7);
-        let opts = (own, hung, overhang, large);
+        let opts = (own, hung, bowls, overhang, large);
         let main = Sheet::new(&blank, r, self.quality, r.set.windows, opts)?;
         let closed = (r.set.windows != "none" && beside.iter().any(|b| !b.is_empty()))
             .then(|| Sheet::new(&blank, r, self.quality, "none", opts))
@@ -973,6 +977,9 @@ impl Area {
                 let id = shelf.share(&format!("{prefix}Joists"), "", &body, &mut models);
                 lines += &spot.put(&id, [0.; 2], 0., 0.);
             }
+        }
+        if bowls {
+            self.lamps += lit_corners(&kit.models, &lines);
         }
         self.emit(&(models + &lines))?;
 

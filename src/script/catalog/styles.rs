@@ -257,6 +257,7 @@ impl Area {
         if set.roof != "open" {
             kit.hang(lamps, &[]);
         }
+        kit.bowls = lamps > 0 && self.left_lamps() >= lamps + CORNERS;
         kit.draw();
         let mut floor = Floor {
             at: site.at,
@@ -282,6 +283,9 @@ impl Area {
         self.insides.insert(site.id.clone(), floor);
         // A hall of a single bay has nothing to put between two bays.
         let placed = kit.text;
+        if kit.bowls {
+            self.lamps += lit_corners(&kit.models, &placed);
+        }
         let mut text = String::new();
         for (name, body) in kit.models {
             if placed.contains(&format!(" {name} ")) {
@@ -300,6 +304,21 @@ impl Area {
         )?;
         self.welcome(site, size)
     }
+}
+/// Corners of a room that may carry a light.
+const CORNERS: usize = 4;
+/// Lights in the corners of a room, which count as lamps of the scene.
+fn lit_corners(models: &[(String, String)], placed: &str) -> usize {
+    let lit = |name: &str| {
+        let glows = |m: &(String, String)| m.0 == name && m.1.contains("  glow ");
+        name.starts_with("Nook") && models.iter().any(glows)
+    };
+    let names = placed.lines().filter_map(|l| l.split(' ').nth(1));
+    // Rooms of one house number their models.
+    names
+        .map(|n| n.trim_end_matches(|c: char| c == '_' || c.is_ascii_digit()))
+        .filter(|n| n.rfind("Nook").is_some_and(|i| lit(&n[i..])))
+        .count()
 }
 /// The options of a hall or room that its style reads.
 #[derive(Clone, Copy)]
@@ -487,6 +506,8 @@ struct Kit<'a> {
     /// Lower side of the roof in the middle, where lamps hang.
     ceiling: f64,
     hang: Vec<[f64; 2]>,
+    /// Whether bowls of embers in the corners give light.
+    bowls: bool,
     rng: Rng,
     /// Finished models by name, then the lines that place them.
     models: Vec<(String, String)>,
@@ -666,6 +687,7 @@ impl<'a> Kit<'a> {
             top: height - rise,
             ceiling: height,
             hang: vec![],
+            bowls: false,
             rng: Rng(seed(&site.id, 0x51e5)),
             models: vec![],
             text: String::new(),
