@@ -6,6 +6,7 @@ extends SceneTree
 # entrance. Arguments after "--" for other areas, in metres as in TheoScript:
 #   start=x,y,z goal=x,y,z [goal=...] cell=0.25 radius=0.35
 # reach=60 keeps the search within these metres of the start.
+# An area in tiles loads them around the body, which waits for the nearest.
 # Doors and seats come on top of the rooms: door=x,y,z seat=x,y,z,radius
 # and seat=x,y,z,radius,snap on the terrain.
 
@@ -38,6 +39,8 @@ var origin := Vector3.ZERO
 var blocked := {}
 var metres := 0.0
 var missed := 0
+# The node `Tiles` of the area, if it has one.
+var stream: Node
 
 func theo(text: String) -> Vector3:
     var p := text.split_floats(",")
@@ -53,7 +56,12 @@ func _initialize() -> void:
     area.set_script(null)
     # Lamps and grass belong to that script, a walk needs neither.
     for part in area.get_children():
-        part.set_script(null)
+        if part.name == "Tiles":
+            follow(part)
+            # Only what a body can touch.
+            stream.tiles = stream.tiles.filter(func(t): return str(t[0]).ends_with("_solid.tscn"))
+        else:
+            part.set_script(null)
     root.add_child(area)
     run.call_deferred(area)
 
@@ -108,6 +116,7 @@ func run(area: Node) -> void:
         return
     if start == null:
         start = goals[0][1]
+    await around(start, wide())
     var begin = ground(start + Vector3.UP * 1.0, 3.0)
     if begin == null or not fits(begin):
         # Beside furniture or a column, for example.
@@ -157,6 +166,7 @@ func run(area: Node) -> void:
                 if nodes[i].distance_squared_to(body.position) < nodes[last].distance_squared_to(body.position) and i != missed:
                     last = i
             var from := nodes[last]
+            await around(from, wide())
             flood(from, spots[last])
             at = 0
         if done:
@@ -167,6 +177,31 @@ func run(area: Node) -> void:
         else:
             failed.append("no way to %s" % goal[0])
     finish(failed, reached)
+
+# Lead the tiles by hand and make things solid as far as the search goes.
+func follow(tiles: Node) -> void:
+    stream = tiles
+    stream.automatic = false
+    for t in stream.tiles:
+        t[4] = maxf(t[4], wide())
+
+# Metres that a search can get away from its start.
+func wide() -> float:
+    return minf(1.5 * reach, sqrt(0.5 * LIMIT) * cell) + 5.0
+
+# Wait until the tiles within these metres of a place are there.
+func around(at: Vector3, far: float) -> void:
+    if stream == null:
+        return
+    stream.eye = stream.to_local(at)
+    if stream.complete(far):
+        return
+    var begin := Time.get_ticks_msec()
+    while not stream.complete(far) and Time.get_ticks_msec() - begin < 60000:
+        await process_frame
+    # New shapes count from the next step of the physics on.
+    await physics_frame
+    await physics_frame
 
 # A way along the grid comes first. A body walks it best and it is found fast.
 func nearest(goal: Array) -> int:
@@ -297,6 +332,7 @@ func walk(way: Array[int]):
     var steps := 0
     for i in way:
         var target := nodes[i]
+        await around(body.position, 20.0)
         var tries := 0
         while true:
             var gap := target - body.position

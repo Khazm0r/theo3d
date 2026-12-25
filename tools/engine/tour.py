@@ -42,6 +42,7 @@ def main(argv):
     p.add_argument("--godot", required=True, help="Godot 4 executable. A window opens for a moment.")
     p.add_argument("-o", "--out", required=True, type=Path, help="New folder for walk.json, sheet.jpg and pictures")
     p.add_argument("--library", action="append", default=[], help="Load [NAME=]FILE.thlib. Repeatable.")
+    p.add_argument("--tiles", type=float, metavar="METRES", help="Export in tiles that load around the walker, as for a large area")
     p.add_argument("--renderer", choices=(*RENDERERS, "all"), default="forward_plus")
     p.add_argument("--size", default="1280x720", help="Size of the window")
     p.add_argument("--max-ms", type=float, help="Report a slower average frame")
@@ -75,6 +76,7 @@ def check(args, godot, extra, width, height):
         project = Path(name)
         (project / "models").mkdir()
         run = sp.run([args.theo, "script", args.source, "--godot-only", "--route", "-o", project / "models/area",
+                      *(["--tiles", str(args.tiles)] if args.tiles else []),
                       *("--library=" + spec for spec in args.library)], capture_output=True, timeout=1200)
         receipt = json.loads(run.stdout.decode("utf-8").splitlines()[0]) if run.stdout.strip() else {}
         if run.returncode or not receipt.get("ok"):

@@ -60,6 +60,7 @@ func run(view: SubViewport, camera: Camera3D, step: float, picture: String, swit
     var way := route(area)
     camera.look_at_from_position(way[0], way[1])
     camera.current = true
+    await around(area, INF)
     for i in 90:
         await process_frame
     if compare:
@@ -74,6 +75,7 @@ func run(view: SubViewport, camera: Camera3D, step: float, picture: String, swit
     var rid := view.get_viewport_rid()
     var last := Time.get_ticks_usec()
     var look := way[1] - way[0]
+    var late := 0
     for i in way.size() - 1:
         var a := way[i]
         var b := way[i + 1]
@@ -83,6 +85,11 @@ func run(view: SubViewport, camera: Camera3D, step: float, picture: String, swit
             look = look.normalized().slerp((b - a).normalized(), 0.12) if look.normalized().dot((b - a).normalized()) > -0.99 else b - a
             camera.look_at_from_position(p, p + look)
             await process_frame
+            if await around(area, 40.0):
+                # The way is faster than a game. The wait is no slow frame.
+                late += 1
+                last = Time.get_ticks_usec()
+                continue
             var now := Time.get_ticks_usec()
             times.append((now - last) / 1000.0)
             last = now
@@ -109,7 +116,7 @@ func run(view: SubViewport, camera: Camera3D, step: float, picture: String, swit
         view.get_texture().get_image().save_png(picture)
     print("THEO_PACE ", JSON.stringify({"frames": n, "ms": snappedf(sum / n, 0.01), "worst_1_percent_ms": snappedf(worst / tail, 0.01),
         "median_ms": snappedf(times[n / 2], 0.01), "median_gpu_ms": snappedf(gpu[n / 2], 0.01), "render_cpu_ms": snappedf(cpu / n, 0.01),
-        "draw_calls": int(draws / n), "without_shadows": int(seen / n), "triangles": int(faces / n),
+        "waited": late, "draw_calls": int(draws / n), "without_shadows": int(seen / n), "triangles": int(faces / n),
         "load_ms": {"read": (read - begin) / 1000, "add": (added - read) / 1000, "first_frame": (first - added) / 1000},
         "adapter": RenderingServer.get_video_adapter_name()}))
     quit(0)
@@ -117,7 +124,8 @@ func run(view: SubViewport, camera: Camera3D, step: float, picture: String, swit
 # Look around in every room with and without the culling behind walls. Both
 # pictures must be the same.
 func hidden(view: SubViewport, camera: Camera3D, area: Node, way: Array[Vector3]) -> void:
-    area.get_node("Lights").flicker = false
+    if area.has_node("Lights"):
+        area.get_node("Lights").flicker = false
     if area.has_node("Grass"):
         area.get_node("Grass").material.set_shader_parameter("wind", Vector2.ZERO)
     var worst := 0.0
@@ -127,6 +135,7 @@ func hidden(view: SubViewport, camera: Camera3D, area: Node, way: Array[Vector3]
         for turn in 4:
             camera.position = way[i]
             camera.rotation = Vector3(0, turn * PI / 2.0 + 0.3, 0)
+            await around(area, INF)
             var shots: Array[Image] = []
             for k in 2:
                 view.use_occlusion_culling = k == 1
@@ -147,6 +156,17 @@ func hidden(view: SubViewport, camera: Camera3D, area: Node, way: Array[Vector3]
                 bad.append([i, turn, snappedf(share, 0.0001)])
     print("THEO_PACE ", JSON.stringify({"views": way.size() * 4, "worst_share": worst, "different": bad, "draw_calls": saved}))
     quit(0)
+
+# Wait for the tiles within these metres of the camera, if there are any.
+func around(area: Node, metres: float) -> bool:
+    var tiles := area.get_node_or_null("Tiles")
+    if tiles == null or (metres < INF and tiles.complete(metres)):
+        return false
+    await process_frame
+    var begin := Time.get_ticks_msec()
+    while not tiles.complete(metres) and Time.get_ticks_msec() - begin < 60000:
+        await process_frame
+    return true
 
 func info(rid: RID, what: int) -> int:
     return RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, what) \

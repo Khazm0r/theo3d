@@ -35,7 +35,14 @@ func _ready() -> void:
 
 ## True when every tile in reach is complete.
 func settled() -> bool:
-    return _job < 0 and _parts.is_empty() and _next() < 0
+    return complete(INF)
+
+## The same for the tiles within these metres of `eye`.
+func complete(metres: float) -> bool:
+    for i in tiles.size():
+        if _away(i) <= minf(metres, tiles[i][4]) and (not _worlds.has(i) or _parts.has(i)):
+            return false
+    return true
 
 func _away(i: int) -> float:
     var tile: Array = tiles[i]

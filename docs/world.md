@@ -174,7 +174,7 @@ theo script area.ths -o out/area --godot-only --tiles 250
 | `margin` | Metres by which a loaded tile stays longer. |
 | `automatic`, `eye` | Without `automatic`, tiles load around `eye` in place of the camera. |
 
-Things are drawn as far as `far` of the world. Walls and furniture become solid within 150 m of the camera, the ground everywhere. The signal `loaded(tile)` reports a finished tile, `settled()` of the root node is true once all tiles in reach are there.
+Things are drawn as far as `far` of the world. Walls and furniture become solid within 150 m of the camera, the ground everywhere. The signal `loaded(tile)` reports a finished tile, `settled()` of the root node is true once all tiles in reach are there. `complete(metres)` of `Tiles` asks for the nearest ones only, for example before a player appears somewhere else. `python tools/theo.py walk area.ths --tiles 250` checks such an export, its walker and `tools/engine/pace.py` wait for the tiles around them.
 
 Materials with a `detail` pattern and without a baked atlas receive their structure from one shared shader in `world.tscn`: colour, roughness, normals, moss, wear, wet edges and [traces of use](surfaces.md#patterns-and-traces-of-use), as in Theo's own renderer. It needs no image file and is complete in the first frame, `settled()` on the world node is true at once. Only moving water patterns and transmission stay plain. Give your own materials by name in `materials` on the world node, or set `surfaces = false` for plain ones.
 

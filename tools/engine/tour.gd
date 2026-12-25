@@ -96,6 +96,8 @@ func tour(route: Dictionary) -> void:
         if Time.get_ticks_msec() - begin > PATIENCE:
             issue("unsettled", Vector3.ZERO, "the area never finishes its surfaces, settled() stays false", {})
             break
+    if area.has_node("Tiles"):
+        follow(area.get_node("Tiles"))
     space = root.world_3d.direct_space_state
     capsule.radius = radius + 0.01
     capsule.height = HEIGHT
@@ -149,6 +151,7 @@ func meshes() -> void:
 
 func rooms(leg: Dictionary) -> int:
     var start := vector(leg.start)
+    await around(start, wide())
     var begin = ground(start + Vector3.UP * 0.5, 2.0)
     if begin == null or not fits(begin):
         issue("start", start, "nobody can stand at the start, move the things away", leg)
@@ -185,6 +188,7 @@ func rooms(leg: Dictionary) -> int:
             for i in nodes.size():
                 if i != missed and nodes[i].distance_squared_to(body.position) < nodes[last].distance_squared_to(body.position):
                     last = i
+            await around(nodes[last], wide())
             flood(nodes[last], spots[last])
             at = 0
         if done:
@@ -214,6 +218,7 @@ func outside(leg: Dictionary) -> bool:
         var points: Array[Vector3] = []
         for p in way:
             points.append(vector(p))
+        await around(points[0], 30.0)
         var ok := false
         for side in [0.0, 0.25, -0.25]:
             var line: Array[Vector3] = []
@@ -308,6 +313,7 @@ func picture(title: String, eye: Vector3, target, from: Dictionary) -> void:
             if d > far:
                 far = d
                 target = eye + dir
+    await around(eye, INF)
     camera.global_position = eye
     if eye.distance_to(target) < 0.1:
         target = eye + Vector3.FORWARD
@@ -382,8 +388,13 @@ func measure(view: Vector3) -> Dictionary:
     RenderingServer.viewport_set_measure_render_time(rid, true)
     camera.global_position = eyes[0]
     camera.look_at(eyes[0] + looks[0])
+    await around(eyes[0], INF)
+    if stream:
+        # From here on as in a game.
+        stream.automatic = true
     for i in 20:
         await process_frame
+    var late := 0
     var times := PackedFloat32Array()
     var gpu := 0.0
     var cpu := 0.0
@@ -394,6 +405,12 @@ func measure(view: Vector3) -> Dictionary:
         camera.global_position = eyes[i]
         camera.look_at(eyes[i] + looks[i])
         await process_frame
+        if stream and not stream.complete(20.0):
+            # Much faster than anybody walks. The wait is no slow frame.
+            late += 1
+            await around(eyes[i], 20.0)
+            last = Time.get_ticks_usec()
+            await process_frame
         var now := Time.get_ticks_usec()
         times.append((now - last) / 1000.0)
         last = now
@@ -433,7 +450,7 @@ func measure(view: Vector3) -> Dictionary:
     return {"count": n, "average_ms": snappedf(sum / n, 0.01), "median_ms": snappedf(middle, 0.01),
         "worst_1_percent_ms": snappedf(low, 0.01), "gpu_ms": snappedf(gpu / n, 0.01), "cpu_ms": snappedf(cpu / n, 0.01),
         "slowest": {"ms": snappedf(most_ms, 0.01), "at": place(eyes[slow]), "to": place(eyes[slow] + looks[slow])},
-        "triangles": most, "draws": calls, "hitches": hitches}
+        "triangles": most, "draws": calls, "hitches": hitches, "waited": late}
 
 func worst(speed: Dictionary) -> void:
     var list: Array = [["slowest", speed.slowest]]
