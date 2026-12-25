@@ -54,8 +54,8 @@ pub use camera::{Camera, CameraSpec};
 pub use color::Color;
 pub use error::{Error, Result};
 pub use gltf::{
-    Contact, GameMaterials, GameStats, JoinedMesh, LayoutGroup, LayoutNode, Library, Loose, Probe,
-    write_game_glb, write_gltf,
+    Contact, Face, GameMaterials, GameStats, JoinedMesh, LayoutGroup, LayoutNode, Library, Loose,
+    Probe, Swatches, write_game_glb, write_gltf,
 };
 pub use image::{
     Image, MAX_PIXELS, MAX_RAYS, MAX_SAMPLES, MAX_SIDE, MAX_WORKERS, Pass, write_rgba,

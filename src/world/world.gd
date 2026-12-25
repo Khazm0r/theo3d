@@ -38,7 +38,16 @@ extends Node3D
 @export var sprays: PackedFloat32Array
 ## Materials for grounds made of soils, by the name of the material.
 @export var grounds: Dictionary
+## Buildings far away are drawn as one simple model: its number, the middle and
+## radius of the building, its place and turn.
+@export var homes: Array
+## Metres from a building at which that happens, 0 never.
+@export var reach := 0.0
 var draws: Array[MultiMeshInstance3D] = []
+var _houses: Array[MeshInstance3D] = []
+var _own: Array = []
+## The step each batch waits for, one list entry per batch.
+var _wait := PackedInt32Array()
 var active := PackedInt32Array()
 var _models: Array = []
 var _centers := PackedVector3Array()
@@ -67,34 +76,29 @@ func _ready() -> void:
                 resources.free()
                 push_error("Missing mesh " + key)
                 return
-            var mesh := item.mesh
-            # Instances share the import. The first one keeps its materials there.
-            var known := mesh.has_meta("theo_materials")
-            var first: Array = mesh.get_meta("theo_materials", [])
-            for k in mesh.get_surface_count():
-                if not known:
-                    first.append(mesh.surface_get_material(k))
-                var wanted := _finish(first[k])
-                if wanted != mesh.surface_get_material(k):
-                    if known and mesh == item.mesh:
-                        mesh = mesh.duplicate() as Mesh
-                    mesh.surface_set_material(k, wanted)
-            if not known:
-                mesh.set_meta("theo_materials", first)
-            if river_preview:
-                for k in mesh.get_surface_count():
-                    var mat := mesh.surface_get_material(k)
-                    if mat and mat.resource_name == "ThWater":
-                        # Preserve the shared import for other scene instances.
-                        if mesh == item.mesh:
-                            mesh = mesh.duplicate() as Mesh
-                        mesh.surface_set_material(k, river_preview)
+            var mesh := _dress(item.mesh)
             if surfaces and not grounds.is_empty():
                 mesh = _soil(mesh)
             if water and not waters.is_empty():
                 mesh = _flow(mesh, mesh != item.mesh)
             meshes.append(mesh)
         _models.append(meshes)
+    for i in homes.size():
+        var item := resources.find_child("F%03d" % int(homes[i][0]), true, false) as MeshInstance3D
+        if item == null or item.mesh == null:
+            continue
+        var home: Array = homes[i]
+        var house := MeshInstance3D.new()
+        house.name = "Home%d" % i
+        house.mesh = _dress(item.mesh)
+        house.position = Vector3(home[5], home[6], home[7])
+        house.rotation.y = deg_to_rad(home[8])
+        house.visible = false
+        add_child(house)
+        _houses.append(house)
+        _own.append([])
+    if _houses.size() != homes.size():
+        homes = []
     resources.free()
     if water and water_material == null and not waters.is_empty():
         _fill()
@@ -128,9 +132,37 @@ func _ready() -> void:
         draws.append(draw)
         _centers.append(Vector3(batch[3], batch[4], batch[5]))
         active.append(-2)
+        _wait.append(-1)
+        if batch.size() > 7 and not homes.is_empty():
+            _own[int(batch[7])].append(draws.size() - 1)
     if hide_rooms and not occluders.is_empty() and not OS.has_feature("web"):
         _hide()
     select_local(eye)
+
+func _dress(shared: Mesh) -> Mesh:
+    var mesh := shared
+    # Instances share the import. The first one keeps its materials there.
+    var known := mesh.has_meta("theo_materials")
+    var first: Array = mesh.get_meta("theo_materials", [])
+    for k in mesh.get_surface_count():
+        if not known:
+            first.append(mesh.surface_get_material(k))
+        var wanted := _finish(first[k])
+        if wanted != mesh.surface_get_material(k):
+            if known and mesh == shared:
+                mesh = mesh.duplicate() as Mesh
+            mesh.surface_set_material(k, wanted)
+    if not known:
+        mesh.set_meta("theo_materials", first)
+    if river_preview:
+        for k in mesh.get_surface_count():
+            var mat := mesh.surface_get_material(k)
+            if mat and mat.resource_name == "ThWater":
+                # Preserve the shared import for other scene instances.
+                if mesh == shared:
+                    mesh = mesh.duplicate() as Mesh
+                mesh.surface_set_material(k, river_preview)
+    return mesh
 
 func _fade(draw: MultiMeshInstance3D, instances: MultiMesh, batch: Array) -> void:
     var most := 0.0
@@ -370,14 +402,16 @@ func _exit_tree() -> void:
 func select_local(camera: Vector3) -> void:
     if draws.size() != batches.size():
         return
-    var rules := [cutoff, full_detail]
+    var rules := [cutoff, full_detail, reach]
     var fresh := rules != _rules or not _last.is_finite()
     if not fresh and camera == _last:
         return
     var list: Array[int] = []
     if fresh:
         _due.clear()
-        list.assign(range(batches.size()))
+        # Buildings first, they decide about their batches.
+        list.assign(range(-homes.size(), batches.size()))
+        _wait.fill(-1)
     else:
         _moved += camera.distance_to(_last)
         list = _soon
@@ -386,18 +420,26 @@ func select_local(camera: Vector3) -> void:
         var steps: Array = range(_seen + 1, now + 1) if now - _seen < _due.size() else _due.keys()
         for step in steps:
             if step <= now and _due.has(step):
-                list.append_array(_due[step])
+                for i in _due[step]:
+                    if i < 0 or _wait[i] == step:
+                        list.append(i)
                 _due.erase(step)
         _seen = now
     _rules = rules
     _last = camera
     _soon = []
-    for i in list:
-        var slack := _select(i, camera)
+    var k := 0
+    # A building that comes near adds its batches behind.
+    while k < list.size():
+        var i := list[k]
+        k += 1
+        var slack := _select(i, camera) if i >= 0 else _house(-1 - i, camera, list, fresh)
         if is_inf(slack):
             continue
         # A little early, so that rounding never makes a change late.
         var step := int((_moved + slack - 0.001) * 4.0)
+        if i >= 0:
+            _wait[i] = step
         if step <= _seen:
             _soon.append(i)
         elif _due.has(step):
@@ -405,9 +447,28 @@ func select_local(camera: Vector3) -> void:
         else:
             _due[step] = [i]
 
+## Draw a building as one model or as its parts.
+func _house(i: int, camera: Vector3, list: Array[int], fresh: bool) -> float:
+    var home: Array = homes[i]
+    var distance := maxf(camera.distance_to(Vector3(home[1], home[2], home[3])) - float(home[4]), 0.0)
+    var far := not full_detail and reach > 0.0 and distance >= reach
+    var was: bool = _houses[i].get_meta("far", false)
+    if far:
+        for j in _own[i] if fresh or not was else []:
+            draws[j].visible = false
+            active[j] = -1
+            _wait[j] = -1
+    elif was and not fresh:
+        list.append_array(_own[i])
+    _houses[i].set_meta("far", far)
+    _houses[i].visible = far and distance < cutoff
+    return minf(absf(distance - reach), absf(distance - cutoff))
+
 ## Detail of one batch. Returns how far the camera can move without a change.
 func _select(i: int, camera: Vector3) -> float:
     var batch: Array = batches[i]
+    if batch.size() > 7 and not homes.is_empty() and _houses[int(batch[7])].get_meta("far", false):
+        return INF
     var model := int(batch[0])
     var distance := maxf(camera.distance_to(_centers[i]) - float(batch[6]), 0.0)
     var limits: Array = levels[model]

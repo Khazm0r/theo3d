@@ -1,0 +1,399 @@
+//! One simple model per building for the distance. A furnished house has more
+//! than a hundred batches, from far away it is a single thing. Things in
+//! closed rooms are left out and details below a pixel are drawn together.
+use super::{Batch, Bounds, Instance, Job, Model, Zone};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use theo_geom::Vec3;
+use theo_render::{Face, JoinedMesh, Library, Swatches};
+
+/// Metres between the camera and the hull of a building from which on its
+/// simple model is drawn.
+pub(super) const REACH: f32 = 90.;
+/// Corners within this distance fall together, less than a pixel at `REACH`.
+const CELL: f64 = 0.06;
+/// Metres around the rooms that belong to a building: walls, eaves, steps.
+const AROUND: f64 = 3.;
+/// Things smaller than this are not drawn at `REACH`, see `small` in world.gd.
+const SMALL: f64 = REACH as f64 / 300.;
+/// Metres between two rays that look for the visible faces, and the rays that
+/// must hit one from some side.
+const PIXEL: f64 = 0.06;
+const LEAST: u32 = 1;
+/// Steps between two sample points for the roof above a room.
+const ROOF: usize = 7;
+
+struct Building<'a> {
+    rooms: Vec<&'a Zone>,
+    middle: Vec3,
+    reach: f64,
+}
+/// The buildings of a scene, which its rooms are named after.
+pub(super) struct Buildings<'a>(Vec<Building<'a>>);
+
+fn local(z: &Zone, p: Vec3) -> Vec3 {
+    let d = p - z.at;
+    let (s, c) = libm::sincos(z.yaw.to_radians());
+    Vec3::new(c * d.x + s * d.y, c * d.y - s * d.x, d.z)
+}
+
+impl<'a> Buildings<'a> {
+    pub fn new(zones: &'a [Zone]) -> Self {
+        let mut all = BTreeMap::<&str, Vec<&Zone>>::new();
+        // Doors have markers without a size.
+        for z in zones.iter().filter(|z| z.size.min_element() > 1.) {
+            all.entry(&z.group).or_default().push(z);
+        }
+        let list = all.into_values().map(|rooms| {
+            let middle = rooms.iter().map(|z| z.at).sum::<Vec3>() / rooms.len() as f64;
+            let reach = rooms
+                .iter()
+                .map(|z| (z.at - middle).length() + z.size.length() + AROUND)
+                .fold(0., f64::max);
+            Building {
+                rooms,
+                middle,
+                reach,
+            }
+        });
+        Self(list.collect())
+    }
+    /// Number of the building around the middle of a placement.
+    pub fn around(&self, p: Vec3) -> Option<usize> {
+        let mut best = None;
+        for (i, b) in self.0.iter().enumerate() {
+            if (p - b.middle).truncate().length() > b.reach {
+                continue;
+            }
+            for z in &b.rooms {
+                let q = local(z, p);
+                let out = (q.x.abs() - 0.5 * z.size.x)
+                    .max(q.y.abs() - 0.5 * z.size.y)
+                    .max(0.);
+                if out < AROUND
+                    && (-6. ..z.size.z + 15.).contains(&q.z)
+                    && best.is_none_or(|(d, _)| out < d)
+                {
+                    best = Some((out, i));
+                }
+            }
+        }
+        best.map(|(_, i)| i)
+    }
+}
+
+pub(super) struct Home {
+    pub at: Vec3,
+    pub yaw: f64,
+    pub middle: Vec3,
+    pub radius: f64,
+    pub model: usize,
+}
+#[derive(Default)]
+pub(super) struct Far {
+    pub homes: Vec<Home>,
+    /// Number in `homes` for every batch.
+    pub of: Vec<Option<usize>>,
+    pub meshes: Vec<JoinedMesh>,
+}
+
+/// Whether other pictures or moving water forbid a second model.
+fn plain(job: &Job, models: &[Model], i: usize) -> bool {
+    use theo_render::FinishPattern::Current;
+    let p = &job.prototypes[i];
+    models[i].terrain.is_none()
+        && !p.id.starts_with('@')
+        && !p.look.iter().flat_map(|l| &l.materials).any(|m| {
+            m.detail.as_ref().is_some_and(|d| {
+                std::mem::discriminant(&d.pattern) == std::mem::discriminant(&Current)
+            })
+        })
+}
+
+type Key = Vec<[i64; 6]>;
+
+impl Far {
+    pub fn new(
+        job: &Job,
+        models: &[Model],
+        library: &Library,
+        batches: &[Batch],
+        zones: &[Zone],
+        bounds: Bounds,
+    ) -> Self {
+        let size = (bounds.max - bounds.min).truncate().length();
+        // Nobody gets far enough away.
+        if zones.is_empty() || size < 2. * REACH as f64 || job.far <= REACH {
+            return Self::default();
+        }
+        let buildings = Buildings::new(zones);
+        let mut palette = Swatches::default();
+        let mut parts = HashMap::<usize, Option<Vec<Face>>>::new();
+        let mut of = vec![None; batches.len()];
+        let mut things: Vec<Vec<&Instance>> = vec![vec![]; buildings.0.len()];
+        for (i, b) in batches.iter().enumerate() {
+            let Some(home) = b.home else { continue };
+            let faces = parts.entry(b.model).or_insert_with(|| {
+                if !plain(job, models, b.model) {
+                    return None;
+                }
+                let level = models[b.model].levels.iter().rfind(|l| l.distance <= REACH);
+                library.mesh(level?.mesh).faces(&mut palette)
+            });
+            if faces.is_some() {
+                of[i] = Some(home);
+                things[home].extend(b.items.iter());
+            }
+        }
+        let mut homes = vec![];
+        let mut numbers = vec![None; things.len()];
+        for (i, (b, items)) in buildings.0.iter().zip(&mut things).enumerate() {
+            let first = b.rooms[0];
+            items.retain(|p| {
+                let size = models[p.model].bounds.max - models[p.model].bounds.min;
+                size.length() * p.scale as f64 >= SMALL
+            });
+            let hull = items
+                .iter()
+                .filter_map(|p| p.bounds(models[p.model].bounds).ok())
+                .reduce(Bounds::union);
+            let Some(hull) = hull else { continue };
+            let middle = (hull.min + hull.max) * 0.5;
+            numbers[i] = Some(homes.len());
+            homes.push(Home {
+                at: first.at,
+                yaw: first.yaw,
+                middle,
+                radius: (hull.max - middle).length(),
+                model: i,
+            });
+        }
+        let palette = &palette;
+        let made = theo_geom::try_parts(
+            homes.iter(),
+            usize::MAX,
+            |h| things[h.model].len(),
+            |_, h| {
+                let (faces, seen) = simple(&buildings.0[h.model], &things[h.model], &parts);
+                Ok::<_, std::convert::Infallible>((JoinedMesh::from_faces(palette, &faces), seen))
+            },
+        );
+        let Ok(made) = made;
+        // Houses that look the same from outside share a model.
+        let mut known = HashMap::<Key, usize>::new();
+        let mut meshes = vec![];
+        for (home, (mesh, seen)) in homes.iter_mut().zip(made) {
+            let next = meshes.len();
+            home.model = *known.entry(seen).or_insert(next);
+            if home.model == next {
+                meshes.push(mesh);
+            }
+        }
+        Self {
+            homes,
+            of: of
+                .into_iter()
+                .map(|h| h.and_then(|h: usize| numbers[h]))
+                .collect(),
+            meshes,
+        }
+    }
+    /// The library of a scene with these models behind its own first ones.
+    pub fn join(&mut self, library: &Library, first: usize) -> (Library, usize) {
+        let mut all = Library::default();
+        for i in 0..first {
+            all.share_level(library, i);
+        }
+        let n = first + self.meshes.len();
+        for (i, m) in std::mem::take(&mut self.meshes).into_iter().enumerate() {
+            all.insert(format!("F{i:03}"), m);
+        }
+        (all, n)
+    }
+}
+
+/// The outer faces of a building on a coarse grid, seen from its first room.
+fn simple(
+    b: &Building,
+    items: &[&Instance],
+    parts: &HashMap<usize, Option<Vec<Face>>>,
+) -> (Vec<Face>, Key) {
+    let first = b.rooms[0];
+    let mut all = vec![];
+    for (number, p) in items.iter().enumerate() {
+        let (s, c) = libm::sincos((p.yaw as f64 - first.yaw).to_radians());
+        let at = local(first, super::point(p.at));
+        let turn = |v: [f32; 3]| {
+            let v = super::point(v);
+            Vec3::new(c * v.x - s * v.y, s * v.x + c * v.y, v.z)
+        };
+        for f in parts[&p.model].iter().flatten() {
+            let q = f.corners.map(|v| at + turn(v) * p.scale as f64);
+            all.push((number, *f, q, f.normals.map(turn)));
+        }
+    }
+    // Rooms below a roof hide all that is inside of them.
+    let rooms: Vec<_> = b
+        .rooms
+        .iter()
+        .map(|z| (local(first, z.at), z.yaw - first.yaw, z.size))
+        .collect();
+    let inside = |r: &(Vec3, f64, Vec3), p: Vec3| {
+        let (s, c) = libm::sincos(r.1.to_radians());
+        let d = p - r.0;
+        Vec3::new(c * d.x + s * d.y, c * d.y - s * d.x, d.z)
+    };
+    let closed: Vec<_> = rooms
+        .iter()
+        .filter(|r| {
+            let mut open = [true; ROOF * ROOF];
+            for (_, _, q, _) in &all {
+                let q = q.map(|p| inside(r, p));
+                if q.iter().any(|p| p.z < r.2.z - 0.3) {
+                    continue;
+                }
+                for (k, free) in open.iter_mut().enumerate().filter(|(_, o)| **o) {
+                    let at = |i: usize, size: f64| ((i as f64 + 0.5) / ROOF as f64 - 0.5) * size;
+                    let (x, y) = (at(k % ROOF, r.2.x), at(k / ROOF, r.2.y));
+                    let side = |a: Vec3, b: Vec3| (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+                    let n = [side(q[0], q[1]), side(q[1], q[2]), side(q[2], q[0])];
+                    *free = !(n.iter().all(|v| *v >= 0.) || n.iter().all(|v| *v <= 0.));
+                }
+            }
+            open.iter().filter(|o| **o).count() * 10 <= ROOF * ROOF
+        })
+        .collect();
+    all.retain(|(_, _, q, _)| {
+        !closed.iter().any(|r| {
+            q.iter().all(|p| {
+                let d = inside(r, *p);
+                d.x.abs() < 0.5 * r.2.x + 0.03
+                    && d.y.abs() < 0.5 * r.2.y + 0.03
+                    && d.z > -0.05
+                    && d.z < r.2.z + 0.03
+            })
+        })
+    });
+    // The corners of a cell meet in their middle. Each material on its own, or
+    // tiles would sink into the boards below them.
+    let cell = |m: usize, p: Vec3| {
+        let [x, y, z] = [p.x, p.y, p.z].map(|v| (v / CELL).round() as i32);
+        (m, x, y, z)
+    };
+    let mut cells = HashMap::<_, (Vec3, f64)>::new();
+    for (_, f, q, _) in &all {
+        for p in q {
+            let e = cells
+                .entry(cell(f.material, *p))
+                .or_insert((Vec3::ZERO, 0.));
+            e.0 += *p;
+            e.1 += 1.;
+        }
+    }
+    let mut seen = HashSet::new();
+    let mut result = vec![];
+    for (number, mut f, q, normals) in all {
+        let keys = q.map(|p| cell(f.material, p));
+        if keys[0] == keys[1] || keys[1] == keys[2] || keys[2] == keys[0] {
+            continue;
+        }
+        // The same three corners in the same turn are the same face.
+        let start = (0..3).min_by_key(|i| keys[*i]).unwrap();
+        if !seen.insert([0, 1, 2].map(|i| keys[(start + i) % 3])) {
+            continue;
+        }
+        let q = keys.map(|k| cells[&k].0 / cells[&k].1);
+        let normal = (q[1] - q[0]).cross(q[2] - q[0]);
+        if normal.length() < 1e-6 {
+            continue;
+        }
+        let normal = normal.normalize();
+        f.corners = q.map(|p| [p.x as f32, p.y as f32, p.z as f32]);
+        f.normals = normals.map(|n| {
+            let n = if n.dot(normal) > 0.6 { n } else { normal };
+            // Rounded, so that neighbours can share a corner.
+            [n.x, n.y, n.z].map(|v| ((v * 64.).round() / 64.) as f32)
+        });
+        result.push((number, f, q));
+    }
+    let shown = visible(&result);
+    let mut key = Key::new();
+    let mut last = None;
+    let mut faces = vec![];
+    for ((number, f, _), _) in result.into_iter().zip(shown).filter(|(_, s)| *s) {
+        faces.push(f);
+        if last.replace(number) == Some(number) {
+            continue;
+        }
+        let p = items[number];
+        let q = local(first, super::point(p.at)) * 20.;
+        let turn = (p.yaw as f64 - first.yaw).rem_euclid(360.).round() as i64 % 360;
+        let [x, y, z] = [q.x, q.y, q.z].map(|v| v.round() as i64);
+        let scale = (p.scale as f64 * 100.).round() as i64;
+        key.push([p.model as i64, x, y, z, turn, scale]);
+    }
+    key.sort_unstable();
+    (faces, key)
+}
+
+/// Which faces can be seen from outside: draw all of them from many sides
+/// without perspective and count their pixels.
+fn visible(faces: &[(usize, Face, [Vec3; 3])]) -> Vec<bool> {
+    let mut most = vec![0u32; faces.len()];
+    let mut buffer = vec![];
+    for (rise, turns) in [(4f64, 12), (30., 12), (60., 6), (90., 1)] {
+        for k in 0..turns {
+            let (s, c) = libm::sincos((k as f64 + 0.5) * std::f64::consts::TAU / turns as f64);
+            let (up, flat) = libm::sincos(rise.to_radians());
+            // Towards the eye, to the right and up in the picture.
+            let eye = Vec3::new(c * flat, s * flat, up);
+            let right = Vec3::new(-s, c, 0.);
+            let top = eye.cross(right);
+            let flat = |p: Vec3| Vec3::new(p.dot(right), p.dot(top), p.dot(eye)) / PIXEL;
+            let all = || faces.iter().map(|f| f.2.map(flat));
+            let start = [Vec3::splat(f64::INFINITY), Vec3::splat(f64::NEG_INFINITY)];
+            let [lo, hi] = all()
+                .flatten()
+                .fold(start, |[a, b], p| [a.min(p), b.max(p)]);
+            let [w, h] = [hi.x - lo.x, hi.y - lo.y].map(|v| (v.max(0.) as usize + 2).min(2048));
+            buffer.clear();
+            buffer.resize(w * h, (f64::NEG_INFINITY, usize::MAX));
+            for (i, q) in all().enumerate() {
+                let q = q.map(|p| p - lo);
+                let area = (q[1] - q[0]).truncate().perp_dot((q[2] - q[0]).truncate());
+                // Seen from behind or from the side.
+                if area <= 1e-9 {
+                    continue;
+                }
+                let span = |v: [f64; 3], end: usize| {
+                    let low = v[0].min(v[1]).min(v[2]).ceil().max(0.) as usize;
+                    let high = v[0].max(v[1]).max(v[2]).floor().max(-1.) + 1.;
+                    low..(high as usize).min(end)
+                };
+                for y in span(q.map(|p| p.y), h) {
+                    for x in span(q.map(|p| p.x), w) {
+                        let side = |a: Vec3, b: Vec3| {
+                            (b.x - a.x) * (y as f64 - a.y) - (b.y - a.y) * (x as f64 - a.x)
+                        };
+                        let n = [side(q[1], q[2]), side(q[2], q[0]), side(q[0], q[1])];
+                        if n.iter().any(|v| *v < 0.) {
+                            continue;
+                        }
+                        let z = (n[0] * q[0].z + n[1] * q[1].z + n[2] * q[2].z) / area;
+                        let old = &mut buffer[y * w + x];
+                        if z > old.0 {
+                            *old = (z, i);
+                        }
+                    }
+                }
+            }
+            let mut count = HashMap::<usize, u32>::new();
+            for (_, i) in buffer.iter().filter(|b| b.1 != usize::MAX) {
+                *count.entry(*i).or_default() += 1;
+            }
+            for (i, n) in count {
+                most[i] = most[i].max(n);
+            }
+        }
+    }
+    most.iter().map(|n| *n >= LEAST).collect()
+}

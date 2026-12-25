@@ -12,7 +12,9 @@ use super::{
     world::{Kind, World},
 };
 pub use game::{GameMaterials, GameStats, write_game_glb};
-pub use library::{Contact, JoinedMesh, LayoutGroup, LayoutNode, Library, Loose, Probe};
+pub use library::{
+    Contact, Face, JoinedMesh, LayoutGroup, LayoutNode, Library, Loose, Probe, Swatches,
+};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::Write;

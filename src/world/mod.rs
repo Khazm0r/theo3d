@@ -2,6 +2,7 @@
 //! into the per-object array, even for static snapshot exports.
 pub(crate) mod brief;
 pub(crate) mod check;
+mod far;
 mod godot;
 pub(crate) mod ground;
 mod hints;
@@ -26,10 +27,10 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use theo_geom::{Bounds, Vec3};
-use theo_render::{LayoutGroup, LayoutNode};
+use theo_render::{LayoutGroup, LayoutNode, Library};
 
 const MAX_CHUNKS: usize = 4096;
-const MAX_BATCHES: usize = 8192;
+const MAX_BATCHES: usize = 32_768;
 
 pub(crate) fn limits() -> Value {
     use crate::game::prototype::{EXPANDED, PAYLOAD, STORED};
@@ -114,6 +115,8 @@ impl Instance {
     }
 }
 struct Batch {
+    /// Number of the building it belongs to.
+    home: Option<usize>,
     cell: [i32; 2],
     model: usize,
     first: usize,
@@ -155,7 +158,8 @@ fn partition(
     instances: Vec<Instance>,
     zones: &[Zone],
 ) -> Result<Vec<Batch>> {
-    type Key = ([i32; 2], Option<usize>, usize);
+    type Key = ([i32; 2], Option<usize>, Option<usize>, usize);
+    let buildings = far::Buildings::new(zones);
     let mut groups = BTreeMap::<Key, (Bounds, Vec<Instance>)>::new();
     let mut cells = BTreeSet::new();
     for p in instances {
@@ -164,11 +168,12 @@ fn partition(
             .map_err(|e| e.detail("prototype", p.model))?;
         let center = (bounds.min + bounds.max) * 0.5;
         let room = rooms::room(zones, center);
+        let home = buildings.around(center);
         let center = room.map_or(center, |i| zones[i].at);
         let cell = [center.x, center.y].map(|v| (v / job.chunk).floor() as i32);
         cells.insert(cell);
         let pair = groups
-            .entry((cell, room, p.model))
+            .entry((cell, room, home, p.model))
             .or_insert_with(|| (bounds, vec![]));
         pair.0 = pair.0.union(bounds);
         pair.1.push(p);
@@ -181,7 +186,7 @@ fn partition(
     }
     let mut first = 0;
     let mut result = vec![];
-    for ((cell, _, model), (bounds, items)) in groups {
+    for ((cell, _, home, model), (bounds, items)) in groups {
         let center = ((bounds.min + bounds.max) * 0.5).as_vec3();
         let delta = (bounds.max - center.as_dvec3()).max(center.as_dvec3() - bounds.min);
         let radius = (delta.length() * (1. + 2. * f32::EPSILON as f64)) as f32;
@@ -194,6 +199,7 @@ fn partition(
         });
         let count = items.len();
         result.push(Batch {
+            home,
             cell,
             model,
             first,
@@ -212,6 +218,7 @@ struct Files<'a> {
     dir: &'a Path,
     meshopt: bool,
     turf: Option<&'a ground::Turf>,
+    far: Option<(Library, usize)>,
 }
 impl Files<'_> {
     fn prototypes(&self, catalog: &Catalog, models: &[Model]) -> Result<Value> {
@@ -219,6 +226,9 @@ impl Files<'_> {
             File::create(self.dir.join("library.glb"))?,
             self.meshopt,
             |out| {
+                if let Some((library, n)) = &self.far {
+                    return Ok(library.write_first(*n, out)?);
+                }
                 let n = models.iter().map(|m| m.levels.len()).sum();
                 Ok(catalog.library.write_first(n, out)?)
             },
@@ -621,7 +631,16 @@ pub(crate) fn execute(
         return Ok((summary, scene));
     };
     let dir = stage.dir();
+    // Edits of an open scene replace its places, not its library.
+    let mut far = far::Far::default();
+    let godot = args.godot || prepared.as_ref().is_some_and(|s| s.only && !s.staged);
+    if godot && !prepared.as_ref().is_some_and(|s| s.delta || s.review) {
+        far = far::Far::new(&job, models, &catalog.library, &batches, zones, bounds);
+    }
+    let levels = models.iter().map(|m| m.levels.len()).sum();
+    let joined = (!far.homes.is_empty()).then(|| far.join(&catalog.library, levels));
     let files = Files {
+        far: joined,
         dir,
         meshopt: args.meshopt,
         turf: turf.as_ref(),
@@ -694,7 +713,7 @@ pub(crate) fn execute(
                 &batches,
                 !delta,
                 staging,
-                (actors.as_ref(), ground.as_ref(), s.zones, &lamps),
+                (actors.as_ref(), ground.as_ref(), s.zones, &lamps, &far),
             )?;
             if let Some((look, _)) = staging {
                 summary["stage"] = json!({"camera":"TheoCamera","lights":look.lights.len(),"size":look.size,"full_detail":true,"lighting":"approximate"});
@@ -771,7 +790,7 @@ pub(crate) fn execute(
             &batches,
             true,
             None,
-            (actors.as_ref(), ground.as_ref(), zones, &lamps),
+            (actors.as_ref(), ground.as_ref(), zones, &lamps, &far),
         )?;
         Some("world.tscn")
     } else {

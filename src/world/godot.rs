@@ -123,6 +123,7 @@ type Extras<'a> = (
     Option<&'a super::ground::Ground>,
     &'a [Zone],
     &'a super::lamps::Lamps,
+    &'a super::far::Far,
 );
 
 pub(super) fn save(
@@ -132,7 +133,7 @@ pub(super) fn save(
     batches: &[Batch],
     write_script: bool,
     staged: Option<(&theo_render::Look, Bounds)>,
-    (actors, dressed, zones, lamps): Extras<'_>,
+    (actors, dressed, zones, lamps, far): Extras<'_>,
 ) -> Result<Vec<&'static str>> {
     let soils = ground::Soils::new(job, dressed);
     if let Some(s) = &soils {
@@ -222,9 +223,14 @@ pub(super) fn save(
         .collect();
     let groups: Vec<_> = batches
         .iter()
-        .map(|b| {
+        .enumerate()
+        .map(|(i, b)| {
             let [x, y, z] = b.center;
-            json!([b.model, b.first, b.items.len(), x, z, -y, b.radius])
+            let mut row = json!([b.model, b.first, b.items.len(), x, z, -y, b.radius]);
+            if let Some(home) = far.of.get(i).copied().flatten() {
+                row.as_array_mut().unwrap().push(json!(home));
+            }
+            row
         })
         .collect();
     writeln!(
@@ -251,6 +257,39 @@ batches = {}"#,
         sep = ",";
     }
     scene.push_str(")\n");
+    if !far.homes.is_empty() {
+        let cut = |v: f64| (v * 1000.).round() / 1000.;
+        let homes: Vec<_> = far
+            .homes
+            .iter()
+            .map(|h| {
+                let row = [
+                    h.middle.x,
+                    h.middle.z,
+                    -h.middle.y,
+                    h.radius,
+                    h.at.x,
+                    h.at.z,
+                    -h.at.y,
+                    h.yaw,
+                ];
+                json!(
+                    [h.model]
+                        .iter()
+                        .map(|m| json!(m))
+                        .chain(row.map(|v| json!(cut(v))))
+                        .collect::<Vec<_>>()
+                )
+            })
+            .collect();
+        writeln!(
+            scene,
+            "homes = {}\nreach = {:.1}",
+            json!(homes),
+            super::far::REACH
+        )
+        .unwrap();
+    }
     if let Some(text) = finishes(job, models) {
         writeln!(scene, "finishes = {text}").unwrap();
     }

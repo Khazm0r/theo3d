@@ -1,9 +1,11 @@
 //! Shared world geometry. Only materials with matching bindings can share a
 //! primitive. Selected scenes do not store invisible levels or their images.
 mod cache;
+mod faces;
 mod loose;
 mod preview;
 use super::{Buffer, Error, Format, Group, Result, Value, Write, json, write_gltf_container};
+pub use faces::{Face, Swatches};
 pub use loose::Loose;
 pub use preview::{Contact, Probe};
 use std::collections::BTreeMap;
@@ -180,6 +182,9 @@ impl Library {
         let pair = other.meshes.get(index)?;
         self.meshes.push(pair.clone());
         Some((self.meshes.len() - 1, pair.1.payload()))
+    }
+    pub fn mesh(&self, index: usize) -> &JoinedMesh {
+        &self.meshes[index].1
     }
     /// Append a completed group in input order. Add the returned offset to
     /// that group's local mesh indices before creating any layout nodes.
