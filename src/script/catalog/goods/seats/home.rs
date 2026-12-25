@@ -1417,7 +1417,7 @@ fn iron_stove(g: &mut Good, s: &Set) {
     let b = 0.5 * d;
     let iron = g.common(
         "Iron",
-        "2b2c2d detail=metal rust=.12 metal=.7 rough=.5 smooth=24",
+        "4a4b4d detail=metal rust=.12 metal=.7 rough=.45 smooth=24",
     );
     let [_, flame] = coal(g);
     let (a, top) = (0.36, 0.86);
@@ -2044,7 +2044,10 @@ pub(in super::super) fn hoard(g: &mut Good) {
         "Gold",
         "e0a83c detail=stone frequency=26 contrast=.5 bump=.22 rough=.34 metal=.85 smooth=26",
     );
-    let coin = g.common("Coin", "f0bd52 rough=.26 metal=.9 smooth=30");
+    let coin = g.common(
+        "Coin",
+        "f0bd52 detail=metal bump=.2 rough=.26 metal=.9 smooth=30",
+    );
     let gem = [
         g.common("Ruby", "a3142a rough=.08 smooth=4"),
         g.common("Jade", "1f8f5f rough=.08 smooth=4"),
@@ -2304,7 +2307,7 @@ pub(in super::super) fn anvil(g: &mut Good) {
     let q = g.q;
     let steel = g.common(
         "Iron",
-        "3b3d40 detail=metal edges=.5 metal=.8 rough=.42 smooth=24",
+        "54575b detail=metal edges=.5 metal=.8 rough=.42 smooth=24",
     );
     let bark = g.mat("Wood");
     let band = g.mat("Metal");
@@ -2442,7 +2445,7 @@ pub(in super::super) fn hooks(g: &mut Good) {
     let y = 0.01;
     let ends = [[-a + 0.09, y, rod], [a - 0.09, y, rod]];
     t += &tube(q, &s.metal, &ends, 0.009);
-    let iron = g.common("Pan", "3b3c3e detail=metal metal=.75 rough=.42 smooth=60");
+    let iron = g.common("Pan", "55575a detail=metal metal=.75 rough=.42 smooth=60");
     let copper = g.common("Copper", "b4683c detail=metal metal=.85 rough=.3 smooth=60");
     let green = g.common(
         "Herb",

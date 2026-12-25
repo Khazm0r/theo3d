@@ -1258,3 +1258,24 @@ impl Kit<'_> {
         2. * (self.half[0] + self.thick)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn iron_is_dark_but_bright_enough_to_reflect() {
+        // A metal shows its colour only in what it reflects. Below this
+        // brightness it looks like a hole, even next to a lamp.
+        let mut seen = 0;
+        for style in &STYLES {
+            for line in style.materials.lines().filter(|l| l.contains("Iron ")) {
+                let hex = line.split_whitespace().nth(2).unwrap();
+                let red = u8::from_str_radix(&hex[..2], 16).unwrap();
+                assert!((0x40..0x90).contains(&red), "{}: {line}", style.name);
+                seen += 1;
+            }
+        }
+        assert!(seen > 4, "{seen}");
+    }
+}

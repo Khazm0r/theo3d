@@ -21,7 +21,7 @@ mat ThTimberPlank 7f6245 detail=wood age=.3 smooth=30 seed=5
 mat ThTimberPost 5a3f29 detail=wood age=.3 smooth=30
 mat ThTimberBeam 5a3f29 detail=wood age=.3 smooth=30 seed=3
 mat ThTimberStone 8a8375 detail=hewn dirt=.4 smooth=20
-mat ThTimberIron 2c2a28 detail=metal metal=.7 rough=.55 rust=.3
+mat ThTimberIron 4c4946 detail=metal metal=.7 rough=.5 rust=.3
 mat ThTimberLight ffc466 glow=5,2.3,.5 rough=.4
 mat ThTimberPlaster dccfb2 detail=plaster age=.3 smooth=20
 mat ThTimberShingle 6b5a49 detail=wood edges=.3 rough=.9 smooth=20

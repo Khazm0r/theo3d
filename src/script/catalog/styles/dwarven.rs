@@ -18,7 +18,7 @@ mat ThDwarvenStone 4b5663 detail=hewn edges=.45 dirt=.3 streaks=.3 smooth=20
 mat ThDwarvenTrim 969b9c detail=hewn bump=.3 edges=.3 dirt=.35 streaks=.25 smooth=20
 mat ThDwarvenFloor 434d59 detail=granite rough=.35 smooth=24
 mat ThDwarvenBronze b9803f detail=metal metal=.75 age=.35 smooth=24
-mat ThDwarvenIron 303336 detail=metal metal=.35 rough=.6 rust=.3 edges=.3 smooth=24
+mat ThDwarvenIron 474c51 detail=metal metal=.55 rough=.52 rust=.3 edges=.3 smooth=24
 mat ThDwarvenEmber b0521a detail=oxide frequency=7 contrast=.7 bump=.3 rough=.9 smooth=10 glow=.3,.075,.001
 mat ThDwarvenFlame e8902c detail=oxide frequency=9 contrast=.5 bump=.2 rough=.8 smooth=10 glow=1.5,.52,.012"#,
     hooks: outside::HOOKS,

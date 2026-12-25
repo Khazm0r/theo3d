@@ -22,7 +22,7 @@ mat ThNordicPlank a8947a detail=wood age=.3 smooth=30 seed=4
 mat ThNordicRoof 46362a detail=wood age=.3 smooth=30 seed=9
 mat ThNordicCarve b28a58 detail=wood age=.2 smooth=44
 mat ThNordicStone 6f6b63 detail=hewn dirt=.4 smooth=24
-mat ThNordicIron 262423 detail=metal metal=.5 rough=.6 rust=.3 smooth=40
+mat ThNordicIron 454240 detail=metal metal=.6 rough=.52 rust=.3 smooth=40
 mat ThNordicRed 77342a detail=wood contrast=.3 age=.4 rough=.88 smooth=40
 mat ThNordicBlue 3b5262 detail=wood contrast=.3 age=.4 rough=.88 smooth=40
 mat ThNordicEmber 6a2405 detail=oxide frequency=9 contrast=.9 bump=.2 rough=.8 glow=.5,.125,.001

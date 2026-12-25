@@ -20,7 +20,7 @@ mat ThHouseDark 8d7a63 detail=hewn frequency=1.8 dirt=.3
 mat ThHouseTile a4573a detail=blocks frequency=2.6 tint=6b3222 age=.25 cracks=0
 mat ThHouseShutter 56725f detail=wood contrast=.3 edges=.4 dirt=.2
 mat ThHouseSash e9e0cc detail=plain edges=.2 dirt=.2
-mat ThHouseIron 6a6662 detail=metal rust=.3
+mat ThHouseIron 78746f detail=metal rust=.3
 mat ThHouseLeaf 5b7a37 detail=stone frequency=6 contrast=.4 bump=.1 rough=.8
 mat ThHouseBloom c9503f detail=stone frequency=6 contrast=.2 rough=.7
 mat ThHouseGlow ffcf7d glow=4,2.1,.6 rough=.4"#,

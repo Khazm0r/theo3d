@@ -20,7 +20,7 @@ mat ThDesertTile 2592c6 detail=marble contrast=.25 rough=.27 smooth=20
 mat ThDesertBlue 27509c detail=marble contrast=.25 rough=.3 smooth=20
 mat ThDesertFloor cfa67c detail=marble contrast=.3 rough=.34 smooth=30
 mat ThDesertWood 6b4027 detail=wood age=.2 smooth=34
-mat ThDesertBrass c98f3d detail=metal metal=.55 edges=.4 rough=.34 smooth=30
+mat ThDesertBrass c99a48 detail=metal metal=.55 edges=.4 rough=.34 smooth=30
 mat ThDesertFlame ffb866 glow=1.9,.86,.24 rough=.5"#,
     hooks: Hooks {
         doorway: Some(|kit, s| kit.desert_doorway(s)),

@@ -19,7 +19,7 @@ mat ThCastleTrim a3988a detail=hewn bump=.4 edges=.4
 mat ThCastleFloor 6c645a detail=hewn bump=.4 dirt=.5
 mat ThCastleBeam 6b4a31 detail=wood age=.3
 mat ThCastlePlank 7a563a detail=wood age=.3
-mat ThCastleIron 5a5753 detail=metal rust=.3
+mat ThCastleIron 6f6c68 detail=metal rust=.3
 mat ThCastleCloth 7d1f22 detail=weave
 mat ThCastleGold b98a3c detail=weave metal=.25 rough=.7
 mat ThCastleAshlar a59d8c detail=hewn age=.35 cracks=0

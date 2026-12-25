@@ -19,7 +19,7 @@ mat ThUnderworldStone 484355 detail=hewn cracks=.4 edges=.35 dirt=.3 smooth=16
 mat ThUnderworldBone cdbea8 detail=hewn contrast=.4 bump=.3 cracks=.4 dirt=.5 streaks=.35 smooth=30
 mat ThUnderworldThorn 211e28 detail=hewn bump=.35 edges=.35 smooth=16
 mat ThUnderworldFloor 504a5d detail=hewn rough=.3 bump=.35 cracks=.4 smooth=16
-mat ThUnderworldIron 3b3735 detail=metal metal=.5 rust=.5
+mat ThUnderworldIron 524d4a detail=metal metal=.6 rust=.45
 mat ThUnderworldEmber 5a1606 detail=oxide frequency=2 contrast=.8 bump=.1 rough=.8 glow=.5,.05,.002
 mat ThUnderworldCore a8420c rough=.7 glow=1.05,.25,.015
 mat ThUnderworldFlame 5fd8a0 glow=.18,1.7,.8 rough=.4"#,

@@ -16,8 +16,8 @@ pub(super) const STYLE: Style = Style {
     materials: r#"mat ThIndustrialBrick 86402c 8d8073 texture=brick scale=.75,.75 texels=512 detail=stone frequency=1.7 contrast=.3 bump=.06 rough=.9
 mat ThIndustrialConcrete 9b9a95 detail=concrete age=.6
 mat ThIndustrialFloor 84837f detail=concrete frequency=4 dirt=.5 rough=.46
-mat ThIndustrialSteel 3e5358 detail=metal age=.5 rough=.5 metal=.3 smooth=24
-mat ThIndustrialFrame 24292b detail=metal age=.5 rough=.52 metal=.25
+mat ThIndustrialSteel 486066 detail=metal age=.5 rough=.44 metal=.4 smooth=24
+mat ThIndustrialFrame 30373a detail=metal age=.5 rough=.46 metal=.35
 mat ThIndustrialDeck 8b9294 detail=metal age=.4 rough=.5 metal=.35 smooth=20
 mat ThIndustrialPipe b9bec0 detail=metal age=.3 rough=.36 metal=.4
 mat ThIndustrialPaint d6a21f detail=plain edges=.7 rust=.3 rough=.6
