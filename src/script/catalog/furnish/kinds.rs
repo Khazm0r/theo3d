@@ -136,11 +136,7 @@ impl Den<'_> {
         if self.base == "station" {
             return self.deck(kind);
         }
-        self.shelves = match kind {
-            "study" | "library" => 1,
-            "kitchen" | "tavern" | "dining" => 2,
-            _ => 0,
-        };
+        self.shelves = goods::Hold::of(kind);
         match kind {
             "tavern" => self.tavern(),
             "kitchen" => self.kitchen(),

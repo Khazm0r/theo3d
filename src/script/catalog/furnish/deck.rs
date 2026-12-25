@@ -332,11 +332,10 @@ impl Den<'_> {
     fn hold(&mut self) {
         let yaws = self.way();
         let long = if self.area() > 60. { 3 } else { 2 };
-        let racks: Vec<_> = (0..long)
-            .map(|k| ("shelf", [CARGO, CARGO_TWO][k % 2]))
-            .collect();
-        let back: Vec<_> = racks.iter().rev().copied().collect();
-        for _ in 0..self.many(24.).clamp(1, 14) {
+        for row in 0..self.many(24.).clamp(1, 14) {
+            let rack = |k| ("shelf", [CARGO, CARGO_TWO, CARGO_THREE][(k + row) % 3]);
+            let racks: Vec<_> = (0..long).map(rack).collect();
+            let back: Vec<_> = (0..long).rev().map(|k| rack(k + 1)).collect();
             if !self.block(&racks, &back, &yaws, Spot::Spread) {
                 break;
             }

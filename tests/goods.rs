@@ -301,8 +301,63 @@ fn alone(room: &str, name: &str, quality: &str) -> String {
     )
 }
 
+/// Shelves of furnished rooms: books in a study, jars in a cellar. Each kind
+/// of room has copies of its own, all without loose parts and not too heavy.
+#[test]
+fn shelves_fit_their_room_and_have_no_loose_parts() {
+    let kinds = ["library", "tavern", "store", "workshop", "dormitory"];
+    let test = |style: &str| {
+        let mut seen = std::collections::BTreeSet::new();
+        for kind in kinds {
+            let room = unpack(&format!(
+                "world A seed=3\nquality standard\nhall 14,18,5 style={style} id=R\nfurnish R {kind} density=2\n"
+            ));
+            let (mut text, mut names) = (String::new(), vec![]);
+            for part in room.split("\nmodel ").skip(1) {
+                if part.starts_with("Th_shelf") {
+                    let end = part.find("\nend").unwrap() + 4;
+                    text += &format!("model {}\n", &part[..end]);
+                    names.push(part.split_whitespace().next().unwrap().to_owned());
+                }
+            }
+            if names.is_empty() {
+                // Some dormitories have wardrobes only.
+                assert_eq!(kind, "dormitory", "{style}");
+                continue;
+            }
+            for name in &names {
+                assert!(seen.insert(name.clone()), "{style}: {name} in two kinds");
+            }
+            let mut src = "world A\nquality standard\n".to_owned();
+            for l in room.lines() {
+                let own = l.split(' ').nth(1).unwrap_or("");
+                if l.starts_with("mat")
+                    && text.split([' ', '/', '=', '\n']).any(|w| w == own)
+                    && !src.contains(&format!("{l}\n"))
+                {
+                    src += &format!("{l}\n");
+                }
+            }
+            src += &text;
+            for (i, name) in names.iter().enumerate() {
+                src += &format!("put {name} {},0\n", 3 * i);
+            }
+            let v = check(&src);
+            assert!(v.get("hints").is_none(), "{style} {kind}: {}", v["hints"]);
+            let n = v["triangles"].as_u64().unwrap() / names.len() as u64;
+            assert!(n < 7000, "{style} {kind}: {n} triangles");
+        }
+    };
+    std::thread::scope(|s| {
+        for part in STYLES.chunks(4) {
+            let usual = part.iter().filter(|s| **s != "station");
+            s.spawn(move || usual.for_each(|style| test(style)));
+        }
+    });
+}
+
 /// Forms of a thing that only the rooms of a station use, with their size.
-const FORMS: [(&str, &str, [f64; 3]); 15] = [
+const FORMS: [(&str, &str, [f64; 3]); 16] = [
     ("throne", "counter_station_21", [1.6, 0.8, 1.08]),
     ("kitchen", "counter_station_22", [1.6, 0.7, 1.05]),
     ("throne", "table_station_21", [2.1, 2.1, 1.9]),
@@ -311,6 +366,7 @@ const FORMS: [(&str, &str, [f64; 3]); 15] = [
     ("library", "shelf_station_22", [1.2, 0.6, 2.05]),
     ("store", "shelf_station_23", [1.7, 0.62, 2.]),
     ("store", "shelf_station_24", [1.7, 0.62, 2.]),
+    ("store", "shelf_station_27", [1.7, 0.62, 2.]),
     ("kitchen", "shelf_station_25", [1.3, 0.5, 1.8]),
     ("library", "shelf_station_26", [1.2, 0.6, 2.05]),
     ("dormitory", "bed_station_21", [1.1, 2.1, 2.05]),

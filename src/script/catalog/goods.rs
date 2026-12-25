@@ -9,6 +9,7 @@ mod seats;
 mod stores;
 mod worked;
 pub(super) use seats::{decks, home::bath};
+pub(super) use stores::Hold;
 
 /// One thing of the catalog: centred on the floor at height 0, front towards
 /// -Y. Its size is the same in every style, so a plan fits all of them.
@@ -29,8 +30,8 @@ impl Thing {
 /// How many copies of a thing differ, in what they hold or how cloth falls.
 pub(super) fn variants(name: &str) -> usize {
     match name {
-        // As many again for the shelves of a library and of a kitchen.
-        "shelf" => 4,
+        // As many again for the shelves of each kind of room.
+        "shelf" => stores::COPIES,
         "hooks" => 3,
         "bed" | "bowl" | "book" => 3,
         "sack" | "hoard" => 2,

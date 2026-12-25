@@ -1,6 +1,8 @@
 //! Shelf, chest, barrel and crate.
 use super::*;
 use std::f64::consts::{PI, TAU};
+mod held;
+pub(in super::super) use held::{COPIES, Hold};
 
 type Point = [f64; 3];
 type Flat = [f64; 2];
@@ -763,20 +765,19 @@ fn bays(x: f64, y: f64, levels: &[f64], thick: f64, top: f64) -> Vec<Bay> {
 /// Things in every bay from the lowest one upwards. A dot is a gap, all gaps
 /// of a board are equally wide.
 fn stock(g: &mut Good, bays: &[Bay], plan: &[&str]) -> String {
-    if g.q == Quality::Blockout {
+    if g.q == Quality::Blockout || g.load == 0 {
         return String::new();
     }
     if g.variant > 0 {
-        return mixed(g, bays, plan);
+        return held::mixed(g, bays, plan);
     }
     let mut s = String::new();
     for (bay, plan) in bays.iter().zip(plan) {
         let all: Vec<_> = plan
             .split(' ')
             .map(|name| {
-                let at = name.find(|c: char| c.is_ascii_digit());
-                let (name, n) = name.split_at(at.unwrap_or(name.len()));
-                (name != ".").then(|| item(g, name, n.parse().unwrap_or(1), bay.room))
+                let (name, n) = held::split(name);
+                (name != ".").then(|| item(g, name, n, bay.room))
             })
             .collect();
         let used: f64 = all.iter().flatten().map(|(_, w)| w).sum();
@@ -796,81 +797,46 @@ fn stock(g: &mut Good, bays: &[Bay], plan: &[&str]) -> String {
     }
     s
 }
-/// The same boards with other things: a new order of the usual ones, books
-/// for a study, or what belongs into a kitchen.
-fn mixed(g: &mut Good, bays: &[Bay], plan: &[&str]) -> String {
-    let books = "books5 lean6 scrolls6 books7 pile3 books4 lean4 box pile2 books6";
-    let food = "crock jar8 jar7 basket bowls3 mugs3 cloths3 crock flask8 bowls2 basket mugs2";
-    let usual = plan.join(" ");
-    let list = match (g.variant / 4, g.style) {
-        (0, _) | (_, "station") => &usual,
-        (1, _) => books,
-        _ => food,
-    };
-    let mut deck: Vec<_> = list.split(' ').filter(|name| *name != ".").collect();
-    for i in (1..deck.len()).rev() {
-        deck.swap(i, (g.rng.unit() * (i + 1) as f64) as usize);
-    }
-    let mut next = deck.iter().cycle();
-    let mut s = String::new();
-    let mut parts = 0;
-    for (i, bay) in bays.iter().enumerate() {
-        let most = g.load * (i + 1) / bays.len();
-        let wide = bay.x[1] - bay.x[0];
-        let full = g.rng.between(0.6, 0.85) * wide;
-        let mut row = vec![];
-        let mut used = 0.;
-        for _ in 0..5 {
-            let name = *next.next().unwrap();
-            let at = name.find(|c: char| c.is_ascii_digit());
-            let (name, n) = name.split_at(at.unwrap_or(name.len()));
-            let (text, w) = item(g, name, n.parse().unwrap_or(1), bay.room);
-            let n = text.lines().count();
-            if used + w < 0.94 * wide && parts + n <= most {
-                parts += n;
-                used += w;
-                row.push((text, w, g.rng.between(0.3, 1.)));
-            }
-            if used > full {
-                break;
-            }
-        }
-        // Uneven gaps share what is left.
-        let last = g.rng.between(0.3, 1.);
-        let sum: f64 = row.iter().map(|r| r.2).sum::<f64>() + last;
-        let mut x = bay.x[0];
-        for (text, w, gap) in row {
-            x += (wide - used) * gap / sum;
-            s += &moved(&text, [x, bay.y, bay.z - 0.0008]);
-            x += w;
-        }
-    }
-    g.load = parts;
-    s
+fn paper(g: &mut Good) -> String {
+    g.own(
+        "ShelfPaper",
+        "d9cba8 detail=fabric frequency=14 contrast=.16 bump=.03 rough=.9 smooth=40",
+    )
 }
-/// A thing on a board, from 0 to its width, with its middle at Y 0.
+fn clay(g: &mut Good) -> String {
+    let color = match g.style {
+        "castle" => "6f6a5c",
+        "nordic" => "5b4a3c",
+        "timber" => "8f8468",
+        _ => "a8623d",
+    };
+    g.own(
+        "ShelfClay",
+        &format!("{color} detail=stone frequency=4 contrast=.3 bump=.04 rough=.7 smooth=40"),
+    )
+}
+fn wicker(g: &mut Good) -> String {
+    g.own(
+        "ShelfWicker",
+        "b08a55 detail=fabric frequency=26 contrast=.5 bump=.25 rough=.85 smooth=24",
+    )
+}
+fn glass(g: &mut Good) -> String {
+    g.own(
+        "ShelfGlass",
+        if g.style == "underworld" {
+            "3fae7c glow=.02,.3,.14 rough=.3 smooth=40"
+        } else {
+            "3b7468 detail=stone frequency=3 contrast=.15 bump=.005 rough=.12 smooth=50"
+        },
+    )
+}
+/// A thing on a board, from 0 to its width, with its middle at Y 0. It keeps
+/// within 12 cm of that middle, so that it fits the boards of all styles.
 fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
     let q = g.q;
     let [wood, board, frame, metal, cloth] = mats(g, ["Wood", "Board", "Frame", "Metal", "Cloth"]);
     let round = q.pick(6, 10, 20);
-    let paper = |g: &mut Good| {
-        g.own(
-            "ShelfPaper",
-            "d9cba8 detail=fabric frequency=14 contrast=.16 bump=.03 rough=.9 smooth=40",
-        )
-    };
-    let clay = |g: &mut Good| {
-        let color = match g.style {
-            "castle" => "6f6a5c",
-            "nordic" => "5b4a3c",
-            "timber" => "8f8468",
-            _ => "a8623d",
-        };
-        g.own(
-            "ShelfClay",
-            &format!("{color} detail=stone frequency=4 contrast=.3 bump=.04 rough=.7 smooth=40"),
-        )
-    };
     let mut s = String::new();
     let w = match name {
         "books" | "lean" => {
@@ -882,15 +848,23 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
                     )
                 });
             let page = paper(g);
-            let covers = [&red, &cloth, &green];
+            let hide = held::leather(g);
+            let covers = [&red, &cloth, &green, &hide];
+            // Books of one size and mostly one colour stand together.
+            let main = (g.rng.unit() * 4.) as usize % 4;
+            let size = g.rng.between(0.17, 0.255);
             let mut x = 0.;
             let mut before = 1.;
             for i in 0..n {
-                let t = g.rng.between(0.026, 0.05);
-                let tall = g.rng.between(0.19, 0.275).min(room - 0.025);
-                let d = g.rng.between(0.14, 0.17);
-                let shy = g.rng.between(0., 0.012);
-                let cover = covers[(g.rng.unit() * 3.) as usize % 3];
+                let t = g.rng.between(0.024, 0.052);
+                let tall = (size + g.rng.between(-0.018, 0.024)).min(room - 0.025);
+                let d = g.rng.between(0.13, 0.17);
+                let shy = g.rng.between(0., 0.02);
+                let cover = if g.rng.unit() < 0.5 {
+                    covers[main]
+                } else {
+                    covers[(g.rng.unit() * 4.) as usize % 4]
+                };
                 if name == "lean" && i + 1 == n {
                     // The last one leans against the others.
                     let tall = tall.min(before);
@@ -916,19 +890,22 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
                 "6e2a20 detail=stone frequency=9 contrast=.3 bump=.04 rough=.62",
             );
             let page = paper(g);
+            let hide = held::leather(g);
+            let first = (g.rng.unit() * 3.) as usize;
             let mut z = 0.;
             for i in 0..n {
-                let t = g.rng.between(0.03, 0.05);
-                let tall = 0.235 - 0.018 * i as f64;
-                let (sin, cos) = libm::sincos(g.rng.between(-0.13, 0.13));
-                let cover = [&cloth, &red][i % 2];
-                s += &book(q, [cover, &page], [t, 0.16, tall], &|[u, v, w]| {
+                let t = g.rng.between(0.026, 0.05).min((room - 0.02) / n as f64);
+                let tall = 0.236 - g.rng.between(0.012, 0.022) * i as f64;
+                let d = g.rng.between(0.145, 0.165);
+                let (sin, cos) = libm::sincos(g.rng.between(-0.2, 0.2));
+                let cover = [&cloth, &red, &hide][(i + first) % 3];
+                s += &book(q, [cover, &page], [t, d, tall], &|[u, v, w]| {
                     let w = w - 0.5 * tall;
-                    [0.12 + w * cos - v * sin, w * sin + v * cos, z + u]
+                    [0.135 + w * cos - v * sin, w * sin + v * cos, z + u]
                 });
                 z += t - 0.0005;
             }
-            0.24
+            0.27
         }
         "scrolls" => {
             let page = paper(g);
@@ -1003,6 +980,7 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
                     "2589ae detail=stone frequency=3 contrast=.3 bump=.012 rough=.24 smooth=40",
                 ),
                 "elven" => frame.clone(),
+                _ if g.variant > 0 && g.rng.unit() < 0.35 => held::cream(g),
                 _ => clay(g),
             };
             let k = (0.92 * room / 0.27).min(if n > 1 { 0.1 * n as f64 } else { 0.8 });
@@ -1088,7 +1066,10 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
             2. * c
         }
         "box" => {
-            let (w, d, h) = (0.22, 0.075, 0.1);
+            let (mut w, d, mut h) = (0.22, 0.075, 0.1);
+            if g.variant > 0 {
+                (w, h) = (g.rng.between(0.17, 0.27), g.rng.between(0.075, 0.125));
+            }
             s += &bar(
                 &board,
                 [0.004, -d + 0.004, 0.],
@@ -1124,10 +1105,7 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
             w
         }
         "basket" => {
-            let wicker = g.own(
-                "ShelfWicker",
-                "b08a55 detail=fabric frequency=26 contrast=.5 bump=.25 rough=.85 smooth=24",
-            );
+            let wicker = wicker(g);
             let rows = q.pick(2, 4, 7);
             let mut line = vec![[0.02, 0.], [0.082, 0.]];
             for i in 0..rows {
@@ -1146,32 +1124,57 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
                 [0.02, 0.096],
             ]);
             s += &pot(q, &wicker, [0.118, 0., 0.], &line);
-            // A cloth and round loaves in it.
-            let bread = g.own(
-                "ShelfBread",
-                "a8693a detail=stone frequency=16 contrast=.35 bump=.12 rough=.85",
-            );
-            for (x, y, r) in [
-                (0.075, -0.02, 0.044),
-                (0.15, -0.032, 0.046),
-                (0.122, 0.042, 0.048),
-            ] {
-                s += &format!(
-                    "  orb {bread} {} {} sides={}\n",
-                    show([x, y, 0.112]),
-                    show([r, r, 0.75 * r]),
-                    q.pick(5, 6, 12)
+            // Round loaves, apples or folded cloth in it.
+            let kind = match Hold::read(g.variant) {
+                _ if g.variant == 0 => 0.,
+                Hold::Linen | Hold::Tools => 1.,
+                _ => g.rng.unit(),
+            };
+            if kind < 0.4 {
+                let bread = g.own(
+                    "ShelfBread",
+                    "a8693a detail=stone frequency=16 contrast=.35 bump=.12 rough=.85",
                 );
+                for (x, y, r) in [
+                    (0.075, -0.02, 0.044),
+                    (0.15, -0.032, 0.046),
+                    (0.122, 0.042, 0.048),
+                ] {
+                    s += &format!(
+                        "  orb {bread} {} {} sides={}\n",
+                        show([x, y, 0.112]),
+                        show([r, r, 0.75 * r]),
+                        q.pick(5, 6, 12)
+                    );
+                }
+            } else if kind < 0.7 {
+                let [red, green] = [("ShelfRed", RED), ("ShelfGreen", GREEN)]
+                    .map(|(role, look)| g.own(role, look));
+                let turn = g.rng.between(0., TAU);
+                for i in 0..5 {
+                    let (sn, cs) = libm::sincos(turn + 0.2 * TAU * f64::from(i));
+                    let mat = if i == 3 { &green } else { &red };
+                    s += &format!(
+                        "  orb {mat} {} .031,.031,.031 sides={}\n",
+                        show([0.118 + 0.054 * cs, 0.054 * sn, 0.112]),
+                        q.pick(4, 5, 10)
+                    );
+                }
+            } else {
+                for (y, h) in [(-0.062, 0.128), (-0.008, 0.142)] {
+                    s += &soft(q, &cloth, [0.05, y, 0.09], [0.186, y + 0.066, h], 0.012);
+                }
             }
             0.236
         }
         "cloths" => {
             let page = paper(g);
             let mut z = 0.;
+            let first = if g.variant > 0 { g.rng.unit() } else { 0. };
             for i in 0..n {
-                let h = g.rng.between(0.032, 0.045);
+                let h = g.rng.between(0.032, 0.045).min((room - 0.02) / n as f64);
                 let x = g.rng.between(0., 0.012);
-                let mat = [&cloth, &page][i % 2];
+                let mat = [&cloth, &page][(i + usize::from(first > 0.5)) % 2];
                 let y = -0.08 + g.rng.between(0., 0.01);
                 // Folded edges are round in front.
                 let half = 0.5 * h;
@@ -1214,14 +1217,7 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
             l
         }
         "flask" => {
-            let glass = g.own(
-                "ShelfGlass",
-                if g.style == "underworld" {
-                    "3fae7c glow=.02,.3,.14 rough=.3 smooth=40"
-                } else {
-                    "3b7468 detail=stone frequency=3 contrast=.15 bump=.005 rough=.12 smooth=50"
-                },
-            );
+            let glass = glass(g);
             let k = (0.9 * room / 0.25).min(if n > 1 { 0.1 * n as f64 } else { 0.85 });
             let line = [
                 [0.01, 0.],
@@ -1292,7 +1288,11 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
                 "a88458 detail=fabric frequency=7 contrast=.16 bump=.03 rough=.92",
             );
             let tape = g.own("ShelfTape", "c9b184 rough=.4");
-            let (w, d, h) = (0.25, 0.115, (0.62 * room).min(0.2));
+            let (mut w, d, mut h) = (0.25, 0.115, (0.62 * room).min(0.2));
+            if g.variant > 0 {
+                w = g.rng.between(0.2, 0.32);
+                h *= g.rng.between(0.65, 1.15);
+            }
             s += &bar(&card, [0., -d, 0.], [w, d, h], q.pick(0., 0., 0.003));
             s += &block(
                 &tape,
@@ -1729,7 +1729,7 @@ fn item(g: &mut Good, name: &str, n: usize, room: f64) -> (String, f64) {
             }
             0.16
         }
-        _ => 0.,
+        _ => return held::more(g, name, n, room),
     };
     (s, w)
 }
@@ -3197,7 +3197,11 @@ fn dwarven_shelf(g: &mut Good) -> String {
             );
         }
     }
-    let bays = bays(inner, -0.006, &levels, t, crown);
+    // The brackets take their part of the upper corners.
+    let mut bays = bays(inner - 0.05, -0.006, &levels, t, crown);
+    for bay in &mut bays {
+        bay.room = bay.room.min(0.258);
+    }
     s + &stock(
         g,
         &bays,

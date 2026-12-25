@@ -370,6 +370,7 @@ impl Area {
             let (s, c) = libm::sincos(floor.yaw.to_radians());
             [floor.at.x + x * c - y * s, floor.at.y + x * s + y * c]
         };
+        let mut shelves: Vec<([f64; 2], usize)> = vec![];
         for item in &den.items {
             let thing = item.shape();
             let all = goods::variants(item.thing);
@@ -380,7 +381,24 @@ impl Area {
             *next += 1;
             let which = match item.thing {
                 _ if item.form > 0 => item.form,
-                "shelf" => 4 * den.shelves + *next % 4,
+                "shelf" => {
+                    // The copy whose twin is farthest from here.
+                    let p = [item.at[0], item.at[1]];
+                    let far = |copy: usize| {
+                        let same = shelves.iter().filter(|s| s.1 == copy);
+                        same.map(|(q, _)| (q[0] - p[0]).hypot(q[1] - p[1]))
+                            .fold(f64::INFINITY, f64::min)
+                    };
+                    let mut copy = *next % all;
+                    for i in 1..all {
+                        let other = (*next + i) % all;
+                        if far(other) > far(copy) {
+                            copy = other;
+                        }
+                    }
+                    shelves.push((p, copy));
+                    den.shelves.variant(copy)
+                }
                 _ => *next % all,
             };
             let model = self.ware(thing, &floor.style, which)?;
@@ -426,8 +444,8 @@ struct Den<'a> {
     flames: usize,
     items: Vec<Item>,
     quads: Vec<Quad>,
-    /// What shelves hold: a bit of all, books or food.
-    shelves: usize,
+    /// What its shelves hold.
+    shelves: goods::Hold,
     /// Middles of the groups, to spread them.
     groups: Vec<[f64; 2]>,
     rugs: Vec<Quad>,
@@ -547,7 +565,7 @@ impl<'a> Den<'a> {
             flames: 0,
             items: vec![],
             quads: vec![],
-            shelves: 0,
+            shelves: goods::Hold::Mixed,
             groups: vec![],
             rugs: vec![],
             keep: vec![],

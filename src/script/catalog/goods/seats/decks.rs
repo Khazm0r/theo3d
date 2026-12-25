@@ -15,6 +15,7 @@ pub(in super::super::super) const CARGO: usize = FORM + 2;
 pub(in super::super::super) const CARGO_TWO: usize = FORM + 3;
 pub(in super::super::super) const GARDEN: usize = FORM + 4;
 pub(in super::super::super) const CORE: usize = FORM + 5;
+pub(in super::super::super) const CARGO_THREE: usize = FORM + 6;
 pub(in super::super::super) const BUNK: usize = FORM;
 pub(in super::super::super) const TOWER: usize = FORM;
 pub(in super::super::super) const PRINTER: usize = FORM;
@@ -22,7 +23,7 @@ pub(in super::super::super) const FREIGHT: usize = FORM;
 pub(in super::super::super) const FREIGHT_TWO: usize = FORM + 1;
 
 /// The further forms: number and shape. The name is that of the usual thing.
-pub(in super::super::super) const FORMS: [(usize, Thing); 15] = [
+pub(in super::super::super) const FORMS: [(usize, Thing); 16] = [
     form(CONSOLE, "counter", [1.6, 0.8, 1.08], 1, console),
     form(GALLEY, "counter", [1.6, 0.7, 1.05], 1, galley),
     form(PLOT, "table", [2.1, 2.1, 1.9], 1, plot),
@@ -31,6 +32,7 @@ pub(in super::super::super) const FORMS: [(usize, Thing); 15] = [
     form(DATA_TWO, "shelf", [1.2, 0.6, 2.05], 1, data),
     form(CARGO, "shelf", [1.7, 0.62, 2.], 1, cargo),
     form(CARGO_TWO, "shelf", [1.7, 0.62, 2.], 1, cargo),
+    form(CARGO_THREE, "shelf", [1.7, 0.62, 2.], 1, cargo),
     form(GARDEN, "shelf", [1.3, 0.5, 1.8], 1, garden),
     form(CORE, "shelf", [1.2, 0.6, 2.05], 1, core),
     form(BUNK, "bed", [1.1, 2.1, 2.05], 1, bunk),
@@ -902,7 +904,34 @@ fn label(g: &mut Good, k: &Kit, f: &Face, x: Flat, y: Flat) -> String {
     );
     s
 }
-/// A rack of steel with boxes on every board.
+/// Bottles of gas side by side, with a coloured ring and a valve.
+fn flasks(g: &mut Good, k: &Kit, [x0, x1]: Flat, z: f64, room: f64) -> String {
+    let n = ((x1 - x0) / 0.15).floor().max(1.);
+    let step = (x1 - x0) / n;
+    let h = g.rng.between(0.7, 0.9) * room;
+    let ring = if g.rng.unit() < 0.5 { &k.red } else { &k.amber };
+    let sides = g.q.pick(6, 8, 14);
+    let mut s = String::new();
+    for i in 0..n as usize {
+        let x = x0 + (i as f64 + 0.5) * step;
+        let y = -0.14 + g.rng.between(-0.02, 0.02);
+        let tube = |mat: &str, line: &[Flat]| {
+            let line: Vec<_> = line
+                .iter()
+                .map(|[r, h]| format!("{},{},{},{}", neat(x), neat(y), neat(z + h), neat(*r)))
+                .collect();
+            format!("  tube {mat} {} steps=1 sides={sides}\n", line.join(" "))
+        };
+        s += &tube(
+            if i % 2 == 0 { &k.white } else { &k.grey },
+            &[[0.064, 0.], [0.066, h - 0.075], [0.03, h - 0.034]],
+        );
+        s += &tube(ring, &[[0.0675, 0.58 * h], [0.0675, 0.66 * h]]);
+        s += &tube(&k.dark, &[[0.022, h - 0.036], [0.026, h]]);
+    }
+    s
+}
+/// A rack of steel with boxes and bottles on its boards.
 fn cargo(g: &mut Good) {
     let k = Kit::new(g);
     let [a, b] = [0.5 * g.size[0], 0.5 * g.size[1]];
@@ -954,30 +983,38 @@ fn cargo(g: &mut Good) {
             );
         }
     }
+    // Each rack has another order of what its boards carry.
+    let turn = g.variant % 3;
     for (i, z) in levels[..3].iter().enumerate() {
         let room = levels[i + 1] - z - 0.1;
+        let lo = z + 0.0395;
         let mut x = 0.09 - a;
+        let mut n = 3 * i + turn;
         while x < a - 0.3 {
-            let w = g.rng.between(0.34, 0.62).min(a - 0.08 - x);
-            if a - 0.08 - x - w < 0.3 && g.rng.unit() < 0.4 {
+            let w = g.rng.between(0.3, 0.62).min(a - 0.08 - x);
+            let last = a - 0.08 - x - w < 0.3;
+            n += 1;
+            if last && g.rng.unit() < 0.4 {
                 // A gap where something was taken.
                 x += w;
                 continue;
             }
-            let tall = room * g.rng.between(0.6, 0.94);
-            let lo = z + 0.0395;
             let y = [0.05 - b + g.rng.between(0., 0.05), b - 0.07];
-            if tall < 0.33 && room > 0.44 {
-                s += &bin(g, &k, [x, x + w], y, [lo, lo + 0.22]);
-                let e = g.rng.between(0.02, 0.06);
-                s += &bin(
-                    g,
-                    &k,
-                    [x + e, x + w - 0.03],
-                    [y[0] + 0.02, y[1]],
-                    [lo + 0.2195, lo + 0.4],
-                );
+            if n % 4 == turn && k.fine() {
+                s += &flasks(g, &k, [x, x + w], lo, room);
+            } else if n % 3 == 0 && room > 0.4 {
+                // Flat boxes on each other, the upper ones a little askew.
+                let h = g.rng.between(0.12, 0.15);
+                let mut z = lo;
+                for j in 0..if room > 0.44 { 3 } else { 2 } {
+                    let e = 0.02 * j as f64;
+                    let shy = g.rng.between(0., 0.03);
+                    let x = [x + e, x + w - 0.5 * e - shy];
+                    s += &bin(g, &k, x, [y[0] + e, y[1]], [z, z + h]);
+                    z += h - 0.0005;
+                }
             } else {
+                let tall = room * g.rng.between(0.45, 0.94);
                 s += &bin(g, &k, [x, x + w], y, [lo, lo + tall]);
             }
             x += w + 0.03;
