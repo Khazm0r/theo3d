@@ -1,4 +1,4 @@
-# TheoScript in Theo 1.4.1
+# TheoScript in Theo 1.4.2
 
 [Modellbibliotheken und Kurzberichte](../../../docs/library.md) benötigen `check.library` und `check.brief`. Hilfe mit `theo spec library review`. Mit `--library sun=examples/library/sun.thlib` ist `use sun:Beacon as=Lamp p.height=2 color.Enamel=397c89 at=0,0,0` eine gültige Modellzeile nach `world Hof`. Für die kurze Prüfung `--review --brief --focus Lamp` verwenden, danach `review.short.json` und beide Bilder ansehen.
 

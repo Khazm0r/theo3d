@@ -2,6 +2,33 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
+## 1.4.2
+
+[Patch Notes auf Deutsch](docs/patchnotes-1.4.2.md)
+
+This version refines what 1.4.0 brought. Rooms with `furnish=` look different after the update, those of a station most of all.
+
+### Rooms and furniture
+
+* `furnish=bath` is new: tubs, wash stands with mirrors, towels and moving water in all eleven styles, showers in a station, and a bath house around a pool from about 42 m² on. `auto` finds it by names such as `Bad`, `Bathroom` or `Therme`.
+* Kitchens look lived in. The main table stands by the fire, food stands together, tables and counters carry piles of plates, jugs and bowls, and large kitchens get a second fire.
+* Shelves hold what fits their room: books and scrolls in a study, food and dishes in a kitchen, jars and bottles in a store, tools in a workshop, linen in a bedroom. Neighbours differ clearly.
+* `style=station` furnishes rooms as on board, with consoles around a display, computers, bunks with lockers and labelled freight. `furnish=auto` makes the largest room without a word the bridge.
+* Boards with pans hang on flat walls only, and a throne faces the way in.
+
+### Buildings
+
+* The sides of stairs are built like their style, with panels, arches, boards, stone courses or ribs. Seven styles have a rail of their own, and stairs of timber and nordic houses are wood.
+* Stairs to a smaller room above or below stand near a wall and out of the line from the entrance where that leaves every way open. Tables in large rooms leave a way along their rail.
+* Dwarven halls have pale corner stones and bowls of embers at the ends of their aisles. The bowls count as lamps, `lamps=0` leaves them out. End walls of the underworld carry great bones.
+* Ribs of an underworld cellar no longer come through the floor of the room above.
+
+### Surfaces and speed
+
+* Hewn stone, blocks and rock have fine grain up close instead of blurred pits.
+* Iron, steel, copper, brass and gold catch the light in rooms and outside, the same in Godot and in the preview. Iron is no longer nearly black.
+* Elven rooms have 25 to 33 % fewer triangles, station rooms about 24 %, tents, beds and seats 6 to 10 %, jugs and candles in `quality hero` about a fifth.
+
 ## 1.4.1
 
 [Patch Notes auf Deutsch](docs/patchnotes-1.4.1.md)

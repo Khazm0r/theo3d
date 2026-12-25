@@ -1,6 +1,6 @@
-# Theo3D 1.4.1
+# Theo3D 1.4.2
 
-[English](README.md) · [TheoScript](#theoscript) · [Beispiele](examples) · [Neuerungen](docs/patchnotes-1.4.1.md) · [MIT](LICENSE)
+[English](README.md) · [TheoScript](#theoscript) · [Beispiele](examples) · [Neuerungen](docs/patchnotes-1.4.2.md) · [MIT](LICENSE)
 
 Theo3D baut aus kurzen Textdateien geprüfte 3D-Modelle und ganze Szenen. Du beschreibst einen Ort in wenigen Zeilen, siehst dir Theos Bilder an, änderst eine Zeile und exportierst das Ergebnis für Godot oder jedes Programm, das glTF liest. Theo läuft lokal auf der CPU oder einer Vulkan-GPU und ist für Menschen ebenso gedacht wie für KI-Agenten, etwa Codex oder Claude.
 
@@ -204,7 +204,7 @@ theo world examples/world/hamlet.json -o village --preview --look examples/world
 
 * **Agenten:** [Anleitung](AGENTS.md) · [Skill zum Modellieren](skills/theo/SKILL.md) · [optionaler MCP-Adapter](tools/mcp/README.md) · [zwei Rechner abgleichen](docs/abgleich.md) · [lokale Nutzung](docs/lokal.md)
 * **Sprache und Formate:** [Kurzsprache](skills/theo/references/sprache.md) · [Einheiten und Parameter](skills/theo/references/v3.md) · [JSON und Sitzungen](skills/theo/references/protokoll.md) · [Kamera und Bilder](skills/theo/references/bilder.md)
-* **Versionen:** [Patch Notes 1.4.1](docs/patchnotes-1.4.1.md) · [alle Änderungen](CHANGELOG.md)
+* **Versionen:** [Patch Notes 1.4.2](docs/patchnotes-1.4.2.md) · [alle Änderungen](CHANGELOG.md)
 * **Hintergrund:** [Messwerte](docs/ergebnisse-1.3.md) · [Messprotokoll](docs/benchmarks.md) · [Architektur](docs/architektur.md) · [Projektgeschichte](docs/roadmap.md)
 
 Wenn du an Theo selbst arbeitest, starte `cargo test --workspace --locked` und lies die [Entwickleranleitung](CONTRIBUTING.md).

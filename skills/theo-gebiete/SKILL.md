@@ -9,7 +9,7 @@ Bei vorhandenen [Modellbibliotheken](../../docs/library.md) zuerst `library chec
 
 Für Hallen, Höhlen, Schluchten und offenes Land zuerst `hall`, `cave`, `canyon` und `landscape` versuchen, bei Hallen und Fels mit passendem `style=`. Sie bauen in einer Zeile einen begehbaren Raum in der genannten Größe. Eigene Modelle mit `put NAME on=ANDERES` oder `right=ANDERES gap=.1` anstellen, statt Höhen und Abstände auszurechnen. Werte in `theo spec areas` und `docs/areas.md`.
 
-Für den Überblick zu 1.4.1 und die Referenz zum Gegenprüfen stehen die [Patch Notes](../../docs/patchnotes-1.4.1.md) bereit.
+Für den Überblick zu 1.4.2 und die Referenz zum Gegenprüfen stehen die [Patch Notes](../../docs/patchnotes-1.4.2.md) bereit.
 
 Arbeite vom Blick des Spielers aus. Baue zuerst einen zusammenhängenden Ausschnitt vom Ankunftspunkt bis zum ersten Ziel. Zeige den Weg, seinen Maßstab und einen Ort, an dem sich die Erkundung lohnt. Vergrößere das Gebiet, sobald dieser Ausschnitt aus beiden Laufrichtungen überzeugt. Bei einer gezielten Korrektur bearbeite nur den betroffenen Bereich und seine Anschlüsse.
 
@@ -17,7 +17,7 @@ Arbeite vom Blick des Spielers aus. Baue zuerst einen zusammenhängenden Ausschn
 
 - Verwende im Quellordner `python tools/theo.py doctor -o Abgleich01` in einem neuen Ordner und den Stand aus `python tools/theo.py path`. Bei zwei Rechnern vergleiche die Berichte nach `docs/abgleich.md`. Prüfe `check.areas`, `source_id` und `theo spec areas`. Im [Glockenhof](../../examples/script/court.ths) findest du kurze Bauteilgruppen. Wähle `quality hero` für die Feinarbeit. Passe Geometrie und Platzierung an das konkrete Konzept an. Öffne beide Bilder aus `--review --focus MODELLNAME` und lies `review.json`. Behebe verdeckte oder grobe Hauptmotive. Prüfe in Godot das Spiel und die separate Szene aus `--godot-stage`.
 - Lies die Projektregeln, öffne das Konzeptbild und prüfe eine vorhandene Szene samt Kamera, Spielermaßen, Materialien und Exportweg. Übernimm bestehende Bauverfahren, wenn sie passen. Bei einer Überarbeitung sichere ein Vergleichsbild und arbeite an den editierbaren Quellen.
-- Starte `theo info --check`. Lies `theo` als Programmversion und `check.ok` als Selbsttest. Für Strömung prüfe auch `check.flow`. Die Beispiele verwenden Theo 1.4.1. Das JSON-Feld `"v":1` bezeichnet das Datenformat. Fehlt der Befehl, suche zuerst die Projektversion. Im Theo-Quellrepo lässt sich die CLI mit `cargo build --release --locked` bauen.
+- Starte `theo info --check`. Lies `theo` als Programmversion und `check.ok` als Selbsttest. Für Strömung prüfe auch `check.flow`. Die Beispiele verwenden Theo 1.4.2. Das JSON-Feld `"v":1` bezeichnet das Datenformat. Fehlt der Befehl, suche zuerst die Projektversion. Im Theo-Quellrepo lässt sich die CLI mit `cargo build --release --locked` bauen.
 - Prüfe bei Bedarf `theo spec generate game atlas world`, `theo spec b ops bevel` und `theo spec image camera paint light texture`. Nutze die Felder der installierten Version. In einem Theo-Checkout zeigen `examples/world/hamlet.json` und `examples/world/brook.json` vollständige Szenen. Die Beispiele unten brauchen nur die CLI.
 - Arbeite in Metern, mit Z nach oben und Winkeln in Grad. Lege Weltursprung, Wasserstand und Bodenhöhe fest. Speichere Quellen als UTF-8, verwende Dezimalpunkte, feste Seeds pro Baugruppe und einen neuen Ausgabeordner pro Stand.
 
@@ -122,7 +122,7 @@ Speichere die nächsten beiden Blöcke unter den angegebenen Namen in einem leer
 theo world gebiet.world.json --preview --device cpu --look licht.json --godot -o probe-01 --stats
 ```
 
-Bei unverändertem Beispiel sind in Theo 1.4.1 acht Prototypen und 253 Instanzen zu erwarten. Das Deck endet bei Y = ±1,55 m. Dort beginnen die Ufer. Beide Oberkanten liegen bei 0,51 m. Die zwölf Bohlen teilen sich eine flache Kollisionsbox. Das Geländer ist separat und hat in der Probe keine Kollision. Für den Spieleinsatz bei Bedarf schmale seitliche Kollisionen ergänzen und den Durchgang erneut prüfen.
+Bei unverändertem Beispiel sind in Theo 1.4.2 acht Prototypen und 253 Instanzen zu erwarten. Das Deck endet bei Y = ±1,55 m. Dort beginnen die Ufer. Beide Oberkanten liegen bei 0,51 m. Die zwölf Bohlen teilen sich eine flache Kollisionsbox. Das Geländer ist separat und hat in der Probe keine Kollision. Für den Spieleinsatz bei Bedarf schmale seitliche Kollisionen ergänzen und den Durchgang erneut prüfen.
 
 Öffne `probe-01/world.png` und `probe-01/view.png` nebeneinander. Das zweite Bild zeigt die Auswahl nach Entfernung aus derselben Kamera. Prüfe Wasserlinie, Schattenkontakt, freien Zugang und Unterschiede der Baumkronen. Für eine zweite Aufnahme ändere in einer Kopie von `licht.json` nur `time` von 0.25 auf 1.5 und verwende einen frischen Zielordner.
 

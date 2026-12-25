@@ -1,4 +1,4 @@
-# Theo3D 1.4.1
+# Theo3D 1.4.2
 
 [Deutsch](README.de.md) · [TheoScript](#theoscript) · [Examples](examples) · [Changelog](CHANGELOG.md#141) · [MIT](LICENSE)
 
@@ -203,7 +203,7 @@ theo world examples/world/hamlet.json -o village --preview --look examples/world
 ## Documentation
 
 * **Agents:** [instructions](AGENTS.md) · [modelling skill](skills/theo/SKILL.md) · [optional MCP adapter](tools/mcp/README.md) · [comparing two computers (German)](docs/abgleich.md)
-* **Versions:** [changelog](CHANGELOG.md) · [patch notes 1.4.1 (German)](docs/patchnotes-1.4.1.md)
+* **Versions:** [changelog](CHANGELOG.md) · [patch notes 1.4.2 (German)](docs/patchnotes-1.4.2.md)
 * **Background:** [measurements and limits](docs/results.md) · [compact GLB files](docs/meshopt.md) · [project history](docs/roadmap.md)
 
 To work on Theo itself, run `cargo test --workspace --locked` and read [Contributing](CONTRIBUTING.md). Maintainers find the release steps in [docs/release.md](docs/release.md).
