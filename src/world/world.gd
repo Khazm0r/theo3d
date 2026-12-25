@@ -42,9 +42,13 @@ var draws: Array[MultiMeshInstance3D] = []
 var active := PackedInt32Array()
 var _models: Array = []
 var _centers := PackedVector3Array()
+## Way of the camera so far. A batch is looked at again only when the camera has
+## moved far enough to change it: by quarters of a metre, or in each frame.
 var _last := Vector3.INF
-## Metres the camera can move before any batch changes, and for what.
-var _slack := 0.0
+var _moved := 0.0
+var _seen := 0
+var _due := {}
+var _soon: Array[int] = []
 var _rules := []
 var _work: Array[int] = []
 
@@ -367,32 +371,63 @@ func select_local(camera: Vector3) -> void:
     if draws.size() != batches.size():
         return
     var rules := [cutoff, full_detail]
-    if rules == _rules and (camera == _last or camera.distance_to(_last) < _slack):
+    var fresh := rules != _rules or not _last.is_finite()
+    if not fresh and camera == _last:
         return
+    var list: Array[int] = []
+    if fresh:
+        _due.clear()
+        list.assign(range(batches.size()))
+    else:
+        _moved += camera.distance_to(_last)
+        list = _soon
+        var now := int(_moved * 4.0)
+        # After a jump there are fewer lists than steps.
+        var steps: Array = range(_seen + 1, now + 1) if now - _seen < _due.size() else _due.keys()
+        for step in steps:
+            if step <= now and _due.has(step):
+                list.append_array(_due[step])
+                _due.erase(step)
+        _seen = now
     _rules = rules
     _last = camera
-    _slack = INF
-    for i in batches.size():
-        var batch: Array = batches[i]
-        var model := int(batch[0])
-        var distance := maxf(camera.distance_to(_centers[i]) - float(batch[6]), 0.0)
-        var level := -1
-        _slack = minf(_slack, absf(distance - cutoff))
-        for limit in levels[model]:
-            _slack = minf(_slack, absf(distance - float(limit)) if float(limit) > 0.0 else INF)
-        if full_detail:
-            level = 0
-        elif distance < cutoff:
-            level = 0
-            var limits: Array = levels[model]
-            while level + 1 < limits.size() and distance >= float(limits[level + 1]):
-                level += 1
-        if active[i] == level:
+    _soon = []
+    for i in list:
+        var slack := _select(i, camera)
+        if is_inf(slack):
             continue
+        # A little early, so that rounding never makes a change late.
+        var step := int((_moved + slack - 0.001) * 4.0)
+        if step <= _seen:
+            _soon.append(i)
+        elif _due.has(step):
+            _due[step].append(i)
+        else:
+            _due[step] = [i]
+
+## Detail of one batch. Returns how far the camera can move without a change.
+func _select(i: int, camera: Vector3) -> float:
+    var batch: Array = batches[i]
+    var model := int(batch[0])
+    var distance := maxf(camera.distance_to(_centers[i]) - float(batch[6]), 0.0)
+    var limits: Array = levels[model]
+    var slack := absf(distance - cutoff)
+    for limit in limits:
+        if float(limit) > 0.0:
+            slack = minf(slack, absf(distance - float(limit)))
+    var level := -1
+    if full_detail:
+        level = 0
+    elif distance < cutoff:
+        level = 0
+        while level + 1 < limits.size() and distance >= float(limits[level + 1]):
+            level += 1
+    if active[i] != level:
         if level >= 0:
             draws[i].multimesh.mesh = _models[model][level]
         draws[i].visible = level >= 0
         active[i] = level
+    return slack
 
 func _process(_delta: float) -> void:
     for i in range(_work.size() - 1, -1, -1):
