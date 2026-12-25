@@ -72,7 +72,7 @@ pub(super) fn inspect(scene: &Scene<'_>, rooms: &[Zone]) -> Vec<Finding> {
         return list;
     }
     let walk = Walk { scene, hall };
-    walk.houses(&mut list);
+    list.extend(walk.houses());
     for r in rooms.iter().filter(|r| r.group.is_empty()) {
         walk.space(r, &mut list);
     }
@@ -107,68 +107,80 @@ struct Walk<'a> {
 }
 impl Walk<'_> {
     /// From the entrance of each building to all of its rooms.
-    fn houses(&self, list: &mut Vec<Finding>) {
+    fn houses(&self) -> Vec<Finding> {
         let zones = self.scene.input.zones;
         let mut groups: Vec<&str> = zones.iter().map(|z| z.group.as_str()).collect();
         groups.dedup();
-        for group in groups {
-            let all: Vec<_> = zones.iter().filter(|z| z.group == group).collect();
-            let rooms: Vec<_> = all.iter().filter(|z| z.name != "entrance").collect();
-            let door = all.iter().find(|z| z.name == "entrance");
-            let Some(first) = door.or(rooms.first().copied()) else {
-                continue;
-            };
-            let reach = 1f64.max(0.4 * first.size.x.min(first.size.y));
-            let Some(start) = self.hall.stand(first.at, reach, PERSON) else {
-                // Without collision there is nothing to walk on.
-                if self.hall.ground(first.at + Vec3::Z, 3., false).is_some() {
-                    let fix = "nobody can stand here, move the things away or add space";
-                    let mut f = Finding::new("blocked", first.at, first.line, fix);
-                    f.room.clone_from(&first.name);
-                    list.push(f);
-                }
-                continue;
-            };
-            let area = rooms.iter().map(|r| r.area(AROUND)).reduce(join);
-            let Some(area) = area else {
-                continue;
-            };
-            let person = self.hall.flood(start, area, PERSON);
-            if person.full {
-                continue;
-            }
-            let mut lost: Vec<_> = rooms
-                .iter()
-                .filter(|r| within(&person, r).is_none())
-                .collect();
-            for g in helpers(&HELP) {
-                if lost.is_empty() {
-                    break;
-                }
-                let other = self.hall.flood(start, area, g);
-                lost.retain(|r| {
-                    let Some(end) = within(&other, r) else {
-                        return true;
-                    };
-                    match self.hall.trouble(person.beyond(&other.way(end))) {
-                        Some(t) => list.push(self.explain(t, &r.name)),
-                        None => return true,
-                    }
-                    false
-                });
-            }
-            for r in lost {
-                let land = self.hall.land_at([r.at.x, r.at.y]);
-                let fix = if land.is_some_and(|z| z > r.at.z + 0.5 * r.size.z) {
-                    "the ground closes the way down, raise the house with at=x,y,z or leave out this room"
-                } else {
-                    "no way leads here, open a doorway in one of its walls"
-                };
-                let mut f = Finding::new("unreachable", r.at, r.line, fix);
-                f.room.clone_from(&r.name);
+        // No building tells anything about another one.
+        let found = theo_geom::try_parts(
+            groups.iter(),
+            groups.len() * 2000,
+            |_| 1,
+            |_, group| Ok::<_, std::convert::Infallible>(self.house(group)),
+        )
+        .unwrap_or_else(|e| match e {});
+        found.into_iter().flatten().collect()
+    }
+    fn house(&self, group: &str) -> Vec<Finding> {
+        let zones = self.scene.input.zones;
+        let mut list = vec![];
+        let all: Vec<_> = zones.iter().filter(|z| z.group == group).collect();
+        let rooms: Vec<_> = all.iter().filter(|z| z.name != "entrance").collect();
+        let door = all.iter().find(|z| z.name == "entrance");
+        let Some(first) = door.or(rooms.first().copied()) else {
+            return list;
+        };
+        let reach = 1f64.max(0.4 * first.size.x.min(first.size.y));
+        let Some(start) = self.hall.stand(first.at, reach, PERSON) else {
+            // Without collision there is nothing to walk on.
+            if self.hall.ground(first.at + Vec3::Z, 3., false).is_some() {
+                let fix = "nobody can stand here, move the things away or add space";
+                let mut f = Finding::new("blocked", first.at, first.line, fix);
+                f.room.clone_from(&first.name);
                 list.push(f);
             }
+            return list;
+        };
+        let area = rooms.iter().map(|r| r.area(AROUND)).reduce(join);
+        let Some(area) = area else {
+            return list;
+        };
+        let person = self.hall.flood(start, area, PERSON);
+        if person.full {
+            return list;
         }
+        let mut lost: Vec<_> = rooms
+            .iter()
+            .filter(|r| within(&person, r).is_none())
+            .collect();
+        for g in helpers(&HELP) {
+            if lost.is_empty() {
+                break;
+            }
+            let other = self.hall.flood(start, area, g);
+            lost.retain(|r| {
+                let Some(end) = within(&other, r) else {
+                    return true;
+                };
+                match self.hall.trouble(person.beyond(&other.way(end))) {
+                    Some(t) => list.push(self.explain(t, &r.name)),
+                    None => return true,
+                }
+                false
+            });
+        }
+        for r in lost {
+            let land = self.hall.land_at([r.at.x, r.at.y]);
+            let fix = if land.is_some_and(|z| z > r.at.z + 0.5 * r.size.z) {
+                "the ground closes the way down, raise the house with at=x,y,z or leave out this room"
+            } else {
+                "no way leads here, open a doorway in one of its walls"
+            };
+            let mut f = Finding::new("unreachable", r.at, r.line, fix);
+            f.room.clone_from(&r.name);
+            list.push(f);
+        }
+        list
     }
 
     fn explain(&self, t: Trouble, room: &str) -> Finding {

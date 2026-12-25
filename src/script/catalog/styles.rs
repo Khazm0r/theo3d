@@ -57,6 +57,7 @@
 //! the outside to `Hooks::materials`.
 use super::spaces::{Site, block, lamp_spots, neat, pick_bays, show};
 use super::*;
+pub(super) use house::Sketches;
 mod castle;
 mod covers;
 mod desert;
@@ -323,7 +324,7 @@ fn lit_corners(models: &[(String, String)], placed: &str) -> usize {
         .count()
 }
 /// The options of a hall or room that its style reads.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct Setup<'a> {
     windows: &'a str,
     arch: &'a str,
@@ -382,7 +383,7 @@ impl Style {
 const LAMP: f64 = 0.62;
 
 /// An opening in a wall, centred at `mid`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct Hole {
     mid: f64,
     half: f64,

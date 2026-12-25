@@ -6,7 +6,8 @@ use super::super::furnish::{Door, Floor, Pane};
 use super::openings::{Around, Draw, Edge, Place, Plain};
 use super::rooms::{GAP, Plan, Rect, Room, STOREY, Stairs};
 use super::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
 
 /// Parts of an end wall that belong to the roof above it or to its corners.
 const ABOVE: [&str; 8] = [
@@ -26,6 +27,58 @@ struct Shelf {
     look: String,
     models: BTreeMap<String, String>,
     taken: BTreeMap<String, usize>,
+    old: Sketches,
+}
+type Boxes = Vec<[[f64; 3]; 2]>;
+/// Texts of the outside and the boxes of models that were made before. They
+/// follow from their keys alone.
+#[derive(Default)]
+pub(in crate::script::catalog) struct Sketches {
+    /// By the room, the hook and its span.
+    drawn: HashMap<String, Sketch>,
+    boxes: HashMap<String, Rc<Boxes>>,
+}
+#[derive(Clone, Debug, PartialEq)]
+struct Sketch {
+    solid: Rc<str>,
+    trim: Rc<str>,
+    steps: Rc<str>,
+}
+impl Sketch {
+    fn new(kit: &mut Kit<'_>, draw: Draw, span: &Span) -> Self {
+        let drawn = kit.hook(draw, span);
+        Self {
+            solid: drawn.solid.into(),
+            trim: drawn.trim.into(),
+            steps: std::mem::take(&mut kit.steps).into(),
+        }
+    }
+}
+impl Sketches {
+    fn draw(
+        &mut self,
+        room: &str,
+        kit: &mut Kit<'_>,
+        (draw, part): (Draw, &str),
+        span: &Span,
+    ) -> Sketch {
+        let key = format!("{part} {span:?} {room}");
+        if let Some(old) = self.drawn.get(&key) {
+            debug_assert_eq!(*old, Sketch::new(kit, draw, span), "{part}");
+            return old.clone();
+        }
+        let new = Sketch::new(kit, draw, span);
+        self.drawn.insert(key, new.clone());
+        new
+    }
+    fn extents(&mut self, body: &str) -> Rc<Boxes> {
+        if let Some(old) = self.boxes.get(body) {
+            return old.clone();
+        }
+        let new = Rc::new(extents(body));
+        self.boxes.insert(body.to_owned(), new.clone());
+        new
+    }
 }
 /// One copy in the frame of its hall.
 struct Placed {
@@ -539,6 +592,7 @@ impl Area {
             look: String::new(),
             models: std::mem::take(&mut self.parts),
             taken: BTreeMap::new(),
+            old: std::mem::take(&mut self.sketches),
         };
         let lights = self.share_lamps(&plan);
         for (i, lit) in lights.iter().enumerate() {
@@ -553,6 +607,7 @@ impl Area {
             self.stairs(&site, &plan, s, &mut shelf)?;
         }
         self.parts = shelf.models;
+        self.sketches = shelf.old;
         for r in &plan.rooms {
             if let Some(kind) = r.furnish.or(usual) {
                 self.wish(r.line, &r.name, kind)
@@ -737,8 +792,12 @@ impl Area {
             })
         };
         // A wall with a bench or a console gives way to a plain one there.
+        let bodies: Vec<_> = (kit.models.iter())
+            .map(|m| shelf.old.extents(&m.1))
+            .collect();
         for p in &main.placed {
-            let (name, body) = &kit.models[p.model];
+            let (name, _) = &kit.models[p.model];
+            let body = &bodies[p.model];
             let (side, from, to) = match (name.as_str(), main.bay(p), main.end(p)) {
                 ("Bay", Some((side, i)), _) => (side, i as f64 * kit.bay, (i + 1) as f64 * kit.bay),
                 ("End" | "Back", _, Some(side)) if r.caps[side / 2] => (side, 0., kit.end_length()),
@@ -749,15 +808,16 @@ impl Area {
                 .any(|c| c.side == side && c.from < to - 1e-3 && from + 1e-3 < c.to);
             // Nor may the deep benches there narrow the way beside stairs.
             let narrow = r.style.name == "nordic" && {
-                let deep = extents(body).into_iter();
-                let mut deep = deep.filter(|[a, b]| a[1] < -0.3 && a[2] < HEAD && b[2] > 0.15);
+                let mut deep = body
+                    .iter()
+                    .filter(|[a, b]| a[1] < -0.3 && a[2] < HEAD && b[2] > 0.15);
                 deep.any(|[a, b]| {
-                    let bench = p.rect(&a, &b);
+                    let bench = p.rect(a, b);
                     let mut lanes = r.free.iter().map(|z| r.within_rect(*z).grow(1.3));
                     lanes.any(|z| z.hits(bench))
                 })
             };
-            if !taken && (blocks(&extents(body), p, name) || narrow) {
+            if !taken && (blocks(body, p, name) || narrow) {
                 cuts.push(Cut {
                     side,
                     from,
@@ -777,7 +837,7 @@ impl Area {
         for (which, sheet) in sheets.into_iter().enumerate() {
             let Some(sheet) = sheet else { continue };
             let k = &sheet.kit;
-            let boxes: Vec<_> = k.models.iter().map(|m| extents(&m.1)).collect();
+            let boxes: Vec<_> = (k.models.iter()).map(|m| shelf.old.extents(&m.1)).collect();
             let mut names: Vec<Option<String>> = vec![None; k.models.len()];
             for p in &sheet.placed {
                 let (name, body) = &k.models[p.model];
@@ -856,8 +916,9 @@ impl Area {
         let plain = kit.plain();
         // Some styles raise their walls behind a beam or a frieze.
         let tall = |names: &[&str], least: f64| {
-            let walls = kit.models.iter().filter(|m| names.contains(&m.0.as_str()));
-            let tops = walls.flat_map(|m| extents(&m.1)).map(|b| b[1][2]);
+            let walls = kit.models.iter().zip(&bodies);
+            let walls = walls.filter(|(m, _)| names.contains(&m.0.as_str()));
+            let tops = walls.flat_map(|(_, b)| b.iter()).map(|b| b[1][2]);
             tops.fold(least, f64::max)
         };
         let heights = [
@@ -1139,11 +1200,29 @@ impl Area {
     ) {
         let hooks = kit.style.hooks;
         let prefix = &r.style.prefix[2..];
+        // Everything that the drawings of a hook follow from.
+        let room = format!(
+            "{} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+            r.style.name,
+            kit.q,
+            kit.size,
+            Setup {
+                windows: kit.windows,
+                ..r.set
+            },
+            kit.doors,
+            kit.entries,
+            kit.overhang,
+            kit.large,
+            kit.bowls,
+            kit.hang,
+            kit.place
+        );
         let mut set =
             |kit: &mut Kit<'_>, draw: Draw, part: &str, span: &Span, at: [f64; 2], z, yaw| {
-                let drawn = kit.hook(draw, span);
+                let drawn = shelf.old.draw(&room, kit, (draw, part), span);
                 // Steps rise towards the wall, seen from its other end.
-                let steps = std::mem::take(&mut kit.steps);
+                let steps = drawn.steps;
                 if !steps.is_empty() {
                     let options = " colliders=1 ramp=true";
                     let id = shelf.share(&format!("{prefix}Steps"), options, &steps, models);

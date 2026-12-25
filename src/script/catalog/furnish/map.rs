@@ -120,20 +120,28 @@ impl World {
         let bad = |e: serde_json::Error| error(e.to_string());
         let job: Job<'_> = serde_json::from_str(&built.world).map_err(bad)?;
         let used: BTreeSet<_> = job.place.iter().map(|p| p.id.as_str()).collect();
-        let mut models = BTreeMap::new();
+        let mut parts = vec![];
         for data in job.prototypes {
             let head: Head = serde_json::from_str(data.get()).map_err(bad)?;
-            if !used.contains(head.id.as_str()) {
-                continue;
+            if used.contains(head.id.as_str()) {
+                parts.push((head, data.get()));
             }
-            let shape = crate::game::prototype::solid(data.get(), 0)
-                .and_then(|scene| Shape::new(&scene, head.colliders))
-                .map_err(|e| {
-                    let e = e.detail("prototype", head.id.clone());
-                    built.locations.explain(e, false)
-                })?;
-            models.insert(head.id, shape);
         }
+        let models = theo_geom::try_parts(
+            parts.iter(),
+            parts.len() * 2000,
+            |(_, data)| data.len(),
+            |_, (head, data)| {
+                crate::game::prototype::solid(data, 0)
+                    .and_then(|scene| Shape::new(&scene, head.colliders))
+                    .map(|shape| (head.id.clone(), shape))
+                    .map_err(|e| {
+                        let e = e.detail("prototype", head.id.clone());
+                        built.locations.explain(e, false)
+                    })
+            },
+        )?;
+        let models = models.into_iter().collect();
         Ok(Self {
             place: job.place,
             models,
@@ -302,6 +310,9 @@ impl Map {
             for t in &shape.mesh {
                 let flat = |v: Vec3| Vec3::new(v.x, if side { v.y.max(0.) } else { v.y }, v.z);
                 let t = t.map(|v| place(flat(v)));
+                if map.beyond(&t) {
+                    continue;
+                }
                 map.draw(&t, band);
                 if floor.shut {
                     map.face(&t);
@@ -339,6 +350,17 @@ impl Map {
             (y as f64 + 0.5) * STEP - 0.5 * self.size[1] - self.edge,
         ]
     }
+    /// Whether a triangle lies clear of the floor and its walls, so that
+    /// nothing below would find a part of it.
+    fn beyond(&self, t: &[Vec3; 3]) -> bool {
+        let more = self.edge.max(BEHIND) + 0.01;
+        let [x, y] = [0, 1].map(|i| 0.5 * self.size[i] + more);
+        t.iter().all(|p| p.z > TALL as f64 * STEP)
+            || t.iter().all(|p| p.x > x)
+            || t.iter().all(|p| p.x < -x)
+            || t.iter().all(|p| p.y > y)
+            || t.iter().all(|p| p.y < -y)
+    }
     /// The part of a triangle within the height of a person.
     fn draw(&mut self, t: &[Vec3; 3], [lo, hi]: [f64; 2]) {
         let z = t.map(|p| p.z);
@@ -364,8 +386,16 @@ impl Map {
             let along = self.size[side % 2];
             let n = self.faces[side].len() / TALL;
             let poly = clip(t, -0.2, BEHIND, out);
+            let [low, high] = poly
+                .iter()
+                .fold([f64::INFINITY, f64::NEG_INFINITY], |e, p| {
+                    [e[0].min(p.z), e[1].max(p.z)]
+                });
             for row in 0..TALL {
                 let z = row as f64 * STEP;
+                if high < z || low > z + STEP {
+                    continue;
+                }
                 let part = clip(&poly, z + 0.02, z + STEP - 0.02, |p| p.z);
                 let s = part.iter().map(|p| if side % 2 == 0 { p.x } else { p.y });
                 let ends = s.fold([f64::INFINITY, f64::NEG_INFINITY], |e, v| {

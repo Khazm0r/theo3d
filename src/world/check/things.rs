@@ -227,7 +227,7 @@ impl Scene<'_> {
 
     /// Furniture and the like from the catalog or a library, which is known
     /// to stand on the floor. Its shapes are not in the script.
-    fn finished(&self, item: &Item<'_>) -> bool {
+    pub(super) fn finished(&self, item: &Item<'_>) -> bool {
         let from = self.input.origins.get(item.place.model);
         from.is_some_and(|o| o.parts.iter().all(|p| p.line == o.line))
     }
@@ -265,7 +265,11 @@ impl Scene<'_> {
             !rug && o.group != first.group && !o.frame && !o.ground && o.built && self.finished(o)
         };
         let meets = |b: Bounds| b.min.cmplt(bounds.max).all() && bounds.min.cmplt(b.max).all();
-        let near = (0..self.items.len()).any(|k| other(k) && meets(self.items[k].bounds));
+        let mut near = square(bounds)
+            .filter_map(|at| self.squares.get(&at))
+            .flatten()
+            .map(|k| *k as usize);
+        let near = near.any(|k| meets(self.items[k].bounds) && other(k));
         if !near {
             return None;
         }

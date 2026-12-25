@@ -122,6 +122,15 @@ struct Scene<'a> {
     input: &'a Input<'a>,
     items: Vec<Item<'a>>,
     probe: Probe,
+    /// Finished things by the squares that they touch.
+    squares: HashMap<[i32; 2], Vec<u32>>,
+}
+
+/// Squares of four metres below a box.
+fn square(b: Bounds) -> impl Iterator<Item = [i32; 2]> {
+    let at = |v: f64| (v / 4.).floor() as i32;
+    let (x, y) = (at(b.min.x)..=at(b.max.x), at(b.min.y)..=at(b.max.y));
+    x.flat_map(move |x| y.clone().map(move |y| [x, y]))
 }
 
 impl<'a> Scene<'a> {
@@ -169,11 +178,22 @@ impl<'a> Scene<'a> {
                 });
             }
         }
-        Ok(Self {
+        let mut scene = Self {
             input,
             items,
             probe,
-        })
+            squares: HashMap::new(),
+        };
+        let mut squares = HashMap::<_, Vec<u32>>::new();
+        for (k, i) in scene.items.iter().enumerate() {
+            if !i.frame && !i.ground && i.built && scene.finished(i) {
+                for at in square(i.bounds) {
+                    squares.entry(at).or_default().push(k as u32);
+                }
+            }
+        }
+        scene.squares = squares;
+        Ok(scene)
     }
     fn item(&self, object: u16) -> &Item<'a> {
         &self.items[object as usize - 1]

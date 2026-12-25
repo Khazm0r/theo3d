@@ -36,7 +36,7 @@ impl Source<'_> {
     }
 }
 
-#[derive(Default, Clone, Copy, PartialEq)]
+#[derive(Default, Clone, Copy, Debug, PartialEq)]
 enum Quality {
     Blockout,
     Standard,
@@ -132,6 +132,8 @@ struct Area {
     frames: Vec<[usize; 2]>,
     /// Names of the finished models of all buildings by their content.
     parts: BTreeMap<String, String>,
+    /// What equal rooms of all buildings need again.
+    sketches: styles::Sketches,
 }
 
 pub(super) fn head(raw: &str) -> (&str, &str) {

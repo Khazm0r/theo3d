@@ -9,7 +9,7 @@ pub(super) struct Drawn {
     pub trim: String,
 }
 /// A piece of wall as a hook gets it. All lengths are in metres.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 #[allow(dead_code)] // Some fields only serve the hooks of single styles.
 pub(super) struct Span {
     pub length: f64,
@@ -89,7 +89,7 @@ impl Span {
     };
 }
 /// How the outside of a wall or roof ends on one side.
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) enum Edge {
     /// The next piece goes on.
     #[default]
@@ -100,7 +100,7 @@ pub(super) enum Edge {
     Blunt,
 }
 /// What the outside of a building looks like around one span.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Around {
     /// How far the floor of the entrance stands above the ground.
     pub lift: f64,
@@ -150,7 +150,7 @@ pub(super) fn outwards(text: &str, shift: f64) -> String {
     out
 }
 /// Where a room stands. Hooks for the outside find it in `kit.place`.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Place {
     /// Height of the floor above that of the first room.
     pub z: f64,
