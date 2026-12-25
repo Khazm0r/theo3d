@@ -43,12 +43,22 @@ extends Node3D
 @export var homes: Array
 ## Metres from a building at which that happens, 0 never.
 @export var reach := 0.0
+## Open windows of distant buildings show a pretended room with its lamp,
+## computed by one shader, instead of a dark hole.
+@export var windows := true
+@export var rooms: Array
+@export var room: Shader
 ## Models with a flame of `Lights`, in the scene of a tile. Their body must
 ## not hide the light.
 @export var bearers: PackedInt32Array
 var draws: Array[MultiMeshInstance3D] = []
 var _houses: Array[MeshInstance3D] = []
 var _own: Array = []
+# The pretended rooms of each building, or null.
+var _behind: Array[MultiMeshInstance3D] = []
+var _tints := {}
+var _lamps: Node
+var _lit := []
 ## The step each batch waits for, one list entry per batch.
 var _wait := PackedInt32Array()
 var active := PackedInt32Array()
@@ -132,6 +142,8 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
         _own.append([])
     if _houses.size() != homes.size():
         homes = []
+    if windows and room and not homes.is_empty():
+        _furnish()
     resources.free()
     if water and water_material == null and not waters.is_empty():
         _fill()
@@ -214,6 +226,111 @@ func _dress(shared: Mesh) -> Mesh:
                     mesh = mesh.duplicate() as Mesh
                 mesh.surface_set_material(k, river_preview)
     return mesh
+
+## One box per room without floor and ceiling, seen through the windows.
+func _furnish() -> void:
+    var points := PackedVector3Array()
+    var normals := PackedVector3Array()
+    for side: Vector3 in [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT]:
+        var right := Vector3.UP.cross(side)
+        for c: Vector2 in [Vector2(-0.5, 0), Vector2(-0.5, 1), Vector2(0.5, 1), Vector2(-0.5, 0), Vector2(0.5, 1), Vector2(0.5, 0)]:
+            points.append(0.5 * side + c.x * right + c.y * Vector3.UP)
+            normals.append(side)
+    var data := []
+    data.resize(Mesh.ARRAY_MAX)
+    data[Mesh.ARRAY_VERTEX] = points
+    data[Mesh.ARRAY_NORMAL] = normals
+    var walls := ArrayMesh.new()
+    walls.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+    var lists := []
+    for i in homes.size():
+        lists.append([])
+    for row: Array in rooms:
+        lists[int(row[0])].append(row)
+    for i in homes.size():
+        _behind.append(null)
+        if lists[i].is_empty():
+            continue
+        var boxes := MultiMesh.new()
+        boxes.transform_format = MultiMesh.TRANSFORM_3D
+        boxes.use_colors = true
+        boxes.use_custom_data = true
+        boxes.mesh = walls
+        boxes.instance_count = lists[i].size()
+        for k in lists[i].size():
+            var row: Array = lists[i][k]
+            var turn := Basis(Vector3.UP, deg_to_rad(row[4])) * Basis.from_scale(Vector3(row[5], row[6], row[7]))
+            boxes.set_instance_transform(k, Transform3D(turn, Vector3(row[1], row[2], row[3])))
+            boxes.set_instance_color(k, Color(row[8], row[9], row[10], row[11]))
+            boxes.set_instance_custom_data(k, Color(row[12], row[13], row[14], row[16] + row[15]))
+        var node := MultiMeshInstance3D.new()
+        node.name = "Rooms%d" % i
+        node.multimesh = boxes
+        node.transform = _houses[i].transform
+        node.material_override = _tint(lists[i][0].slice(17))
+        node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+        # The holes in the walls are too small for the culling behind them.
+        node.ignore_occlusion_culling = true
+        node.visible = false
+        node.set_meta("rooms", lists[i])
+        add_child(node)
+        _behind[i] = node
+        _rest(1)
+
+# Buildings of the same kind share a material.
+func _tint(colors: Array) -> ShaderMaterial:
+    var key := str(colors)
+    if not _tints.has(key):
+        var made := ShaderMaterial.new()
+        made.shader = room
+        # Before the panes of the windows.
+        made.render_priority = -1
+        made.set_shader_parameter("grey", Color(0.5, 0.5, 0.5))
+        for i in 3:
+            made.set_shader_parameter(["walls", "ground", "above"][i], Vector3(colors[3 * i], colors[3 * i + 1], colors[3 * i + 2]))
+        _tints[key] = made
+    return _tints[key]
+
+# Metres from a building at which its pretended rooms have replaced the real
+# ones: before the lamps go out, and before the simple model comes.
+func _change() -> float:
+    var end := minf(60.0, reach)
+    return minf(end, float(_lamps.distance)) if _lamps and _lamps != self else end
+
+## The pretended rooms follow the settings and switches of `Lights`.
+func _shine() -> void:
+    if _lamps == null:
+        var world: Node = self
+        # The lamps of a tile stand in the main scene.
+        while world and not (world.has_node("Lights") and world.get_node("Lights").has_method("dark")):
+            world = world.get_parent()
+        _lamps = world.get_node("Lights") if world else self
+    var own := _lamps != self
+    var now := [_lamps.energy if own and _lamps.enabled else 0.0, _lamps.changes if own else 0, _change()]
+    if now == _lit:
+        return
+    if _lit.is_empty() or now[1] != _lit[1]:
+        _darken(_lamps.dark() if own else PackedVector3Array())
+    _lit = now
+    for made: ShaderMaterial in _tints.values():
+        made.set_shader_parameter("lamps", now[0])
+        made.set_shader_parameter("reach", Vector2(0.8 * now[2], now[2]))
+
+func _darken(places: PackedVector3Array) -> void:
+    for node in _behind:
+        if node == null:
+            continue
+        var list: Array = node.get_meta("rooms")
+        for k in list.size():
+            var row: Array = list[k]
+            var turn := Basis(Vector3.UP, deg_to_rad(row[4]))
+            var at := node.transform * (Vector3(row[1], row[2], row[3]) + turn * Vector3(row[8], row[9], row[10]))
+            var on := true
+            for p in places:
+                on = on and p.distance_squared_to(at) > 0.01
+            # A range of 0 leaves only the light of the other lamps.
+            node.multimesh.set_instance_color(k, Color(row[8], row[9], row[10], row[11] if on else 0.0))
 
 func _bear(draw: MultiMeshInstance3D) -> void:
     # Godot 4.4 or later. Lamps leave this layer out of their shadows.
@@ -459,7 +576,7 @@ func _exit_tree() -> void:
 func select_local(camera: Vector3) -> void:
     if draws.size() != batches.size():
         return
-    var rules := [cutoff, full_detail, reach]
+    var rules := [cutoff, full_detail, reach, windows, _change()]
     var fresh := rules != _rules or not _last.is_finite()
     if not fresh and camera == _last:
         return
@@ -519,7 +636,13 @@ func _house(i: int, camera: Vector3, list: Array[int], fresh: bool) -> float:
         list.append_array(_own[i])
     _houses[i].set_meta("far", far)
     _houses[i].visible = far and distance < cutoff
-    return minf(absf(distance - reach), absf(distance - cutoff))
+    var slack := minf(absf(distance - reach), absf(distance - cutoff))
+    if not _behind.is_empty() and _behind[i]:
+        # Its rooms are at most this much further away than the building.
+        var start := 0.8 * _change() - 2.0 * float(home[4])
+        _behind[i].visible = windows and not full_detail and reach > 0.0 and distance >= start and distance < cutoff
+        slack = minf(slack, absf(distance - start))
+    return slack
 
 ## Detail of one batch. Returns how far the camera can move without a change.
 func _select(i: int, camera: Vector3) -> float:
@@ -548,6 +671,8 @@ func _select(i: int, camera: Vector3) -> float:
     return slack
 
 func _process(_delta: float) -> void:
+    if not _behind.is_empty():
+        _shine()
     for i in range(_work.size() - 1, -1, -1):
         if WorkerThreadPool.is_task_completed(_work[i]):
             WorkerThreadPool.wait_for_task_completion(_work[i])

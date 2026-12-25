@@ -484,7 +484,7 @@ light at=0,3,3 power=20 range=9 flicker=.05
 | `energy` | Factor for all of them. |
 | `limit` | Lamps that are lit at the same time, those that matter most to the camera first. 0 means 64 in Forward+ and 8 in Mobile and Compatibility. The others keep their glowing material. |
 | `shadows` | Lamps that cast shadows. -1 means the nearest 4, and none in Compatibility, where a shadow makes a lamp too bright. |
-| `distance` | Metres after which a lamp is dark. |
+| `distance` | Metres after which a lamp is dark. Windows of buildings [stay lit](world.md#rooms-behind-distant-windows) beyond. |
 | `flicker` | The calm flicker, the same after every start. |
 
 Lamps fade in and out over a quarter of a second. Mobile and Compatibility light one mesh with 8 lamps at most, so a long hall full of candles is much darker there. Add some ambient light to your game. The body of a model with a glow casts no shadow from these lamps. It moves to render layer 20 for that, which a camera sees unless its cull mask was changed.

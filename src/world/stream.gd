@@ -28,7 +28,7 @@ var _settings := {}
 
 # Tiles look like the scene they belong to.
 func _ready() -> void:
-    for key in ["cutoff", "full_detail", "surfaces", "small", "water", "hide_rooms"]:
+    for key in ["cutoff", "full_detail", "surfaces", "small", "water", "hide_rooms", "windows"]:
         var value: Variant = get_parent().get(key)
         if value != null:
             _settings[key] = value

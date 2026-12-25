@@ -28,6 +28,8 @@ var _range := PackedFloat32Array()
 var _energy := PackedFloat32Array()
 var _flicker := PackedFloat32Array()
 var _off := PackedByteArray()
+## Counts the calls of `switch`.
+var changes := 0
 # Lamp number -> its light, and the shares of its energy and shadow, now and
 # as the place of the camera asks for.
 var _lit: Dictionary = {}
@@ -89,7 +91,16 @@ func switch(at: Vector3, on: bool) -> void:
             best = i
     if best >= 0:
         _off[best] = 0 if on else 1
+        changes += 1
         _again = true
+
+## Places of the lamps that are switched off.
+func dark() -> PackedVector3Array:
+    var list := PackedVector3Array()
+    for i in _at.size():
+        if _off[i]:
+            list.append(_at[i])
+    return list
 
 # A flame or a glass around the light would otherwise swallow it.
 func _open(world: Node) -> void:

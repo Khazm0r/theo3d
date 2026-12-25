@@ -6,6 +6,7 @@ mod surface;
 mod tiles;
 pub(super) use tiles::land;
 mod water;
+mod windows;
 use super::{Batch, Bounds, Job, Model, Path, Result, Value, Zone, fs, json, point};
 use crate::game::collision::{godot_size, godot_vec};
 use std::fmt::Write as _;
@@ -127,6 +128,7 @@ fn placed(
     models: &[Model],
     batches: &[Batch],
     far: &super::far::Far,
+    lamps: &super::lamps::Lamps,
 ) {
     let levels: Vec<_> = models
         .iter()
@@ -200,6 +202,7 @@ batches = {}"#,
             super::far::REACH
         )
         .unwrap();
+        windows::rows(scene, far, lamps);
     }
 }
 
@@ -318,7 +321,7 @@ pub(super) fn save(
         .as_ref()
         .map(|(side, (_, parts))| {
             let shared = if apart { "7_tiles" } else { "2_mesh" };
-            let more = (!lamps.is_empty(), shared);
+            let more = (lamps, shared);
             tiles::save(dir, job, models, zones, parts, *side, more)
         })
         .transpose()?;
@@ -347,6 +350,7 @@ pub(super) fn save(
     let details = surface::details(job, models);
     let extra = live.resource_count()
         + usize::from(details.is_some())
+        + usize::from(windows::any(far))
         + usize::from(staged.is_some())
         + 2 * usize::from(water)
         + 2 * usize::from(actors.is_some())
@@ -386,6 +390,9 @@ pub(super) fn save(
     if let Some(v) = &details {
         surface::resource(&mut scene, v);
     }
+    if windows::any(far) {
+        windows::resource(&mut scene);
+    }
     if let Some((look, _)) = staged {
         studio::resources(&mut scene, look, water);
     }
@@ -407,7 +414,7 @@ pub(super) fn save(
             );
         }
     }
-    placed(&mut scene, job, models, batches, far);
+    placed(&mut scene, job, models, batches, far, lamps);
     looks(&mut scene, job, models, batches, zones);
     live.properties(&mut scene);
     if let Some(s) = &soils {

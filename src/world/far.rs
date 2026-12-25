@@ -89,7 +89,22 @@ pub(super) struct Home {
     pub middle: Vec3,
     pub radius: f64,
     pub model: usize,
+    pub rooms: Vec<Room>,
 }
+/// A closed room, whose contents are missing in the simple model. The game
+/// pretends a room behind its windows, see `windows.rs`.
+#[derive(Clone)]
+pub(super) struct Room {
+    /// Middle of the floor, seen from the first room of the building.
+    pub at: Vec3,
+    pub turn: f64,
+    pub size: Vec3,
+    /// Linear colours of walls, floor and ceiling.
+    pub colors: [[f32; 3]; 3],
+}
+/// Colours of a room where nothing of it is found.
+const PLAIN: [[f32; 3]; 3] = [[0.3, 0.24, 0.17], [0.16, 0.11, 0.07], [0.12, 0.08, 0.05]];
+
 #[derive(Default)]
 pub(super) struct Far {
     pub homes: Vec<Home>,
@@ -201,6 +216,7 @@ impl Far {
                 middle,
                 radius: (hull.max - middle).length(),
                 model: i,
+                rooms: vec![],
             });
         }
         let palette = &palette;
@@ -213,11 +229,12 @@ impl Far {
             |h| things[h.model].len(),
             |_, h| {
                 let (b, items) = each(h);
-                let shell = shell(b.rooms[0], items, &outer(b, items, &parts));
-                Ok::<_, std::convert::Infallible>(shell)
+                let (faces, rooms) = outer(b, items, &parts, palette);
+                Ok::<_, std::convert::Infallible>((shell(b.rooms[0], items, &faces), rooms))
             },
         );
         let Ok(shells) = shells;
+        let (shells, rooms): (Vec<_>, Vec<_>) = shells.into_iter().unzip();
         let mut numbers_of = HashMap::<&Key, usize>::new();
         let mut firsts = vec![];
         let kinds: Vec<_> = (shells.iter().enumerate())
@@ -236,7 +253,7 @@ impl Far {
                 let old = last.and_then(|k| k.drawn.get(&shells[*i]));
                 Ok::<_, std::convert::Infallible>(old.cloned().unwrap_or_else(|| {
                     let (b, items) = each(&homes[*i]);
-                    let (faces, seen) = simple(b, items, &parts);
+                    let (faces, seen) = simple(b, items, &parts, palette);
                     (Arc::new(JoinedMesh::from_faces(palette, &faces)), seen)
                 }))
             },
@@ -245,7 +262,8 @@ impl Far {
         // Houses that look the same from outside share a model.
         let mut known = HashMap::<Key, usize>::new();
         let mut meshes = vec![];
-        for (home, kind) in homes.iter_mut().zip(kinds) {
+        for ((home, kind), rooms) in homes.iter_mut().zip(kinds).zip(rooms) {
+            home.rooms = rooms;
             let (mesh, seen) = &drawn[kind];
             let next = meshes.len();
             home.model = *known.entry(seen.clone()).or_insert(next);
@@ -315,8 +333,14 @@ fn shell(first: &Zone, items: &[&Instance], all: &[Outer]) -> Key {
     key
 }
 
-/// All faces of a building outside of its closed rooms, seen from the first.
-fn outer(b: &Building, items: &[&Instance], parts: &Parts) -> Vec<Outer> {
+/// All faces of a building outside of its closed rooms, seen from the first,
+/// and these rooms.
+fn outer(
+    b: &Building,
+    items: &[&Instance],
+    parts: &Parts,
+    palette: &Swatches,
+) -> (Vec<Outer>, Vec<Room>) {
     let first = b.rooms[0];
     // Rooms below a roof hide all that is inside of them.
     let rooms: Vec<_> = b
@@ -324,10 +348,10 @@ fn outer(b: &Building, items: &[&Instance], parts: &Parts) -> Vec<Outer> {
         .iter()
         .map(|z| {
             let (at, turn) = seen(first, z.at, z.yaw);
-            (at, libm::sincos(turn.to_radians()), z.size)
+            (at, libm::sincos(turn.to_radians()), z.size, turn)
         })
         .collect();
-    type Place = (Vec3, (f64, f64), Vec3);
+    type Place = (Vec3, (f64, f64), Vec3, f64);
     let inside = |r: &Place, p: Vec3| {
         let (s, c) = r.1;
         let d = p - r.0;
@@ -391,6 +415,7 @@ fn outer(b: &Building, items: &[&Instance], parts: &Parts) -> Vec<Outer> {
         })
         .collect();
     let mut all = vec![];
+    let mut paints = vec![[[0f64; 4]; 3]; closed.len()];
     for i in 0..items.len() {
         // Most furniture lies in a room as a whole.
         let hidden = |r: &&Place| corners(i).all(|v| within(r, put(i, v), 1e-6));
@@ -399,18 +424,68 @@ fn outer(b: &Building, items: &[&Instance], parts: &Parts) -> Vec<Outer> {
         }
         for f in faces(i) {
             let q = f.corners.map(|v| put(i, super::point(v)));
-            if !(closed.iter()).any(|r| q.iter().all(|p| within(r, *p, 0.))) {
+            let room = (closed.iter()).position(|r| q.iter().all(|p| within(r, *p, 0.)));
+            let Some(k) = room else {
                 all.push((i, *f, q, f.normals.map(|v| turned(i, super::point(v)))));
+                continue;
+            };
+            let q = q.map(|p| inside(closed[k], p));
+            if let Some((side, area)) = lining(closed[k].2, q) {
+                let sum = &mut paints[k][side];
+                for (s, c) in sum.iter_mut().zip(palette.color(f.material)) {
+                    *s += area * f64::from(c);
+                }
+                sum[3] += area;
             }
         }
     }
-    all
+    let rooms = (closed.iter().zip(paints)).map(|(r, paints)| {
+        let mut colors = PLAIN;
+        for (c, sum) in colors.iter_mut().zip(paints).filter(|(_, s)| s[3] > 0.5) {
+            *c = [0, 1, 2].map(|k| ((sum[k] / sum[3] * 1000.).round() / 1000.) as f32);
+        }
+        Room {
+            at: r.0,
+            turn: r.3,
+            size: r.2,
+            colors,
+        }
+    });
+    let rooms = rooms.collect();
+    (all, rooms)
+}
+
+/// Whether a face in a room of this size belongs to its walls, floor or
+/// ceiling (0, 1, 2), and its area.
+fn lining(size: Vec3, q: [Vec3; 3]) -> Option<(usize, f64)> {
+    let normal = (q[1] - q[0]).cross(q[2] - q[0]);
+    let area = normal.length();
+    let middle = (q[0] + q[1] + q[2]) / 3.;
+    let near = 0.35;
+    let side = if normal.z > 0.7 * area {
+        (middle.z < near).then_some(1)
+    } else if normal.z < -0.7 * area {
+        (middle.z > size.z - near).then_some(2)
+    } else {
+        let [x, y] = [
+            (0.5 * size.x - middle.x.abs(), middle.x * normal.x),
+            (0.5 * size.y - middle.y.abs(), middle.y * normal.y),
+        ];
+        let (gap, out) = if x.0 < y.0 { x } else { y };
+        (gap < near && out < 0.).then_some(0)
+    };
+    side.map(|s| (s, 0.5 * area))
 }
 
 /// The visible faces of a building on a coarse grid.
-fn simple(b: &Building, items: &[&Instance], parts: &Parts) -> (Vec<Face>, Key) {
+fn simple(
+    b: &Building,
+    items: &[&Instance],
+    parts: &Parts,
+    palette: &Swatches,
+) -> (Vec<Face>, Key) {
     let first = b.rooms[0];
-    let all = outer(b, items, parts);
+    let (all, _) = outer(b, items, parts, palette);
     // The corners of a cell meet in their middle. Each material on its own, or
     // tiles would sink into the boards below them.
     let cell = |m: usize, p: Vec3| {

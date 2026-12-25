@@ -23,6 +23,14 @@ pub struct Swatches {
     marked: Vec<bool>,
 }
 
+impl Swatches {
+    /// Linear base colour of a material.
+    pub fn color(&self, material: usize) -> [f32; 3] {
+        let base = &self.materials[material]["pbrMetallicRoughness"]["baseColorFactor"];
+        [0, 1, 2].map(|i| base[i].as_f64().unwrap_or(1.) as f32)
+    }
+}
+
 const RECORD: usize = 24;
 /// Triangles of one material and the numbers of their corners so far.
 type Growing = (Group, HashMap<Vec<u8>, u32>);

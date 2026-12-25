@@ -47,6 +47,21 @@ struct Flame {
     color: Color,
 }
 
+/// The strongest lamp of a room as Godot shows it, and the energy of all others.
+pub(super) struct Shine {
+    pub at: Vec3,
+    pub energy: f64,
+    pub range: f64,
+    /// As in a file, not linear.
+    pub color: [f64; 3],
+    pub rest: f64,
+}
+
+/// Without a range a light ends where it is too weak to see.
+fn range(power: f64) -> f64 {
+    (power * 40.).sqrt().max(4.)
+}
+
 #[derive(Default)]
 pub(super) struct Lamps {
     flames: Vec<Flame>,
@@ -133,6 +148,32 @@ impl Lamps {
         self.flames.iter().map(|f| (f.at, f.range))
     }
 
+    /// What lights a room for someone far away.
+    pub fn room(&self, inside: impl Fn(Vec3) -> bool) -> Option<Shine> {
+        let flames = (self.flames.iter()).map(|f| (f.at, f.power, f.range, &f.color));
+        let lights = (self.lights.iter()).filter_map(|(l, _)| {
+            let range = l.range.unwrap_or(self::range(l.power) / REACH);
+            Some((Vec3::from_array(l.at?), l.power, range, &l.color))
+        });
+        let mut best: Option<Shine> = None;
+        let mut sum = 0.;
+        for (at, power, range, color) in flames.chain(lights).filter(|l| inside(l.0)) {
+            sum += power * ENERGY;
+            if best.as_ref().is_none_or(|b| power * ENERGY > b.energy) {
+                best = Some(Shine {
+                    at,
+                    energy: power * ENERGY,
+                    range: range * REACH,
+                    color: studio::srgb(color),
+                    rest: 0.,
+                });
+            }
+        }
+        best.map(|b| Shine {
+            rest: sum - b.energy,
+            ..b
+        })
+    }
     pub fn is_empty(&self) -> bool {
         self.flames.is_empty() && self.lights.is_empty()
     }
@@ -173,10 +214,7 @@ impl Lamps {
             let target = target.or(l.area.map(|a| a.target)).map(Vec3::from_array);
             let kind = if target.is_some() { "Spot" } else { "Omni" };
             let axis = target.map_or(Vec3::Y, |t| at - t);
-            // Without a range the light ends where it is too weak to see.
-            let range = l
-                .range
-                .map_or((l.power * 40.).sqrt().max(4.), |r| r * REACH);
+            let range = l.range.map_or(self::range(l.power), |r| r * REACH);
             writeln!(
                 scene,
                 r#"

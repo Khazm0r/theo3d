@@ -1,7 +1,7 @@
 //! A large scene in tiles that the game loads around the camera. The scene is
 //! built and checked as a whole first, so nothing changes at their edges. The
 //! ground, water, lamps and rooms stay in `world.tscn`.
-use super::super::far::Far;
+use super::super::{far::Far, lamps::Lamps};
 use super::{Batch, Job, Model, Path, Result, Value, Zone, fs, json, surface};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -92,7 +92,7 @@ fn list(numbers: &[usize]) -> String {
     text.join(", ")
 }
 
-/// Write the scenes of all tiles. `lit` says that lamps shine in them, `shared`
+/// Write the scenes of all tiles. `lamps` shine in them, `shared`
 /// is the library of the tiles in the main scene. Returns the names of the files
 /// and the lines of the node that loads them.
 pub(super) fn save(
@@ -102,7 +102,7 @@ pub(super) fn save(
     zones: &[Zone],
     tiles: &BTreeMap<Cell, Part>,
     side: f64,
-    (lit, shared): (bool, &str),
+    (lamps, shared): (&Lamps, &str),
 ) -> Result<(Vec<String>, String)> {
     let details = surface::details(job, models);
     let glow: Vec<_> = super::super::lamps::bearers(job, models).collect();
@@ -119,12 +119,15 @@ pub(super) fn save(
         if let Some(v) = &details {
             surface::resource(&mut scene, v);
         }
-        super::placed(&mut scene, job, models, &part.batches, &part.far);
+        if super::windows::any(&part.far) {
+            super::windows::resource(&mut scene);
+        }
+        super::placed(&mut scene, job, models, &part.batches, &part.far, lamps);
         super::looks(&mut scene, job, models, &part.batches, zones);
         if let Some(v) = &details {
             writeln!(scene, "details = {v}\nsurface = SubResource(\"Surface\")").unwrap();
         }
-        if lit {
+        if !lamps.is_empty() {
             writeln!(scene, "bearers = PackedInt32Array({})", list(&glow)).unwrap();
         }
         fs::write(dir.join(format!("{name}.tscn")), scene)?;
