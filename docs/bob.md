@@ -4,6 +4,8 @@
 
 ## Lizenz und Grenzen der Wiederverwendung
 
+> **Nachtrag 25.12.2026:** Bob steht inzwischen unter der [MIT-Lizenz](https://github.com/bndrwe/bob/blob/main/LICENSE) (Copyright (c) 2026 Andrew), geprüft am Stand `f899abc`. Übernommene oder umgeschriebene Teile sind damit erlaubt, wenn Copyright-Zeile und Lizenztext mitgeliefert werden. Der folgende Abschnitt beschreibt den älteren Stand ohne Lizenz. Bis einschließlich 1.4.3 enthält Theo keinen Code von Bob.
+
 Im vollständigen [Git-Baum](https://api.github.com/repos/Bndrwe/bob/git/trees/05f67a6bb4106685649a57d5128fc05738cc3a2a?recursive=1) mit 185 Einträgen ist keine allgemeine Lizenzdatei erkennbar. Die GitHub-Metadaten führen `license: null`. Auch in der README und den untersuchten Moduldateien ist keine allgemeine Freigabe erkennbar. Ein öffentlicher Lesezugang erteilt keine pauschalen Rechte für Portierung und Weiterverteilung. Siehe auch [GitHubs Erläuterung](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository).
 
 Wir verwenden nur beobachtbare Anforderungen, mathematische Grundlagen und eigene Implementierungen. Keine übernommenen Quellen, Tests, Modelle, Beweise, Skill-Texte, Abbildungen oder Benchmark-Dateien. Auch für die von Bob erwähnten Sculta-Hilfsskripte, Rattle und Bildressourcen wären die Rechte getrennt zu klären. Vor jeder späteren Übernahme den betreffenden Stand erneut prüfen und gegebenenfalls eine ausdrückliche Erlaubnis einholen. Die Lizenzentscheidung für das eigene Projekt bleibt beim Eigentümer.
