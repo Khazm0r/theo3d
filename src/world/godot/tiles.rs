@@ -40,6 +40,18 @@ fn stays(job: &Job, models: &[Model], i: usize) -> bool {
         })
 }
 
+/// Models of the main scene, which get a library of their own. None if there
+/// are no others.
+pub(in crate::world) fn land(job: &Job, models: &[Model], batches: &[Batch]) -> BTreeSet<usize> {
+    let used: BTreeSet<_> = batches.iter().map(|b| b.model).collect();
+    let (land, others): (BTreeSet<_>, BTreeSet<_>) =
+        used.into_iter().partition(|i| stays(job, models, *i));
+    if others.is_empty() {
+        return others;
+    }
+    land
+}
+
 /// The part of the main scene and one for every tile that holds something.
 /// A building belongs to the tile of its middle.
 pub(super) fn split(
@@ -80,8 +92,9 @@ fn list(numbers: &[usize]) -> String {
     text.join(", ")
 }
 
-/// Write the scenes of all tiles. `lit` says that lamps shine in them. Returns the names of the files and the
-/// lines of the node that loads them.
+/// Write the scenes of all tiles. `lit` says that lamps shine in them, `shared`
+/// is the library of the tiles in the main scene. Returns the names of the files
+/// and the lines of the node that loads them.
 pub(super) fn save(
     dir: &Path,
     job: &Job,
@@ -89,7 +102,7 @@ pub(super) fn save(
     zones: &[Zone],
     tiles: &BTreeMap<Cell, Part>,
     side: f64,
-    lit: bool,
+    (lit, shared): (bool, &str),
 ) -> Result<(Vec<String>, String)> {
     let details = surface::details(job, models);
     let glow: Vec<_> = super::super::lamps::bearers(job, models).collect();
@@ -141,7 +154,7 @@ pub(super) fn save(
     fs::write(dir.join("stream.gd"), include_str!("../stream.gd"))?;
     names.push("stream.gd".to_owned());
     let node = format!(
-        "\n[node name=\"Tiles\" type=\"Node3D\" parent=\".\"]\nscript = ExtResource(\"6_stream\")\ntiles = {}\n",
+        "\n[node name=\"Tiles\" type=\"Node3D\" parent=\".\"]\nscript = ExtResource(\"6_stream\")\nlibrary = ExtResource(\"{shared}\")\ntiles = {}\n",
         Value::Array(rows)
     );
     Ok((names, node))

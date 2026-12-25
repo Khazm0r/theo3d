@@ -235,17 +235,24 @@ struct Files<'a> {
 }
 impl Files<'_> {
     fn prototypes(&self, catalog: &Catalog, models: &[Model]) -> Result<Value> {
-        crate::meshopt::write(
-            File::create(self.dir.join("library.glb"))?,
-            self.meshopt,
-            |out| {
-                if let Some((library, n)) = &self.far {
-                    return Ok(library.write_first(*n, out)?);
-                }
-                let n = models.iter().map(|m| m.levels.len()).sum();
-                Ok(catalog.library.write_first(n, out)?)
-            },
-        )
+        self.those("library.glb", catalog, models, |_| true)
+    }
+    /// The meshes that `keep` chooses by their place in the library.
+    fn those(
+        &self,
+        name: &str,
+        catalog: &Catalog,
+        models: &[Model],
+        keep: impl Fn(usize) -> bool,
+    ) -> Result<Value> {
+        let file = File::create(self.dir.join(name))?;
+        crate::meshopt::write(file, self.meshopt, |out| {
+            if let Some((library, n)) = &self.far {
+                return Ok(library.write_those(*n, keep, out)?);
+            }
+            let n = models.iter().map(|m| m.levels.len()).sum();
+            Ok(catalog.library.write_those(n, keep, out)?)
+        })
     }
 }
 fn snapshot(
@@ -706,7 +713,16 @@ pub(crate) fn execute(
             let same = delta
                 && scene.reused == models.len()
                 && last.is_some_and(|l| l.models.len() == models.len());
-            if !same {
+            let side = args.tiles.filter(|_| !s.staged && !s.delta);
+            let land = side.map_or(BTreeSet::new(), |_| godot::land(&job, models, &batches));
+            if !land.is_empty() {
+                // The ground changes with every house that moves. Apart from
+                // the other models an engine reads only that again.
+                let meshes = land.iter().flat_map(|i| &models[*i].levels);
+                let meshes: BTreeSet<_> = meshes.map(|l| l.mesh).collect();
+                files.those("land.glb", catalog, models, |i| meshes.contains(&i))?;
+                files.those("library.glb", catalog, models, |i| !meshes.contains(&i))?;
+            } else if !same {
                 files.prototypes(catalog, models)?;
             }
             let staging = plain
@@ -730,7 +746,7 @@ pub(crate) fn execute(
                     s.zones,
                     &lamps,
                     &far,
-                    args.tiles.filter(|_| !s.staged && !s.delta),
+                    side,
                 ),
             )?;
             if let Some((look, _)) = staging {
@@ -742,6 +758,9 @@ pub(crate) fn execute(
             }
             if !same {
                 names.push("library.glb");
+            }
+            if !land.is_empty() {
+                names.push("land.glb");
             }
             if actors.is_some() {
                 names.extend(["actors.glb", "actors.gd"]);

@@ -76,6 +76,40 @@ fn shapes(scene: &str) -> Vec<String> {
         .collect()
 }
 
+/// Names of the models in a file.
+fn meshes(dir: &Path, name: &str) -> Vec<String> {
+    let glb = std::fs::read(dir.join(name)).unwrap();
+    let size = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+    let doc: serde_json::Value = serde_json::from_slice(&glb[20..20 + size]).unwrap();
+    let list = doc["meshes"].as_array().unwrap().iter();
+    let mut names: Vec<_> = list.map(|m| m["name"].to_string()).collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_moved_house_changes_its_own_tile_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let (a, b) = (dir.path().join("a"), dir.path().join("b"));
+    let moved = VILLAGE.replace("at=96,-4 yaw=90", "at=92,-7 yaw=90");
+    assert_ne!(VILLAGE, moved);
+    let receipt = theo(VILLAGE, &a, &["--tiles", "100"]);
+    assert_eq!(
+        theo(&moved, &b, &["--tiles", "100"])["files"],
+        receipt["files"]
+    );
+    let files = receipt["files"].as_array().unwrap().iter();
+    let same = |f: &&str| std::fs::read(a.join(f)).unwrap() == std::fs::read(b.join(f)).unwrap();
+    let changed: Vec<_> = files
+        .map(|f| f.as_str().unwrap())
+        .filter(|f| !same(f))
+        .collect();
+    assert!(changed.contains(&"land.glb"), "{changed:?}");
+    assert!(!changed.contains(&"library.glb"), "{changed:?}");
+    let tiles = changed.iter().filter(|f| f.starts_with("tile_"));
+    // The tile and its solid parts.
+    assert_eq!(tiles.count(), 2, "{changed:?}");
+}
 #[test]
 fn tiles_hold_every_thing_once() {
     let dir = tempfile::tempdir().unwrap();
@@ -130,7 +164,13 @@ fn tiles_hold_every_thing_once() {
     assert_eq!(homes(&whole), Some(sum));
     // Lamps and the marks of rooms stay together.
     assert!(main.contains("[node name=\"Lights\"") && main.contains("Rooms/A"));
-    for name in ["library.glb", "ground_map.png", "world.gd"] {
+    let mut both = meshes(&b, "library.glb");
+    let land = meshes(&b, "land.glb");
+    assert!(!land.is_empty() && land.iter().all(|m| !both.contains(m)));
+    both.extend(land);
+    both.sort();
+    assert_eq!(meshes(&a, "library.glb"), both);
+    for name in ["ground_map.png", "world.gd"] {
         assert_eq!(
             std::fs::read(a.join(name)).unwrap(),
             std::fs::read(b.join(name)).unwrap()

@@ -11,6 +11,8 @@ const FINE: f64 = 0.05;
 const STEP: f64 = 0.1;
 /// Beside an open floor there is this much ground to walk around it.
 const EDGE: f64 = 1.2;
+/// So many triangles of a model are left out at once.
+const FEW: usize = 24;
 /// Farther than this no obstacle matters.
 const FAR: f32 = 1.5;
 /// Rows of the pictures of the walls, one step each.
@@ -59,6 +61,8 @@ struct Head {
 /// Triangles and collision boxes of a model.
 struct Shape {
     mesh: Vec<[Vec3; 3]>,
+    /// A ball around each few triangles, neighbours in most models.
+    balls: Vec<(Vec3, f64)>,
     boxes: Vec<[Vec3; 2]>,
     reach: f64,
     z: [f64; 2],
@@ -80,7 +84,15 @@ impl Shape {
             .iter()
             .map(|g| [g.bounds.min, g.bounds.max])
             .collect();
+        let ball = |all: &[[Vec3; 3]]| {
+            let ends = [Vec3::INFINITY, Vec3::NEG_INFINITY];
+            let points = || all.iter().flatten();
+            let [lo, hi] = points().fold(ends, |[a, b], p| [a.min(*p), b.max(*p)]);
+            let mid = (lo + hi) * 0.5;
+            (mid, points().fold(0., |r: f64, p| r.max(mid.distance(*p))))
+        };
         Ok(Self {
+            balls: mesh.chunks(FEW).map(ball).collect(),
             mesh,
             boxes,
             reach,
@@ -222,8 +234,11 @@ impl Quad {
 }
 
 /// The plan of one floor.
+#[derive(Clone)]
 pub(super) struct Map {
     size: [f64; 2],
+    /// A natural floor, whose height counts as well.
+    rough: bool,
     /// Ground around the floor that belongs to the plan.
     edge: f64,
     fine: [usize; 2],
@@ -256,6 +271,7 @@ impl Map {
         let wide = [w, d].map(|v| ((v + 2. * edge) / STEP).round().max(1.) as usize);
         let mut map = Self {
             size: [w, d],
+            rough: floor.rough,
             edge,
             fine,
             solid: vec![false; fine[0] * fine[1]],
@@ -298,27 +314,36 @@ impl Map {
                 && name.ends_with("Side");
             let at = [x * c - y * s, x * s + y * c];
             let (sn, cs) = libm::sincos((p.yaw - floor.yaw).to_radians());
-            let place = |v: Vec3| {
+            let near = |v: Vec3| {
                 let v = v * p.scale;
-                // Rounding keeps cells the same on every platform.
                 Vec3::new(
-                    snapped(at[0] + v.x * cs - v.y * sn),
-                    snapped(at[1] + v.x * sn + v.y * cs),
-                    snapped(z + v.z),
+                    at[0] + v.x * cs - v.y * sn,
+                    at[1] + v.x * sn + v.y * cs,
+                    z + v.z,
                 )
             };
-            for t in &shape.mesh {
-                let flat = |v: Vec3| Vec3::new(v.x, if side { v.y.max(0.) } else { v.y }, v.z);
-                let t = t.map(|v| place(flat(v)));
-                if map.beyond(&t) {
+            // Rounding keeps cells the same on every platform.
+            let round = |v: Vec3| Vec3::new(snapped(v.x), snapped(v.y), snapped(v.z));
+            let place = |v: Vec3| round(near(v));
+            for (few, (mid, r)) in shape.mesh.chunks(FEW).zip(&shape.balls) {
+                // What is pushed flat below may leave its ball.
+                if !side && map.apart_from(near(*mid), r * p.scale) {
                     continue;
                 }
-                map.draw(&t, band);
-                if floor.shut {
-                    map.face(&t);
-                }
-                if floor.rough {
-                    map.rise(&t);
+                for t in few {
+                    let flat = |v: Vec3| Vec3::new(v.x, if side { v.y.max(0.) } else { v.y }, v.z);
+                    let t = t.map(|v| near(flat(v)));
+                    if map.beyond(&t) {
+                        continue;
+                    }
+                    let t = t.map(round);
+                    map.draw(&t, band);
+                    if floor.shut {
+                        map.face(&t);
+                    }
+                    if floor.rough {
+                        map.rise(&t);
+                    }
                 }
             }
             for [a, b] in &shape.boxes {
@@ -350,12 +375,19 @@ impl Map {
             (y as f64 + 0.5) * STEP - 0.5 * self.size[1] - self.edge,
         ]
     }
+    /// The same as `beyond` for all triangles in a ball.
+    fn apart_from(&self, mid: Vec3, r: f64) -> bool {
+        let more = self.edge.max(BEHIND) + 0.02 + r;
+        let z = mid.z > TALL as f64 * STEP + 0.02 + r || !self.rough && mid.z < -0.02 - r;
+        z || (0..2).any(|i| mid[i].abs() > 0.5 * self.size[i] + more)
+    }
     /// Whether a triangle lies clear of the floor and its walls, so that
-    /// nothing below would find a part of it.
+    /// nothing below would find a part of it, rounded or not.
     fn beyond(&self, t: &[Vec3; 3]) -> bool {
         let more = self.edge.max(BEHIND) + 0.01;
         let [x, y] = [0, 1].map(|i| 0.5 * self.size[i] + more);
-        t.iter().all(|p| p.z > TALL as f64 * STEP)
+        t.iter().all(|p| p.z > TALL as f64 * STEP + 0.01)
+            || !self.rough && t.iter().all(|p| p.z < -0.01)
             || t.iter().all(|p| p.x > x)
             || t.iter().all(|p| p.x < -x)
             || t.iter().all(|p| p.y > y)
@@ -910,6 +942,9 @@ fn islands(free: &mut [bool], wide: [usize; 2]) -> Vec<usize> {
 /// The part of a convex outline between two values.
 fn clip(poly: &[Vec3], lo: f64, hi: f64, key: impl Fn(Vec3) -> f64) -> Vec<Vec3> {
     let mut poly = poly.to_vec();
+    if poly.iter().all(|p| (lo..=hi).contains(&key(*p))) {
+        return poly;
+    }
     for (level, up) in [(lo, 1.), (hi, -1.)] {
         let old = std::mem::take(&mut poly);
         for (i, a) in old.iter().enumerate() {

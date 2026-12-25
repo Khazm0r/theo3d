@@ -136,7 +136,7 @@ Copy `world.tscn`, `world.gd` and `library.glb` into one project directory. Allo
 theo script area.ths -o out/area --godot-only --tiles 250
 ```
 
-`--tiles METRES` splits the scene into squares of 50 to 2000 m. Theo builds and checks the area as a whole first, so nothing changes at the edges, and a building stays in one piece. `world.tscn` keeps the ground, grass, water, lamps and rooms. Its node `Tiles` reads the `tile_*.tscn` files around the camera in the background and adds them in small portions. Copy all files into one directory.
+`--tiles METRES` splits the scene into squares of 50 to 2000 m. Theo builds and checks the area as a whole first, so nothing changes at the edges, and a building stays in one piece. `world.tscn` keeps the ground, grass, water, lamps and rooms. Their models lie in `land.glb`, all others in `library.glb`, so moving a house changes neither the library nor any tile without it. The node `Tiles` reads the `tile_*.tscn` files around the camera in the background and adds them in small portions. Copy all files into one directory.
 
 | Property of `Tiles` | Meaning |
 | --- | --- |

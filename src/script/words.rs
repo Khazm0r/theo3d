@@ -275,6 +275,7 @@ pub(super) fn seed(s: &str, start: u32) -> u32 {
         (h ^ u32::from(x)).wrapping_mul(0x01000193)
     })
 }
+#[derive(Clone)]
 pub(super) struct Rng(pub u32);
 impl Rng {
     pub fn unit(&mut self) -> f64 {

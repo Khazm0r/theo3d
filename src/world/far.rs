@@ -2,7 +2,7 @@
 //! than a hundred batches, from far away it is a single thing. Things in
 //! closed rooms are left out and details below a pixel are drawn together.
 use super::{Batch, Bounds, Instance, Job, Model, Zone};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use theo_geom::Vec3;
 use theo_render::{Face, JoinedMesh, Library, Swatches};
 
@@ -128,19 +128,25 @@ impl Far {
         }
         let buildings = Buildings::new(zones);
         let mut palette = Swatches::default();
+        // In the order of the models, whatever comes first on the map.
+        let used: BTreeSet<_> = (batches.iter())
+            .filter(|b| b.home.is_some())
+            .map(|b| b.model)
+            .collect();
         let mut parts = HashMap::<usize, Option<Vec<Face>>>::new();
+        for i in used {
+            let level = models[i].levels.iter().rfind(|l| l.distance <= REACH);
+            let level = level.filter(|_| plain(job, models, i));
+            parts.insert(
+                i,
+                level.and_then(|l| library.mesh(l.mesh).faces(&mut palette)),
+            );
+        }
         let mut of = vec![None; batches.len()];
         let mut things: Vec<Vec<&Instance>> = vec![vec![]; buildings.0.len()];
         for (i, b) in batches.iter().enumerate() {
             let Some(home) = b.home else { continue };
-            let faces = parts.entry(b.model).or_insert_with(|| {
-                if !plain(job, models, b.model) {
-                    return None;
-                }
-                let level = models[b.model].levels.iter().rfind(|l| l.distance <= REACH);
-                library.mesh(level?.mesh).faces(&mut palette)
-            });
-            if faces.is_some() {
+            if parts[&b.model].is_some() {
                 of[i] = Some(home);
                 things[home].extend(b.items.iter());
             }
@@ -152,6 +158,12 @@ impl Far {
             items.retain(|p| {
                 let size = models[p.model].bounds.max - models[p.model].bounds.min;
                 size.length() * p.scale as f64 >= SMALL
+            });
+            // Their chunks depend on where the building stands.
+            items.sort_by_cached_key(|p| {
+                let (at, turn) = seen(first, super::point(p.at), p.yaw as f64);
+                let place = [at.x, at.y, at.z, turn].map(|v| (v * 1000.).round() as i64);
+                (p.model, place, p.scale.to_bits())
             });
             let hull = items
                 .iter()
@@ -169,24 +181,53 @@ impl Far {
             });
         }
         let palette = &palette;
-        let made = theo_geom::try_parts(
+        // Most houses of a street are equal from outside, whatever stands in
+        // their closed rooms. Each kind is drawn once.
+        let each = |h: &Home| (&buildings.0[h.model], &things[h.model]);
+        let shells = theo_geom::try_parts(
             homes.iter(),
             usize::MAX,
             |h| things[h.model].len(),
             |_, h| {
-                let (faces, seen) = simple(&buildings.0[h.model], &things[h.model], &parts);
+                let (b, items) = each(h);
+                let shell = shell(b.rooms[0], items, &outer(b, items, &parts));
+                Ok::<_, std::convert::Infallible>(shell)
+            },
+        );
+        let Ok(shells) = shells;
+        let mut kinds = HashMap::<Key, usize>::new();
+        let mut firsts = vec![];
+        let kinds: Vec<_> = (shells.into_iter().enumerate())
+            .map(|(i, shell)| {
+                *kinds.entry(shell).or_insert_with(|| {
+                    firsts.push(i);
+                    firsts.len() - 1
+                })
+            })
+            .collect();
+        let drawn = theo_geom::try_parts(
+            firsts.iter(),
+            usize::MAX,
+            |i| things[homes[**i].model].len(),
+            |_, i| {
+                let (b, items) = each(&homes[*i]);
+                let (faces, seen) = simple(b, items, &parts);
                 Ok::<_, std::convert::Infallible>((JoinedMesh::from_faces(palette, &faces), seen))
             },
         );
-        let Ok(made) = made;
+        let Ok(drawn) = drawn;
+        let mut drawn: Vec<_> = (drawn.into_iter())
+            .map(|(mesh, seen)| (Some(mesh), seen))
+            .collect();
         // Houses that look the same from outside share a model.
         let mut known = HashMap::<Key, usize>::new();
         let mut meshes = vec![];
-        for (home, (mesh, seen)) in homes.iter_mut().zip(made) {
+        for (home, kind) in homes.iter_mut().zip(kinds) {
+            let (mesh, seen) = &mut drawn[kind];
             let next = meshes.len();
-            home.model = *known.entry(seen).or_insert(next);
+            home.model = *known.entry(seen.clone()).or_insert(next);
             if home.model == next {
-                meshes.push(mesh);
+                meshes.extend(mesh.take());
             }
         }
         Self {
@@ -212,17 +253,49 @@ impl Far {
     }
 }
 
-/// The outer faces of a building on a coarse grid, seen from its first room.
-fn simple(
+/// A face of the placement with this number, its corners and normals.
+type Outer = (usize, Face, [Vec3; 3], [Vec3; 3]);
+
+/// Place and turn of something in a building, seen from its first room. Whole
+/// millimetres, or the same house would differ a little from place to place.
+fn seen(first: &Zone, at: Vec3, yaw: f64) -> (Vec3, f64) {
+    let round = |v: f64| (v * 1000.).round() / 1000.;
+    let q = local(first, at);
+    let turn = round((yaw - first.yaw).rem_euclid(360.)) % 360.;
+    (Vec3::new(round(q.x), round(q.y), round(q.z)), turn)
+}
+
+/// What remains of a building without its closed rooms.
+fn shell(first: &Zone, items: &[&Instance], all: &[Outer]) -> Key {
+    let mut faces = vec![0i64; items.len()];
+    for f in all {
+        faces[f.0] += 1;
+    }
+    let mut key: Key = (items.iter().zip(faces))
+        .filter(|(_, n)| *n > 0)
+        .map(|(p, n)| {
+            let (at, turn) = seen(first, super::point(p.at), p.yaw as f64);
+            let [x, y, z, turn] = [at.x, at.y, at.z, turn].map(|v| (v * 1000.).round() as i64);
+            // Models have far less than a billion faces.
+            let model = p.model as i64 * 1_000_000_000 + n;
+            [model, x, y, z, turn, i64::from(p.scale.to_bits())]
+        })
+        .collect();
+    key.sort_unstable();
+    key
+}
+
+/// All faces of a building outside of its closed rooms, seen from the first.
+fn outer(
     b: &Building,
     items: &[&Instance],
     parts: &HashMap<usize, Option<Vec<Face>>>,
-) -> (Vec<Face>, Key) {
+) -> Vec<Outer> {
     let first = b.rooms[0];
     let mut all = vec![];
     for (number, p) in items.iter().enumerate() {
-        let (s, c) = libm::sincos((p.yaw as f64 - first.yaw).to_radians());
-        let at = local(first, super::point(p.at));
+        let (at, turn) = seen(first, super::point(p.at), p.yaw as f64);
+        let (s, c) = libm::sincos(turn.to_radians());
         let turn = |v: [f32; 3]| {
             let v = super::point(v);
             Vec3::new(c * v.x - s * v.y, s * v.x + c * v.y, v.z)
@@ -236,10 +309,13 @@ fn simple(
     let rooms: Vec<_> = b
         .rooms
         .iter()
-        .map(|z| (local(first, z.at), z.yaw - first.yaw, z.size))
+        .map(|z| {
+            let (at, turn) = seen(first, z.at, z.yaw);
+            (at, libm::sincos(turn.to_radians()), z.size)
+        })
         .collect();
-    let inside = |r: &(Vec3, f64, Vec3), p: Vec3| {
-        let (s, c) = libm::sincos(r.1.to_radians());
+    let inside = |r: &(Vec3, (f64, f64), Vec3), p: Vec3| {
+        let (s, c) = r.1;
         let d = p - r.0;
         Vec3::new(c * d.x + s * d.y, c * d.y - s * d.x, d.z)
     };
@@ -248,10 +324,10 @@ fn simple(
         .filter(|r| {
             let mut open = [true; ROOF * ROOF];
             for (_, _, q, _) in &all {
-                let q = q.map(|p| inside(r, p));
-                if q.iter().any(|p| p.z < r.2.z - 0.3) {
+                if q.iter().any(|p| p.z - r.0.z < r.2.z - 0.3) {
                     continue;
                 }
+                let q = q.map(|p| inside(r, p));
                 for (k, free) in open.iter_mut().enumerate().filter(|(_, o)| **o) {
                     let at = |i: usize, size: f64| ((i as f64 + 0.5) / ROOF as f64 - 0.5) * size;
                     let (x, y) = (at(k % ROOF, r.2.x), at(k / ROOF, r.2.y));
@@ -274,6 +350,17 @@ fn simple(
             })
         })
     });
+    all
+}
+
+/// The visible faces of a building on a coarse grid.
+fn simple(
+    b: &Building,
+    items: &[&Instance],
+    parts: &HashMap<usize, Option<Vec<Face>>>,
+) -> (Vec<Face>, Key) {
+    let first = b.rooms[0];
+    let all = outer(b, items, parts);
     // The corners of a cell meet in their middle. Each material on its own, or
     // tiles would sink into the boards below them.
     let cell = |m: usize, p: Vec3| {

@@ -199,9 +199,19 @@ impl Library {
     }
     /// The same for the first `n` meshes. Later ones only serve pictures.
     pub fn write_first(&self, n: usize, out: impl Write) -> Result<Value> {
+        self.write_those(n, |_| true, out)
+    }
+    /// Those of the first `n` meshes that `keep` chooses.
+    pub fn write_those(
+        &self,
+        n: usize,
+        keep: impl Fn(usize) -> bool,
+        out: impl Write,
+    ) -> Result<Value> {
         let nodes = self.meshes[..n]
             .iter()
             .enumerate()
+            .filter(|(i, _)| keep(*i))
             .map(|(i, (name, _))| LayoutNode {
                 name: name.clone(),
                 object_id: (i + 1) as u16,

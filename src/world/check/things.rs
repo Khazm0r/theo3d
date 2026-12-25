@@ -110,7 +110,7 @@ impl Scene<'_> {
     fn other(&self, p: Vec3, dir: Vec3, group: usize, reach: f64) -> Option<(f64, bool, usize)> {
         let mut gone = 0.;
         for _ in 0..24 {
-            let hit = self.probe.cast(p + dir * gone, dir)?;
+            let hit = (self.probe).cast_within(p + dir * gone, dir, reach - gone)?;
             gone += hit.distance;
             if gone > reach {
                 return None;

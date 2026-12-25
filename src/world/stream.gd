@@ -13,6 +13,8 @@ extends Node3D
 @export var margin := 200.0
 ## Milliseconds that a frame spends on new and old tiles.
 @export var budget := 1.5
+## Models of the tiles, in memory for as long as this node.
+@export var library: PackedScene
 signal loaded(tile: int)
 var _worlds := {}
 var _parts := {}

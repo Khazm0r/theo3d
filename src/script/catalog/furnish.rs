@@ -444,8 +444,9 @@ fn plan<'a>(
     let start = seed(&format!("{} {}", floor.house, wish.name), sd ^ 0xf0_12)
         .wrapping_add(wish.seed.wrapping_mul(0x9e37_79b1));
     let (tops, base) = &tops[&floor.style];
+    let empty = Den::new(floor, base, world, tops, Rng(start));
     let fresh = |whole: bool| {
-        let mut den = Den::new(floor, base, world, tops, Rng(start));
+        let mut den = empty.clone();
         den.density = wish.density;
         let most = (den.area() / 9.).clamp(3., MOST_LAMPS as f64) as usize;
         den.flames = left.min(most);
@@ -467,6 +468,7 @@ fn plan<'a>(
 pub(in crate::script) type Link<'a> = &'a dyn for<'b> Fn(Source<'b>) -> Result<Source<'b>>;
 
 /// A room while it is being furnished.
+#[derive(Clone)]
 struct Den<'a> {
     floor: &'a Floor,
     /// The built-in style behind an own one.

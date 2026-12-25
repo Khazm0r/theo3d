@@ -4,6 +4,7 @@ mod ground;
 pub(super) mod studio;
 mod surface;
 mod tiles;
+pub(super) use tiles::land;
 mod water;
 use super::{Batch, Bounds, Job, Model, Path, Result, Value, Zone, fs, json, point};
 use crate::game::collision::{godot_size, godot_vec};
@@ -308,6 +309,7 @@ pub(super) fn save(
     staged: Option<(&theo_render::Look, Bounds)>,
     (actors, dressed, zones, lamps, far, tiles): Extras<'_>,
 ) -> Result<Vec<String>> {
+    let apart = tiles.is_some_and(|_| !land(job, models, batches).is_empty());
     let parted = tiles.map(|side| (side, tiles::split(job, models, batches, far, side)));
     let (batches, far) = parted.as_ref().map_or((batches, far), |(_, (rest, _))| {
         (&rest.batches[..], &rest.far)
@@ -315,7 +317,9 @@ pub(super) fn save(
     let streamed = parted
         .as_ref()
         .map(|(side, (_, parts))| {
-            tiles::save(dir, job, models, zones, parts, *side, !lamps.is_empty())
+            let shared = if apart { "7_tiles" } else { "2_mesh" };
+            let more = (!lamps.is_empty(), shared);
+            tiles::save(dir, job, models, zones, parts, *side, more)
         })
         .transpose()?;
     let soils = ground::Soils::new(job, dressed);
@@ -348,6 +352,7 @@ pub(super) fn save(
         + 2 * usize::from(actors.is_some())
         + usize::from(!lamps.is_empty())
         + usize::from(streamed.is_some())
+        + usize::from(apart)
         + soils.as_ref().map_or(0, |s| s.steps());
     writeln!(
         scene,
@@ -358,7 +363,8 @@ pub(super) fn save(
     writeln!(
         scene,
         r#"[ext_resource type="Script" path="world.gd" id="1_script"]
-[ext_resource type="PackedScene" path="library.glb" id="2_mesh"]"#
+[ext_resource type="PackedScene" path="{}" id="2_mesh"]"#,
+        if apart { "land.glb" } else { "library.glb" }
     )
     .unwrap();
     if actors.is_some() {
@@ -369,6 +375,9 @@ pub(super) fn save(
     }
     if streamed.is_some() {
         scene.push_str("[ext_resource type=\"Script\" path=\"stream.gd\" id=\"6_stream\"]\n");
+    }
+    if apart {
+        scene.push_str("[ext_resource type=\"PackedScene\" path=\"library.glb\" id=\"7_tiles\"]\n");
     }
     if let Some(s) = &soils {
         s.external(&mut scene);

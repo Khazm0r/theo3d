@@ -22,12 +22,18 @@ pub struct Probe {
 impl Probe {
     /// `dir` need not be normalised.
     pub fn cast(&self, origin: Vec3, dir: Vec3) -> Option<Contact> {
+        self.cast_within(origin, dir, f64::INFINITY)
+    }
+    /// The same for surfaces up to this distance. One right behind it may
+    /// count as well.
+    pub fn cast_within(&self, origin: Vec3, dir: Vec3, far: f64) -> Option<Contact> {
         let space = self.layout.space;
         let ray = Ray {
             origin: space.local(origin),
             dir: dir.try_normalize()?,
         };
-        let hit = self.layout.hit::<false>(ray, f64::INFINITY)?;
+        let far = far / space.unit * (1. + 1e-9) + 1e-12;
+        let hit = self.layout.hit::<false>(ray, far)?;
         let place = &self.layout.placements[hit.instance as usize];
         let object = &self.layout.objects[place.mesh];
         Some(Contact {
