@@ -181,7 +181,8 @@ pub(crate) fn cobbles(seed: u32, s: &Style) -> Vec<Stone> {
             let loose = 0.3 + s.wear;
             list.push(Stone {
                 outline,
-                lift: d.rand(-0.009, 0.007) * loose - if d.chance(0.05 * s.wear) { 0.014 } else { 0. },
+                lift: d.rand(-0.009, 0.007) * loose
+                    - if d.chance(0.05 * s.wear) { 0.014 } else { 0. },
                 tilt: [d.rand(-0.05, 0.05) * loose, d.rand(-0.05, 0.05) * loose],
                 tone: tone(&mut d),
             });
@@ -231,9 +232,7 @@ pub(crate) fn flags(seed: u32, long: f64, s: &Style) -> Vec<Stone> {
                     let (dx, dy) = (q[0] - c[0], q[1] - c[1]);
                     let l = dx.hypot(dy).max(1e-6);
                     let at = 0.5 * l - gap;
-                    p = cut(&p, |p| {
-                        at - ((p[0] - c[0]) * dx + (p[1] - c[1]) * dy) / l
-                    });
+                    p = cut(&p, |p| at - ((p[0] - c[0]) * dx + (p[1] - c[1]) * dy) / l);
                 }
             }
             if p.len() < 3 || area(&p) < 0.006 {
@@ -247,7 +246,11 @@ pub(crate) fn flags(seed: u32, long: f64, s: &Style) -> Vec<Stone> {
             // Heavy wheels broke some of them.
             let mut parts = vec![p];
             for _ in 0..2 {
-                if !d.chance(if parts.len() == 1 { 0.1 + 0.4 * s.wear } else { 0.3 }) {
+                if !d.chance(if parts.len() == 1 {
+                    0.1 + 0.4 * s.wear
+                } else {
+                    0.3
+                }) {
                     break;
                 }
                 let k = (d.rand(0., parts.len() as f64) as usize).min(parts.len() - 1);
@@ -387,7 +390,11 @@ impl Heap {
             list
         };
         let b = edge.bevel.min(0.45 * radius);
-        let mut rings = vec![p.iter().map(|q| v(q[0], q[1], plane(*q, [0.; 2]) - edge.deep)).collect()];
+        let mut rings = vec![
+            p.iter()
+                .map(|q| v(q[0], q[1], plane(*q, [0.; 2]) - edge.deep))
+                .collect(),
+        ];
         match grade {
             Grade::Far => rings.push(ring(0.4 * b, 0.)),
             Grade::Blockout | Grade::Standard => rings.extend([ring(0., b), ring(b, 0.)]),
@@ -543,8 +550,7 @@ impl Palette {
             let mut detail =
                 json!({"pattern":"stone","scale":7.,"bump":0.1,"contrast":0.42,"grain":0.35});
             if self.snow {
-                detail["deposit"] =
-                    json!({"color":"e9edf2","scale":2.2,"coverage":0.42,"roughness":0.8,"slope":0.9,"bump":0.1});
+                detail["deposit"] = json!({"color":"e9edf2","scale":2.2,"coverage":0.42,"roughness":0.8,"slope":0.9,"bump":0.1});
             }
             vec![
                 ("color", mix(t, warm)),
@@ -642,20 +648,37 @@ pub(crate) fn piece(seed: u32, s: &Style, bend: f64, rise: f64) -> Heap {
             outline: stone.outline.iter().map(|p| place(*p)).collect(),
             ..stone.clone()
         };
-        heap.stone(TONES[stone.tone], &set, TOP + s.profile(y), &COBBLE, s.grade, &ground);
+        heap.stone(
+            TONES[stone.tone],
+            &set,
+            TOP + s.profile(y),
+            &COBBLE,
+            s.grade,
+            &ground,
+        );
     }
     // It reaches below its neighbours.
     let mut across = seams(s);
-    let mut along = vec![(-0.015, 0.005), (0., 0.), (PIECE, 0.), (PIECE + 0.015, 0.005)];
+    let mut along = vec![
+        (-0.015, 0.005),
+        (0., 0.),
+        (PIECE, 0.),
+        (PIECE + 0.015, 0.005),
+    ];
     if s.grade == Grade::Far {
         across = vec![across[0], 0., across[across.len() - 1]];
         along = vec![(-0.015, 0.005), (PIECE + 0.015, 0.005)];
     }
-    heap.sheet("PathBed", [along.len() - 1, across.len() - 1], 0.08, |i, j| {
-        let (x, down) = along[i];
-        let p = place([x, across[j]]);
-        v(p[0], p[1], ground(p) + bed(s, across[j]) - down)
-    });
+    heap.sheet(
+        "PathBed",
+        [along.len() - 1, across.len() - 1],
+        0.08,
+        |i, j| {
+            let (x, down) = along[i];
+            let p = place([x, across[j]]);
+            v(p[0], p[1], ground(p) + bed(s, across[j]) - down)
+        },
+    );
     if s.green && s.grade > Grade::Blockout {
         for (at, blades) in weeds(&mut dice, &stones, s) {
             let p = place(at);
@@ -707,7 +730,11 @@ pub(crate) fn kerb(seed: u32, long: f64, wear: f64, grade: Grade) -> Heap {
         deep: 0.16,
     };
     let mut heap = Heap::default();
-    let grade = if grade == Grade::Blockout { Grade::Standard } else { grade };
+    let grade = if grade == Grade::Blockout {
+        Grade::Standard
+    } else {
+        grade
+    };
     heap.stone(TONES[stone.tone], &stone, 0.11, &edge, grade, &|_| 0.);
     heap
 }
@@ -727,7 +754,11 @@ pub(crate) fn plank(seed: u32, wide: f64, deep: f64, wear: f64, grade: Grade) ->
     let skew = [d.rand(-0.012, 0.012), d.rand(-0.012, 0.012)];
     let far = grade < Grade::Standard;
     let n: usize = if far { 1 } else { 4 };
-    let name = if d.chance(0.35 + 0.3 * wear) { "PathBoardGrey" } else { "PathBoard" };
+    let name = if d.chance(0.35 + 0.3 * wear) {
+        "PathBoardGrey"
+    } else {
+        "PathBoard"
+    };
     let ring = |k: usize| -> Vec<Vec3> {
         let t = 2. * k as f64 / n as f64 - 1.;
         let h = 0.5 * deep;
@@ -735,12 +766,23 @@ pub(crate) fn plank(seed: u32, wide: f64, deep: f64, wear: f64, grade: Grade) ->
         let section: &[P2] = if far {
             &[[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]]
         } else {
-            &[[-1., -1.], [1., -1.], [1., 0.7], [0.93, 1.], [-0.93, 1.], [-1., 0.7]]
+            &[
+                [-1., -1.],
+                [1., -1.],
+                [1., 0.7],
+                [0.93, 1.],
+                [-0.93, 1.],
+                [-1., 0.7],
+            ]
         };
         let list = section.iter().map(|[x, z]| {
             let x = x * h;
             let y = t * half + shift + t.abs() * skew[usize::from(t > 0.)] * x / h;
-            let low = if *z < 0. { thick } else { (1. - z) * 0.5 * thick };
+            let low = if *z < 0. {
+                thick
+            } else {
+                (1. - z) * 0.5 * thick
+            };
             v(x - turn * y, y, top - low + bow * t * t + tilt * x / h)
         });
         list.collect()
@@ -788,9 +830,9 @@ impl Heap {
         let first = points.len() as u32;
         let n = 6;
         for z in [top - 0.012, top] {
-            points.extend((0..n).map(|i| {
-                v(x, y, z) + radial(0.007, f64::from(i) / f64::from(n) * TAU, 0.)
-            }));
+            points.extend(
+                (0..n).map(|i| v(x, y, z) + radial(0.007, f64::from(i) / f64::from(n) * TAU, 0.)),
+            );
         }
         for i in 0..n {
             let j = (i + 1) % n;
@@ -817,21 +859,24 @@ pub(crate) fn pebbles(seed: u32, count: usize, grade: Grade) -> Heap {
         let at = radial(0.62 * d.rand(0., 1.).sqrt(), d.rand(0., TAU), 0.);
         let turn = d.rand(0., TAU);
         let n: u32 = if grade == Grade::Hero { 6 } else { 5 };
-        let size = [r * d.rand(1., 1.4), r * d.rand(0.75, 1.), r * d.rand(0.45, 0.8)];
+        let size = [
+            r * d.rand(1., 1.4),
+            r * d.rand(0.75, 1.),
+            r * d.rand(0.45, 0.8),
+        ];
         let (points, faces) = heap.part(TONES[tone(&mut d)]);
         let first = points.len() as u32;
         for (f, z) in [(1., -0.1), (0.72, 0.75)] {
             for k in 0..n {
                 let (s, c) = libm::sincos(f64::from(k) / f64::from(n) * TAU + f);
                 let w = f * d.rand(0.85, 1.1);
-                let p = at + radial(size[0] * c * w, turn, 0.) + radial(size[1] * s * w, turn + TAU / 4., 0.);
+                let p = at
+                    + radial(size[0] * c * w, turn, 0.)
+                    + radial(size[1] * s * w, turn + TAU / 4., 0.);
                 points.push(v(p.x, p.y, size[2] * z));
             }
         }
-        points.extend([
-            v(at.x, at.y, -0.6 * size[2]),
-            v(at.x, at.y, size[2]),
-        ]);
+        points.extend([v(at.x, at.y, -0.6 * size[2]), v(at.x, at.y, size[2])]);
         let (low, high) = (first + 2 * n, first + 2 * n + 1);
         for k in 0..n {
             let j = (k + 1) % n;
@@ -885,7 +930,10 @@ mod tests {
     #[test]
     fn faces_of_a_stone_look_outward() {
         for grade in [Grade::Hero, Grade::Standard, Grade::Blockout, Grade::Far] {
-            let style = Style { grade, ..style(0.7) };
+            let style = Style {
+                grade,
+                ..style(0.7)
+            };
             let models = [
                 piece(5, &style, 0.16, 0.08),
                 kerb(5, 1., 0.7, grade),

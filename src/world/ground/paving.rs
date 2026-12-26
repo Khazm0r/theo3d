@@ -2,12 +2,14 @@
 //! that bend and rise in small steps. Only crossings, ends and uneven places
 //! get stones of their own, cut where another way begins. From far away the
 //! paint of the ground takes over.
-use super::{Dress, Extra, Finish, Ground, GroundMap, Kind, Site, Way, chance, hash, smooth, stand};
+use super::{
+    Dress, Extra, Finish, Ground, GroundMap, Kind, Site, Way, chance, hash, smooth, stand,
+};
+use crate::game::prototype::Course;
 use crate::generate::paving::{
     self as craft, COBBLE, Dice, Edge, FLAG, Grade, Heap, PIECE, Palette, Stone, Style, TONES, TOP,
 };
 use crate::generate::relief::Bed;
-use crate::game::prototype::Course;
 use crate::world::Result;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -52,11 +54,15 @@ impl Line {
         let ahead = (0..n)
             .map(|i| unit(points[i.saturating_sub(1)], points[(i + 1).min(n - 1)]))
             .collect();
-        let end = |k: usize, f: fn(f64, f64) -> f64| {
-            points.iter().map(|p| p[k]).reduce(f).unwrap_or(0.)
-        };
+        let end =
+            |k: usize, f: fn(f64, f64) -> f64| points.iter().map(|p| p[k]).reduce(f).unwrap_or(0.);
         Self {
-            bounds: [end(0, f64::min), end(1, f64::min), end(0, f64::max), end(1, f64::max)],
+            bounds: [
+                end(0, f64::min),
+                end(1, f64::min),
+                end(0, f64::max),
+                end(1, f64::max),
+            ],
             points,
             along,
             ahead,
@@ -156,7 +162,10 @@ pub(super) fn settle(mut beds: Vec<Bed>, ways: &[Way]) -> Vec<Bed> {
     for &(i, j, k) in &meets {
         let at = beds[j].line[k];
         let turn = |b: &Bed, k: usize| {
-            let (p, q) = (b.line[k.saturating_sub(1)], b.line[(k + 1).min(b.line.len() - 1)]);
+            let (p, q) = (
+                b.line[k.saturating_sub(1)],
+                b.line[(k + 1).min(b.line.len() - 1)],
+            );
             let l = (q[0] - p[0]).hypot(q[1] - p[1]).max(1e-9);
             [(q[0] - p[0]) / l, (q[1] - p[1]) / l]
         };
@@ -519,7 +528,7 @@ impl Mason<'_> {
             let (t, side) = (x * u + y * v, (x * v - y * u).abs());
             let near = t < PORCH && side < self.road.half() + 0.3;
             let house = || self.site.terrain.plots.covers(a[0], a[1], 0.02);
-            (near && house()).then(|| (t - STEP, [u, v]))
+            (near && house()).then_some((t - STEP, [u, v]))
         })
     }
     fn height(&self, p: P2) -> f64 {
@@ -612,14 +621,21 @@ impl Mason<'_> {
             let bend = f64::from(turns) * BEND / half;
             let seed = hash(self.site.seed ^ hash(kind as u32 ^ 0xc0b));
             let make = |grade| {
-                let style = Style { grade, ..self.style };
+                let style = Style {
+                    grade,
+                    ..self.style
+                };
                 craft::piece(seed, &style, bend, f64::from(rise) * RISE)
             };
             let name = format!("{turns}_{rise}_{kind}").replace('-', "m");
             list.push(Extra {
                 places,
                 until: Some(PAINT),
-                ..self.extra(&name, make(self.style.grade), Some((PLAIN, make(Grade::Far))))
+                ..self.extra(
+                    &name,
+                    make(self.style.grade),
+                    Some((PLAIN, make(Grade::Far))),
+                )
             });
         }
         // Stones cut to their place, a few metres in one model.
@@ -730,7 +746,11 @@ impl Mason<'_> {
                 } else {
                     craft::bed(&self.style, across[j])
                 };
-                Vec3::new(q[0] - origin[0], q[1] - origin[1], self.height(q) - origin[2] + up)
+                Vec3::new(
+                    q[0] - origin[0],
+                    q[1] - origin[1],
+                    self.height(q) - origin[2] + up,
+                )
             });
             heap
         };
@@ -741,11 +761,7 @@ impl Mason<'_> {
             let laid: Vec<_> = set.iter().map(|(s, _)| s.clone()).collect();
             for (s, (_, m)) in laid.iter().zip(&set) {
                 let flat = Stone {
-                    outline: s
-                        .outline
-                        .iter()
-                        .map(|p| [p[0], m[1]])
-                        .collect(),
+                    outline: s.outline.iter().map(|p| [p[0], m[1]]).collect(),
                     ..s.clone()
                 };
                 let c = craft::middle(&s.outline);

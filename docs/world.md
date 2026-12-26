@@ -95,7 +95,7 @@ path 16,-4 18,8 14,24 width=2.8 kind=earth ruts=.7
 | `wear=0..1` | From new (0) to old (1): gaps, missing stones, tilted boards and weeds. Default 0.4, needs a kerb or a modelled kind |
 | `detail=hero\|standard\|blockout` | Facets of the stones. In an area it follows `quality` |
 
-Where ways meet, one goes through and the others are cut along its rim: boards before stones, stones before paint, a way that ends there gives way, then the wider one. The ground below a modelled way is level a little beyond its rim. Its stones stop at water and end in a straight row, at a door below its step. They are part of the ground: feet stand on the terrain a few centimetres below their tops, they have no collision of their own and `--tiles` keeps them in the main scene. In Godot the full stones reach about 16 m, simple ones 70 m, and further away the soil shows its painted stones.
+Where ways meet, one goes through and the others are cut along its rim: boards before stones, stones before paint, a way that ends there gives way, then the wider one. The ground below a modelled way is level a little beyond its rim. Its stones stop at water and end in a straight row, at a door below its step. They are part of the ground: feet stand on the terrain a few centimetres below their tops, they have no collision of their own and `--tiles` keeps them in the main scene. In Godot the full stones reach about 15 m, simple ones 70 m, and further away the soil shows its painted stones.
 
 Grass leaves out paths, water, steep rock and the inside of models. Native pictures show tufts up to 95 m from the camera. They are not part of the GLB files, whose ground has a plain picture instead. The Vulkan renderer shows the same soils and grass as the CPU.
 

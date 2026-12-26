@@ -141,18 +141,18 @@ fn laid(kind: &str, w: &mut Words<'_>) -> Result<serde_json::Map<String, Value>>
         _ => return Err(error("use kerb=true or false").detail("option", "kerb")),
     }
     if kind == "stepping" && all.contains_key("kerb") {
-        return Err(error("stepping stones lie in the grass, leave the kerb out")
-            .detail("option", "kerb"));
+        return Err(
+            error("stepping stones lie in the grass, leave the kerb out").detail("option", "kerb"),
+        );
     }
     let ruts = w.limited("ruts", 0., 0., 1.)?;
     if ruts > 0. {
         const SOFT: [&str; 5] = ["earth", "gravel", "pebbles", "cobble", "flagstones"];
         if !SOFT.contains(&kind) {
-            return Err(error(format!(
-                "wheels leave ruts= in kind={}",
-                SOFT.join("|")
-            ))
-            .detail("option", "ruts"));
+            return Err(
+                error(format!("wheels leave ruts= in kind={}", SOFT.join("|")))
+                    .detail("option", "ruts"),
+            );
         }
         all.insert("ruts".into(), json!(ruts));
     }
@@ -165,8 +165,7 @@ fn laid(kind: &str, w: &mut Words<'_>) -> Result<serde_json::Map<String, Value>>
             );
         }
         let wear = wear.parse().ok().filter(|v| (0. ..=1.).contains(v));
-        let wear: f64 =
-            wear.ok_or_else(|| error("use wear=0 to 1").detail("option", "wear"))?;
+        let wear: f64 = wear.ok_or_else(|| error("use wear=0 to 1").detail("option", "wear"))?;
         all.insert("wear".into(), json!(wear));
     }
     if let Some(detail) = w.pop("detail") {

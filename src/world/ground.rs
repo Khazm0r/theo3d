@@ -637,7 +637,8 @@ impl Ground {
                     *share = 1. - smooth(-0.2, 0.26, d);
                 }
                 // Turf stands between the tracks of a cart.
-                let ridge = trodden.ridge(at) * (0.45 + 0.55 * smooth(0.2, 0.75, 0.5 * (fine[2] + fine[3])));
+                let ridge = trodden.ridge(at)
+                    * (0.45 + 0.55 * smooth(0.2, 0.75, 0.5 * (fine[2] + fine[3])));
                 path = path.map(|p| p * (1. - 0.72 * ridge * growth.grass.min(1.)));
                 let edge = f64::from(away[0][at].min(away[1][at]));
                 let beside = 1. - smooth(0., 1.4, edge);

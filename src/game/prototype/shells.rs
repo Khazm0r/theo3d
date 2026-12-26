@@ -140,8 +140,10 @@ impl Catalog {
             Some(s) => s,
             None => {
                 let (mid, size) = ((bounds.min + bounds.max) * 0.5, bounds.max - bounds.min);
-                scene(&json!({"v":1,"parts":[{"id":"stones","shape":{"box":size.to_array()},
-                    "ops":[{"move":mid.to_array()}]}]}))?
+                scene(
+                    &json!({"v":1,"parts":[{"id":"stones","shape":{"box":size.to_array()},
+                    "ops":[{"move":mid.to_array()}]}]}),
+                )?
             }
         };
         Ok(Model {

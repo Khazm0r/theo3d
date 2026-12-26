@@ -238,7 +238,10 @@ path -25,-20 25,-18 width=3 kind=cobble
         number(&v, "triangles")
     };
     let [hero, standard, blockout] = ["hero", "standard", "blockout"].map(count);
-    assert!(hero > standard && standard > blockout, "{hero} {standard} {blockout}");
+    assert!(
+        hero > standard && standard > blockout,
+        "{hero} {standard} {blockout}"
+    );
 }
 
 #[test]
