@@ -314,6 +314,20 @@ impl Layout {
         let mut placements = vec![];
         let mut cache = vec![None; lib.meshes.len()];
         let mut pool = Pool::default();
+        if !shaded {
+            // Shapes need no common budget of textures, so make them at once.
+            let mut order = vec![];
+            for node in groups.iter().flat_map(|g| &g.nodes) {
+                if let Some(slot) = cache.get_mut(node.mesh).filter(|c| c.is_none()) {
+                    *slot = Some(order.len());
+                    order.push(&*lib.meshes[node.mesh].1);
+                }
+            }
+            let size = |m: &&JoinedMesh| m.groups.iter().map(|(_, g)| g.indices.len()).sum();
+            let work = order.iter().map(size).sum();
+            let make = |_, m: &JoinedMesh| Object::new(m, None);
+            objects = theo_geom::try_parts(order.into_iter(), work, size, make)?;
+        }
         for node in groups.iter().flat_map(|g| &g.nodes) {
             if node.mesh >= cache.len() {
                 return Err(Error::invalid("layout", "invalid mesh index"));
@@ -322,8 +336,7 @@ impl Layout {
                 key
             } else {
                 let key = objects.len();
-                let budget = shaded.then_some(&mut pool);
-                objects.push(Object::new(&lib.meshes[node.mesh].1, budget)?);
+                objects.push(Object::new(&lib.meshes[node.mesh].1, Some(&mut pool))?);
                 cache[node.mesh] = Some(key);
                 key
             };

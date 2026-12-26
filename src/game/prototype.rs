@@ -130,6 +130,10 @@ pub(crate) fn solid(text: &str, used: usize) -> Result<theo_io::Scene> {
     }
     Ok(scene)
 }
+/// Name of a level by the numbers of its model and itself.
+pub(crate) fn mesh_name(model: usize, level: usize) -> String {
+    format!("P{model:03}L{level}")
+}
 #[derive(Default)]
 pub(crate) struct Catalog {
     pub library: Library,
@@ -534,7 +538,7 @@ impl Catalog {
                 e.status = 4;
                 return Err(e);
             }
-            let name = format!("P{index:03}L{i}");
+            let name = mesh_name(index, i);
             report["name"] = json!(name);
             report["cap"] = json!(cap);
             report["distance"] = json!(d as f32);

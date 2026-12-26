@@ -2,8 +2,9 @@
 //! than a hundred batches, from far away it is a single thing. Things in
 //! closed rooms are left out and details below a pixel are drawn together.
 use super::{Batch, Bounds, Instance, Job, Model, Zone};
+use crate::keep::{Keep, read_large, read_small, write_large, write_small};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use theo_geom::Vec3;
 use theo_render::{Face, JoinedMesh, Library, Swatches};
 
@@ -140,8 +141,100 @@ type Parts = HashMap<usize, Option<Part>>;
 /// Far models of the last revision with the recipes of all things in houses.
 /// Other recipes could change their colours or the order of these.
 pub(super) struct Kept {
-    recipes: Vec<(usize, String)>,
-    drawn: HashMap<Key, (Arc<JoinedMesh>, Key)>,
+    recipes: Vec<(usize, u128)>,
+    /// Those of them that a far model may show.
+    solid: Vec<bool>,
+    /// What stays of a building without its closed rooms, and these, by its
+    /// rooms and things.
+    shells: HashMap<u128, (Key, Vec<Room>)>,
+    drawn: HashMap<Key, Drawn>,
+}
+/// The visible faces of a building and the things that they belong to.
+#[derive(Clone)]
+struct Drawn {
+    /// None if they come from another start of the program.
+    mesh: Option<Arc<JoinedMesh>>,
+    faces: Arc<Vec<Face>>,
+    seen: Key,
+}
+impl Keep for Drawn {
+    fn write(&self, out: &mut Vec<u8>) {
+        // Neighbours share corners and normals, so each one is there once.
+        let mut numbers = HashMap::new();
+        let mut table = vec![];
+        let mut faces = vec![];
+        for f in &*self.faces {
+            for p in f.corners.iter().chain(&f.normals) {
+                let n = numbers.entry(p.map(f32::to_bits)).or_insert_with(|| {
+                    table.push(*p);
+                    table.len() as u32 - 1
+                });
+                write_small(*n, &mut faces);
+            }
+            write_small(f.material as u32, &mut faces);
+            f.body.write(&mut faces);
+        }
+        table.write(out);
+        self.faces.len().write(out);
+        out.append(&mut faces);
+        self.seen.write(out);
+    }
+    fn read(from: &mut &[u8]) -> Option<Self> {
+        let table = Vec::<[f32; 3]>::read(from)?;
+        let mut faces = vec![];
+        for _ in 0..usize::read(from)? {
+            let mut three = || -> Option<[[f32; 3]; 3]> {
+                let mut one = || table.get(read_small(from)? as usize).copied();
+                Some([one()?, one()?, one()?])
+            };
+            let (corners, normals) = (three()?, three()?);
+            let material = read_small(from)?;
+            let body = Keep::read(from)?;
+            faces.push(Face {
+                material: material as usize,
+                corners,
+                normals,
+                body,
+            });
+        }
+        Some(Self {
+            mesh: None,
+            faces: Arc::new(faces),
+            seen: Keep::read(from)?,
+        })
+    }
+}
+impl Keep for Room {
+    fn write(&self, out: &mut Vec<u8>) {
+        (self.at, self.turn).write(out);
+        (self.size, self.colors).write(out);
+    }
+    fn read(from: &mut &[u8]) -> Option<Self> {
+        let (at, turn) = Keep::read(from)?;
+        let (size, colors) = Keep::read(from)?;
+        Some(Self {
+            at,
+            turn,
+            size,
+            colors,
+        })
+    }
+}
+impl Keep for Kept {
+    fn write(&self, out: &mut Vec<u8>) {
+        self.recipes.write(out);
+        self.solid.write(out);
+        self.shells.write(out);
+        write_large(&self.drawn, out);
+    }
+    fn read(from: &mut &[u8]) -> Option<Self> {
+        Some(Self {
+            recipes: Keep::read(from)?,
+            solid: Keep::read(from)?,
+            shells: Keep::read(from)?,
+            drawn: read_large(from)?,
+        })
+    }
 }
 
 impl Far {
@@ -160,7 +253,6 @@ impl Far {
             return Self::default();
         }
         let buildings = Buildings::new(zones);
-        let mut palette = Swatches::default();
         // In the order of the models, whatever comes first on the map.
         let used: BTreeSet<_> = (batches.iter())
             .filter(|b| b.home.is_some() && plain(job, models, b.model))
@@ -168,23 +260,39 @@ impl Far {
             .collect();
         let recipes = scene.recipes(&used);
         let last = last.filter(|k| recipes.as_ref() == Some(&k.recipes));
-        let mut parts = Parts::new();
-        for i in used {
-            let level = models[i].levels.iter().rfind(|l| l.distance <= REACH);
-            let faces = level.and_then(|l| library.mesh(l.mesh).faces(&mut palette));
-            let part = faces.map(|faces| {
-                let ends = [Vec3::INFINITY, Vec3::NEG_INFINITY];
-                let points = faces.iter().flat_map(|f| f.corners).map(super::point);
-                let ends = points.fold(ends, |[a, b], p| [a.min(p), b.max(p)]);
-                Part { faces, ends }
-            });
-            parts.insert(i, part);
-        }
+        // Nothing of them is needed while no building changes.
+        let loaded = OnceLock::new();
+        let load = || {
+            loaded.get_or_init(|| {
+                let mut palette = Swatches::default();
+                let mut parts = Parts::new();
+                for &i in &used {
+                    let level = models[i].levels.iter().rfind(|l| l.distance <= REACH);
+                    let faces = level.and_then(|l| library.mesh(l.mesh).faces(&mut palette));
+                    let part = faces.map(|faces| {
+                        let ends = [Vec3::INFINITY, Vec3::NEG_INFINITY];
+                        let points = faces.iter().flat_map(|f| f.corners).map(super::point);
+                        let ends = points.fold(ends, |[a, b], p| [a.min(p), b.max(p)]);
+                        Part { faces, ends }
+                    });
+                    parts.insert(i, part);
+                }
+                (palette, parts)
+            })
+        };
+        let solid: Vec<_> = match last {
+            Some(k) => k.solid.clone(),
+            None => used.iter().map(|i| load().1[i].is_some()).collect(),
+        };
+        let shown: HashSet<_> = (used.iter().zip(&solid))
+            .filter(|(_, s)| **s)
+            .map(|(i, _)| *i)
+            .collect();
         let mut of = vec![None; batches.len()];
         let mut things: Vec<Vec<&Instance>> = vec![vec![]; buildings.0.len()];
         for (i, b) in batches.iter().enumerate() {
             let Some(home) = b.home else { continue };
-            if matches!(parts.get(&b.model), Some(Some(_))) {
+            if shown.contains(&b.model) {
                 of[i] = Some(home);
                 things[home].extend(b.items.iter());
             }
@@ -219,7 +327,6 @@ impl Far {
                 rooms: vec![],
             });
         }
-        let palette = &palette;
         // Most houses of a street are equal from outside, whatever stands in
         // their closed rooms. Each kind is drawn once.
         let each = |h: &Home| (&buildings.0[h.model], &things[h.model]);
@@ -229,11 +336,18 @@ impl Far {
             |h| things[h.model].len(),
             |_, h| {
                 let (b, items) = each(h);
-                let (faces, rooms) = outer(b, items, &parts, palette);
-                Ok::<_, std::convert::Infallible>((shell(b.rooms[0], items, &faces), rooms))
+                let print = print(b, items);
+                let old = last.and_then(|k| k.shells.get(&print)).cloned();
+                let shell = old.unwrap_or_else(|| {
+                    let (palette, parts) = load();
+                    let (faces, rooms) = outer(b, items, parts, palette);
+                    (shell(b.rooms[0], items, &faces), rooms)
+                });
+                Ok::<_, std::convert::Infallible>((print, shell))
             },
         );
         let Ok(shells) = shells;
+        let (prints, shells): (Vec<_>, Vec<_>) = shells.into_iter().unzip();
         let (shells, rooms): (Vec<_>, Vec<_>) = shells.into_iter().unzip();
         let mut numbers_of = HashMap::<&Key, usize>::new();
         let mut firsts = vec![];
@@ -251,30 +365,43 @@ impl Far {
             |i| things[homes[**i].model].len(),
             |_, i| {
                 let old = last.and_then(|k| k.drawn.get(&shells[*i]));
-                Ok::<_, std::convert::Infallible>(old.cloned().unwrap_or_else(|| {
+                let mut drawn = old.cloned().unwrap_or_else(|| {
                     let (b, items) = each(&homes[*i]);
-                    let (faces, seen) = simple(b, items, &parts, palette);
-                    (Arc::new(JoinedMesh::from_faces(palette, &faces)), seen)
-                }))
+                    let (palette, parts) = load();
+                    let (faces, seen) = simple(b, items, parts, palette);
+                    Drawn {
+                        mesh: None,
+                        faces: Arc::new(faces),
+                        seen,
+                    }
+                });
+                (drawn.mesh)
+                    .get_or_insert_with(|| JoinedMesh::from_faces(&load().0, &drawn.faces).into());
+                Ok::<_, std::convert::Infallible>(drawn)
             },
         );
         let Ok(drawn) = drawn;
         // Houses that look the same from outside share a model.
         let mut known = HashMap::<Key, usize>::new();
         let mut meshes = vec![];
-        for ((home, kind), rooms) in homes.iter_mut().zip(kinds).zip(rooms) {
-            home.rooms = rooms;
-            let (mesh, seen) = &drawn[kind];
+        for ((home, kind), rooms) in homes.iter_mut().zip(kinds).zip(&rooms) {
+            home.rooms = rooms.clone();
+            let Drawn { mesh, seen, .. } = &drawn[kind];
             let next = meshes.len();
             home.model = *known.entry(seen.clone()).or_insert(next);
             if home.model == next {
-                meshes.push(mesh.clone());
+                meshes.extend(mesh.clone());
             }
         }
         let kept = recipes.map(|recipes| Kept {
             recipes,
+            solid,
             drawn: (firsts.iter().zip(drawn))
                 .map(|(i, d)| (shells[*i].clone(), d))
+                .collect(),
+            shells: prints
+                .into_iter()
+                .zip(shells.into_iter().zip(rooms))
                 .collect(),
         });
         Self {
@@ -291,7 +418,7 @@ impl Far {
     pub fn join(&mut self, library: &Library, first: usize) -> (Library, usize) {
         let mut all = Library::default();
         for i in 0..first {
-            all.share_level(library, i);
+            all.share_level(library, i, None);
         }
         let n = first + self.meshes.len();
         for (i, m) in std::mem::take(&mut self.meshes).into_iter().enumerate() {
@@ -311,6 +438,38 @@ fn seen(first: &Zone, at: Vec3, yaw: f64) -> (Vec3, f64) {
     let q = local(first, at);
     let turn = round((yaw - first.yaw).rem_euclid(360.)) % 360.;
     (Vec3::new(round(q.x), round(q.y), round(q.z)), turn)
+}
+
+/// Everything that `outer` reads: rooms and things, seen from the first room.
+fn print(b: &Building, items: &[&Instance]) -> u128 {
+    let first = b.rooms[0];
+    let mut print = theo_geom::Print::default();
+    let mut add = |at, yaw: f64| {
+        let (at, turn) = seen(first, at, yaw);
+        print.numbers(&[at.x, at.y, at.z, turn]);
+    };
+    b.rooms.iter().for_each(|z| add(z.at, z.yaw));
+    for p in items {
+        add(super::point(p.at), p.yaw as f64);
+    }
+    for z in &b.rooms {
+        // All of it, whatever a room will have besides its size.
+        let same = Zone {
+            group: String::new(),
+            name: String::new(),
+            at: Vec3::ZERO,
+            yaw: 0.,
+            line: 0,
+            ..(*z).clone()
+        };
+        print.text(&format!("{same:?}"));
+    }
+    for p in items {
+        print.word(p.model as u64);
+        print.word(u64::from(p.scale.to_bits()));
+    }
+    print.word(b.rooms.len() as u64);
+    print.finish()
 }
 
 /// What remains of a building without its closed rooms.

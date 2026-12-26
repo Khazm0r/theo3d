@@ -30,6 +30,7 @@ fn theo(script: &str, dir: &Path, more: &[&str]) -> serde_json::Value {
         .arg(dir)
         .arg("--godot-only")
         .args(more)
+        .env("THEO_CACHE", "off")
         .output()
         .unwrap();
     serde_json::from_slice(&out.stdout)
@@ -110,25 +111,56 @@ fn a_moved_house_changes_its_own_tile_only() {
     // The tile and its solid parts.
     assert_eq!(tiles.count(), 2, "{changed:?}");
 }
-/// What a session keeps between edits must not show in its files.
+/// What a session keeps between edits, and one start of the program for the
+/// next, must not show in the files or in the hints.
 #[test]
 fn an_edited_area_equals_a_fresh_one() {
     use std::io::Write;
+    const LAND: &str = "edge=open cover=none density=0 ground=meadow\n";
+    const B: &str = "building B style=timber at=92,-7 yaw=90
+  room Hut 7,8,3 furnish=bedroom
+end
+";
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("a.ths");
-    std::fs::write(&file, VILLAGE).unwrap();
+    // Simple models are enough here, there are many exports.
+    let village = VILLAGE.replacen('\n', "\nquality blockout\n", 1);
+    std::fs::write(&file, &village).unwrap();
+    let path = format!("{LAND}path -160,-60 -100,-70 -60,-20 width=2.4\n");
+    let slab = "model Foot at=-60,40,0
+ box Wall 0,0,2 1,1,12
+end
+model Slab at=-60,40,8.2
+ box Wall 0,0,.5 2,2,1
+end
+";
+    let more =
+        format!("{B}building C style=nordic at=20,-90 yaw=30\n  room Hut 7,8,3\nend\n{slab}");
     let edits = [
         ("at=96,-4 yaw=90", "at=92,-7 yaw=90"),
         ("Hut 7,8,3 furnish=kitchen", "Hut 7,9,3 furnish=kitchen"),
         ("mat Wall c8bca4", "mat Wall a8bca4"),
+        (B, &more),
+        (LAND, &path),
+        // Now the slab lies on its foot.
+        ("box Wall 0,0,.5 2,2,1", "box Wall 0,0,.4 2,2,1.2"),
+        // Real stones in place of paint.
+        ("width=2.4", "width=2.4 kind=flagstones kerb=true"),
+        // A bed under the sky, first odd and then meant so in two ways.
+        ("model Slab", "model Bed"),
+        ("model Foot", "site Yard farm -60,40 18,12\nmodel Foot"),
+        ("site Yard farm -60,40 18,12", "fits Bed anywhere"),
+        (B, ""),
+        ("relief=4", "relief=3"),
     ];
     let mut session = Command::new(env!("CARGO_BIN_EXE_theo"))
         .arg("script")
         .arg(&file)
         .args(["-i", "--godot-only", "--tiles", "100", "-o"])
         .arg(dir.path().join("open"))
+        .env("THEO_CACHE", "off")
         .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
         .spawn()
         .unwrap();
     let mut input = session.stdin.take().unwrap();
@@ -136,21 +168,69 @@ fn an_edited_area_equals_a_fresh_one() {
         writeln!(input, "{}", serde_json::json!({"replace": [old, new]})).unwrap();
     }
     drop(input);
-    assert!(session.wait().unwrap().success());
-    let mut text = VILLAGE.to_owned();
-    for (i, (old, new)) in edits.iter().enumerate() {
+    let out = session.wait_with_output().unwrap();
+    assert!(out.status.success());
+    let mut lines = std::str::from_utf8(&out.stdout).unwrap().lines().skip(1);
+    // One script in one place, started anew for every edit.
+    let cache = dir.path().join("cache");
+    let again = |name: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_theo"))
+            .arg("script")
+            .arg(&file)
+            .args(["--godot-only", "--tiles", "100", "-o"])
+            .arg(dir.path().join(name))
+            .env("THEO_CACHE", &cache)
+            .output()
+            .unwrap();
+        serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap()
+    };
+    again("first");
+    assert_eq!(std::fs::read_dir(&cache).unwrap().count(), 1);
+    let mut text = village;
+    let mut texts = vec![];
+    for (old, new) in edits {
         assert_eq!(text.matches(old).count(), 1);
         text = text.replace(old, new);
-        let fresh = dir.path().join(format!("fresh{i}"));
-        let receipt = theo(&text, &fresh, &["--tiles", "100"]);
-        let kept = dir.path().join(format!("open/{:04}", i + 1));
-        for f in receipt["files"].as_array().unwrap() {
-            let f = f.as_str().unwrap();
-            let same =
-                std::fs::read(fresh.join(f)).unwrap() == std::fs::read(kept.join(f)).unwrap();
-            assert!(same, "edit {i}: {f}");
-        }
+        texts.push(text.clone());
     }
+    let fresh = &|i: usize| dir.path().join(format!("fresh{i}"));
+    let receipts: Vec<_> = std::thread::scope(|s| {
+        let texts = texts.iter().enumerate();
+        let runs = texts.map(|(i, t)| s.spawn(move || theo(t, &fresh(i), &["--tiles", "100"])));
+        let runs: Vec<_> = runs.collect();
+        runs.into_iter().map(|r| r.join().unwrap()).collect()
+    });
+    let (mut floats, mut odd) = (0, 0);
+    for (i, (text, receipt)) in texts.iter().zip(&receipts).enumerate() {
+        std::fs::write(&file, text).unwrap();
+        let fresh = fresh(i);
+        let edited: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
+        let started = again(&format!("again{i}"));
+        for (kept, told) in [
+            (format!("open/{:04}", i + 1), edited),
+            (format!("again{i}"), started),
+        ] {
+            assert_eq!(told["hints"], receipt["hints"], "edit {i}: {kept}");
+            for f in receipt["files"].as_array().unwrap() {
+                let f = f.as_str().unwrap();
+                let same = std::fs::read(fresh.join(f)).unwrap()
+                    == std::fs::read(dir.path().join(&kept).join(f)).unwrap();
+                assert!(same, "edit {i}: {kept}/{f}");
+            }
+        }
+        let hints = receipt["hints"].as_array().unwrap();
+        odd += hints.iter().filter(|h| h["why"] == "odd").count();
+        let slab = |h: &&serde_json::Value| h.to_string().contains("Slab");
+        floats += usize::from(
+            hints
+                .iter()
+                .filter(slab)
+                .any(|h| h.to_string().contains("float")),
+        );
+    }
+    assert_eq!(odd, 1);
+    // The slab in the air is told until it lies on something.
+    assert_eq!(floats, 2);
 }
 #[test]
 fn tiles_hold_every_thing_once() {

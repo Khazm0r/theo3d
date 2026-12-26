@@ -282,7 +282,7 @@ Send one JSON object per line, then EOF.
 {"replace":["523323","328aad"]}
 ```
 
-The initial output is `0000`. Only successful edits advance the counter. `replace` requires one unique hit. `source` replaces the whole script with a string. Failure preserves the previous model cache and source. An interactive run retains one successful revision in memory. It still validates each edited program. A change to a material, recipe, geometry, bake option or terrain invalidates the corresponding models. Unchanged models at the same indices share compiled meshes.
+The initial output is `0000`. Only successful edits advance the counter. `replace` requires one unique hit. `source` replaces the whole script with a string. Failure preserves the previous model cache and source. An interactive run retains one successful revision in memory. It still validates each edited program. A change to a material, recipe, geometry, bake option or terrain invalidates the corresponding models. Unchanged models at the same indices share compiled meshes. Ground tiles, rooms, far models and checks far from the edit stay as well. The output equals a fresh export of the same script.
 
 Each export needs a fresh target and an existing parent. With `--godot-only` import `world.tscn`, `world.gd` and `library.glb` together. With `--delta`, start from revision 0000 and overlay each later revision in order. A delta may contain only `world.tscn`. For a final standalone folder rerun from the latest saved source without `--delta`. Retain the initial script and edits yourself when using the three-file mode. The game supplies its own lighting, camera, shaders, gameplay and navigation.
 

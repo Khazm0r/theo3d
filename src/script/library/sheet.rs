@@ -40,7 +40,14 @@ pub(super) fn check(own: &Own) -> Result<()> {
         ..Default::default()
     };
     let source = text(own, &body)?.replace("standard", "blockout");
-    script::execute(&args, &Library::default(), &source, Path::new(""), None)?;
+    script::execute(
+        &args,
+        &Library::default(),
+        &source,
+        Path::new(""),
+        None,
+        None,
+    )?;
     Ok(())
 }
 
@@ -213,7 +220,7 @@ pub(super) fn run(
     for (i, (label, source, at)) in jobs.iter().enumerate() {
         let to = dir.path().join(i.to_string());
         let args = script::Args::picture(device);
-        script::execute(&args, &Library::default(), source, &to, None)?;
+        script::execute(&args, &Library::default(), source, &to, None, None)?;
         paste(
             &mut canvas,
             &crate::concept::open(&to.join("world.png"))?,

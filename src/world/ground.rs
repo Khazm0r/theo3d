@@ -2,17 +2,19 @@
 //! density of the grass are drawn once from the finished models, so nothing
 //! grows inside of them. The native pictures and the Godot scene share both.
 mod paving;
+mod stamps;
 use super::{Built, Instance, Job, Model, Result, fail, layout::Plan, point};
 use crate::game::prototype::{Course, Prototype};
 use crate::generate::{
-    hash,
+    Make, Recipe, hash,
     relief::{Bed, curve, smooth},
     terrain::Terrain,
     turf,
 };
 use serde::Deserialize;
+pub(super) use stamps::Stamps;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI32, AtomicU8, Ordering::Relaxed};
+use std::sync::atomic::Ordering::Relaxed;
 use theo_geom::Vec3;
 use theo_render::{
     Cover, GroundMap, GroundSpec, Growth, LayoutGroup, LayoutNode, Look, Season, Soil, broad,
@@ -370,11 +372,9 @@ fn prints(
     models: &[Model],
     job: &Job,
     instances: &[Instance],
-) -> Prints {
+    last: Option<&Stamps>,
+) -> (Prints, Stamps) {
     let [w, h] = map.size;
-    // Sums and flags do not depend on the order of the workers.
-    let marks: Vec<AtomicU8> = (0..w * h).map(|_| AtomicU8::new(0)).collect();
-    let inside: Vec<AtomicI32> = (0..w * h).map(|_| AtomicI32::new(0)).collect();
     let mut order: Vec<_> = instances
         .iter()
         .filter(|p| p.model < models.len())
@@ -402,6 +402,12 @@ fn prints(
         work -= m.source.size().triangles;
         near.push((p, b.max.z - b.min.z > 0.6));
     }
+    let things = near.iter().map(|&(p, big)| (p, &models[p.model], big));
+    let (stamps, fresh, draw) = Stamps::new(map, things, last);
+    let (marks, inside) = stamps.marks();
+    let near: Vec<_> = (near.into_iter().zip(draw))
+        .filter_map(|(p, draw)| draw.then_some(p))
+        .collect();
     let weight = |&(p, _): &(&Instance, bool)| models[p.model].source.size().triangles;
     let print = |_, (p, big): (&Instance, bool)| {
         let m = &models[p.model];
@@ -422,11 +428,13 @@ fn prints(
             for t in &mesh.triangles {
                 let q = t.map(|i| at[i as usize]);
                 below(map, &q, |i, turn| {
-                    inside[i].fetch_add(turn, Relaxed);
+                    if fresh.holds(i) {
+                        inside[i].fetch_add(turn, Relaxed);
+                    }
                 });
                 stamp(map, &q, |i, lo, hi| {
                     let z = f64::from(map.heights[i]);
-                    if hi > z - 0.04 && (lo < z + 0.35 || wet && lo < z + 40.) {
+                    if fresh.holds(i) && hi > z - 0.04 && (lo < z + 0.35 || wet && lo < z + 40.) {
                         marks[i].fetch_or(1 | u8::from(big && !wet) << 1, Relaxed);
                     }
                 });
@@ -462,7 +470,7 @@ fn prints(
             }
         });
     }
-    Prints { taken, near }
+    (Prints { taken, near }, stamps)
 }
 /// Texels whose middle a triangle covers from below, -1 for a face that
 /// looks down. A closed body adds up to -1 where the ground runs inside.
@@ -553,7 +561,13 @@ fn stamp(map: &GroundMap, q: &[Vec3; 3], mut hit: impl FnMut(usize, f64, f64)) {
 }
 
 impl Ground {
-    fn new(site: &Site<'_>, job: &Job, models: &[Model], instances: &[Instance]) -> Self {
+    fn new(
+        site: &Site<'_>,
+        job: &Job,
+        models: &[Model],
+        instances: &[Instance],
+        last: Option<&Stamps>,
+    ) -> (Self, Stamps) {
         let dress = site.dress;
         let heights = Heights::new(site);
         let extent = heights.side.map(|n| (n - 1) as f64 * heights.step);
@@ -574,7 +588,7 @@ impl Ground {
                 *z = heights.at(middle(x, 0), middle(y, 1))[0] as f32;
             }
         });
-        let prints = prints(&map, &heights, models, job, instances);
+        let (prints, stamps) = prints(&map, &heights, models, job, instances, last);
         let growth = dress.growth();
         let soils = dress.soils();
         // Distance to the edge of each kind of path, negative on it.
@@ -691,7 +705,7 @@ impl Ground {
         let ends = |f: fn(f32, f32) -> f32| heights.z.iter().copied().reduce(f).unwrap_or(0.);
         let span = [ends(f32::min).into(), ends(f32::max).into()];
         let map = Arc::new(map);
-        Self {
+        let new = Self {
             spec: GroundSpec {
                 cover: dress.cover,
                 season: dress.season,
@@ -706,7 +720,8 @@ impl Ground {
             grid: site.grid,
             heights,
             seed: site.seed,
-        }
+        };
+        (new, stamps)
     }
     /// Mark of the height maps for grass and metres between their heights.
     pub fn turf(&self) -> (&'static str, f64) {
@@ -786,6 +801,46 @@ fn stand(at: [f64; 3], yaw: f64, scale: f64) -> Instance {
     }
 }
 impl Ground {
+    /// All that a tile shows, `rest` is what it holds besides its recipe.
+    /// Tiles far away from a change stay.
+    fn tile(&self, p: &Prototype, rest: &str, spec: &GroundSpec) -> Option<u128> {
+        let Some(Recipe {
+            v: _,
+            seed,
+            make: Make::Terrain(t),
+        }) = &p.recipe
+        else {
+            return None;
+        };
+        let mut print = theo_geom::Print::default();
+        print.text(rest);
+        print.both(t.print(*seed));
+        let plain = GroundSpec {
+            map: None,
+            ..spec.clone()
+        };
+        print.text(&format!("{plain:?}"));
+        // The part of the map below the tile and a little around it.
+        let GroundMap {
+            origin,
+            texel,
+            size,
+            weights,
+            // For blades only.
+            heights: _,
+        } = &*self.map;
+        print.numbers(&[origin[0], origin[1], *texel]);
+        let [xs, ys] = [0, 1].map(|k| {
+            let at = f64::from(t.tile[k]) * t.size - origin[k];
+            let end = |v: f64| (v / texel).clamp(0., size[k] as f64) as usize;
+            end(at - 4. * texel)..end(at + t.size + 4. * texel)
+        });
+        for y in ys {
+            let row = &weights[y * size[0]..][..size[0]];
+            print.bytes(row[xs.clone()].as_flattened());
+        }
+        Some(print.finish())
+    }
     /// Boards across the ways of planks.
     fn boards(&self, site: &Site<'_>) -> Result<Vec<Extra>> {
         const STEP: f64 = 0.24;
@@ -867,14 +922,27 @@ impl Ground {
     }
 }
 
+/// All that a loose thing shows. Stones of a way are too many to compare, and
+/// what wears the ground depends on the whole map.
+fn loose(p: &Prototype) -> Option<u128> {
+    let looks = p.look.iter().chain(p.simple.iter().map(|s| &s.2));
+    let plain = |l: &Look| l.materials.iter().all(|m| m.ground.is_none());
+    if !p.courses.is_empty() || !looks.into_iter().all(plain) {
+        return None;
+    }
+    let mut print = theo_geom::Print::default();
+    print.text(&format!("{p:?}"));
+    Some(print.finish())
+}
 /// Build all models, draw the ground below them and add loose stones and
-/// boards to the scene. `picture` is the size of the plain ground texture.
+/// boards to the scene. `picture` is the size of the plain ground texture,
+/// `keep` lets the next revision use the tiles again.
 pub(super) fn build(
     job: &mut Job,
     plan: &mut Plan,
     mut keys: Vec<String>,
     last: Option<&Built>,
-    picture: u32,
+    (picture, keep): (u32, bool),
 ) -> Result<(Built, Ground)> {
     let grid = job.dressed().expect("a dressed ground").grid;
     let n = job.prototypes.len() - grid[0] * grid[1];
@@ -882,7 +950,12 @@ pub(super) fn build(
     let tiles = job.prototypes.split_off(n);
     let mut scene = Built::build(job, &plan.counts[..n], keys, last)?;
     let site = job.dressed().expect("a dressed ground");
-    let ground = Ground::new(&site, job, &scene.models, &plan.instances);
+    let old = last.and_then(|l| l.stamps.get());
+    let (ground, stamps) = Ground::new(&site, job, &scene.models, &plan.instances, old);
+    if keep {
+        let _ = scene.stamps.set(stamps);
+    }
+
     let mut extras = ground.boards(&site)?;
     let paved = paving::Paving::new(&site, &ground);
     extras.extend(ground.stones(&paved)?);
@@ -891,7 +964,15 @@ pub(super) fn build(
     let side = (tiles.len() as f64).sqrt();
     spec.picture = ((f64::from(picture) / side) as u32).clamp(64, 1024);
     let look = serde_json::json!({"materials":[{"name":"Ground","color":"808080","smooth":32}]});
+    // Prints of all that follows, for the next revision.
+    let mut prints = vec![];
     for mut tile in tiles {
+        if keep {
+            let recipe = tile.recipe.take();
+            let rest = format!("{tile:?}");
+            tile.recipe = recipe;
+            prints.push(ground.tile(&tile, &rest, &spec));
+        }
         tile.look = Some(dressed(&look, "Ground", spec.clone())?);
         job.prototypes.push(tile);
     }
@@ -931,10 +1012,10 @@ pub(super) fn build(
             super::layout::MAX_INSTANCES,
         ));
     }
-    let end = job.prototypes.len();
-    scene
-        .catalog
-        .extend(&mut scene.models, &job.prototypes, &plan.counts, end)?;
+    if keep {
+        prints.extend(job.prototypes[n + prints.len()..].iter().map(loose));
+    }
+    scene.extend(job, &plan.counts, &prints, last)?;
     Ok((scene, ground))
 }
 

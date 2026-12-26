@@ -9,6 +9,7 @@ pub(crate) mod library;
 mod plan;
 mod words;
 
+use crate::keep::{Keep, Shelf};
 use crate::{Diagnostic, Result, world};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -116,6 +117,41 @@ pub(crate) fn error(why: impl Into<String>) -> Diagnostic {
     Diagnostic::new("script", json!({}), why)
 }
 
+/// What the last start of the program has left for this script.
+#[derive(Default)]
+struct Past {
+    memory: Arc<catalog::Memory>,
+    world: world::Past,
+}
+impl Past {
+    /// Fewer things than this are checked as fast as a file is read.
+    const LEAST: usize = 500;
+
+    fn open(file: &Path) -> Option<(Shelf, Self)> {
+        let mut shelf = Shelf::new(file)?;
+        let read = |body: Vec<u8>| {
+            let from = &mut &body[..];
+            let past = Self {
+                memory: Arc::new(Keep::read(from)?),
+                world: Keep::read(from)?,
+            };
+            from.is_empty().then_some(past)
+        };
+        let past = shelf.load().and_then(read);
+        Some((shelf, past.unwrap_or_default()))
+    }
+    fn close(self, mut shelf: Shelf, last: Revision) {
+        let world = last.built.past(self.world);
+        if last.memory.len() < 8 && world.things() < Self::LEAST {
+            return;
+        }
+        let mut body = vec![];
+        last.memory.write(&mut body);
+        world.write(&mut body);
+        shelf.save(&body);
+    }
+}
+
 struct Revision {
     /// Furnished rooms, for as long as the script stays open.
     memory: Arc<catalog::Memory>,
@@ -129,16 +165,20 @@ fn execute(
     script: &str,
     dest: &Path,
     prev: Option<&Revision>,
+    past: Option<&Past>,
 ) -> Result<(Value, Revision)> {
     let t = Instant::now();
     if args.draft && !args.preview && !args.review && !args.check {
         return Err(error("--draft requires --check, --review or --preview"));
     }
-    let memory = (args.interactive).then(|| prev.map_or_else(Arc::default, |p| p.memory.clone()));
+    let old = prev.map(|p| &p.memory).or(past.map(|p| &p.memory));
+    let memory =
+        (args.interactive || past.is_some()).then(|| old.map_or_else(Arc::default, Arc::clone));
     let kept = memory.as_deref();
     let short = catalog::expand_with(script, &libs.styles, &|s| libs.expand(s), kept)?;
     let expanded = libs.expand(short)?;
-    let (value, mut made) = execute_expanded(args, script, &expanded, dest, prev, t)?;
+
+    let (value, mut made) = execute_expanded(args, script, &expanded, dest, (prev, past), t)?;
     made.memory = memory.unwrap_or_default();
     Ok((value, made))
 }
@@ -148,7 +188,7 @@ fn execute_expanded(
     script: &str,
     expanded: &catalog::Source<'_>,
     dest: &Path,
-    prev: Option<&Revision>,
+    (prev, past): (Option<&Revision>, Option<&Past>),
     t: Instant,
 ) -> Result<(Value, Revision)> {
     // A wrong path should not cost a full build.
@@ -157,7 +197,7 @@ fn execute_expanded(
         .transpose()?;
     let mut scene = compile::compile(
         expanded,
-        args.interactive,
+        args.interactive || past.is_some(),
         prev.map(|v| &v.templates),
         args.draft,
     )?;
@@ -181,6 +221,7 @@ fn execute_expanded(
         look: args.look.clone(),
         stats: args.stats,
     };
+    let none = world::Past::default();
     let data = world::Prepared {
         animation: binding.as_ref(),
         // Full exports should be editable without the original library paths.
@@ -193,7 +234,8 @@ fn execute_expanded(
         studio: scene.studio.as_deref(),
         tags: &scene.tags,
         keys: scene.keys,
-        cache: args.interactive,
+        cache: args.interactive || past.is_some(),
+        past: past.map_or(&none, |p| &p.world),
         only: args.godot_only || args.godot_stage,
         staged: args.godot_stage,
         review: args.review,
@@ -242,13 +284,18 @@ fn execute_expanded(
 
 pub(crate) fn run(args: &Args) -> Result<(Value, u8)> {
     let text = crate::read_source(None, Some(&args.file))?;
-    let (v, _) = execute(
+    let past = Past::open(&args.file);
+    let (v, made) = execute(
         args,
         &library::Library::load(&args.library)?,
         &text,
         args.out.as_deref().unwrap_or(Path::new("")),
         None,
+        past.as_ref().map(|p| &p.1),
     )?;
+    if let Some((shelf, past)) = past {
+        past.close(shelf, made);
+    }
     Ok((v, 0))
 }
 pub(crate) fn self_check() -> Result<()> {
@@ -269,12 +316,13 @@ end";
         ..Default::default()
     };
     let libs = library::Library::default();
-    let _ = execute(&args, &libs, program, Path::new(""), None)?;
+    let _ = execute(&args, &libs, program, Path::new(""), None, None)?;
     let _ = execute(
         &args,
         &libs,
         "world Study seed=6\nquality blockout\nprefab Beacon lamp at=0,0,0\nlighting overcast",
         Path::new(""),
+        None,
         None,
     )?;
     let room = "world Room
@@ -287,7 +335,7 @@ model Shell at=0,0
  box Stone 0,0,3.1 5,7,.2
 end
 camera 0,-2.8,1.6 0,3,1.5";
-    let (receipt, _) = execute(&args, &libs, room, Path::new(""), None)?;
+    let (receipt, _) = execute(&args, &libs, room, Path::new(""), None, None)?;
     if receipt["plan"]["built"][0] != 4. || receipt["plan"]["issues"] != json!([]) {
         return Err(error("room measurement failed"));
     }
@@ -341,7 +389,15 @@ fn interact(args: &Args) -> Result<()> {
     let mut source = crate::read_source(None, Some(&args.file))?;
     let libs = library::Library::load(&args.library)?;
     let stage = crate::stage::Stage::new(root)?;
-    let (mut receipt, mut last) = execute(args, &libs, &source, &stage.dir().join("0000"), None)?;
+    let past = Past::open(&args.file);
+    let (mut receipt, mut last) = execute(
+        args,
+        &libs,
+        &source,
+        &stage.dir().join("0000"),
+        None,
+        past.as_ref().map(|p| &p.1),
+    )?;
     receipt["revision"] = json!(0);
     stage.finish()?;
     let mut out = io::stdout().lock();
@@ -368,6 +424,7 @@ fn interact(args: &Args) -> Result<()> {
                 &next,
                 &root.join(format!("{revision:04}")),
                 Some(&last),
+                None,
             )?;
             receipt["revision"] = json!(revision);
             revision += 1;
@@ -378,6 +435,9 @@ fn interact(args: &Args) -> Result<()> {
         let value = result.unwrap_or_else(|e| e.detail("retained", revision - 1).render(true));
         writeln!(out, "{value}")?;
         out.flush()?;
+    }
+    if let Some((shelf, past)) = past {
+        past.close(shelf, last);
     }
     Ok(())
 }

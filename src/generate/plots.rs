@@ -166,6 +166,31 @@ impl Plots {
     pub fn is_empty(&self) -> bool {
         self.0.list.is_empty()
     }
+    /// Lowest and highest level of the ground below the houses.
+    pub fn levels(&self) -> [f64; 2] {
+        self.0.levels
+    }
+    /// Those that change anything within a rectangle. The ground without them
+    /// stays between `low` and `high`.
+    pub fn within(&self, rect: [f64; 4], cell: f64, [low, high]: [f64; 2]) -> Self {
+        let [a, b] = self.0.levels;
+        let most = high.max(b) - low.min(a) + 1e-3;
+        // The reach of `shape`, `power` and `dug`, with some cells to spare.
+        let gap = 4. * most / SLOPE + 1. + 5. * cell + 4.;
+        let near = |r: &Ring| {
+            let [x, y] = [
+                r.at[0].clamp(rect[0], rect[2]),
+                r.at[1].clamp(rect[1], rect[3]),
+            ];
+            r.away(x, y) < gap
+        };
+        let all = self.0.rings.iter().zip(&self.0.list);
+        Self::new(
+            all.filter(|(r, _)| near(r))
+                .map(|(_, p)| p.clone())
+                .collect(),
+        )
+    }
     /// Buildings whose circle is less than `gap` away.
     fn near(&self, x: f64, y: f64, gap: f64) -> impl Iterator<Item = &Plot> + '_ {
         let all = self.0.rings.iter().zip(&self.0.list);

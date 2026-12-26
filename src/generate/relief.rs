@@ -107,6 +107,46 @@ impl Relief {
     pub fn is_flat(&self) -> bool {
         self.beds.is_empty() && self.dips.is_empty()
     }
+    /// The part that changes anything within a rectangle.
+    pub fn within(&self, rect: [f64; 4]) -> Self {
+        let near = |points: &mut dyn Iterator<Item = [f64; 2]>, reach: f64| {
+            let none = [
+                f64::INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::NEG_INFINITY,
+            ];
+            let [a, b, c, d] = points.fold(none, |[a, b, c, d], [x, y]| {
+                [a.min(x), b.min(y), c.max(x), d.max(y)]
+            });
+            a - reach <= rect[2]
+                && rect[0] <= c + reach
+                && b - reach <= rect[3]
+                && rect[1] <= d + reach
+        };
+        let mut part = self.clone();
+        part.beds.retain(|b| {
+            near(
+                &mut b.line.iter().map(|p| [p[0], p[1]]),
+                b.half + b.shoulder,
+            )
+        });
+        part.dips
+            .retain(|d| near(&mut d.outline.iter().copied(), d.bank));
+        part
+    }
+    /// Between which heights a ground of `-high..high` stays.
+    pub fn span(&self, high: f64) -> [f64; 2] {
+        let mut span = [-high, high];
+        let mut add = |lo: f64, hi: f64| span = [span[0].min(lo), span[1].max(hi)];
+        for b in &self.beds {
+            b.line.iter().for_each(|p| add(p[2] - b.depth, p[2]));
+        }
+        self.dips
+            .iter()
+            .for_each(|d| add(d.level - d.depth, d.level + 0.03));
+        span
+    }
     pub fn check(&self) -> Result<()> {
         for d in &self.dips {
             let far = d.outline.iter().flatten().any(|v| v.abs() > 1e6);

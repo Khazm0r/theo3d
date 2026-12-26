@@ -1,6 +1,7 @@
 //! Two faces of different materials in one plane. An engine cannot decide
 //! which of them is in front, and the picture flickers.
 use super::*;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 /// Planes closer than this are one for a depth buffer.
 const SAME: f64 = 3e-4;
@@ -11,6 +12,8 @@ const PIECE: f64 = 1e-4;
 const AREA: f64 = 0.05;
 /// Faces of one scene. More of them raise the smallest size.
 const FACES: usize = 400_000;
+/// Things that one worker looks at.
+const SHARE: usize = 256;
 /// Pairs of one scene.
 const WORK: usize = 5_000_000;
 
@@ -222,8 +225,29 @@ pub(super) fn inspect(scene: &Scene<'_>) -> Vec<Finding> {
 /// Faces of the things of the author or of everything else.
 fn collect(scene: &Scene<'_>, paints: &[Vec<u32>], size: f64, own: bool, list: &mut Vec<Face>) {
     let all = scene.input.facts.all;
-    for (item, i) in scene.items.iter().enumerate() {
-        if i.ground || !i.built || own != (all || !i.frame) {
+    let count = scene.items.len();
+    let found = AtomicUsize::new(0);
+    let parts = (0..count.div_ceil(SHARE)).map(|k| k * SHARE..((k + 1) * SHARE).min(count));
+    let make = |_, range: std::ops::Range<usize>| {
+        let mut list = vec![];
+        let own = |i: &Item<'_>| own == (all || !i.frame);
+        gather(scene, paints, size, range, &own, &found, &mut list);
+        Ok::<_, std::convert::Infallible>(list)
+    };
+    let made = theo_geom::try_parts(parts, count * 50, |_| 1, make).unwrap_or_else(|e| match e {});
+    made.into_iter().for_each(|mut part| list.append(&mut part));
+}
+fn gather(
+    scene: &Scene<'_>,
+    paints: &[Vec<u32>],
+    size: f64,
+    range: std::ops::Range<usize>,
+    own: &dyn Fn(&Item<'_>) -> bool,
+    found: &AtomicUsize,
+    list: &mut Vec<Face>,
+) {
+    for (item, i) in range.clone().zip(&scene.items[range]) {
+        if i.ground || !i.built || !own(i) {
             continue;
         }
         let model = &scene.input.models[i.place.model];
@@ -236,6 +260,7 @@ fn collect(scene: &Scene<'_>, paints: &[Vec<u32>], size: f64, own: bool, list: &
                 continue;
             }
             let mesh = p.solid.mesh();
+            let before = list.len();
             for t in &mesh.triangles {
                 let p = t.map(|i| mesh.vertices[i as usize]);
                 let n = (p[1] - p[0]).cross(p[2] - p[0]);
@@ -254,7 +279,9 @@ fn collect(scene: &Scene<'_>, paints: &[Vec<u32>], size: f64, own: bool, list: &
                     paint: paints[i.place.model][part],
                 });
             }
-            if list.len() > FACES {
+            // Too many of all workers together, whichever of them are there.
+            let new = list.len() - before;
+            if found.fetch_add(new, Relaxed) + new > FACES {
                 return;
             }
         }

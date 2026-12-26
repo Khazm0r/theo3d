@@ -7,18 +7,23 @@
 //! doubt a check stays silent.
 mod body;
 pub(crate) mod fit;
+mod memo;
 pub(crate) mod route;
 mod sight;
 mod things;
 mod twins;
 mod ways;
+pub(crate) use memo::Known;
+use memo::{Memory, Track, Watch};
+
 use super::{Batch, Built, Instance, Job, Model, Result, Zone, plan::Plan, point};
 use crate::game::collision::HeightField;
 use crate::script::compile::Located;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 use theo_geom::{Bounds, Vec3};
-use theo_render::{LayoutGroup, LightSpec, Probe};
+use theo_render::{Contact, LayoutGroup, LightSpec, Probe};
 
 /// A `path` of the ground.
 #[derive(Clone)]
@@ -76,6 +81,9 @@ pub(super) struct Input<'a> {
     pub facts: &'a Facts,
     pub lights: &'a [LightSpec],
     pub flames: &'a [(Vec3, f64)],
+    /// Answers of the last revision, and whether a next one follows.
+    pub known: Option<&'a Known>,
+    pub keep: bool,
 }
 
 /// One placement.
@@ -265,12 +273,23 @@ fn say(x: f64) -> f64 {
     (x * 100.).round() / 100. + 0.
 }
 
-pub(super) fn inspect(input: &Input<'_>) -> Result<(Vec<Value>, Option<Value>)> {
+/// Findings, the way for a walk and what the next revision may use again.
+type Answer = (Vec<Value>, Option<Value>, Option<Known>);
+
+pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
     let scene = Scene::new(input)?;
     let rooms = scene.rooms();
+    let memory = input.keep.then(|| Memory::new(&scene, input.known));
+    let (mut things, mut places) = (vec![], vec![]);
     let mut list = ways::inspect(&scene, &rooms);
-    list.extend(sight::inspect(&scene, &rooms));
-    list.extend(things::inspect(&scene, &rooms));
+
+    list.extend(sight::inspect(&scene, &rooms, memory.as_ref(), &mut places));
+    list.extend(things::inspect(
+        &scene,
+        &rooms,
+        memory.as_ref(),
+        &mut things,
+    ));
     list.extend(things::houses(&rooms));
     list.extend(twins::inspect(&scene));
     list.extend(fit::inspect(&scene, &rooms));
@@ -280,7 +299,8 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<(Vec<Value>, Option<Value>)> 
         .collect();
     list.retain(|f| f.why != "unreachable" || !holes.contains(&f.room));
     let route = input.facts.route.then(|| route::plan(&scene, &rooms));
-    Ok((report(list, input.facts.unit), route))
+    let known = memory.map(|m| m.end(&scene, things, places));
+    Ok((report(list, input.facts.unit), route, known))
 }
 
 /// The same mistake at many places is one entry with the first of them.

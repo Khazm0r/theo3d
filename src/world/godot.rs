@@ -8,7 +8,7 @@ pub(super) use tiles::land;
 mod water;
 mod windows;
 use super::{Batch, Bounds, Job, Model, Path, Result, Value, Zone, fs, json, point};
-use crate::game::collision::{godot_size, godot_vec};
+use crate::game::collision::{HeightField, godot_size, godot_vec};
 use std::fmt::Write as _;
 use theo_geom::Vec3;
 
@@ -410,17 +410,20 @@ pub(super) fn save(
     }
     boxes(&mut scene, models, solid);
     let mut fields = std::collections::BTreeMap::new();
-    for (i, m) in models.iter().enumerate() {
-        if let Some(h) = &m.terrain {
-            fields.insert(
-                i,
-                h.shapes(
-                    &mut scene,
-                    &format!("H{i}"),
-                    soils.as_ref().is_some_and(|s| s.blades()),
-                ),
-            );
-        }
+    let blades = soils.as_ref().is_some_and(|s| s.blades());
+    let grounds: Vec<_> = (models.iter().enumerate())
+        .filter_map(|(i, m)| Some((i, m.terrain.as_ref()?)))
+        .collect();
+    // Most of the text are heights.
+    let write = |_, (i, h): (usize, &HeightField)| {
+        let mut text = String::new();
+        let shapes = h.shapes(&mut text, &format!("H{i}"), blades);
+        Ok::<_, crate::Diagnostic>((i, text, shapes))
+    };
+    let made = theo_geom::try_parts(grounds.into_iter(), usize::MAX, |_| 1, write)?;
+    for (i, text, shapes) in made {
+        scene.push_str(&text);
+        fields.insert(i, shapes);
     }
     placed(&mut scene, job, models, batches, far, lamps);
     looks(&mut scene, job, models, batches, zones);

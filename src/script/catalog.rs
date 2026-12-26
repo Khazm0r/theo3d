@@ -6,6 +6,7 @@ mod goods;
 mod pieces;
 mod places;
 mod plots;
+mod rehearse;
 mod slim;
 mod spaces;
 mod styles;
@@ -140,8 +141,10 @@ struct Area {
     known: Known,
     /// Names of the finished models of all buildings by their content.
     parts: BTreeMap<String, String>,
+    /// The last ground and unit of the text so far.
+    seen: plots::Seen,
     /// What equal rooms of all buildings need again.
-    sketches: styles::Sketches,
+    drafts: styles::Drafts,
 }
 
 pub(super) fn head(raw: &str) -> (&str, &str) {
@@ -738,9 +741,9 @@ pub(super) fn expand_with<'a>(
     }
     // Open repeat blocks. Their end follows the end of the models inside.
     let mut depth = 0usize;
-    // Header and lines of an open building.
-    type House<'a> = (usize, &'a str, Vec<(usize, &'a str)>);
-    let mut house: Option<House<'_>> = None;
+    // The open building, and those that are not drawn yet.
+    let mut house: Option<rehearse::House<'_>> = None;
+    let mut ahead = Some(rehearse::houses(raw, &skip));
     for (i, s) in raw.lines().enumerate() {
         let (cmd, tail) = head(s);
         if skip[i] {
@@ -786,6 +789,9 @@ pub(super) fn expand_with<'a>(
                 let e = error("the first instruction must be world NAME");
                 return Err(e.detail("line", i + 1));
             }
+            if let Some(all) = ahead.take() {
+                scene.rehearse(&all);
+            }
             house = Some((i + 1, tail, vec![]));
             continue;
         }
@@ -812,6 +818,7 @@ pub(super) fn expand_with<'a>(
     }
     scene.waters()?;
     scene.fulfil(link, memory)?;
+
     Ok(Source {
         text: Cow::Owned(scene.text),
         origins: scene.origins,

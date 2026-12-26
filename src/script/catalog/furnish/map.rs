@@ -62,8 +62,8 @@ struct Head {
 }
 /// Triangles and collision boxes of a model.
 struct Shape {
-    /// What it is made of.
-    recipe: String,
+    /// Fingerprint of what it is made of.
+    recipe: u128,
     mesh: Vec<[Vec3; 3]>,
     /// A ball around each few triangles, neighbours in most models.
     balls: Vec<(Vec3, f64)>,
@@ -96,7 +96,11 @@ impl Shape {
             (mid, points().fold(0., |r: f64, p| r.max(mid.distance(*p))))
         };
         Ok(Self {
-            recipe: recipe.to_owned(),
+            recipe: {
+                let mut print = theo_geom::Print::default();
+                print.text(recipe);
+                print.finish()
+            },
             balls: mesh.chunks(FEW).map(ball).collect(),
             mesh,
             boxes,
@@ -172,7 +176,7 @@ impl World {
         far <= libm::hypot(w, d) + shape.reach * p.scale
     }
     /// Describe everything that the plan of a floor depends on.
-    pub fn around(&self, floor: &Floor, key: &mut String, mut number: impl FnMut(&str) -> usize) {
+    pub fn around(&self, floor: &Floor, key: &mut String) {
         for p in &self.place {
             let Some(shape) = self.models.get(&p.id) else {
                 continue;
@@ -199,15 +203,15 @@ impl World {
                     }
                 }
             } else {
-                let n = number(&shape.recipe);
+                let n = shape.recipe;
                 *key += &format!("\n{} {n} {:?} {} {} {}", p.id, p.at, p.yaw, p.scale, p.snap);
             }
         }
     }
     /// The same for all of its models.
-    pub fn all(&self, key: &mut String, mut number: impl FnMut(&str) -> usize) {
+    pub fn all(&self, key: &mut String) {
         for (id, shape) in &self.models {
-            *key += &format!("\n{id} {}", number(&shape.recipe));
+            *key += &format!("\n{id} {}", shape.recipe);
         }
     }
     /// The highest surface of a model at a point of its plan.

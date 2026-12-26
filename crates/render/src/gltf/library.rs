@@ -65,6 +65,27 @@ impl JoinedMesh {
         }
         info
     }
+    /// A fingerprint of all corners and triangles, without their surfaces.
+    pub fn outline(&self) -> u128 {
+        let mut print = theo_geom::Print::default();
+        for (_, g) in &self.groups {
+            print.word(g.data.len() as u64);
+            for v in g.data.chunks_exact(g.stride) {
+                let [x, y, z] = [0, 4, 8].map(|i| {
+                    let bits: [u8; 4] = v[i..i + 4].try_into().unwrap();
+                    u64::from(u32::from_le_bytes(bits))
+                });
+                print.word(x << 32 | y);
+                print.word(z);
+            }
+            print.word(g.indices.len() as u64);
+            for t in g.indices.chunks_exact(3) {
+                print.word(u64::from(t[0]) << 32 | u64::from(t[1]));
+                print.word(u64::from(t[2]));
+            }
+        }
+        print.finish()
+    }
     /// Raw vertex records, u32 working indices, and encoded texture payloads.
     pub fn payload(&self) -> usize {
         self.groups
@@ -181,11 +202,18 @@ impl Library {
     pub fn share(&mut self, name: String, mesh: Arc<JoinedMesh>) {
         self.meshes.push((name, mesh));
     }
-    /// Retain the immutable geometry of an unchanged level between scene edits.
-    pub fn share_level(&mut self, other: &Self, index: usize) -> Option<(usize, usize)> {
-        let pair = other.meshes.get(index)?;
-        self.meshes.push(pair.clone());
-        Some((self.meshes.len() - 1, pair.1.payload()))
+    /// Retain the immutable geometry of an unchanged level between scene edits,
+    /// with a new name if its model has another number now.
+    pub fn share_level(
+        &mut self,
+        other: &Self,
+        index: usize,
+        name: Option<String>,
+    ) -> Option<(usize, usize)> {
+        let (old, mesh) = other.meshes.get(index)?;
+        let name = name.unwrap_or_else(|| old.clone());
+        self.meshes.push((name, mesh.clone()));
+        Some((self.meshes.len() - 1, mesh.payload()))
     }
     pub fn mesh(&self, index: usize) -> &JoinedMesh {
         &self.meshes[index].1

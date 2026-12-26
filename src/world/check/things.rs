@@ -28,7 +28,12 @@ fn above([a, b, c]: &[Vec3; 3], p: Vec3) -> bool {
         && ((u * a.z + v * b.z + w * c.z) / whole - p.z).abs() < TOUCH
 }
 
-pub(super) fn inspect(scene: &Scene<'_>, rooms: &[Zone]) -> Vec<Finding> {
+pub(super) fn inspect(
+    scene: &Scene<'_>,
+    rooms: &[Zone],
+    memory: Option<&Memory<'_>>,
+    tracks: &mut Vec<(usize, Track)>,
+) -> Vec<Finding> {
     // One entry for each thing, its pieces count together.
     let mut things = BTreeMap::<usize, Vec<usize>>::new();
     for (k, i) in scene.items.iter().enumerate() {
@@ -44,19 +49,35 @@ pub(super) fn inspect(scene: &Scene<'_>, rooms: &[Zone]) -> Vec<Finding> {
         *n += 1;
         *n <= COPIES
     });
-    let list: Vec<_> = things.into_values().collect();
+    let list: Vec<_> = things.into_iter().collect();
     let work = list.len() * 2000;
+    let look = |(group, pieces): &(usize, Vec<usize>)| {
+        // Rooms below a landscape lie in its solid ground.
+        let bounds = pieces.iter().map(|k| scene.items[*k].bounds);
+        let bounds = bounds.reduce(Bounds::union).expect("a piece");
+        let mid = (bounds.min + bounds.max) * 0.5;
+        let indoors = rooms.iter().any(|r| r.holds(mid, 0.3));
+        if let Some(track) = memory.and_then(|m| m.thing(*group, indoors)) {
+            return (None, Some((*group, track)));
+        }
+        let look = |w: &Watch<'_>| w.thing(pieces, indoors);
+        let (found, track) = Watch::track(scene, indoors, look, Option::is_none);
+        (found, track.map(|t| (*group, t)))
+    };
     let found = theo_geom::try_parts(
         list.iter(),
         work,
         |_| 1,
-        |_, t| Ok::<_, std::convert::Infallible>(scene.thing(t, rooms)),
+        |_, t| Ok::<_, std::convert::Infallible>(look(t)),
     )
     .unwrap_or_else(|e| match e {});
     // Two things in each other are one mistake.
     let mut pairs = std::collections::HashSet::new();
+    let found = found.into_iter().map(|(found, track)| {
+        tracks.extend(track.filter(|_| memory.is_some()));
+        found
+    });
     found
-        .into_iter()
         .flatten()
         .filter(|(f, pair)| {
             let [a, b] = *pair;
@@ -105,6 +126,14 @@ pub(super) fn houses(rooms: &[Zone]) -> Vec<Finding> {
 }
 
 impl Scene<'_> {
+    /// Furniture and the like from the catalog or a library, which is known
+    /// to stand on the floor. Its shapes are not in the script.
+    pub(super) fn finished(&self, item: &Item<'_>) -> bool {
+        let from = self.input.origins.get(item.place.model);
+        from.is_some_and(|o| o.parts.iter().all(|p| p.line == o.line))
+    }
+}
+impl Watch<'_> {
     /// Next surface of something else, its distance and whether it is seen
     /// from its inner side.
     pub(super) fn other(
@@ -116,7 +145,7 @@ impl Scene<'_> {
     ) -> Option<(f64, bool, usize)> {
         let mut gone = 0.;
         for _ in 0..24 {
-            let hit = (self.probe).cast_within(p + dir * gone, dir, reach - gone)?;
+            let hit = self.cast_within(p + dir * gone, dir, reach - gone)?;
             gone += hit.distance;
             if gone > reach {
                 return None;
@@ -154,7 +183,7 @@ impl Scene<'_> {
         (seen.len() > 1, None)
     }
 
-    fn thing(&self, pieces: &[usize], rooms: &[Zone]) -> Option<(Finding, [usize; 2])> {
+    fn thing(&self, pieces: &[usize], indoors: bool) -> Option<(Finding, [usize; 2])> {
         let first = &self.items[pieces[0]];
         let bounds = pieces.iter().map(|k| self.items[*k].bounds);
         let bounds = bounds.reduce(Bounds::union)?;
@@ -171,9 +200,7 @@ impl Scene<'_> {
         if points.is_empty() {
             return None;
         }
-        // Rooms below a landscape lie in its solid ground.
         let mid = (bounds.min + bounds.max) * 0.5;
-        let indoors = rooms.iter().any(|r| r.holds(mid, 0.3));
         let mut within = BTreeMap::<usize, (usize, Vec3)>::new();
         let mut held = false;
         for p in &points {
@@ -231,13 +258,6 @@ impl Scene<'_> {
             .map(|f| (f, [first.group; 2]))
     }
 
-    /// Furniture and the like from the catalog or a library, which is known
-    /// to stand on the floor. Its shapes are not in the script.
-    pub(super) fn finished(&self, item: &Item<'_>) -> bool {
-        let from = self.input.origins.get(item.place.model);
-        from.is_some_and(|o| o.parts.iter().all(|p| p.line == o.line))
-    }
-
     /// Corners of all parts, pulled in a little.
     fn sample(&self, pieces: &[usize]) -> Vec<Vec3> {
         let mut all = vec![];
@@ -263,6 +283,7 @@ impl Scene<'_> {
         if !self.finished(first) {
             return None;
         }
+        self.near(bounds);
         let other = |k: usize| {
             let o = &self.items[k];
             // Legs stand in a rug.
@@ -363,7 +384,7 @@ impl Scene<'_> {
     fn top(&self, other: &Item<'_>, p: Vec3) -> Option<f64> {
         let mut q = p.with_z(other.bounds.max.z + 1.);
         for _ in 0..32 {
-            let hit = self.probe.cast(q, -Vec3::Z)?;
+            let hit = self.cast(q, -Vec3::Z)?;
             q.z -= hit.distance;
             if self.item(hit.object_id).group == other.group {
                 return Some(q.z);
@@ -446,6 +467,13 @@ impl Scene<'_> {
     fn rests(&self, pieces: &[usize], low: f64) -> bool {
         let group = self.items[pieces[0]].group;
         let feet = self.feet(pieces, low);
+        for p in &feet {
+            let more = Vec3::splat(TOUCH);
+            self.near(Bounds {
+                min: *p - more,
+                max: *p + more,
+            });
+        }
         let near = |b: &Bounds, p: &Vec3| {
             let more = Vec3::splat(TOUCH);
             p.cmpge(b.min - more).all() && p.cmple(b.max + more).all()
@@ -482,5 +510,17 @@ impl Scene<'_> {
         }
         let every = all.len().div_ceil(POINTS).max(1);
         all.into_iter().step_by(every).collect()
+    }
+}
+impl Scene<'_> {
+    /// The same for a check that is never remembered.
+    pub(super) fn other(
+        &self,
+        p: Vec3,
+        dir: Vec3,
+        group: usize,
+        reach: f64,
+    ) -> Option<(f64, bool, usize)> {
+        Watch::new(self).other(p, dir, group, reach)
     }
 }

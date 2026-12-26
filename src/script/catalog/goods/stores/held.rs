@@ -24,6 +24,13 @@ impl Hold {
         Self::Tools,
         Self::Linen,
     ];
+    /// Its place in the list above, to write it down.
+    pub fn number(self) -> u8 {
+        self as u8
+    }
+    pub fn numbered(n: u8) -> Option<Self> {
+        Self::ALL.get(usize::from(n)).copied()
+    }
     /// Number of the first copy. Those from 20 on are forms of a station.
     const fn first(self) -> usize {
         match self {

@@ -11,20 +11,37 @@ const HEAVY: f64 = 6e6;
 /// Collision boxes that a physics engine still handles without a thought.
 const BOXES: usize = 6000;
 
-pub(super) fn inspect(scene: &Scene<'_>, rooms: &[Zone]) -> Vec<Finding> {
+pub(super) fn inspect(
+    scene: &Scene<'_>,
+    rooms: &[Zone],
+    memory: Option<&Memory<'_>>,
+    tracks: &mut Vec<(u128, Track)>,
+) -> Vec<Finding> {
     let found = theo_geom::try_parts(
         rooms.iter(),
         200_000,
         |r| (r.size.x * r.size.y) as usize + 1,
         |_, r| {
-            let mut list = vec![];
-            let day = scene.holes(r, rooms, &mut list);
-            scene.dark(r, day, &mut list);
-            Ok::<_, std::convert::Infallible>(list)
+            let key = memory.map_or(0, |_| scene.around(r, rooms));
+            if let Some(track) = memory.and_then(|m| m.room(key)) {
+                return Ok((vec![], Some((key, track))));
+            }
+            let look = |w: &Watch<'_>| {
+                let mut list = vec![];
+                let day = w.holes(r, rooms, &mut list);
+                w.dark(r, day, &mut list);
+                list
+            };
+            let (list, track) = Watch::track(scene, false, look, Vec::is_empty);
+            Ok::<_, std::convert::Infallible>((list, track.map(|t| (key, t))))
         },
     )
     .unwrap_or_else(|e| match e {});
-    let mut list: Vec<_> = found.into_iter().flatten().collect();
+    let mut list = vec![];
+    for (more, track) in found {
+        list.extend(more);
+        tracks.extend(track.filter(|_| memory.is_some()));
+    }
     scene.heavy(rooms, &mut list);
     list
 }
@@ -62,20 +79,61 @@ fn groups(marks: &[bool], wide: usize) -> Vec<[usize; 5]> {
 }
 
 impl Scene<'_> {
+    /// Everything of the script that a room depends on, for the memory. The
+    /// rest are the things that its rays meet.
+    fn around(&self, r: &Zone, rooms: &[Zone]) -> u128 {
+        let mut print = theo_geom::Print::default();
+        let mut add = |z: &Zone| {
+            // All of it but its place in the script.
+            let z = Zone {
+                line: 0,
+                ..z.clone()
+            };
+            print.text(&format!("{z:?}"));
+        };
+        add(r);
+        // Farther than a look out of the doorways and down the stairs.
+        let own = r.area(14.);
+        let meets =
+            |b: [f64; 4]| own[0] <= b[2] && b[0] <= own[2] && own[1] <= b[3] && b[1] <= own[3];
+        rooms
+            .iter()
+            .filter(|o| meets(o.area(1.5)))
+            .for_each(&mut add);
+        let doors = self.input.zones.iter().filter(|z| z.name == "entrance");
+        doors.filter(|z| meets(z.area(3.))).for_each(&mut add);
+        for (at, range) in self.lamps() {
+            if at.distance(r.at) < range + 2. * r.size.length() {
+                print.numbers(&[at.x, at.y, at.z, range]);
+            }
+        }
+        print.finish()
+    }
+    /// Place and reach of all lights.
+    fn lamps(&self) -> impl Iterator<Item = (Vec3, f64)> + '_ {
+        let lights = self.input.lights.iter().filter(|l| l.power > 0.);
+        lights
+            .filter_map(|l| {
+                let range = l.range.unwrap_or((40. * l.power).sqrt());
+                Some((Vec3::from_array(l.at?), range))
+            })
+            .chain(self.input.flames.iter().copied())
+    }
+}
+impl Watch<'_> {
     /// First surface that is not terrain far below or above a room.
     fn see(&self, p: Vec3, dir: Vec3) -> Option<(f64, bool)> {
-        let hit = self.cast(p, dir)?;
+        let hit = self.seen(p, dir)?;
         Some((hit.distance, hit.normal.dot(dir) < 0.))
     }
     /// A ray can slip through the seam of two boxes that only touch, so ask
     /// its neighbours before calling it open.
-    fn cast(&self, p: Vec3, dir: Vec3) -> Option<theo_render::Contact> {
+    fn seen(&self, p: Vec3, dir: Vec3) -> Option<Contact> {
         let side = dir.normalize().any_orthonormal_vector();
         let up = side.cross(dir.normalize());
         let near = [side * 0.013 + up * 0.007, side * -0.009 + up * -0.012];
-        self.probe
-            .cast(p, dir)
-            .or_else(|| near.into_iter().find_map(|d| self.probe.cast(p + d, dir)))
+        self.cast(p, dir)
+            .or_else(|| near.into_iter().find_map(|d| self.cast(p + d, dir)))
     }
 
     /// Reports what is missing and returns whether daylight comes in.
@@ -194,7 +252,7 @@ impl Scene<'_> {
                 }
                 let (p, q) = (at(k), at(n));
                 let long = p.distance(q);
-                if self.probe.cast(p, q - p).is_none_or(|h| h.distance > long) {
+                if self.cast(p, q - p).is_none_or(|h| h.distance > long) {
                     inner[n] = true;
                     stack.push(n);
                 }
@@ -216,7 +274,7 @@ impl Scene<'_> {
                     let (s, c) = libm::sincos(i as f64 * 2.399_963);
                     let flat = (1. - z * z).sqrt();
                     let up = Vec3::new(c * flat, s * flat, z * (h / w.max(d)).min(1.));
-                    self.probe.cast(p, up).is_none()
+                    self.cast(p, up).is_none()
                 })
             })
     }
@@ -255,7 +313,7 @@ impl Scene<'_> {
                     // Wall above the slit, or below it, so this is no door.
                     let wall = r.point(x, y, if name == "foot" { 1. } else { h - 0.5 });
                     let open = i < n
-                        && self.cast(p, dir).is_none()
+                        && self.seen(p, dir).is_none()
                         && self.see(wall, dir).is_some_and(|h| h.0 < 1.5)
                         && doors.iter().all(|q| q.distance(p) > 2.5)
                         && self.faces(p, seen)
@@ -297,7 +355,7 @@ impl Scene<'_> {
         let close = seen.iter().min_by(|a, b| near(a).total_cmp(&near(b)));
         close.is_some_and(|q| {
             let way = p - *q;
-            let hit = self.probe.cast(*q, way);
+            let hit = self.cast(*q, way);
             hit.is_none_or(|h| h.distance > way.length())
         })
     }
@@ -320,23 +378,12 @@ impl Scene<'_> {
             .into_iter()
             .map(|[x, y]| r.point(x * w, y * d, 1.4f64.min(0.6 * h)))
             .collect();
-        let lamps = self
-            .input
-            .lights
-            .iter()
-            .filter(|l| l.power > 0.)
-            .filter_map(|l| {
-                let range = l.range.unwrap_or((40. * l.power).sqrt());
-                Some((Vec3::from_array(l.at?), range))
-            })
-            .chain(self.input.flames.iter().copied());
-        for (at, range) in lamps {
+        for (at, range) in self.lamps() {
             let lit = points.iter().any(|p| {
                 let way = at - *p;
                 let far = way.length();
                 far < 0.9 * range
                     && self
-                        .probe
                         .cast(*p, way)
                         // Its own glass or flame does not count.
                         .is_none_or(|h| h.distance > far - 0.5)
@@ -351,7 +398,8 @@ impl Scene<'_> {
             ..Finding::new("dark", r.at, r.line, fix)
         });
     }
-
+}
+impl Scene<'_> {
     /// Triangles that the game draws from the middle of each room.
     fn heavy(&self, rooms: &[Zone], list: &mut Vec<Finding>) {
         let mut eyes: Vec<_> = rooms
@@ -359,9 +407,8 @@ impl Scene<'_> {
             .map(|r| (r.at + Vec3::Z * 1.6, r.name.as_str(), r.line))
             .collect();
         eyes.push((point(self.input.job.view), "", 0));
-        let mut worst = (0., 0, vec![]);
-        for (k, (eye, ..)) in eyes.iter().enumerate() {
-            // Eight directions, each with its share of the batches.
+        // Eight directions, each with its share of the batches.
+        let look = |eye: &Vec3| {
             let mut sums = [0f64; 8];
             let mut parts = vec![[0f64; 8]; self.input.models.len()];
             for b in self.input.batches {
@@ -388,20 +435,32 @@ impl Scene<'_> {
                     }
                 }
             }
+            (sums, parts)
+        };
+        let all = theo_geom::try_parts(
+            eyes.iter(),
+            eyes.len() * self.input.batches.len(),
+            |_| 1,
+            |_, e| Ok::<_, std::convert::Infallible>(look(&e.0).0),
+        )
+        .unwrap_or_else(|e| match e {});
+        let mut worst = (0., 0, 0);
+        for (k, sums) in all.iter().enumerate() {
             for (i, sum) in sums.iter().enumerate() {
                 if *sum > worst.0 {
-                    let list = parts.iter().map(|p| p[i]).collect();
-                    worst = (*sum, k, list);
+                    worst = (*sum, k, i);
                 }
             }
         }
         if worst.0 > HEAVY {
             let (at, room, _) = eyes[worst.1];
-            let top = (0..worst.2.len()).max_by(|a, b| worst.2[*a].total_cmp(&worst.2[*b]));
+            let parts = look(&at).1;
+            let part = |m: usize| parts[m][worst.2];
+            let top = (0..parts.len()).max_by(|a, b| part(*a).total_cmp(&part(*b)));
             let item = self.items.iter().find(|i| Some(i.place.model) == top);
             let Some(item) = item else { return };
             let model = self.name(item);
-            let [all, own] = [worst.0, worst.2[item.place.model]].map(|n| say(n / 1e6));
+            let [all, own] = [worst.0, part(item.place.model)].map(|n| say(n / 1e6));
             let fix = format!(
                 "{all} million triangles in one view, {own} of them {model}: fewer copies, lod= or quality standard"
             );

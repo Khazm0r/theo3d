@@ -97,6 +97,21 @@ fn split(cell: f64, bank: f64, long: f64, most: f64) -> f64 {
     part
 }
 
+/// Metres between two samples of a ground with these options.
+pub(super) fn grain(tail: &str) -> f64 {
+    let read = |k: &str| {
+        let mark = if tail.starts_with('{') {
+            format!("\"{k}\":")
+        } else {
+            format!("{k}=")
+        };
+        let rest = tail.split_once(&mark)?.1.trim_start();
+        let end = rest.find([' ', ',', '}']).unwrap_or(rest.len());
+        rest[..end].parse::<f64>().ok()
+    };
+    read("size").unwrap_or(24.) / read("cells").unwrap_or(24.).max(1.)
+}
+
 impl Area {
     /// What the whole script says about its ground, before the first line.
     pub(super) fn survey(&mut self, raw: &str) {
@@ -149,23 +164,9 @@ impl Area {
     }
 
     /// Metres between two samples of the ground, if there is one.
-    pub(super) fn grain(&self) -> Option<f64> {
-        let tail = self
-            .text
-            .lines()
-            .rev()
-            .find_map(|l| l.strip_prefix("ground "))?;
-        let read = |k: &str| {
-            let mark = if tail.starts_with('{') {
-                format!("\"{k}\":")
-            } else {
-                format!("{k}=")
-            };
-            let rest = tail.split_once(&mark)?.1.trim_start();
-            let end = rest.find([' ', ',', '}']).unwrap_or(rest.len());
-            rest[..end].parse::<f64>().ok()
-        };
-        Some(read("size").unwrap_or(24.) / read("cells").unwrap_or(24.).max(1.))
+    fn grain(&self) -> Option<f64> {
+        let mut lines = self.text.lines().rev();
+        lines.find_map(|l| l.strip_prefix("ground ")).map(grain)
     }
 
     pub(super) fn waters(&mut self) -> Result<()> {

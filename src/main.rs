@@ -9,6 +9,7 @@ mod game;
 mod generate;
 mod hints;
 mod info;
+mod keep;
 mod language;
 mod meshopt;
 mod model;

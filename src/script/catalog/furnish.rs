@@ -9,7 +9,9 @@ mod kinds;
 mod map;
 use super::spaces::{neat, show};
 use super::*;
+use crate::keep::Keep;
 use map::{Map, Quad, World};
+use std::collections::HashMap;
 
 /// A larger room is furnished around its middle.
 const MOST: [f64; 2] = [40., 60.];
@@ -331,6 +333,12 @@ impl Area {
         // Rooms depend on each other only by the lamps that are left. Those of a
         // group are furnished at the same time with what is left before it, and
         // once more where that has changed what a room may take.
+        if let Some(memory) = memory {
+            memory.lock().retain(|_, (_, idle)| {
+                *idle += 1;
+                *idle <= IDLE
+            });
+        }
         let mut rest = &wishes[..];
         while !rest.is_empty() {
             let before = self.left_lamps();
@@ -463,29 +471,72 @@ struct Filled {
     used: usize,
     most: usize,
 }
-/// Finished rooms of a script that stays open for edits. Each one is known by
+impl Keep for Filled {
+    fn write(&self, out: &mut Vec<u8>) {
+        self.items.len().write(out);
+        for i in &self.items {
+            i.thing.len().write(out);
+            out.extend(i.thing.bytes());
+            (i.form, i.at).write(out);
+            (i.yaw, [i.base, i.seat]).write(out);
+        }
+        (self.turn, self.shelves.number()).write(out);
+        (self.used, self.most).write(out);
+    }
+    fn read(from: &mut &[u8]) -> Option<Self> {
+        let mut items = vec![];
+        for _ in 0..usize::read(from)? {
+            let n = usize::read(from)?;
+            let (name, rest) = from.split_at_checked(n)?;
+            *from = rest;
+            let thing = goods::find(std::str::from_utf8(name).ok()?)?.name;
+            let (form, at) = Keep::read(from)?;
+            let (yaw, [base, seat]) = Keep::read(from)?;
+            items.push(Item {
+                thing,
+                form,
+                at,
+                yaw,
+                base,
+                seat,
+            });
+        }
+        let (turn, shelves) = <(u32, u8)>::read(from)?;
+        let (used, most) = Keep::read(from)?;
+        Some(Self {
+            items,
+            turn,
+            shelves: goods::Hold::numbered(shelves)?,
+            used,
+            most,
+        })
+    }
+}
+/// Finished rooms of the last revisions of a script. Each one is known by
 /// everything that its furniture depends on.
 #[derive(Default)]
 pub(in crate::script) struct Memory(std::sync::Mutex<Rooms>);
-#[derive(Default)]
-struct Rooms {
-    /// Numbers for the long recipes of models.
-    texts: BTreeMap<String, usize>,
-    size: usize,
-    rooms: BTreeMap<String, Filled>,
-}
-impl Rooms {
-    fn number(&mut self, text: &str) -> usize {
-        if let Some(n) = self.texts.get(text) {
-            return *n;
-        }
-        self.size += text.len();
-        self.texts.insert(text.to_owned(), self.texts.len());
-        self.texts.len() - 1
+/// With the number of revisions that had no use for it.
+type Rooms = HashMap<u128, (Filled, u32)>;
+/// A room is forgotten after so many of them.
+const IDLE: u32 = 16;
+impl Memory {
+    /// How many rooms it knows.
+    pub fn len(&self) -> usize {
+        self.lock().len()
+    }
+    fn lock(&self) -> std::sync::MutexGuard<'_, Rooms> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
-/// More characters are forgotten at once.
-const MEMORY: usize = 64 << 20;
+impl Keep for Memory {
+    fn write(&self, out: &mut Vec<u8>) {
+        self.lock().write(out);
+    }
+    fn read(from: &mut &[u8]) -> Option<Self> {
+        Some(Self(Rooms::read(from)?.into()))
+    }
+}
 
 /// Furnish a room, or take it from the memory if nothing around it changed.
 fn kept(
@@ -509,34 +560,30 @@ fn kept(
     let Some(memory) = memory else {
         return make();
     };
-    let lock = || memory.0.lock().unwrap_or_else(|e| e.into_inner());
-    let key = {
-        let mut all = lock();
-        if all.size > MEMORY {
-            *all = Rooms::default();
-        }
-        let (tops, base) = &tops[&wish.floor.style];
-        // Numbers print with all of their digits.
-        let mut key = format!(
-            "{} {} {} {sd} {} {} {base} {:?}",
-            wish.name,
-            wish.kind,
-            wish.density,
-            wish.seed,
-            left.min(MOST_LAMPS),
-            wish.floor
-        );
-        world.around(&wish.floor, &mut key, |text| all.number(text));
-        tops.all(&mut key, |text| all.number(text));
-        key
-    };
-    if let Some(room) = lock().rooms.get(&key) {
+    let (tops, base) = &tops[&wish.floor.style];
+    // Without `..`, so that nothing new is forgotten here.
+    let Wish {
+        line: _,
+        name,
+        kind,
+        density,
+        seed,
+        floor,
+    } = wish;
+    // Numbers print with all of their digits.
+    let left = left.min(MOST_LAMPS);
+    let mut key = format!("{name} {kind} {density} {sd} {seed} {left} {base} {floor:?}");
+    world.around(&wish.floor, &mut key);
+    tops.all(&mut key);
+    let mut print = theo_geom::Print::default();
+    print.text(&key);
+    let key = print.finish();
+    if let Some((room, idle)) = memory.lock().get_mut(&key) {
+        *idle = 0;
         return room.clone();
     }
     let room = make();
-    let mut all = lock();
-    all.size += key.len();
-    all.rooms.insert(key, room.clone());
+    memory.lock().insert(key, (room.clone(), 0));
     room
 }
 /// Furnish one room with at most `left` lamps. Returns the lamps it uses and

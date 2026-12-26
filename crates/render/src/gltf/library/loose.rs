@@ -15,6 +15,10 @@ pub struct Loose {
 }
 
 impl Library {
+    /// The fingerprint of a stored mesh, see `JoinedMesh::outline`.
+    pub fn outline(&self, mesh: usize) -> u128 {
+        self.meshes[mesh].1.outline()
+    }
     /// Add a mesh for pictures. Its index follows all meshes before it.
     pub fn insert_loose(&mut self, name: &str, parts: &[Loose]) -> Result<usize> {
         let mut mesh = JoinedMesh {

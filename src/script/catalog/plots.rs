@@ -32,6 +32,17 @@ pub(super) struct Ask {
     /// How far it lies above the ground.
     pub base: f64,
 }
+/// How far the text was read for the ground, which only grows at its end.
+#[derive(Default)]
+pub(super) struct Seen {
+    to: usize,
+    unit: Unit,
+    inside: bool,
+    /// The last ground outside of models, as in `head`.
+    ground: Option<(String, Unit)>,
+    /// Metres between two samples of the last one.
+    grain: Option<f64>,
+}
 /// The ground of the scene as far as it is written.
 pub(super) struct Land {
     ground: Value,
@@ -106,21 +117,24 @@ impl Area {
     }
 
     /// The ground above this line. A wrong one is reported later.
-    fn land(&self, own: &dyn Fn([f64; 2]) -> bool) -> Option<Land> {
-        let mut unit = Unit::default();
-        let mut inside = false;
-        let mut found = None;
-        for line in self.text.lines() {
+    fn land(&mut self, own: &dyn Fn([f64; 2]) -> bool) -> Option<Land> {
+        let seen = &mut self.seen;
+        for line in self.text[seen.to..].lines() {
+            if let Some(tail) = line.strip_prefix("ground ") {
+                seen.grain = Some(waters::grain(tail));
+            }
             let (cmd, tail) = head(line);
             match cmd {
-                "model" => inside = true,
-                "end" => inside = false,
-                "unit" if !inside => unit = Unit::parse(tail).unwrap_or(unit),
-                "ground" if !inside => found = Some((tail, unit)),
+                "model" => seen.inside = true,
+                "end" => seen.inside = false,
+                "unit" if !seen.inside => seen.unit = Unit::parse(tail).unwrap_or(seen.unit),
+                "ground" if !seen.inside => seen.ground = Some((tail.to_owned(), seen.unit)),
                 _ => {}
             }
         }
-        let (tail, unit) = found?;
+        seen.to = self.text.len();
+        let (tail, unit) = self.seen.ground.as_ref()?;
+        let (tail, unit) = (tail.as_str(), *unit);
         let ground = if tail.starts_with('{') {
             serde_json::from_str(tail).ok()?
         } else {
@@ -133,7 +147,7 @@ impl Area {
             .filter_map(|w| w.strip_prefix("seed="))
             .next()
             .map_or(Some(1), |s| s.parse().ok())?;
-        let cell = self.grain().unwrap_or(1.);
+        let cell = self.seen.grain.unwrap_or(1.);
         let waters = self.lakes.iter().filter_map(|w| self.lake(w, cell));
         // A pond in a hall stands on its floor and leaves the ground alone.
         let waters = waters.filter(|p| {

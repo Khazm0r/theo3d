@@ -57,10 +57,11 @@
 //! the outside to `Hooks::materials`.
 use super::spaces::{Site, block, lamp_spots, neat, pick_bays, show};
 use super::*;
-pub(super) use house::Sketches;
+pub(super) use drafts::Drafts;
 mod castle;
 mod covers;
 mod desert;
+mod drafts;
 mod dwarven;
 mod elven;
 mod flights;
@@ -383,7 +384,7 @@ impl Style {
 const LAMP: f64 = 0.62;
 
 /// An opening in a wall, centred at `mid`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Hole {
     mid: f64,
     half: f64,
@@ -487,6 +488,7 @@ struct Courses {
     rough: f64,
 }
 
+#[derive(Clone)]
 struct Kit<'a> {
     site: &'a Site,
     style: &'static Style,

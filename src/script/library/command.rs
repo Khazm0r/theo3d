@@ -95,8 +95,15 @@ impl Library {
                 check: true,
                 ..Default::default()
             };
-            script::execute(&args, &Library::default(), &probe, Path::new(""), None)
-                .map_err(|e| e.detail("entry", name.as_str()))?;
+            script::execute(
+                &args,
+                &Library::default(),
+                &probe,
+                Path::new(""),
+                None,
+                None,
+            )
+            .map_err(|e| e.detail("entry", name.as_str()))?;
         }
         for (name, own) in &self.styles {
             sheet::check(own).map_err(|e| e.detail("entry", name.as_str()))?;
@@ -194,8 +201,14 @@ fn collect(file: &Path, packs: &Library) -> Result<Collection> {
         unpack: true,
         ..Default::default()
     };
-    let (_, revision) =
-        script::execute_expanded(&opts, &text, &expanded, Path::new(""), None, Instant::now())?;
+    let (_, revision) = script::execute_expanded(
+        &opts,
+        &text,
+        &expanded,
+        Path::new(""),
+        (None, None),
+        Instant::now(),
+    )?;
     let mut models = Library::parse(&expanded.text, Some(&revision.templates))?;
     for (name, own) in styles {
         models.insert_style(name, own, false)?;

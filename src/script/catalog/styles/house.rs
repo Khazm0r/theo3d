@@ -3,11 +3,11 @@
 //! from a drawing without windows, the pieces around doorways and stairs are
 //! replaced, and equal models are shared by all rooms.
 use super::super::furnish::{Door, Floor, Pane};
+use super::drafts::{Drafts, Placed};
 use super::openings::{Around, Draw, Edge, Place, Plain};
 use super::rooms::{GAP, Plan, Rect, Room, STOREY, Stairs};
 use super::*;
-use std::collections::{BTreeMap, HashMap};
-use std::rc::Rc;
+use std::collections::BTreeMap;
 
 /// Parts of an end wall that belong to the roof above it or to its corners.
 const ABOVE: [&str; 8] = [
@@ -27,64 +27,7 @@ struct Shelf {
     look: String,
     models: BTreeMap<String, String>,
     taken: BTreeMap<String, usize>,
-    old: Sketches,
-}
-type Boxes = Vec<[[f64; 3]; 2]>;
-/// Texts of the outside and the boxes of models that were made before. They
-/// follow from their keys alone.
-#[derive(Default)]
-pub(in crate::script::catalog) struct Sketches {
-    /// By the room, the hook and its span.
-    drawn: HashMap<String, Sketch>,
-    boxes: HashMap<String, Rc<Boxes>>,
-}
-#[derive(Clone, Debug, PartialEq)]
-struct Sketch {
-    solid: Rc<str>,
-    trim: Rc<str>,
-    steps: Rc<str>,
-}
-impl Sketch {
-    fn new(kit: &mut Kit<'_>, draw: Draw, span: &Span) -> Self {
-        let drawn = kit.hook(draw, span);
-        Self {
-            solid: drawn.solid.into(),
-            trim: drawn.trim.into(),
-            steps: std::mem::take(&mut kit.steps).into(),
-        }
-    }
-}
-impl Sketches {
-    fn draw(
-        &mut self,
-        room: &str,
-        kit: &mut Kit<'_>,
-        (draw, part): (Draw, &str),
-        span: &Span,
-    ) -> Sketch {
-        let key = format!("{part} {span:?} {room}");
-        if let Some(old) = self.drawn.get(&key) {
-            debug_assert_eq!(*old, Sketch::new(kit, draw, span), "{part}");
-            return old.clone();
-        }
-        let new = Sketch::new(kit, draw, span);
-        self.drawn.insert(key, new.clone());
-        new
-    }
-    fn extents(&mut self, body: &str) -> Rc<Boxes> {
-        if let Some(old) = self.boxes.get(body) {
-            return old.clone();
-        }
-        let new = Rc::new(extents(body));
-        self.boxes.insert(body.to_owned(), new.clone());
-        new
-    }
-}
-/// One copy in the frame of its hall.
-struct Placed {
-    model: usize,
-    at: [f64; 2],
-    yaw: f64,
+    old: Drafts,
 }
 impl Placed {
     /// The ground below a box of the model.
@@ -164,7 +107,7 @@ impl Spot<'_> {
 }
 
 /// The boxes of the parts of a model, long ones piece by piece.
-fn extents(body: &str) -> Vec<[[f64; 3]; 2]> {
+pub(super) fn extents(body: &str) -> Vec<[[f64; 3]; 2]> {
     let mut list = vec![];
     for line in body.lines() {
         let words: Vec<_> = line.split_ascii_whitespace().collect();
@@ -334,7 +277,7 @@ impl Shelf {
 /// The drawings of one room.
 struct Sheet<'a> {
     kit: Kit<'a>,
-    placed: Vec<Placed>,
+    placed: Arc<Vec<Placed>>,
 }
 impl<'a> Sheet<'a> {
     fn new(
@@ -343,6 +286,7 @@ impl<'a> Sheet<'a> {
         quality: Quality,
         windows: &'a str,
         (own, lamps, bowls, overhang, large): ([bool; 2], usize, bool, f64, f64),
+        old: &Drafts,
     ) -> Result<Self> {
         let set = Setup {
             windows,
@@ -368,7 +312,11 @@ impl<'a> Sheet<'a> {
         if room.covered || room.set.roof != "open" {
             kit.hang(lamps, &room.climbs());
         }
-        kit.draw();
+        let placed = old.hall(&mut kit, set, Self::copies);
+        Ok(Self { kit, placed })
+    }
+    /// The copies that a drawn hall consists of.
+    fn copies(kit: &Kit<'_>) -> Vec<Placed> {
         let mut placed = vec![];
         for line in kit.text.lines() {
             let w: Vec<_> = line.split_ascii_whitespace().collect();
@@ -397,7 +345,7 @@ impl<'a> Sheet<'a> {
                 yaw,
             }));
         }
-        Ok(Self { kit, placed })
+        placed
     }
     /// The bay of a part of a side wall: right is 1, left 3.
     fn bay(&self, p: &Placed) -> Option<(usize, usize)> {
@@ -592,7 +540,7 @@ impl Area {
             look: String::new(),
             models: std::mem::take(&mut self.parts),
             taken: BTreeMap::new(),
-            old: std::mem::take(&mut self.sketches),
+            old: self.drafts.clone(),
         };
         let lights = self.share_lamps(&plan);
         for (i, lit) in lights.iter().enumerate() {
@@ -607,7 +555,6 @@ impl Area {
             self.stairs(&site, &plan, s, &mut shelf)?;
         }
         self.parts = shelf.models;
-        self.sketches = shelf.old;
         for r in &plan.rooms {
             if let Some(kind) = r.furnish.or(usual) {
                 self.wish(r.line, &r.name, kind)
@@ -638,6 +585,21 @@ impl Area {
             [d - c, b - a]
         };
         self.welcome(&view, [w, l, r.size[2]])
+    }
+
+    /// How many lamps of a building give light, bowls in its corners aside.
+    pub(in crate::script::catalog) fn lit(
+        &self,
+        tail: &str,
+        lines: &[(usize, &str)],
+    ) -> Result<usize> {
+        let mut w = Words::parse(tail, self.unit)?;
+        let name = w.name()?;
+        Site::parse(&mut w, name)?;
+        w.pop("base");
+        w.pop("furnish");
+        let plan = Plan::parse(&mut w, lines, &self.styles)?;
+        Ok(self.share_lamps(&plan).iter().map(|l| l[1]).sum())
     }
 
     /// Lamps that hang in each room and those that give light. The largest
@@ -714,9 +676,9 @@ impl Area {
         let ground: f64 = plan.rooms.iter().map(|r| r.size[0] * r.size[1]).sum();
         let large = (ground / 350.).sqrt().clamp(1., 1.7);
         let opts = (own, hung, bowls, overhang, large);
-        let main = Sheet::new(&blank, r, self.quality, r.set.windows, opts)?;
+        let main = Sheet::new(&blank, r, self.quality, r.set.windows, opts, &shelf.old)?;
         let closed = (r.set.windows != "none" && beside.iter().any(|b| !b.is_empty()))
-            .then(|| Sheet::new(&blank, r, self.quality, "none", opts))
+            .then(|| Sheet::new(&blank, r, self.quality, "none", opts, &shelf.old))
             .transpose()?;
         let kit = &main.kit;
         let mut near: Near = Default::default();
@@ -795,7 +757,7 @@ impl Area {
         let bodies: Vec<_> = (kit.models.iter())
             .map(|m| shelf.old.extents(&m.1))
             .collect();
-        for p in &main.placed {
+        for p in main.placed.iter() {
             let (name, _) = &kit.models[p.model];
             let body = &bodies[p.model];
             let (side, from, to) = match (name.as_str(), main.bay(p), main.end(p)) {
@@ -839,7 +801,7 @@ impl Area {
             let k = &sheet.kit;
             let boxes: Vec<_> = (k.models.iter()).map(|m| shelf.old.extents(&m.1)).collect();
             let mut names: Vec<Option<String>> = vec![None; k.models.len()];
-            for p in &sheet.placed {
+            for p in sheet.placed.iter() {
                 let (name, body) = &k.models[p.model];
                 let name = name.as_str();
                 // The drawing without windows only gives walls beside rooms.
@@ -1201,26 +1163,10 @@ impl Area {
         let hooks = kit.style.hooks;
         let prefix = &r.style.prefix[2..];
         // Everything that the drawings of a hook follow from.
-        let room = format!(
-            "{} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
-            r.style.name,
-            kit.q,
-            kit.size,
-            Setup {
-                windows: kit.windows,
-                ..r.set
-            },
-            kit.doors,
-            kit.entries,
-            kit.overhang,
-            kit.large,
-            kit.bowls,
-            kit.hang,
-            kit.place
-        );
+        let room = shelf.old.room(kit.describe(r.set));
         let mut set =
             |kit: &mut Kit<'_>, draw: Draw, part: &str, span: &Span, at: [f64; 2], z, yaw| {
-                let drawn = shelf.old.draw(&room, kit, (draw, part), span);
+                let drawn = shelf.old.draw(room, kit, (draw, part), span);
                 // Steps rise towards the wall, seen from its other end.
                 let steps = drawn.steps;
                 if !steps.is_empty() {

@@ -106,9 +106,9 @@ pub(super) fn save(
 ) -> Result<(Vec<String>, String)> {
     let details = surface::details(job, models);
     let glow: Vec<_> = super::super::lamps::bearers(job, models).collect();
-    let mut names = vec![];
-    let mut rows = vec![];
-    for (cell, part) in tiles {
+    let write = |_, (cell, part): (&Cell, &Part)| {
+        let mut names = vec![];
+        let mut rows = vec![];
         let [x, z] = cell.map(|v| f64::from(v) * side);
         let name = format!("tile_{}_{}", cell[0], cell[1]).replace('-', "m");
         let mut scene = String::from(
@@ -137,7 +137,7 @@ pub(super) fn save(
 
         let used: BTreeSet<_> = part.batches.iter().map(|b| b.model).collect();
         if used.iter().all(|&i| models[i].boxes.is_empty()) {
-            continue;
+            return Ok((names, rows));
         }
         let mut scene = String::from("[gd_scene format=3]\n");
         super::boxes(&mut scene, models, |i| used.contains(&i));
@@ -153,7 +153,13 @@ pub(super) fn save(
         fs::write(dir.join(format!("{name}_solid.tscn")), scene)?;
         rows.push(json!([format!("{name}_solid.tscn"), x, z, side, SOLID]));
         names.push(format!("{name}_solid.tscn"));
-    }
+        Ok::<_, crate::Diagnostic>((names, rows))
+    };
+    let weight = |(_, part): &(&Cell, &Part)| part.batches.len();
+    let made = theo_geom::try_parts(tiles.iter(), usize::MAX, weight, write)?;
+    let (names, rows): (Vec<_>, Vec<_>) = made.into_iter().unzip();
+    let mut names = names.concat();
+    let rows = rows.concat();
     fs::write(dir.join("stream.gd"), include_str!("../stream.gd"))?;
     names.push("stream.gd".to_owned());
     let node = format!(

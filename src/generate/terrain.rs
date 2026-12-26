@@ -70,6 +70,47 @@ impl Terrain {
         self.shape.check()
     }
 
+    /// Everything that the surface of this tile follows from. Houses and paths
+    /// far away change nothing in it.
+    pub fn print(&self, seed: u32) -> u128 {
+        let step = self.size / self.cells as f64;
+        let [x, y] = self.tile.map(|i| f64::from(i) * self.size);
+        let edge = 3. * step;
+        let rect = [
+            x - edge,
+            y - edge,
+            x + self.size + edge,
+            y + self.size + edge,
+        ];
+        let mut near = self.clone();
+        // Water may lower the ground by any amount, and nobody knows how far
+        // anything else reaches that is not in this list.
+        let known = |v: serde_json::Result<serde_json::Value>, names: &[&str]| {
+            let v = v.expect("a terrain");
+            let all = v.as_object().expect("an object");
+            all.keys().all(|k| names.contains(&k.as_str()))
+        };
+        let plain = known(
+            serde_json::to_value(self),
+            &[
+                "tile", "cells", "size", "relief", "base", "plaza", "plots", "shape",
+            ],
+        );
+        if plain && known(serde_json::to_value(&*self.shape), &["beds", "dips"]) {
+            let span = self.shape.span(0.5 * self.relief);
+            near.plots = self.plots.within(rect, step, span);
+            near.shape = Arc::new(self.shape.within(rect));
+        }
+        let mut print = theo_geom::Print::default();
+        print.text(&format!("{near:?}"));
+        print.word(u64::from(seed));
+        print.numbers(&self.plots.levels());
+        // Without any house or path all cells are whole.
+        print.word(u64::from(self.plain()));
+        print.word(u64::from(self.shape.is_flat()));
+        print.finish()
+    }
+
     /// Ground to stand on. The bed of a lake or river counts as ground.
     pub fn sample(&self, seed: u32, gx: i32, gy: i32) -> f64 {
         self.height(seed, f64::from(gx), f64::from(gy), true)

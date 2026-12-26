@@ -19,7 +19,7 @@ use crate::{
 };
 use layout::{Instance, Job};
 pub(crate) use layout::{MAX_PROTOTYPES, height, heights};
-pub(crate) use reuse::Built;
+pub(crate) use reuse::{Built, Past};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
@@ -83,7 +83,7 @@ pub(crate) fn tile_side(text: &str) -> std::result::Result<f64, String> {
 
 /// A named place in a scene, such as a room. Its position is the middle of
 /// the floor.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub(crate) struct Zone {
     pub group: String,
     pub name: String,
@@ -425,7 +425,9 @@ pub(crate) struct Prepared<'a> {
     pub studio: Option<&'a str>,
     pub tags: &'a lamps::Tags,
     pub keys: Vec<String>,
+    /// Whether another revision may follow, and what came before.
     pub cache: bool,
+    pub past: &'a Past,
     pub only: bool,
     pub review: bool,
     pub brief: bool,
@@ -459,6 +461,7 @@ pub(crate) fn execute(
         }
     };
     let mut job: Job = crate::generate::parse_job(text)?;
+
     let mut plan = job.plan()?;
     let embedded = prepared.as_ref().and_then(|p| p.studio);
     let supplied = args
@@ -561,7 +564,9 @@ pub(crate) fn execute(
         } else {
             1024
         };
-        let (mut scene, ground) = ground::build(&mut job, &mut plan, keys, last, side)?;
+        // Pictures read the map of the whole ground in each tile.
+        let keep = !pictures && prepared.as_ref().is_some_and(|p| p.cache && p.only);
+        let (mut scene, ground) = ground::build(&mut job, &mut plan, keys, last, (side, keep))?;
         let turf = pictures
             .then(|| ground::Turf::new(&ground, job.view, &mut scene))
             .transpose()?;
@@ -626,8 +631,13 @@ pub(crate) fn execute(
             facts: s.facts,
             lights: studio.as_ref().map_or(&[], |l| &l.lights),
             flames: &flames,
+            known: last.map_or(s.past.known.as_ref(), |l| l.known.get()),
+            keep: s.cache,
         };
-        let (faults, route) = check::inspect(&input)?;
+        let (faults, route, known) = check::inspect(&input)?;
+        if let Some(known) = known {
+            let _ = scene.known.set(known);
+        }
         report.entries.splice(0..0, faults);
         report.add(&mut summary);
         if let Some(r) = route {
@@ -670,7 +680,8 @@ pub(crate) fn execute(
     let mut far = far::Far::default();
     let godot = args.godot || prepared.as_ref().is_some_and(|s| s.only && !s.staged);
     if godot && !prepared.as_ref().is_some_and(|s| s.delta || s.review) {
-        let old = last.and_then(|l| l.far.get());
+        let past = prepared.as_ref().and_then(|s| s.past.far.as_ref());
+        let old = last.map_or(past, |l| l.far.get());
         far = far::Far::new(&job, &scene, &batches, zones, bounds, old);
         if let Some(kept) = far.kept.take() {
             let _ = scene.far.set(kept);
