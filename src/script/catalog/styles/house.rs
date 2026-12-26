@@ -572,7 +572,9 @@ impl Area {
             // Lamps of all rooms come before bowls in their corners.
             let later: usize = lights[i..].iter().map(|l| l[1]).sum();
             let bowls = lit[1] > 0 && self.left_lamps() >= later + CORNERS;
-            if plan.rooms[i].round.is_some() {
+            if plan.rooms[i].gate.is_some() {
+                self.raise_gate(&site, &plan, i, &mut shelf)?;
+            } else if plan.rooms[i].round.is_some() {
                 self.raise_round(&site, &plan, i, (lit[1], hinged), &mut shelf)?;
             } else {
                 self.raise(&site, &plan, i, (*lit, bowls, hinged), &mut shelf)?;
@@ -616,6 +618,9 @@ impl Area {
         } else {
             [d - c, b - a]
         };
+        if r.gate.is_some() {
+            return self.stand(&view, [3.2, -0.5 * l - 6.5, 1.7], [0., -0.2 * l, 0.9], 55.);
+        }
         if r.round.is_some() {
             // Stairs fill the way in, and a tower looks best from outside.
             let tops = plan
@@ -1806,7 +1811,7 @@ impl Area {
         if s.turns {
             rails.push([[a - g, d + g], [b + g, d + g]]);
             rails.push([[a - g, c - g], [w + 0.5 * GAP, c - g]]);
-        } else {
+        } else if s.rails[2] {
             rails.push([[a - g, c - g], [b + g, c - g]]);
         }
         for [p0, p1] in rails {

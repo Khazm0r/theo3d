@@ -388,3 +388,34 @@ fn a_wide_cellar_does_not_lead_a_path_into_a_wall() {
         }
     }
 }
+
+#[test]
+fn everything_stands_on_the_ground_that_a_high_building_raised() {
+    let scene = |seed: u32| {
+        format!(
+            "world Hill seed={seed}\nquality blockout\n\
+             landscape 260,260 relief=6 edge=open ground=meadow\n\
+             building Keep style=castle at=0,10,14\nroom Hall 14,18,6\nend\n\
+             tower Watch 7,5 floors=2 at=-17,12\n\
+             dungeon Crypt rooms=6 seed={seed} at=16,2\n\
+             building Far at=95,-90\nroom Den 6,6,3\nend\n\
+             path 10,-90 0,-24 to=Keep\n"
+        )
+    };
+    for seed in [1, 4, 9] {
+        let body = scene(seed);
+        let text = unpack(&body);
+        let level = |name: &str| option(line(&text, &format!("plot {name}")), "level=")[0];
+        // The slope beside the keep, and not the valley far below it.
+        assert!((8.0..=14.).contains(&level("Watch")), "{}", level("Watch"));
+        assert!((8.0..=14.).contains(&level("Crypt")), "{}", level("Crypt"));
+        assert!(level("Far").abs() < 6., "{}", level("Far"));
+        // The rooms of a dungeon only keep earth over them.
+        assert_eq!(option(line(&text, "plot Crypt"), "rooms=").len(), 8);
+        assert!(line(&text, "plot Crypt").contains(" cover="));
+        let result: Value =
+            serde_json::from_str(&run(&["script", "-", "--check", "--draft"], &body, true))
+                .unwrap();
+        assert!(result.get("hints").is_none(), "{result}");
+    }
+}

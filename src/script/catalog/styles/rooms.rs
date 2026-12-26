@@ -1,6 +1,7 @@
 //! `building` ... `end`: rooms find their place beside, above and below each
 //! other. This file reads the block and solves the floor plan, `house` builds
 //! it. X runs to the right, Y to the back, the front looks towards -Y.
+use super::gate::{self, Gate};
 use super::own::Own;
 use super::round::{Round, Spiral};
 use super::*;
@@ -123,6 +124,8 @@ pub(super) struct Room<'a> {
     pub boxes: usize,
     /// Eight or more walls around a middle, inside the square of `size`.
     pub round: Option<Round>,
+    /// A low way down in place of a house.
+    pub gate: Option<Gate>,
 }
 impl<'a> Hall<'a> {
     /// A hall in a style, with the options of `w`.
@@ -550,6 +553,11 @@ impl<'a> Plan<'a> {
                         let mut hall = hall(&mut w)?;
                         let along = option(&mut w, "along", &["y", "x"], "y")?;
                         let round = Round::parse(&mut w, cmd == "tower", size, hall.style.name)?;
+                        let gate = Gate::parse(&mut w)?;
+                        if gate.is_some() && (round.is_some() || along == "x") {
+                            return Err(error("gate= is for a room without sides= and along=")
+                                .detail("option", "gate"));
+                        }
                         let floors = match cmd {
                             "tower" => w.whole("floors", 3, 12)?.max(1),
                             _ => 1,
@@ -566,13 +574,22 @@ impl<'a> Plan<'a> {
                         });
                         let lamps = lamps.transpose().map_err(|e| e.detail("option", "lamps"))?;
                         let turn = along == "x" && round.is_none();
-                        let mut room = plan.room(name, line, hall, size, turn)?;
+                        if gate.is_some() {
+                            hall.set.columns = Some(0);
+                            hall.set.roof = "open";
+                        }
+                        let mut room = if gate.is_some() {
+                            plan.gate(name, line, hall, size)?
+                        } else {
+                            plan.room(name, line, hall, size, turn)?
+                        };
+                        room.gate = gate;
                         if round.is_some() {
                             // Steps and edges need some depth.
                             room.thick = room.thick.max(0.5);
                         }
                         room.round = round;
-                        room.lamps = lamps;
+                        room.lamps = lamps.or(gate.map(|_| 0));
                         room.furnish = w.pop("furnish");
 
                         let mut anchor = None;
@@ -799,6 +816,25 @@ impl<'a> Plan<'a> {
         super::super::spaces::within(size.into(), [3., 3., 2.4], [200., 600., 100.])?;
         Ok(Self::shell(name, line, hall, size, turn))
     }
+    /// A room with `gate=`, as wide as its stairs.
+    fn gate(
+        &self,
+        name: &str,
+        line: usize,
+        hall: Hall<'a>,
+        [x, y, h]: [f64; 3],
+    ) -> Result<Room<'a>> {
+        if (x - gate::WIDE).abs() > 1e-6 || !(3.5..=30.).contains(&y) || !(2.2..=6.).contains(&h) {
+            return Err(error(format!(
+                "a room with gate= is {} m wide, 3.5 to 30 m deep and 2.2 to 6 m high",
+                gate::WIDE
+            ))
+            .detail("option", "gate"));
+        }
+        let mut room = Self::shell(name, line, hall, [x, y, h], false);
+        room.thick = gate::THICK;
+        Ok(room)
+    }
     fn shell(name: &str, line: usize, hall: Hall<'a>, size: [f64; 3], turn: bool) -> Room<'a> {
         let [share, lo, hi] = hall.set.fit.2;
         let mut hall = hall;
@@ -833,6 +869,7 @@ impl<'a> Plan<'a> {
             // A building of twenty rooms shares the boxes of a scene.
             boxes: 240,
             round: None,
+            gate: None,
         }
     }
 
@@ -849,6 +886,11 @@ impl<'a> Plan<'a> {
         let anchor = &self.rooms[i];
         let (o, own) = (anchor.outer(), room.outer());
         room.at = anchor.at;
+        let gate = anchor.gate.is_some() || room.gate.is_some();
+        if gate && side < 4 {
+            return Err(error("a room with gate= only has a room under it"));
+        }
+        let gap_below = if gate { STOREY + gate::EARTH } else { STOREY };
         if side > 3 {
             if gap > 0. {
                 return Err(error("gap= is for rooms on one floor").detail("option", "gap"));
@@ -861,9 +903,9 @@ impl<'a> Plan<'a> {
             room.at[0] += x;
             room.at[1] += y;
             room.at[2] += if side == 4 {
-                anchor.size[2] + STOREY
+                anchor.size[2] + gap_below
             } else {
-                -room.size[2] - STOREY
+                -room.size[2] - gap_below
             };
             return Ok(());
         }
@@ -1165,6 +1207,24 @@ impl<'a> Plan<'a> {
         shift: Option<f64>,
     ) -> Result<()> {
         let name = self.rooms[i].name.clone();
+        if let Some(gate) = self.rooms[i].gate {
+            if side.is_some_and(|s| s != 0) {
+                return Err(error(format!(
+                    "{name} opens to the front, use yaw= to turn it"
+                )));
+            }
+            let o = Opening {
+                side: 0,
+                at: self.rooms[i].at[0],
+                hole: gate.hole(0.),
+                outside: true,
+                own: true,
+                open: true,
+            };
+            self.rooms[i].openings.push(o);
+            self.entrance = Some((i, o));
+            return Ok(());
+        }
         let sides = side.map_or(vec![0, 1, 3, 2], |s| vec![s]);
         // A place right before the wall of another room, where no way fits,
         // comes later, a narrow one beside it last.
@@ -1556,6 +1616,9 @@ impl<'a> Plan<'a> {
         };
         let (a, b) = (&self.rooms[lower], &self.rooms[upper]);
         let rise = b.at[2] - a.at[2];
+        if b.gate.is_some() {
+            return self.descend(lower, upper, l.line);
+        }
         if (rise - a.size[2] - STOREY).abs() > 1e-6 {
             return Err(error(format!(
                 "{} does not lie right above {}, use above= or under=",
@@ -1696,6 +1759,70 @@ impl<'a> Plan<'a> {
         self.rooms[lower].feet.push(foot);
         self.rooms[upper].feet.push(top);
         self.rooms[upper].free.push(lane);
+        self.stairs.push(s);
+        self.links.push([lower, upper]);
+        Ok(())
+    }
+
+    /// Straight stairs from behind the sill of a gate into the room below.
+    fn descend(&mut self, lower: usize, upper: usize, line: usize) -> Result<()> {
+        let (a, b) = (&self.rooms[lower], &self.rooms[upper]);
+        let rise = b.at[2] - a.at[2];
+        let [_, _, near, far] = b.inner().0;
+        let (steps, tread) = gate::steps(rise);
+        let long = steps as f64 * tread;
+        let top = near + gate::SILL;
+        let need = gate::depth(a.size[2]);
+        if far - near < need - 1e-6 {
+            return Err(error(format!(
+                "{} needs a depth of {} m for stairs down to {}",
+                b.name,
+                neat(need),
+                a.name
+            )));
+        }
+        let w = gate::WAY;
+        let s = Stairs {
+            lower,
+            upper,
+            line,
+            at: [b.at[0] + 0.5 * w, top + long],
+            quarter: 2,
+            width: w,
+            steps,
+            tread,
+            rise,
+            turns: false,
+            well: Rect([-0.04, w + 0.04, long - (far - top), long]),
+            rails: [false; 3],
+        };
+        let floor = s.floor();
+        let room = a.inner().grow(1e-3);
+        let landing = Rect([floor.0[0], floor.0[1], floor.0[2], floor.0[3] + 1.4]);
+        if a.round.is_some() || !room.holds(landing) {
+            return Err(error(format!(
+                "stairs of {} m from {} do not fit into {}, make it deeper or move it with shift=",
+                neat(long),
+                b.name,
+                a.name
+            )));
+        }
+        for o in &a.openings {
+            let half = o.hole.half + 0.2;
+            let (wall, _) = a.inner().side(o.side);
+            if ahead(o.side, wall, -CLEAR, [o.at - half, o.at + half]).hits(landing) {
+                return Err(error(format!("stairs stand before a door of {}", a.name)));
+            }
+        }
+        let well = s.rect(s.well);
+        let lane = s.rect(Rect([0., w, -1.1, long + gate::SILL]));
+        let [foot, top] = s.ends();
+        self.rooms[lower].up.push(well);
+        self.rooms[upper].down.push(well);
+        for (i, end) in [(lower, foot), (upper, top)] {
+            self.rooms[i].free.push(lane);
+            self.rooms[i].feet.push(end);
+        }
         self.stairs.push(s);
         self.links.push([lower, upper]);
         Ok(())

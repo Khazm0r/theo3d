@@ -15,6 +15,19 @@ const SLOPE: f64 = 0.45;
 const WALL: f64 = 1.;
 const HOLE: f64 = 0.25;
 
+/// The ground beside something level, where a slope has risen by `room`.
+fn bank(h: f64, level: f64, room: f64) -> f64 {
+    let off = h - level;
+    let soft = if room > 0. {
+        room * libm::tanh(off / room)
+    } else {
+        0.
+    };
+    // Far away the bank ends in the hill without a step.
+    let whole = smooth(2., 4., room / off.abs().max(1e-9));
+    level + soft + (off - soft) * whole
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Plot {
@@ -26,6 +39,10 @@ pub(crate) struct Plot {
     pub level: f64,
     /// Outlines of the rooms with their walls: x0, x1, y0, y1.
     pub rooms: Vec<[f64; 4]>,
+    /// Rooms of a dungeon with the depth below the floor that the ground above
+    /// them keeps at least.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cover: Vec<[f64; 5]>,
     /// Rooms below the ground, and openings of the ground above them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cellars: Vec<[f64; 4]>,
@@ -46,6 +63,10 @@ impl Plot {
         let t = ((x - a) * u + (y - b) * v) / long;
         let side = ((x - a) * v - (y - b) * u).abs() / long;
         t > -gap && t < long && side < gap + 0.35 * t.max(4.)
+    }
+    fn cover_rects(&self) -> Vec<[f64; 4]> {
+        let all = self.cover.iter();
+        all.map(|r| [r[0], r[1], r[2], r[3]]).collect()
     }
     fn local(&self, x: f64, y: f64) -> [f64; 2] {
         let (s, c) = libm::sincos(self.yaw.to_radians());
@@ -97,6 +118,7 @@ impl Plot {
             || !self
                 .rooms
                 .iter()
+                .chain(&self.cover_rects())
                 .chain(&self.cellars)
                 .chain(&self.holes)
                 .all(rect)
@@ -153,7 +175,14 @@ struct Ring {
 }
 impl Ring {
     fn new(p: &Plot) -> Self {
-        let all = || p.rooms.iter().chain(&p.cellars).chain(&p.holes);
+        let cover = p.cover_rects();
+        let all = || {
+            p.rooms
+                .iter()
+                .chain(&cover)
+                .chain(&p.cellars)
+                .chain(&p.holes)
+        };
         let end = |f: fn(f64, f64) -> f64, i: usize, from: f64| all().map(|r| r[i]).fold(from, f);
         let (a, b) = (
             end(f64::min, 0, f64::INFINITY),
@@ -200,6 +229,10 @@ impl Plots {
     pub fn new(list: Vec<Plot>) -> Self {
         let rings = list.iter().map(Ring::new).collect();
         let levels = list.iter().map(|p| p.level - SILL);
+        let roofs = list
+            .iter()
+            .flat_map(|p| p.cover.iter().map(|r| p.level - r[4]));
+        let levels = levels.chain(roofs);
         let levels = levels.fold([f64::INFINITY, f64::NEG_INFINITY], |[a, b], l| {
             [a.min(l), b.max(l)]
         });
@@ -255,7 +288,25 @@ impl Plots {
         let [low, high] = self.0.levels;
         let most = h.max(high) - h.min(low) + 1e-3;
         let reach = flat + 4. * most / SLOPE;
-        let near = self.near(x, y, reach);
+        let near: Vec<_> = self.near(x, y, reach).collect();
+        let covers = near.iter().filter(|p| !p.cover.is_empty());
+        h = covers.fold(h, |h, p| {
+            let [x, y] = p.local(x, y);
+            let lift = |low: f64, r: &[f64; 5]| {
+                let (level, [a, b, c, d]) = (p.level - r[4], [r[0], r[1], r[2], r[3]]);
+                if h >= level {
+                    return low;
+                }
+                let away = libm::hypot((a - x).max(x - b).max(0.), (c - y).max(y - d).max(0.));
+                let room = SLOPE * (away - flat).max(0.);
+                if room >= 4. * (level - h) {
+                    return low;
+                }
+                low.max(bank(h, level, room))
+            };
+            p.cover.iter().fold(h, lift)
+        });
+        let near = near.into_iter();
         let mut near: Vec<_> = near.map(|p| (p.away(x, y), p)).collect();
         // The nearest house has the last word.
         near.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -266,14 +317,7 @@ impl Plots {
             if room >= 4. * off.abs() {
                 continue;
             }
-            let soft = if room > 0. {
-                room * libm::tanh(off / room)
-            } else {
-                0.
-            };
-            // Far away the bank ends in the hill without a step.
-            let whole = smooth(2., 4., room / off.abs().max(1e-9));
-            let mut new = level + soft + (off - soft) * whole;
+            let mut new = bank(h, level, room);
             if away > 0. && !water.is_empty() {
                 // A lake or moat beside the house keeps its bed.
                 new = h + (new - h) * water.dry(x, y, flat);
@@ -367,6 +411,7 @@ pub(super) mod tests {
             yaw: 20.,
             level: 1.5,
             rooms: vec![[-4., 4., -5., 5.]],
+            cover: vec![],
             cellars: vec![[-3., 3., -4., 4.]],
             holes: vec![[-1., 1., -2., 2.]],
             view: None,

@@ -107,6 +107,7 @@ fn errors_say_what_fits() {
     assert!(fails("dungeon D rooms=20 style=desert").contains("use 5 to 12 rooms"));
     assert!(fails("dungeon D rooms=6 levels=4").contains("at least 13 rooms"));
     assert!(fails("dungeon D goal=beach").contains("unknown goal"));
+    assert!(fails("dungeon D gate=trapdoor").contains("gate"));
 }
 
 #[test]
@@ -118,6 +119,54 @@ fn dungeons_of_every_style_are_sound() {
             ));
         }
     });
+}
+
+#[test]
+fn every_gate_leads_down() {
+    std::thread::scope(|s| {
+        for (i, gate) in ["steps", "vault", "arch", "tomb", "barrow", "house"]
+            .into_iter()
+            .enumerate()
+        {
+            s.spawn(move || {
+                let style = ["stone", "castle", "nordic"][i % 3];
+                for seed in [2, 9] {
+                    sound(&format!(
+                        "landscape 150,150 relief=5 edge=open ground=meadow\n\
+                         dungeon D style={style} rooms=7 seed={seed} yaw={} gate={gate}\n\
+                         path 5,-60 to=D",
+                        40 * i
+                    ));
+                }
+            });
+        }
+    });
+}
+
+#[test]
+fn a_gate_fits_its_style_and_what_stands_around() {
+    let gate = |body: &str| {
+        let text = unpack(body);
+        let rooms = text.lines().filter(|l| l.contains(" room "));
+        let word = rooms
+            .flat_map(|l| l.split(' '))
+            .find_map(|w| w.strip_prefix("gate="));
+        word.unwrap_or("house").to_owned()
+    };
+    let hall = "building Keep style=castle at=0,30 ruin=.5\nroom A 9,9,5\nend\n";
+    for seed in 1..5 {
+        let line = format!("dungeon D rooms=6 seed={seed}");
+        // Whole masonry on open ground, broken one between ruins.
+        let plain = gate(&line);
+        assert!(["vault", "tomb"].contains(&&*plain), "{plain}");
+        let old = gate(&format!("{hall}{line}"));
+        assert!(["arch", "steps"].contains(&&*old), "{old}");
+        // Nothing far away counts.
+        assert_eq!(gate(&format!("{hall}{line} at=200,0")), plain);
+        assert_eq!(gate(&format!("{line} style=nordic")), "barrow");
+        assert_eq!(gate(&format!("{line} goal=crypt")), "tomb");
+        assert_eq!(gate(&format!("{line} style=station")), "house");
+    }
 }
 
 #[test]

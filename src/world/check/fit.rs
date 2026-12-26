@@ -49,6 +49,8 @@ pub(crate) struct Known {
     pub fits: Vec<Fits>,
     /// Lines with `odd=true`.
     pub odd: HashSet<usize>,
+    /// Rooms whose vault fell in on purpose: the middle of their floors.
+    pub fallen: Vec<Vec3>,
 }
 
 /// What is known about one model.

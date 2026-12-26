@@ -163,6 +163,12 @@ end
             "quality blockout\nmarks start enemies=4 treasures=2 routes=2\n",
         ),
         ("enemies=4", "enemies=5"),
+        // The gate of a dungeon, first a broken one.
+        (
+            "fits Bed anywhere\n",
+            "fits Bed anywhere\ndungeon Crypt rooms=5 seed=2 at=120,-60 gate=arch\n",
+        ),
+        ("gate=arch", "gate=tomb"),
     ];
     let mut session = Command::new(env!("CARGO_BIN_EXE_theo"))
         .arg("script")

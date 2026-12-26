@@ -30,6 +30,10 @@ pub(super) fn inspect(
             if scene.input.facts.ruins.iter().any(|a| a.holds(middle)) {
                 return Ok((vec![], None));
             }
+            let fallen = &scene.input.facts.known.fallen;
+            if fallen.iter().any(|a| a.distance(r.at) < 0.1) {
+                return Ok((vec![], None));
+            }
             let key = memory.map_or(0, |_| scene.around(r, rooms));
             if let Some(track) = memory.and_then(|m| m.room(key)) {
                 return Ok((vec![], Some((key, track))));

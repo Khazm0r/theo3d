@@ -66,6 +66,7 @@ mod dungeon;
 mod dwarven;
 mod elven;
 mod flights;
+pub(super) mod gate;
 mod house;
 mod industrial;
 mod leans;

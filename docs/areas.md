@@ -208,9 +208,12 @@ dungeon Depths style=stone rooms=12 seed=3
 | `seed=` | Another plan, by default the seed of the world. |
 | `goal=` | `throne`, `treasury`, `crypt` or `shrine` at the end of the main way. |
 | `deep=STYLE` | Another style for the lowest floor. |
+| `gate=` | What stands over the stairs: open `steps` between low walls, a `vault`, a broken `arch`, a `tomb` with a gable, a `barrow` of great slabs or a `house`. The usual `auto` takes one that fits. |
 | `at= yaw= base= furnish= doors= arch= roof= columns= windows= glass=` | As for `building`. Cellars have no windows. |
 
 Every room can be reached, at least one loop lies beside the main way if the plan has room for it, and each room and corridor is a zone. The rooms are named by what they are for, such as `Guardroom`, `Cells`, `Crypt`, `Shrine` or `Hoard`. Large dungeons repeat sizes and are drawn like `quality standard`, so that they fit into one scene. `--unpack` prints the lines of the `building` as a comment above the models. Copy them without the `#` to move rooms, add doors or change furniture. Below a `landscape` line the entrance stands on the terrain and everything else lies in the ground.
+
+`gate=auto` looks at the style, the goal and what stands around. `stone` and `castle` get old masonry with moss, `goal=crypt` a tomb, `nordic` a barrow, `industrial` and `station` a house. Next to a building, tower or wall with `ruin=` the gate is a broken arch or only steps between walls.
 
 Add [`marks`](theoscript.md#marks-for-the-game) to fill it: `marks start enemies=8 treasures=4 routes=4` puts one enemy into each room before any gets a second, the first treasure into the goal room and the others into rooms beside the main way.
 
@@ -268,7 +271,7 @@ lake 26,20 at=-45,-20
 path -10,-70 to=Keep
 ```
 
-* `at=x,y` puts the entrance floor at the mean height of the ground below the house. `at=x,y,z` sets that height yourself. The ground becomes level below all rooms and runs out into the hills with a slope that a person can climb.
+* `at=x,y` puts the entrance floor at the mean height of the ground below the house. `at=x,y,z` sets that height yourself. The ground becomes level below all rooms and runs out into the hills with a slope that a person can climb. Buildings, towers and dungeons further down in the script stand on the ground that such a height raised.
 * Cellars have no windows, because earth lies behind their walls, and leave no ground inside. Stairs open the ground and its collision, so a player walks down. The cells of the ground get finer along walls and openings, the rest keeps its size.
 * Scattered plants, rocks, grass and trees of `biome` keep out of the house. Things you `put` stay where you put them. Without a camera line the scene shows the first house from outside, with no tree in front of it.
 * `path -10,-70 to=Keep` ends at the door, `path from=Keep 20,-40 to=Lodge` leads from one house to another. A straight part that would cross a building goes around it. Paths need soils, for example `ground=meadow` in a `landscape`. `kind=cobble kerb=true ruts=.4` makes a street of [real stones](world.md#ways-of-single-stones).

@@ -2,6 +2,7 @@
 //! main way leads from the gate to a goal, side rooms and loops lie beside
 //! it. Every line goes through the plan of `building` before it stays, so
 //! what it allows is what the rest of the program can build.
+use super::gate::{self, GATES, Gate};
 use super::rooms::{Plan, Rect};
 use super::*;
 
@@ -60,6 +61,8 @@ pub(super) struct Order<'a> {
     pub deep: Option<&'a str>,
     /// Purpose of the last room.
     pub goal: Option<&'a str>,
+    /// What stands over the stairs, or a small house.
+    pub gate: Option<Gate>,
 }
 /// A room that has its place.
 #[derive(Clone)]
@@ -116,6 +119,24 @@ pub(super) fn dig(head: &str, order: &Order<'_>, styles: &Styles) -> Result<Vec<
     )))
 }
 
+/// What suits a style and its surroundings. Styles with a finished small house
+/// of their own keep it, unless ruins stand around it.
+fn fitting(style: &str, goal: Option<&str>, ruins: bool, seed_: u32) -> Option<Gate> {
+    let pick = Rng(seed("gate", seed_)).unit();
+    match style {
+        "nordic" => Some(Gate::Barrow),
+        "stone" | "castle" | "dwarven" | "underworld" if ruins => {
+            Some(if pick < 0.7 { Gate::Arch } else { Gate::Steps })
+        }
+        "stone" | "castle" if goal == Some("crypt") => Some(Gate::Tomb),
+        "stone" => Some(if pick < 0.5 { Gate::Tomb } else { Gate::Vault }),
+        "castle" | "dwarven" | "underworld" => Some(Gate::Vault),
+        "industrial" | "station" => None,
+        _ if ruins => Some(Gate::Steps),
+        _ => None,
+    }
+}
+
 /// In steps of half a metre.
 fn half(x: f64) -> f64 {
     (2. * x).round() / 2. + 0.
@@ -170,6 +191,10 @@ impl Digger<'_> {
             let h = (5. * self.rng.between(3.8, 4.8)).round() / 5.;
             self.high.push(if rooms > MANY { 4.2 } else { h });
         }
+        // Long stairs down from a gate would need a long roof.
+        if self.order.gate.is_some() {
+            self.high[0] = self.high[0].min(4.);
+        }
         let mut last = self.gate()?;
         // Rooms of the main way after the gate and the room below it, without
         // the stairs to further floors and the goal.
@@ -205,6 +230,9 @@ impl Digger<'_> {
     /// The way in above the ground and the room below it.
     fn gate(&mut self) -> Option<usize> {
         let h = self.high[0];
+        if let Some(kind) = self.order.gate {
+            return self.stair_head(kind, h);
+        }
         let round = self.rng.unit() < 0.5;
         let kinds = |k: usize| format!("sides={}", ["8", "12", "round"][k]);
         for _ in 0..12 {
@@ -233,6 +261,29 @@ impl Digger<'_> {
                     "entrance Gate front".into(),
                 ]
             };
+            if self.keep(more, Some(("Landing".into(), 0))) {
+                return Some(0);
+            }
+        }
+        None
+    }
+    /// Low walls, a vault or a tomb over straight stairs.
+    fn stair_head(&mut self, kind: Gate, h: f64) -> Option<usize> {
+        let word = GATES.iter().find(|g| g.1 == kind)?.0;
+        let (deep, run) = (gate::depth(h), gate::run(h));
+        for _ in 0..12 {
+            let w = half(self.rng.between(6.5, 9.));
+            let d = half(run + self.rng.between(2.6, 4.6));
+            // The stairs begin at the front wall of the room below.
+            let shift = neat(0.5 * d - 0.5 * deep + gate::SILL);
+            let more = vec![
+                format!(
+                    "room Gate {},{deep},2.6 gate={word} furnish=none",
+                    gate::WIDE
+                ),
+                format!("room Landing {w},{d},{h} under=Gate shift=0,{shift} furnish=empty"),
+                "entrance Gate front".into(),
+            ];
             if self.keep(more, Some(("Landing".into(), 0))) {
                 return Some(0);
             }
@@ -467,6 +518,28 @@ impl Area {
             let all = GOAL.map(|g| g.1).join(", ");
             return Err(error(format!("unknown goal {g:.24}, use {all}")).detail("option", "goal"));
         }
+        let own = w.pop("gate").unwrap_or("auto");
+        let at = tail
+            .split_ascii_whitespace()
+            .find_map(|s| s.strip_prefix("at="));
+        let at = at.map(|s| {
+            let v: Vec<_> = s.split(',').filter_map(|v| self.unit.len(v).ok()).collect();
+            [0, 1].map(|k| v.get(k).copied().unwrap_or(0.))
+        });
+        let gate = match own {
+            "auto" => {
+                let ruins = self.decayed(at.unwrap_or_default());
+                fitting(self.base(style), goal, ruins, number as u32)
+            }
+            "house" => None,
+            _ => {
+                let known = GATES.iter().find(|g| g.0 == own);
+                Some(known.map(|g| g.1).ok_or_else(|| {
+                    let all = GATES.map(|g| g.0).join(", ");
+                    error(format!("use gate=auto, house, {all}")).detail("option", "gate")
+                })?)
+            }
+        };
         // Places are written in the unit of the script, plans in metres.
         let mut head = format!("{name} style={style}");
         for key in ["at", "base"] {
@@ -497,6 +570,7 @@ impl Area {
             seed: number as u32,
             deep,
             goal,
+            gate,
         };
         let bare = head.split(' ').skip(1);
         let bare: Vec<_> = bare

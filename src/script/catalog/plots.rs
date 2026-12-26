@@ -23,6 +23,8 @@ pub(super) struct House {
 pub(super) struct Ask {
     /// x0, x1, y0, y1 of all rooms.
     pub rooms: Vec<[f64; 4]>,
+    /// Rooms of a dungeon, and how far the ground over them may lie below.
+    pub cover: Vec<[f64; 5]>,
     /// Level ground before the entrance.
     pub porch: Option<[f64; 4]>,
     /// Those below the ground, and openings of the ground above them.
@@ -207,9 +209,11 @@ impl Area {
             let [x, y] = [c * x + s * y, c * y - s * x];
             ask.rooms
                 .iter()
+                .copied()
+                .chain(ask.cover.iter().map(|r| [r[0], r[1], r[2], r[3]]))
                 .any(|r| r[0] < x && x < r[1] && r[2] < y && y < r[3])
         };
-        let Some(land) = self.land(&own) else {
+        let Some(mut land) = self.land(&own) else {
             if self.grounded {
                 return Err(error(format!(
                     "put the ground, biome or landscape above building {name}, so that it stands on the terrain"
@@ -229,6 +233,9 @@ impl Area {
             }
         };
         ask.rooms.iter().for_each(|r| grid(*r, &mut points));
+        let level = points.len();
+        let cover = ask.cover.iter().map(|r| [r[0], r[1], r[2], r[3]]);
+        cover.for_each(|r| grid(r, &mut points));
         let mut front = vec![];
         ask.porch.iter().for_each(|r| grid(*r, &mut front));
         if let Some([x, y]) = self.valley {
@@ -260,14 +267,26 @@ impl Area {
         })?;
         let whole = land.whole();
         if !high {
-            let mut mean = heights.iter().sum::<f64>() / heights.len() as f64;
+            let mut mean = heights[..level].iter().sum::<f64>() / level as f64;
             // A house in a swamp stands on an island of its own.
             if let Some(floor) = whole.as_ref().and_then(Whole::floor) {
                 mean = mean.max(floor);
             }
+            // Next to a building with a height of its own the ground is no
+            // longer the one of the landscape.
+            if self.raised {
+                land.finish(&self.text);
+                if let Ok(all) = land.heights(&points[..level]) {
+                    let new = all.iter().sum::<f64>() / all.len() as f64;
+                    if (new - mean).abs() > 0.5 {
+                        mean = new;
+                    }
+                }
+            }
             site.at.z = neat((mean * 100.).round() / 100. - ask.floor + ask.base);
         }
         let level = site.at.z + ask.floor - ask.base;
+        self.raised |= high;
         let still = whole.as_ref().and_then(Whole::level);
         if let Some(water) = still.filter(|w| level < w + 0.05) {
             return Err(error(format!(
@@ -308,6 +327,10 @@ impl Area {
                 let rects: Vec<_> = rects.iter().map(|r| list(r)).collect();
                 line += &format!(" {key}={}", rects.join("|"));
             }
+        }
+        if !ask.cover.is_empty() {
+            let rects: Vec<_> = ask.cover.iter().map(|r| list(r)).collect();
+            line += &format!(" cover={}", rects.join("|"));
         }
         Ok(Some((land, line)))
     }

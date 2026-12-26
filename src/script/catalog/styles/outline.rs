@@ -75,8 +75,17 @@ impl Plan<'_> {
                 holes.extend(low.opening());
             }
         }
+        // A dungeon lies in the ground, whose shape stays above it.
+        let wide = self.rooms.iter().any(|r| r.gate.is_some());
+        let above = |r: &&Room<'_>| !wide || r.at[2] >= floor - 0.1;
+        // Their roofs are 0.3 thick, and some earth lies on them.
+        let roof = |r: &Room<'_>| {
+            let ([a, b, c, d], top) = (r.outer().0, r.at[2] + r.size[2]);
+            [a, b, c, d, ground - top - 0.3 - 0.15]
+        };
         Ask {
-            rooms: outlines(self.rooms.iter()),
+            rooms: outlines(self.rooms.iter().filter(above)),
+            cover: self.rooms.iter().filter(|r| !above(r)).map(roof).collect(),
             cellars,
             porch: self.porch(base),
             holes,
@@ -110,11 +119,17 @@ impl Plan<'_> {
             let [a, b] = site.turn(x, y);
             [site.at.x + a, site.at.y + b]
         };
-        let rooms = outlines(self.rooms.iter());
+        let gate = self.rooms.iter().any(|r| r.gate.is_some());
         // Nobody has to walk around a cellar.
         let floor = self.entrance.as_ref().map_or(0, |e| e.0);
         let ground = self.rooms[floor].at[2] - base;
         let walls = outlines(self.rooms.iter().filter(|r| r.rises(ground)));
+        // Of a dungeon only the gate can be seen.
+        let rooms = if gate {
+            walls.clone()
+        } else {
+            outlines(self.rooms.iter())
+        };
         let outline =
             |[a, b, c, d]: &[f64; 4]| [(a, c), (b, c), (b, d), (a, d)].map(|p| world(*p.0, *p.1));
         let first = self.entrance.as_ref().map(|e| self.rooms[e.0].style.name);

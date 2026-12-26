@@ -12,6 +12,8 @@ fn plot(tail: &str, unit: Unit) -> Result<Plot> {
         list.map(|s| unit.list(s)).collect()
     };
     let (rooms, cellars, holes) = (rects("rooms")?, rects("cellars")?, rects("holes")?);
+    let cover = w.pop("cover").into_iter().flat_map(|s| s.split('|'));
+    let cover = cover.map(|s| unit.list(s)).collect::<Result<_>>()?;
     let plot = Plot {
         name,
         at: [at.x, at.y],
@@ -19,6 +21,7 @@ fn plot(tail: &str, unit: Unit) -> Result<Plot> {
         level: w.len("level", 0.)?,
         view: None,
         rooms,
+        cover,
         cellars,
         holes,
     };

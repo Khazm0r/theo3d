@@ -350,7 +350,14 @@ impl Kit<'_> {
     }
 
     /// Single stones around an opening, with straight jambs.
-    fn voussoirs(&mut self, mat: &str, o: Hole, inner: f64, rim: f64, y: [f64; 2]) -> String {
+    pub(super) fn voussoirs(
+        &mut self,
+        mat: &str,
+        o: Hole,
+        inner: f64,
+        rim: f64,
+        y: [f64; 2],
+    ) -> String {
         if self.q == Quality::Blockout || o.rise == 0. {
             return self.frame(mat, o, inner, rim, y);
         }

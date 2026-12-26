@@ -152,6 +152,10 @@ struct Area {
     lit: bool,
     floors: Vec<[[f64; 2]; 4]>,
     houses: Vec<plots::House>,
+    /// A building with a height of its own has raised or lowered the ground.
+    raised: bool,
+    /// Middle and reach of all ruins of the script.
+    decay: Vec<([f64; 2], f64)>,
     /// A building follows, and the camera looks at it from outside.
     overview: bool,
     /// Half the size of a landscape with an edge.
@@ -766,6 +770,7 @@ pub(super) fn expand_with<'a>(
     scene.styles = packs.clone();
     scene.styles.extend(own.clone());
     scene.survey(raw);
+    scene.decay = styles::gate::ruins(raw);
     for line in raw.lines() {
         let (c, t) = head(line);
         match c {
