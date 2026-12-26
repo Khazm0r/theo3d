@@ -17,6 +17,9 @@ pub(super) struct Around<'a> {
 
 /// Width of the plain edge of a street in a town.
 const SIDE: f64 = 1.2;
+/// A fence of whole panels may stand this far within its yard, at the sides
+/// and at the back.
+const FENCE: Flat = [1.2, 2.4];
 
 struct Writer<'a> {
     ask: &'a Ask,
@@ -698,13 +701,26 @@ impl Writer<'_> {
         }
     }
 
+    /// The yard of a house, narrower where a way needs the ground.
+    fn yard(&self, h: &House) -> Option<Block> {
+        let mut y = h.yard?;
+        // The way from a church to its graves stays wide enough.
+        let ways: Vec<_> = (self.plan.houses.iter())
+            .filter_map(|h| h.graves)
+            .map(|g| Block::new(g.mid, g.dir, [-1.6, 1.6, -g.half[1] - 3., 0.]))
+            .collect();
+        while y.half[0] > 3. && ways.iter().any(|w| w.meets(&y)) {
+            y.half[0] -= 0.5;
+        }
+        Some(y)
+    }
     /// Gardens and farmyards behind the houses.
     fn yards(&mut self) {
         self.say("# Gardens and yards");
         let mut n = 0;
         for h in &self.plan.houses {
             let home = h.usage == Use::Home;
-            let Some(mut y) = h.yard else {
+            let Some(y) = self.yard(h) else {
                 // In a town many have none.
                 if home && !self.ask.town {
                     let at = show(h.at);
@@ -722,14 +738,6 @@ impl Writer<'_> {
                 Use::Home => "garden",
                 _ => "yard",
             };
-            // The way from a church to its graves stays wide enough.
-            let ways: Vec<_> = (self.plan.houses.iter())
-                .filter_map(|h| h.graves)
-                .map(|g| Block::new(g.mid, g.dir, [-1.6, 1.6, -g.half[1] - 3., 0.]))
-                .collect();
-            while y.half[0] > 3. && ways.iter().any(|w| w.meets(&y)) {
-                y.half[0] -= 0.5;
-            }
             let site = self.name(&format!("Yard{n}"));
             let [hx, hy] = y.half;
             self.say(&format!(
@@ -1056,13 +1064,25 @@ impl Writer<'_> {
                 }
             }
         }
-        let mut spots = vec![];
+        let (mut spots, mut yards) = (vec![], vec![]);
         for h in &self.plan.houses {
-            if let Some(y) = h.yard {
-                let x = self.rng.between(-0.7, 0.7) * y.half[0];
-                spots.push(y.at(x, 0.6 * y.half[1]));
+            if let Some(y) = self.yard(h) {
+                yards.push(y);
+                let [hx, hy] = y.half;
+                let x = self.rng.between(-0.7, 0.7) * hx;
+                let side = (hx - FENCE[0] - 1.45).max(0.);
+                let back = hy - FENCE[1] - 1.45;
+                spots.push(y.at(x.clamp(-side, side), back.min(0.6 * hy)));
             }
         }
+        // Roots need room on both sides of a fence.
+        let fenced = |p: Flat, room: f64| {
+            yards.iter().any(|y| {
+                let half = [0, 1].map(|k| y.half[k] - FENCE[k] - room);
+                let within = half.iter().all(|v| *v >= 0.) && Block { half, ..*y }.off(p) <= 0.;
+                y.off(p) < room && !within
+            })
+        };
         for s in &self.plan.streets {
             let mut t = self.rng.between(6., 18.);
             while t < s.used {
@@ -1081,7 +1101,7 @@ impl Writer<'_> {
                 dir: [1., 0.],
                 half: [1.9 * scale; 2],
             };
-            if !self.room(&b, 0.) || !self.airy(p, 3.5 * scale) {
+            if !self.room(&b, 0.) || !self.airy(p, 3.5 * scale) || fenced(p, 1.2 * scale) {
                 continue;
             }
             self.full.push(b);

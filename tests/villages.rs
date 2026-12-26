@@ -145,3 +145,52 @@ fn every_road_leads_through_a_gate() {
         );
     }
 }
+
+/// Trunks and roots stay off every fence, in the yards and beside them.
+#[test]
+fn trees_stay_off_the_fences() {
+    let numbers = |s: &str| -> [f64; 2] {
+        let mut all = s.split(',').map(|v| v.parse().unwrap());
+        [all.next().unwrap(), all.next().unwrap()]
+    };
+    let kinds = ["birch", "linden", "beech", "oak_tree", "willow"];
+    let (mut trees, mut fences) = (0, 0);
+    for seed in 1..=6 {
+        let town = if seed % 4 == 0 { "town" } else { "village" };
+        let houses = 6 + seed * 3;
+        let text = unpack(&format!(
+            "world W seed=1\nquality blockout\nlandscape 500,500 relief=8 ground=meadow edge=hills cover=none\n{town} A houses={houses} seed={seed} furnish=false"
+        ));
+        let mut sides = vec![];
+        for l in text.lines().filter(|l| l.starts_with("barrier ")) {
+            let words = l.split(' ').skip(1).filter(|w| !w.contains('='));
+            let mut line: Vec<_> = words.map(numbers).collect();
+            if l.contains("close=true") {
+                line.push(line[0]);
+            }
+            sides.extend(line.windows(2).map(|w| [w[0], w[1]]));
+        }
+        fences += sides.len();
+        for l in text.lines().filter_map(|l| l.strip_prefix("put ")) {
+            let words: Vec<_> = l.split(' ').collect();
+            if !kinds.contains(&words[0]) {
+                continue;
+            }
+            trees += 1;
+            let p = numbers(words[1]);
+            let scale = words.iter().find_map(|w| w.strip_prefix("scale="));
+            let scale: f64 = scale.map_or(1., |s| s.parse().unwrap());
+            for [a, b] in &sides {
+                let d = [b[0] - a[0], b[1] - a[1]];
+                let k = (p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1];
+                let k = (k / (d[0] * d[0] + d[1] * d[1])).clamp(0., 1.);
+                let off = (a[0] + k * d[0] - p[0]).hypot(a[1] + k * d[1] - p[1]);
+                assert!(
+                    off > 1.1 * scale,
+                    "seed {seed}: {l} is {off:.2} m off a fence"
+                );
+            }
+        }
+    }
+    assert!(trees > 40 && fences > 100, "{trees} {fences}");
+}
