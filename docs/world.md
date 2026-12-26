@@ -172,9 +172,12 @@ theo script area.ths -o out/area --godot-only --tiles 250
 | --- | --- |
 | `budget` | Milliseconds that a frame spends on new and old tiles, 1.5 by default. |
 | `margin` | Metres by which a loaded tile stays longer. |
+| `ahead` | Metres that the camera can go while a tile is read, 200 by default. The entry `reach` of each tile contains them. |
 | `automatic`, `eye` | Without `automatic`, tiles load around `eye` in place of the camera. |
 
-Things are drawn as far as `far` of the world. Walls and furniture become solid within 150 m of the camera, the ground everywhere. The signal `loaded(tile)` reports a finished tile, `settled()` of the root node is true once all tiles in reach are there. `complete(metres)` of `Tiles` asks for the nearest ones only, for example before a player appears somewhere else. `python tools/theo.py walk area.ths --tiles 250` checks such an export, its walker and `tools/engine/pace.py` wait for the tiles around them.
+From 160 m on things have a simple form: one surface for a whole house or tree, with the mean colour of its patterns in each corner, houses on a grid of 20 cm, fewer and larger needles on a fir. `far.glb` holds these forms. The main scene draws them in place of every tile that is farther away or not yet loaded, up to `far` of the world. A tile takes over before its nearest thing leaves the simple form, so nothing appears, disappears or stands there twice. Models with pictures keep their last level. With `small = 0` or `full_detail` on the world node there are no simple forms and all tiles within `cutoff` load.
+
+Walls and furniture become solid within 150 m of the camera, the ground everywhere. Its collision consists of height maps, finer around houses, and of triangles only beside the opening of a stair. It stays within 1 cm of the drawn ground. The signal `loaded(tile)` reports a finished tile, `settled()` of the root node is true once all tiles in reach are there. `complete(metres)` of `Tiles` asks for the nearest ones only, for example before a player appears somewhere else. `python tools/theo.py walk area.ths --tiles 250` checks such an export, its walker and `tools/engine/pace.py` wait for the tiles around them.
 
 Materials with a `detail` pattern and without a baked atlas receive their structure from one shared shader in `world.tscn`: colour, roughness, normals, moss, wear, wet edges and [traces of use](surfaces.md#patterns-and-traces-of-use), as in Theo's own renderer. It needs no image file and is complete in the first frame, `settled()` on the world node is true at once. Only moving water patterns and transmission stay plain. Give your own materials by name in `materials` on the world node, or set `surfaces = false` for plain ones.
 

@@ -3,6 +3,7 @@
 mod cache;
 mod faces;
 mod loose;
+mod paint;
 mod preview;
 use super::{Buffer, Error, Format, Group, Result, Value, Write, json, write_gltf_container};
 pub use faces::{Face, Swatches};
@@ -217,6 +218,10 @@ impl Library {
     }
     pub fn mesh(&self, index: usize) -> &JoinedMesh {
         &self.meshes[index].1
+    }
+    /// The same to hold on to it.
+    pub fn shared(&self, index: usize) -> Arc<JoinedMesh> {
+        self.meshes[index].1.clone()
     }
     /// Append a completed group in input order. Add the returned offset to
     /// that group's local mesh indices before creating any layout nodes.

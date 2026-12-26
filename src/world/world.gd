@@ -48,6 +48,10 @@ extends Node3D
 @export var windows := true
 @export var rooms: Array
 @export var room: Shader
+## In the scene of a tile: simple forms and the metres from which on they are
+## drawn. The main scene shows the same in place of a tile that is not loaded.
+@export var distant: PackedScene
+@export var afar := 0.0
 ## Models with a flame of `Lights`, in the scene of a tile. Their body must
 ## not hide the light.
 @export var bearers: PackedInt32Array
@@ -104,6 +108,7 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
     _alone = gate != null
     _gate = gate
     var resources := library.instantiate()
+    var simple: Node = distant.instantiate() if distant else null
     var used := {}
     for batch in batches:
         used[int(batch[0])] = true
@@ -126,6 +131,14 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
             if water and not waters.is_empty():
                 mesh = _flow(mesh, mesh != item.mesh)
             meshes.append(mesh)
+        var form := _form(simple, "G%03d" % i)
+        if form:
+            # It takes the place of all levels behind it.
+            var limits: Array = levels[i].filter(func(limit): return float(limit) < afar)
+            meshes.resize(limits.size())
+            meshes.append(form)
+            limits.append(afar)
+            levels[i] = limits
         _models.append(meshes)
         _rest(4)
     for i in homes.size():
@@ -139,6 +152,10 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
         house.position = Vector3(home[5], home[6], home[7])
         house.rotation.y = deg_to_rad(home[8])
         house.visible = false
+        var form := _form(simple, "E%03d" % int(home[0]))
+        if form:
+            house.set_meta("near", house.mesh)
+            house.set_meta("simple", form)
         add_child(house)
         _rest(1)
         _houses.append(house)
@@ -148,6 +165,8 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
     if windows and room and not homes.is_empty():
         _furnish()
     resources.free()
+    if simple:
+        simple.free()
     if water and water_material == null and not waters.is_empty():
         _fill()
     for batch in batches:
@@ -204,6 +223,10 @@ func _rest(work: int) -> void:
     while _gate.try_wait():
         pass
     _gate.wait()
+
+func _form(simple: Node, key: String) -> Mesh:
+    var item := simple.find_child(key, true, false) as MeshInstance3D if simple else null
+    return item.mesh if item else null
 
 func _dress(shared: Mesh) -> Mesh:
     var mesh := shared
@@ -645,6 +668,9 @@ func _house(i: int, camera: Vector3, list: Array[int], fresh: bool) -> float:
         var start := 0.8 * _change() - 2.0 * float(home[4])
         _behind[i].visible = windows and not full_detail and reach > 0.0 and distance >= start and distance < cutoff
         slack = minf(slack, absf(distance - start))
+    if _houses[i].has_meta("simple"):
+        _houses[i].mesh = _houses[i].get_meta("simple" if distance >= afar else "near")
+        slack = minf(slack, absf(distance - afar))
     return slack
 
 ## Detail of one batch. Returns how far the camera can move without a change.
@@ -681,7 +707,7 @@ func _process(_delta: float) -> void:
         if WorkerThreadPool.is_task_completed(_work[i]):
             WorkerThreadPool.wait_for_task_completion(_work[i])
             _work.remove_at(i)
-    if automatic:
+    if automatic and visible:
         var camera := get_viewport().get_camera_3d()
         if camera:
             select_local(to_local(camera.global_position))

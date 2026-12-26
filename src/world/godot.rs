@@ -300,15 +300,15 @@ shape = SubResource("{id}")"#,
     }
 }
 
-/// Further contents of a scene: figures, the ground, rooms, lamps
-/// and the side of a tile.
+/// Further contents of a scene: figures, the ground, rooms, lamps, houses in
+/// the distance, and the side of a tile with the simple forms for tiles.
 type Extras<'a> = (
     Option<&'a Actors>,
     Option<&'a super::ground::Ground>,
     &'a [Zone],
     &'a super::lamps::Lamps,
     &'a super::far::Far,
-    Option<f64>,
+    Option<(f64, Option<&'a super::afar::Afar>)>,
 );
 
 pub(super) fn save(
@@ -321,7 +321,7 @@ pub(super) fn save(
     (actors, dressed, zones, lamps, far, tiles): Extras<'_>,
 ) -> Result<Vec<String>> {
     let apart = tiles.is_some_and(|_| !land(job, models, batches).is_empty());
-    let parted = tiles.map(|side| (side, tiles::split(job, models, batches, far, side)));
+    let parted = tiles.map(|(side, _)| (side, tiles::split(job, models, batches, far, side)));
     let (batches, far) = parted.as_ref().map_or((batches, far), |(_, (rest, _))| {
         (&rest.batches[..], &rest.far)
     });
@@ -329,7 +329,7 @@ pub(super) fn save(
         .as_ref()
         .map(|(side, (_, parts))| {
             let shared = if apart { "7_tiles" } else { "2_mesh" };
-            let more = (lamps, shared);
+            let more = (lamps, shared, tiles.and_then(|t| t.1));
             tiles::save(dir, job, models, zones, parts, *side, more)
         })
         .transpose()?;
@@ -353,6 +353,7 @@ pub(super) fn save(
         .map(|(_, m)| m.boxes.len() + m.terrain.as_ref().map_or(0, |h| h.count()))
         .sum();
     let mut scene = String::new();
+    let distant = dir.join("far.glb").is_file();
     let water = staged.is_some() && studio::water(job);
     let live = water::Water::new(job);
     let details = surface::details(job, models);
@@ -364,6 +365,7 @@ pub(super) fn save(
         + 2 * usize::from(actors.is_some())
         + usize::from(!lamps.is_empty())
         + usize::from(streamed.is_some())
+        + 2 * usize::from(distant)
         + usize::from(apart)
         + soils.as_ref().map_or(0, |s| s.steps());
     writeln!(
@@ -390,6 +392,12 @@ pub(super) fn save(
     }
     if apart {
         scene.push_str("[ext_resource type=\"PackedScene\" path=\"library.glb\" id=\"7_tiles\"]\n");
+    }
+    if distant {
+        scene.push_str(
+            "[ext_resource type=\"PackedScene\" path=\"far.glb\" id=\"8_far\"]\n\
+             [ext_resource type=\"Shader\" path=\"far.gdshader\" id=\"9_paint\"]\n",
+        );
     }
     if let Some(s) = &soils {
         s.external(&mut scene);

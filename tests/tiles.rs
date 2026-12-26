@@ -299,6 +299,53 @@ fn tiles_hold_every_thing_once() {
         );
     }
 }
+/// While a tile is away, the main scene shows simple forms at the same places.
+#[test]
+fn simple_forms_stand_where_the_things_are() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("a");
+    let script = VILLAGE.replace("cover=none density=0", "cover=fir density=.3");
+    theo(&script, &out, &["--tiles", "100"]);
+    let main = read(&out, "world.tscn");
+    let node = main.split("[node name=\"Tiles\"").nth(1).unwrap();
+    let known = meshes(&out, "far.glb");
+    let places = list(node, "places");
+    let places: Vec<_> = places.as_array().unwrap().chunks(5).collect();
+    let tiles = list(node, "tiles");
+    let line = node.split("\ngroups = {").nth(1).unwrap().lines().next();
+    let mut trees = 0;
+    let mut next = 0;
+    for group in line.unwrap().trim_end_matches('}').split("]], ") {
+        let (tile, rows) = group.split_once(": ").unwrap();
+        let tile = &tiles[tile.parse::<usize>().unwrap()];
+        let scene = read(&out, tile[0].as_str().unwrap());
+        assert!(scene.contains("\nafar = 160.0"));
+        // The next one is read long before anybody sees a difference.
+        assert!(tile[4].as_f64().unwrap() >= 360., "{tile}");
+        let numbers = list(&scene, "placements");
+        let numbers: Vec<_> = numbers.as_array().unwrap().chunks(5).collect();
+        let rows = format!("{}]]", rows.trim_end_matches("]]"));
+        let rows: Vec<serde_json::Value> = serde_json::from_str(&rows).unwrap();
+        for row in &rows {
+            assert!(known.contains(&row[0].to_string()), "{row}");
+            assert_eq!(row[1], next);
+            let n = row[2].as_u64().unwrap() as usize;
+            next += n;
+            if row[0].as_str().unwrap().starts_with('G') {
+                trees += n;
+                let own = &places[next - n..next];
+                assert!(own.iter().all(|p| numbers.contains(p)), "{row}");
+            }
+        }
+        let homes = |row: &&serde_json::Value| row[0].as_str().unwrap().starts_with('E');
+        let homes = rows.iter().filter(homes).map(|r| r[2].as_u64().unwrap());
+        let real =
+            (scene.contains("\nhomes = ")).then(|| list(&scene, "homes").as_array().unwrap().len());
+        assert_eq!(homes.sum::<u64>() as usize, real.unwrap_or(0));
+    }
+    assert_eq!(next, places.len());
+    assert!(trees > 100, "{trees}");
+}
 #[test]
 fn a_tile_has_a_sensible_side() {
     let dir = tempfile::tempdir().unwrap();

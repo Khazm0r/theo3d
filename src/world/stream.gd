@@ -11,10 +11,21 @@ extends Node3D
 @export var eye := Vector3.ZERO
 ## Loaded tiles stay this much longer, so that turning back costs nothing.
 @export var margin := 200.0
+## Metres that the camera can go while a tile is read. So much nearer it takes
+## the place of its simple forms, which look the same up to there.
+@export var ahead := 200.0
 ## Milliseconds that a frame spends on new and old tiles.
 @export var budget := 1.5
 ## Models of the tiles, in memory for as long as this node.
 @export var library: PackedScene
+## Simple forms of all that is seen from far away. They stand in for every tile
+## that is not loaded and share one shader.
+@export var distant: PackedScene
+@export var paint: Shader
+## By the number of the tile: mesh, first of the `places`, their number, size of
+## the thing and radius around all of them.
+@export var groups: Dictionary
+@export var places: PackedFloat32Array
 signal loaded(tile: int)
 var _worlds := {}
 var _parts := {}
@@ -25,13 +36,91 @@ var _made: Node3D
 # Opens once per frame for the work in the background.
 var _gate := Semaphore.new()
 var _settings := {}
+var _simple := {}
+var _made_simple := false
 
-# Tiles look like the scene they belong to.
 func _ready() -> void:
+    if not _made_simple:
+        prepare()
+
+## Build the simple forms. This needs no scene tree.
+func prepare() -> void:
+    _made_simple = true
+    # Tiles look like the scene they belong to.
     for key in ["cutoff", "full_detail", "surfaces", "small", "water", "hide_rooms", "windows"]:
         var value: Variant = get_parent().get(key)
         if value != null:
             _settings[key] = value
+    if distant == null:
+        return
+    if _settings.get("full_detail", false) or float(_settings.get("small", 300.0)) <= 0.0:
+        # Nothing may be simple, so everything has to be there.
+        for i in groups:
+            tiles[i][4] = _settings.get("cutoff", 1000.0)
+        return
+    var meshes := {}
+    var resources := distant.instantiate()
+    var material := ShaderMaterial.new()
+    material.resource_name = "ThFar"
+    material.shader = paint
+    for item in resources.find_children("*", "MeshInstance3D", true, false):
+        var mesh: Mesh = item.mesh
+        meshes[str(item.name)] = mesh
+        for k in mesh.get_surface_count():
+            var old := mesh.surface_get_material(k)
+            # The tiles show the same meshes and find it there.
+            if old is BaseMaterial3D and old.resource_name == "ThFar":
+                mesh.surface_set_material(k, material)
+    resources.free()
+    for i in groups:
+        var group := Node3D.new()
+        group.name = "Far%d" % i
+        group.position = _place(i)
+        for row in groups[i]:
+            if meshes.has(row[0]):
+                group.add_child(_stand_in(row, meshes[row[0]]))
+        add_child(group)
+        _simple[i] = group
+
+func _stand_in(row: Array, mesh: Mesh) -> MultiMeshInstance3D:
+    var instances := MultiMesh.new()
+    instances.transform_format = MultiMesh.TRANSFORM_3D
+    instances.mesh = mesh
+    instances.instance_count = int(row[2])
+    var data := PackedFloat32Array()
+    for i in instances.instance_count:
+        var k := 5 * (int(row[1]) + i)
+        var turn := deg_to_rad(places[k + 3])
+        var c := cos(turn) * places[k + 4]
+        var s := sin(turn) * places[k + 4]
+        data.append_array([c, 0.0, s, places[k], 0.0, places[k + 4], 0.0, places[k + 1],
+            -s, 0.0, c, places[k + 2]])
+    instances.buffer = data
+    var draw := MultiMeshInstance3D.new()
+    draw.multimesh = instances
+    # Farther away than any shadow is drawn.
+    draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    var small: float = _settings.get("small", 300.0)
+    var cutoff: float = _settings.get("cutoff", 1000.0)
+    draw.visibility_range_end = minf(small * float(row[3]), cutoff) + float(row[4])
+    return draw
+
+# Either a tile or its simple forms, changed in one frame.
+func _show(i: int, near: bool) -> void:
+    var world: Node3D = _worlds[i]
+    if near and _simple.has(i) and world.has_method("select_local"):
+        # It has slept so far.
+        world.select_local(eye - _place(i))
+    world.visible = near
+    if _simple.has(i):
+        _simple[i].visible = not near
+
+func _near(i: int) -> bool:
+    if not _simple.has(i):
+        return true
+    # A little longer than needed, or a step back and forth would change it.
+    var more := 15.0 if _worlds[i].visible else 0.0
+    return _away(i) < float(tiles[i][4]) - ahead + more
 
 ## True when every tile in reach is complete.
 func settled() -> bool:
@@ -74,6 +163,8 @@ func _process(_delta: float) -> void:
     for i in _worlds.keys():
         if _away(i) > float(tiles[i][4]) + margin:
             _drop(i)
+        elif _simple.has(i) and not _parts.has(i) and _near(i) != _worlds[i].visible:
+            _show(i, not _worlds[i].visible)
     _attach(until)
     while not _old.is_empty() and Time.get_ticks_usec() < until:
         _clear()
@@ -107,6 +198,8 @@ func _place(i: int) -> Vector3:
 # In a thread: nothing here is part of the scene tree yet.
 func _build(scene: PackedScene, from: Vector3) -> void:
     var world: Node3D = scene.instantiate()
+    # Shown as a whole, once all its parts are there.
+    world.visible = false
     if world.has_method("prepare"):
         for key in _settings:
             world.set(key, _settings[key])
@@ -145,16 +238,17 @@ func _attach(until: int) -> void:
             var part: Array = parts.pop_back()
             part[0].add_child(part[1])
         _parts.erase(i)
+        _show(i, _near(i))
         loaded.emit(i)
 
 func _drop(i: int) -> void:
     var world: Node3D = _worlds[i]
+    _show(i, false)
     _worlds.erase(i)
     for part in _parts.get(i, []):
         _old.append(part[1])
     _parts.erase(i)
     world.set_process(false)
-    world.visible = false
     _old.append(world)
 
 # Free the last branch first, one small piece at a time.

@@ -1,5 +1,6 @@
 //! A scene is a library plus placements. Do not copy tessellated models
 //! into the per-object array, even for static snapshot exports.
+mod afar;
 pub(crate) mod brief;
 pub(crate) mod check;
 mod far;
@@ -682,12 +683,21 @@ pub(crate) fn execute(
     if godot && !prepared.as_ref().is_some_and(|s| s.delta || s.review) {
         let past = prepared.as_ref().and_then(|s| s.past.far.as_ref());
         let old = last.map_or(past, |l| l.far.get());
-        far = far::Far::new(&job, &scene, &batches, zones, bounds, old);
+        let tiled = args.tiles.is_some() && job.far > afar::AFAR;
+        far = far::Far::new(&job, &scene, &batches, zones, bounds, tiled, old);
         if let Some(kept) = far.kept.take() {
             let _ = scene.far.set(kept);
         }
     }
     let levels = models.iter().map(|m| m.levels.len()).sum();
+    let distant = (godot && args.tiles.is_some() && job.far > afar::AFAR)
+        .then(|| afar::Afar::new(&job, models, &batches, &catalog.library, &far));
+    if let Some((library, n)) = distant.as_ref().and_then(|d| d.library(&far)) {
+        let file = File::create(dir.join("far.glb"))?;
+        crate::meshopt::write(file, args.meshopt, |out| {
+            Ok(library.write_those(n, |_| true, out)?)
+        })?;
+    }
     let joined = (!far.homes.is_empty()).then(|| far.join(&catalog.library, levels));
     let files = Files {
         far: joined,
@@ -778,7 +788,7 @@ pub(crate) fn execute(
                     s.zones,
                     &lamps,
                     &far,
-                    side,
+                    side.map(|s| (s, distant.as_ref())),
                 ),
             )?;
             if let Some((look, _)) = staging {
@@ -865,7 +875,7 @@ pub(crate) fn execute(
                 zones,
                 &lamps,
                 &far,
-                args.tiles,
+                args.tiles.map(|s| (s, distant.as_ref())),
             ),
         )?;
         Some("world.tscn")

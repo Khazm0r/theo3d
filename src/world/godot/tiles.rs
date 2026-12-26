@@ -1,14 +1,18 @@
 //! A large scene in tiles that the game loads around the camera. The scene is
 //! built and checked as a whole first, so nothing changes at their edges. The
 //! ground, water, lamps and rooms stay in `world.tscn`.
+use super::super::afar::{AFAR, Afar, seen};
 use super::super::{far::Far, lamps::Lamps};
 use super::{Batch, Job, Model, Path, Result, Value, Zone, fs, json, surface};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
+use theo_geom::Vec3;
 use theo_render::FinishPattern;
 
 /// Metres from the camera at which walls and things become solid.
 const SOLID: f64 = 150.;
+/// Metres that the camera can go while a tile is read.
+const AHEAD: f64 = 200.;
 
 type Cell = [i32; 2];
 
@@ -92,8 +96,62 @@ fn list(numbers: &[usize]) -> String {
     text.join(", ")
 }
 
+/// The corner of a tile in the engine and how far its things reach beyond it.
+fn overhang(part: &Part, [x, z]: [f64; 2], side: f64) -> f64 {
+    let batches = (part.batches.iter()).map(|b| ([b.center[0], -b.center[1]], b.radius));
+    let homes =
+        (part.far.homes.iter()).map(|h| ([h.middle.x as f32, -h.middle.y as f32], h.radius as f32));
+    let out = batches.chain(homes).map(|(at, radius)| {
+        let [a, b] = at.map(f64::from);
+        let most = (x - a).max(a - x - side).max(z - b).max(b - z - side);
+        most + f64::from(radius)
+    });
+    out.fold(0., f64::max)
+}
+
+/// The simple forms of a tile: for each its mesh, the first of its `places`,
+/// their number, the size of the thing and the radius around all of them.
+fn simple(part: &Part, models: &[Model], afar: &Afar, places: &mut Vec<[f32; 5]>) -> Value {
+    let mut all = BTreeMap::<String, (f32, Vec<[f32; 5]>)>::new();
+    let place = |p: Vec3, yaw: f32, scale: f32| [p.x as f32, p.z as f32, -p.y as f32, yaw, scale];
+    let alone = part.batches.iter().zip(&part.far.of);
+    for (b, _) in alone.filter(|(b, home)| home.is_none() && afar.models.contains(&b.model)) {
+        let size = (models[b.model].bounds.max - models[b.model].bounds.min).length() as f32;
+        for p in b.items.iter().filter(|p| seen(models, p.model, p.scale)) {
+            let e = all.entry(format!("G{:03}", b.model)).or_default();
+            e.0 = e.0.max(size * p.scale);
+            e.1.push(place(super::point(p.at), p.yaw, p.scale));
+        }
+    }
+    for h in &part.far.homes {
+        let e = all.entry(format!("E{:03}", h.model)).or_default();
+        e.0 = e.0.max(2. * h.radius as f32);
+        e.1.push(place(h.at, h.yaw as f32, 1.));
+    }
+    let rows = all.into_iter().map(|(mesh, (size, list))| {
+        let mut ends = [[f32::INFINITY; 3], [f32::NEG_INFINITY; 3]];
+        for p in &list {
+            for k in 0..3 {
+                ends[0][k] = ends[0][k].min(p[k]);
+                ends[1][k] = ends[1][k].max(p[k]);
+            }
+        }
+        let wide: f32 = (0..3).map(|k| (ends[1][k] - ends[0][k]).powi(2)).sum();
+        let row = json!([
+            mesh,
+            places.len(),
+            list.len(),
+            size,
+            0.5 * (wide.sqrt() + size)
+        ]);
+        places.extend(list);
+        row
+    });
+    Value::Array(rows.collect())
+}
+
 /// Write the scenes of all tiles. `lamps` shine in them, `shared`
-/// is the library of the tiles in the main scene. Returns the names of the files
+/// is the library of the tiles, `afar` the simple forms in the main scene. Returns the names of the files
 /// and the lines of the node that loads them.
 pub(super) fn save(
     dir: &Path,
@@ -102,13 +160,15 @@ pub(super) fn save(
     zones: &[Zone],
     tiles: &BTreeMap<Cell, Part>,
     side: f64,
-    (lamps, shared): (&Lamps, &str),
+    (lamps, shared, afar): (&Lamps, &str, Option<&Afar>),
 ) -> Result<(Vec<String>, String)> {
     let details = surface::details(job, models);
     let glow: Vec<_> = super::super::lamps::bearers(job, models).collect();
+    let afar = afar.filter(|_| dir.join("far.glb").is_file());
     let write = |_, (cell, part): (&Cell, &Part)| {
         let mut names = vec![];
         let mut rows = vec![];
+        let mut away = None;
         let [x, z] = cell.map(|v| f64::from(v) * side);
         let name = format!("tile_{}_{}", cell[0], cell[1]).replace('-', "m");
         let mut scene = String::from(
@@ -116,6 +176,9 @@ pub(super) fn save(
              [ext_resource type=\"Script\" path=\"world.gd\" id=\"1_script\"]\n\
              [ext_resource type=\"PackedScene\" path=\"library.glb\" id=\"2_mesh\"]\n",
         );
+        if afar.is_some() {
+            scene.push_str("[ext_resource type=\"PackedScene\" path=\"far.glb\" id=\"8_far\"]\n");
+        }
         if let Some(v) = &details {
             surface::resource(&mut scene, v);
         }
@@ -130,14 +193,23 @@ pub(super) fn save(
         if !lamps.is_empty() {
             writeln!(scene, "bearers = PackedInt32Array({})", list(&glow)).unwrap();
         }
+        // As far as anything of it is drawn, or differs from the simple forms.
+        let mut reach = job.far;
+        if let Some(afar) = afar {
+            writeln!(scene, "distant = ExtResource(\"8_far\")\nafar = {AFAR:.1}").unwrap();
+            let need = f64::from(AFAR) + overhang(part, [x, z], side) + AHEAD;
+            reach = need.ceil() as f32;
+            let mut places = vec![];
+            let list = simple(part, models, afar, &mut places);
+            away = Some((list, places));
+        }
         fs::write(dir.join(format!("{name}.tscn")), scene)?;
-        // As far as anything of it is drawn.
-        rows.push(json!([format!("{name}.tscn"), x, z, side, job.far]));
+        rows.push(json!([format!("{name}.tscn"), x, z, side, reach]));
         names.push(format!("{name}.tscn"));
 
         let used: BTreeSet<_> = part.batches.iter().map(|b| b.model).collect();
         if used.iter().all(|&i| models[i].boxes.is_empty()) {
-            return Ok((names, rows));
+            return Ok((names, rows, away));
         }
         let mut scene = String::from("[gd_scene format=3]\n");
         super::boxes(&mut scene, models, |i| used.contains(&i));
@@ -153,18 +225,42 @@ pub(super) fn save(
         fs::write(dir.join(format!("{name}_solid.tscn")), scene)?;
         rows.push(json!([format!("{name}_solid.tscn"), x, z, side, SOLID]));
         names.push(format!("{name}_solid.tscn"));
-        Ok::<_, crate::Diagnostic>((names, rows))
+        Ok::<_, crate::Diagnostic>((names, rows, away))
     };
     let weight = |(_, part): &(&Cell, &Part)| part.batches.len();
     let made = theo_geom::try_parts(tiles.iter(), usize::MAX, weight, write)?;
-    let (names, rows): (Vec<_>, Vec<_>) = made.into_iter().unzip();
-    let mut names = names.concat();
-    let rows = rows.concat();
+    let (mut names, mut rows) = (vec![], vec![]);
+    let mut groups = vec![];
+    let mut distant = vec![];
+    for (files, tile, away) in made {
+        if let Some((mut list, places)) = away {
+            // Counted through all tiles.
+            for row in list.as_array_mut().into_iter().flatten() {
+                row[1] = json!(row[1].as_u64().unwrap_or(0) as usize + distant.len());
+            }
+            groups.push(format!("{}: {list}", rows.len()));
+            distant.extend(places);
+        }
+        names.extend(files);
+        rows.extend(tile);
+    }
     fs::write(dir.join("stream.gd"), include_str!("../stream.gd"))?;
     names.push("stream.gd".to_owned());
-    let node = format!(
+    let mut node = format!(
         "\n[node name=\"Tiles\" type=\"Node3D\" parent=\".\"]\nscript = ExtResource(\"6_stream\")\nlibrary = ExtResource(\"{shared}\")\ntiles = {}\n",
         Value::Array(rows)
     );
+    if afar.is_some() {
+        fs::write(dir.join("far.gdshader"), include_str!("../far.gdshader"))?;
+        names.extend(["far.glb", "far.gdshader"].map(str::to_owned));
+        let numbers: Vec<_> = distant.iter().flatten().map(f32::to_string).collect();
+        writeln!(
+            node,
+            "distant = ExtResource(\"8_far\")\npaint = ExtResource(\"9_paint\")\ngroups = {{{}}}\nplaces = PackedFloat32Array({})",
+            groups.join(", "),
+            numbers.join(",")
+        )
+        .unwrap();
+    }
     Ok((names, node))
 }

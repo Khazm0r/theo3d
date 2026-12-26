@@ -18,8 +18,8 @@ pub struct Face {
 #[derive(Default)]
 pub struct Swatches {
     known: HashMap<String, usize>,
-    materials: Vec<serde_json::Value>,
-    effects: Vec<crate::optics::Effects>,
+    pub(super) materials: Vec<serde_json::Value>,
+    pub(super) effects: Vec<crate::optics::Effects>,
     marked: Vec<bool>,
 }
 
@@ -31,7 +31,7 @@ impl Swatches {
     }
 }
 
-const RECORD: usize = 24;
+pub(super) const RECORD: usize = 24;
 /// Triangles of one material and the numbers of their corners so far.
 type Growing = (Group, HashMap<Vec<u8>, u32>);
 
@@ -41,7 +41,7 @@ fn number(data: &[u8], at: usize) -> f32 {
 fn up([x, y, z]: [f32; 3]) -> [f32; 3] {
     [x, -z, y]
 }
-fn engine([x, y, z]: [f32; 3]) -> [f32; 3] {
+pub(super) fn engine([x, y, z]: [f32; 3]) -> [f32; 3] {
     [x, z, -y]
 }
 

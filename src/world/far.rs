@@ -17,9 +17,8 @@ const CELL: f64 = 0.06;
 const AROUND: f64 = 3.;
 /// Things smaller than this are not drawn at `REACH`, see `small` in world.gd.
 const SMALL: f64 = REACH as f64 / 300.;
-/// Metres between two rays that look for the visible faces, and the rays that
-/// must hit one from some side.
-const PIXEL: f64 = 0.06;
+/// Rays, as far apart as the corners, that must hit a visible face from some
+/// side.
 const LEAST: u32 = 1;
 /// Steps between two sample points for the roof above a room.
 const ROOF: usize = 7;
@@ -112,6 +111,8 @@ pub(super) struct Far {
     /// Number in `homes` for every batch.
     pub of: Vec<Option<usize>>,
     pub meshes: Vec<Arc<JoinedMesh>>,
+    /// The same buildings in one colour per corner, for areas in tiles.
+    pub afar: Vec<Arc<JoinedMesh>>,
     /// For the next revision of an open scene.
     pub kept: Option<Kept>,
 }
@@ -156,6 +157,8 @@ struct Drawn {
     mesh: Option<Arc<JoinedMesh>>,
     faces: Arc<Vec<Face>>,
     seen: Key,
+    /// The form for even greater distances, once tiles have asked for it.
+    afar: Option<Arc<JoinedMesh>>,
 }
 impl Keep for Drawn {
     fn write(&self, out: &mut Vec<u8>) {
@@ -201,6 +204,7 @@ impl Keep for Drawn {
             mesh: None,
             faces: Arc::new(faces),
             seen: Keep::read(from)?,
+            afar: None,
         })
     }
 }
@@ -244,6 +248,7 @@ impl Far {
         batches: &[Batch],
         zones: &[Zone],
         bounds: Bounds,
+        tiled: bool,
         last: Option<&Kept>,
     ) -> Self {
         let (models, library) = (&scene.models, &scene.catalog.library);
@@ -368,15 +373,24 @@ impl Far {
                 let mut drawn = old.cloned().unwrap_or_else(|| {
                     let (b, items) = each(&homes[*i]);
                     let (palette, parts) = load();
-                    let (faces, seen) = simple(b, items, parts, palette);
+                    let (faces, seen) = simple(b, items, parts, palette, CELL);
                     Drawn {
                         mesh: None,
                         faces: Arc::new(faces),
                         seen,
+                        afar: None,
                     }
                 });
                 (drawn.mesh)
                     .get_or_insert_with(|| JoinedMesh::from_faces(&load().0, &drawn.faces).into());
+                if tiled && drawn.afar.is_none() {
+                    let (b, items) = each(&homes[*i]);
+                    let (palette, parts) = load();
+                    let large = |p: &&&Instance| super::afar::seen(models, p.model, p.scale);
+                    let items: Vec<_> = items.iter().filter(large).copied().collect();
+                    let (faces, _) = simple(b, &items, parts, palette, super::afar::CELL);
+                    drawn.afar = Some(Arc::new(JoinedMesh::painted(palette, &faces)));
+                }
                 Ok::<_, std::convert::Infallible>(drawn)
             },
         );
@@ -384,6 +398,7 @@ impl Far {
         // Houses that look the same from outside share a model.
         let mut known = HashMap::<Key, usize>::new();
         let mut meshes = vec![];
+        let mut afar = vec![];
         for ((home, kind), rooms) in homes.iter_mut().zip(kinds).zip(&rooms) {
             home.rooms = rooms.clone();
             let Drawn { mesh, seen, .. } = &drawn[kind];
@@ -391,6 +406,7 @@ impl Far {
             home.model = *known.entry(seen.clone()).or_insert(next);
             if home.model == next {
                 meshes.extend(mesh.clone());
+                afar.extend(drawn[kind].afar.clone());
             }
         }
         let kept = recipes.map(|recipes| Kept {
@@ -411,6 +427,7 @@ impl Far {
                 .map(|h| h.and_then(|h: usize| numbers[h]))
                 .collect(),
             meshes,
+            afar,
             kept,
         }
     }
@@ -636,19 +653,20 @@ fn lining(size: Vec3, q: [Vec3; 3]) -> Option<(usize, f64)> {
     side.map(|s| (s, 0.5 * area))
 }
 
-/// The visible faces of a building on a coarse grid.
+/// The visible faces of a building on a coarse grid of `size` metres.
 fn simple(
     b: &Building,
     items: &[&Instance],
     parts: &Parts,
     palette: &Swatches,
+    size: f64,
 ) -> (Vec<Face>, Key) {
     let first = b.rooms[0];
     let (all, _) = outer(b, items, parts, palette);
     // The corners of a cell meet in their middle. Each material on its own, or
     // tiles would sink into the boards below them.
     let cell = |m: usize, p: Vec3| {
-        let [x, y, z] = [p.x, p.y, p.z].map(|v| (v / CELL).round() as i32);
+        let [x, y, z] = [p.x, p.y, p.z].map(|v| (v / size).round() as i32);
         (m, x, y, z)
     };
     let mut cells = HashMap::<_, (Vec3, f64)>::new();
@@ -687,7 +705,7 @@ fn simple(
         });
         result.push((number, f, q));
     }
-    let shown = visible(&result);
+    let shown = visible(&result, size);
     let mut key = Key::new();
     let mut last = None;
     let mut faces = vec![];
@@ -709,7 +727,7 @@ fn simple(
 
 /// Which faces can be seen from outside: draw all of them from many sides
 /// without perspective and count their pixels.
-fn visible(faces: &[(usize, Face, [Vec3; 3])]) -> Vec<bool> {
+fn visible(faces: &[(usize, Face, [Vec3; 3])], pixel: f64) -> Vec<bool> {
     let mut most = vec![0u32; faces.len()];
     let mut buffer = vec![];
     for (rise, turns) in [(4f64, 12), (30., 12), (60., 6), (90., 1)] {
@@ -720,7 +738,7 @@ fn visible(faces: &[(usize, Face, [Vec3; 3])]) -> Vec<bool> {
             let eye = Vec3::new(c * flat, s * flat, up);
             let right = Vec3::new(-s, c, 0.);
             let top = eye.cross(right);
-            let flat = |p: Vec3| Vec3::new(p.dot(right), p.dot(top), p.dot(eye)) / PIXEL;
+            let flat = |p: Vec3| Vec3::new(p.dot(right), p.dot(top), p.dot(eye)) / pixel;
             let all = || faces.iter().map(|f| f.2.map(flat));
             let start = [Vec3::splat(f64::INFINITY), Vec3::splat(f64::NEG_INFINITY)];
             let [lo, hi] = all()
