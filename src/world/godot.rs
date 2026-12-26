@@ -182,6 +182,11 @@ batches = {}"#,
     if !ends.is_empty() {
         writeln!(scene, "ends = {{{}}}", ends.join(", ")).unwrap();
     }
+    let near = dense(job, models, batches);
+    if !near.is_empty() {
+        let near: Vec<_> = near.iter().map(usize::to_string).collect();
+        writeln!(scene, "dense = PackedInt32Array({})", near.join(", ")).unwrap();
+    }
     if !far.homes.is_empty() {
         let cut = |v: f64| (v * 1000.).round() / 1000.;
         let homes: Vec<_> = far
@@ -551,4 +556,25 @@ pub(super) fn save(
     files.extend(streamed.map_or(vec![], |(names, _)| names));
     files.extend(soils.iter().flat_map(|s| s.files()).map(str::to_owned));
     Ok(files)
+}
+
+/// Fields and the ground below them. A field lies a hand above the ground, so
+/// both keep their form in the distance.
+fn dense(job: &Job, models: &[Model], batches: &[Batch]) -> Vec<usize> {
+    let of = |start: &'static str| {
+        let all = batches.iter().flat_map(|b| &b.items);
+        all.filter(move |p| job.prototypes[p.model].id.starts_with(start))
+            .filter_map(|p| Some((p.model, p.bounds(models[p.model].bounds).ok()?)))
+    };
+    let fields: Vec<_> = of("ThField").collect();
+    let meets = |a: &Bounds, b: &Bounds| {
+        a.min.x < b.max.x && b.min.x < a.max.x && a.min.y < b.max.y && b.min.y < a.max.y
+    };
+    let ground = of("@").filter(|(_, g)| fields.iter().any(|(_, f)| meets(f, g)));
+    let all: std::collections::BTreeSet<_> = fields
+        .iter()
+        .map(|f| f.0)
+        .chain(ground.map(|g| g.0))
+        .collect();
+    all.into_iter().collect()
 }

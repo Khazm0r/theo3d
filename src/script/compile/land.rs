@@ -53,10 +53,15 @@ pub(in crate::script) enum On {
     Main,
     /// Where a sea leaves what it carried.
     Strand,
+    /// Gentle ground in groups with open land between them.
+    Thicket,
+    /// The same behind the dunes or the edge of the cliffs of a coast.
+    Lee,
     Any,
 }
-const PLACES: [&str; 10] = [
-    "dry", "flat", "slope", "shallow", "water", "shore", "patch", "main", "strand", "any",
+const PLACES: [&str; 12] = [
+    "dry", "flat", "slope", "shallow", "water", "shore", "patch", "main", "strand", "thicket",
+    "lee", "any",
 ];
 impl On {
     pub fn read(word: &str) -> Result<Self> {
@@ -71,6 +76,8 @@ impl On {
             "patch" => Self::Patch,
             "main" => Self::Main,
             "strand" => Self::Strand,
+            "thicket" => Self::Thicket,
+            "lee" => Self::Lee,
             _ => Self::Any,
         })
     }
@@ -110,6 +117,8 @@ impl Known {
             On::Slope => steep() > 0.4,
             On::Patch => patch() > 0.55 && steep() < 0.8,
             On::Main => patch() < 0.35,
+            On::Thicket => self.land.grove(x, y) > 0. && steep() < 0.4,
+            On::Lee => self.land.lee(x, y) && self.land.grove(x, y) > 0.04 && steep() < 0.4,
             _ => true,
         }
     }

@@ -69,6 +69,27 @@ fn a_plain_landscape_has_none_of_it() {
     }
 }
 #[test]
+fn a_wanted_place_lies_on_the_ground() {
+    let area = |rest: &str| {
+        check(
+            &scene(&format!(
+                "landscape 200,200 kind=coast height=20 density=0\n\
+                 asset Fir spruce height=6\nscatter Fir 30 -90,-90,90,20 {rest}"
+            )),
+            true,
+        )
+    };
+    let whys = |d: &Value| d["hints"].to_string();
+    for word in ["flat", "thicket", "lee"] {
+        let d = area(&format!("where={word}"));
+        assert!(!whys(&d).contains("buried"), "{word} {d}");
+        assert!(d["instances"].as_u64().unwrap() > 30, "{word} {d}");
+    }
+    let d = area("");
+    assert!(whys(&d).contains("snap=true"), "{d}");
+    assert!(whys(&area("snap=true z=9")).contains("floating"));
+}
+#[test]
 fn unknown_kinds_and_places_name_the_choice() {
     let d = check(&scene("landscape 120,120 kind=tundra"), false);
     assert!(d.to_string().contains("volcano"), "{d}");

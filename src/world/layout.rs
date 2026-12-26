@@ -262,6 +262,11 @@ pub(super) struct Marsh {
     pub pieces: Vec<Vec<[f64; 2]>>,
 }
 impl Job {
+    /// Ground at a place, None without one or beyond its edge.
+    pub fn floor(&self, x: f64, y: f64) -> Option<f64> {
+        let g = self.ground.as_ref()?;
+        g.height(self.seed, [x as f32, y as f32, 0.]).ok()
+    }
     pub fn marsh(&self) -> Result<Option<Marsh>> {
         let ground = self.ground.as_ref();
         let Some((g, level)) = ground.and_then(|g| Some((g, g.land.as_ref()?.level()?))) else {

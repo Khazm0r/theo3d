@@ -34,11 +34,13 @@ impl Part {
     }
 }
 
-/// Ground and water have one material for the whole scene.
+/// Ground and water have one material for the whole scene, and a field has to
+/// fit the ground below it at every distance.
 fn stays(job: &Job, models: &[Model], i: usize) -> bool {
     let p = &job.prototypes[i];
     models[i].terrain.is_some()
         || p.id.starts_with('@')
+        || p.id.starts_with("ThField")
         || p.look.iter().flat_map(|l| &l.materials).any(|m| {
             m.ground.is_some()
                 || (m.detail.as_ref()).is_some_and(|d| d.pattern == FinishPattern::Current)

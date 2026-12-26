@@ -1,0 +1,7 @@
+world Broken seed=3
+# expect buried 6
+quality blockout
+landscape 160,160 kind=desert density=0 height=20
+asset Fir spruce height=6
+scatter Fir 20 -70,-70,70,70
+camera 0,-60,20 0,0,4

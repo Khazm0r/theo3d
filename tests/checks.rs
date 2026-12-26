@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const CODES: [&str; 14] = [
+const CODES: [&str; 15] = [
     "unreachable",
     "blocked",
     "narrow",
@@ -18,6 +18,7 @@ const CODES: [&str; 14] = [
     "inside",
     "odd",
     "flooded",
+    "buried",
     "door",
 ];
 const STYLES: [&str; 11] = [

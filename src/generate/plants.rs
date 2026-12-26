@@ -60,7 +60,8 @@ pub(crate) struct Plant {
 pub(crate) struct Species {
     pub name: &'static str,
     pub height: f64,
-    /// Forms to choose from. Without a choice the seed takes one.
+    /// Forms to choose from. Without a choice the seed takes one, but no tree
+    /// is `windswept` by itself.
     pub forms: &'static [&'static str],
     /// Models that a scattered group is made of.
     pub variants: usize,
@@ -96,8 +97,8 @@ pub(crate) const SPECIES: &[Species] = kinds! {
     "birch" 9.0 [], 3 [32., 130.], true true trees::birch;
     "willow" 8.0 [], 3 [32., 130.], true true trees::willow;
     "spruce" 14.0 [], 4 [30., 110., 260.], true true forest::spruce;
-    "scots_pine" 13.0 [], 4 [30., 110., 260.], true true forest::pine;
-    "oak_tree" 11.0 [], 4 [30., 110., 260.], true true forest::oak;
+    "scots_pine" 13.0 ["windswept"], 4 [30., 110., 260.], true true forest::pine;
+    "oak_tree" 11.0 ["windswept"], 4 [30., 110., 260.], true true forest::oak;
     "beech" 13.0 [], 4 [30., 110., 260.], true true forest::beech;
     "linden" 12.0 [], 3 [30., 110., 260.], true true forest::linden;
     "dead_tree" 6.5 [], 3 [28., 75.], false true trees::dead;
@@ -191,6 +192,28 @@ mod tests {
     fn triangles(g: &Grown) -> usize {
         let model = crate::build_with_limit(&g.document, None, None).unwrap();
         model.0.scene.unwrap().size().triangles
+    }
+
+    /// The wind bends a tree without breaking its trunk.
+    #[test]
+    fn a_windswept_tree_leans_away_from_the_sea() {
+        for name in ["oak_tree", "scots_pine"] {
+            let s = species(name).unwrap();
+            let mut r = recipe(s, 5, Season::Summer);
+            let plain = triangles(&r.grow(0).unwrap().unwrap());
+            let Make::Plant(p) = &mut r.make else {
+                unreachable!()
+            };
+            p.form = Some("windswept".into());
+            for level in 0..=s.reach.len() {
+                let g = r.grow(level).unwrap().unwrap();
+                let model = crate::build_with_limit(&g.document, None, None).unwrap();
+                let b = model.0.scene.unwrap().bounds();
+                assert!(-b.min.y > 1.4 * b.max.y, "{name} {level} {b:?}");
+            }
+            let bent = triangles(&r.grow(0).unwrap().unwrap());
+            assert!(bent * 10 > plain * 9, "{name} {bent} of {plain}");
+        }
     }
 
     /// Every kind builds in each season, keeps its budget and becomes much

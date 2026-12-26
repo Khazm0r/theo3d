@@ -61,6 +61,8 @@ extends Node3D
 ## Metres at which small stones of a way give way to the ground below them, by
 ## the number of the model.
 @export var ends: Dictionary
+## Models that keep their form in the distance: fields and the ground below.
+@export var dense: PackedInt32Array
 var draws: Array[MultiMeshInstance3D] = []
 var _houses: Array[MeshInstance3D] = []
 var _own: Array = []
@@ -208,6 +210,8 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
             draw.lod_bias = 128.0
         elif small > 0.0:
             _fade(draw, instances, batch)
+        if int(batch[0]) in dense and not full_detail:
+            draw.lod_bias = 24.0
         if instances.mesh.has_meta("theo_water"):
             # Light passes through and waves leave the box of the mesh.
             draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

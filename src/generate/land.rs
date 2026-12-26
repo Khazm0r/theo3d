@@ -309,6 +309,20 @@ impl Land {
         lerp(-MARSH, h, self.open(x, y, 9.)) + MARSH
     }
 
+    /// Above 0 where plants stand together, over about a fifth of the land.
+    pub fn grove(&self, x: f64, y: f64) -> f64 {
+        let l = (0.09 * self.small()).clamp(9., 46.);
+        let ragged = 0.2 * noise(x / 5.3, y / 5.3, self.seed ^ 0xe3);
+        noise(x / l, y / l, self.seed ^ 0xe1) + ragged - 0.33
+    }
+    /// The strip of a coast that the first dunes or the cliffs hide from the
+    /// sea. Everywhere on other land.
+    pub fn lee(&self, x: f64, y: f64) -> bool {
+        let [shore, beach, _] = self.shore;
+        let inland = shore + self.bay(x) - y;
+        self.kind != Kind::Coast || (2.2 * beach..9. * beach).contains(&inland)
+    }
+
     /// Curve of the shore around its mean line, that of the sea before it.
     pub fn bay(&self, x: f64) -> f64 {
         coastline(x, 240., 0.5, self.seed)
@@ -318,6 +332,10 @@ impl Land {
         let beach = self.shore[1];
         beach * (0.95 + 0.6 * noise(x / 41., 1.5, self.seed ^ 0x81))
             + 3. * noise(x / 11., 2.5, self.seed ^ 0x83)
+    }
+    /// Metres from there to the edge above.
+    pub fn face(&self, cell: f64) -> f64 {
+        (0.3 * self.tall).max(1.3 * cell)
     }
     /// 1 where cliffs stand behind the beach, 0 where dunes do.
     pub fn crag(&self, x: f64) -> f64 {
@@ -350,7 +368,7 @@ impl Land {
         let mut h = soft;
         if crag > 0. {
             let foot = self.foot(x);
-            let face = (0.3 * self.tall).max(1.3 * cell);
+            let face = self.face(cell);
             let top = self.tall * (1. + 0.16 * noise(x / 60., 9.5, sd ^ 0x97))
                 + 1.4 * rolling(x / 31., y / 31., sd ^ 0x99)
                 + 0.02 * (inland - foot).clamp(0., 200.);

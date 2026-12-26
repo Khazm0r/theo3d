@@ -183,6 +183,9 @@ impl GroundMap {
 pub struct GroundSpec {
     pub cover: Cover,
     pub season: Season,
+    /// Steep places show rock instead of bare earth, as cliffs do.
+    #[serde(skip)]
+    pub rocky: bool,
     /// Soils of up to two kinds of paths.
     #[serde(skip)]
     pub paths: Vec<Soil>,
@@ -204,6 +207,9 @@ impl GroundSpec {
         // Earth without a sky, on floors, has gravel instead of dry grass.
         if self.map.is_none() && self.cover == Cover::Earth {
             soils[1] = Soil::Gravel;
+        }
+        if self.rocky && soils[2] == Soil::Earth {
+            soils[2] = Soil::Rock;
         }
         soils
             .iter()

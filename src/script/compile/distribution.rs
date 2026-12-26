@@ -332,6 +332,8 @@ impl Layout {
         let snap = w.flag("snap")?;
         let avoid = w.pop("exclude").map(|s| rect(s, unit)).transpose()?;
         let wanted = self.wanted(w)?;
+        // A place on the land is a place on its surface.
+        let snap = snap || wanted.is_some();
         let (on, sought) = (wanted.unwrap_or(super::land::On::Dry), wanted.is_some());
         // What the sea has left lies on the bare part of the beach.
         let margin = match (&self.land, on) {

@@ -173,13 +173,28 @@ end",
     },
     Sown {
         name: "ThCoastShrub",
-        model: "mat ThCoastLeaf 5b6b38 detail=foliage frequency=6 rough=.6 bump=.06 contrast=.3
-model ThCoastShrub variants=<1|2|3>
-  shrub ThDryWood/ThCoastLeaf 1.25 stems=<8|14|28> leaves=<3|5|6> spread=1.1
+        model: "asset ThCoastShrub bush height=1.3 variants=<1|1|2> detail=<.3|.6|1>",
+        per: 300.,
+        most: 900.,
+        how: "where=thicket scale=.6,1.8",
+    },
+    Sown {
+        name: "ThCoastGrass",
+        model: "mat ThTallLeaf 7f8d4c detail=foliage frequency=5 rough=.75 bump=.06 contrast=.25
+model ThCoastGrass
+  reeds ThTallLeaf/ThTallLeaf/ThTallLeaf <14|34|52> 1.05 spread=.22
 end",
-        per: 260.,
-        most: 1_100.,
-        how: "where=main scale=.5,1.5",
+        per: 140.,
+        most: 1_800.,
+        how: "where=thicket scale=.6,1.3",
+    },
+    // The wind from the sea has bent them inland.
+    Sown {
+        name: "ThWindTree",
+        model: "asset ThWindTree oak_tree form=windswept height=5 variants=<1|2|2> detail=<.3|.7|1>",
+        per: 3_200.,
+        most: 130.,
+        how: "where=lee scale=.6,1.35 spacing=3.5 yaw=-30,30",
     },
 ];
 const VOLCANO: &[Sown] = &[
@@ -424,7 +439,7 @@ end",
         }
         match kind {
             Kind::Coast => {
-                self.cliffs(&land)?;
+                self.cliffs(&land, grid.cell())?;
                 self.surf(&land);
             }
             Kind::Volcano => self.streams(&land, grid.cell())?,
@@ -462,8 +477,13 @@ end",
                 let [a, b] = [-lane, lane].map(neat);
                 format!(" exclude={a},{},{b},{}", neat(-y - 1.), neat(y + 1.))
             };
+            let turn = if s.how.contains("yaw=") {
+                ""
+            } else {
+                " yaw=0,360"
+            };
             self.emit(&format!(
-                "scatter {} {n} {},{},{},{} {} snap=true yaw=0,360{free}",
+                "scatter {} {n} {},{},{},{} {} snap=true{turn}{free}",
                 s.name,
                 neat(-x),
                 neat(-y),
@@ -544,10 +564,11 @@ scatter ThLushGrass {} {a},{b},{c},{d} scale=.5,1.4 snap=true",
 
     /// Rock with real edges before the steep ground of the cliffs, and what
     /// fell from it.
-    fn cliffs(&mut self, land: &Land) -> Result<()> {
+    fn cliffs(&mut self, land: &Land, cell: f64) -> Result<()> {
         let q = self.quality;
         let [width, _] = land.size;
         let high = land.tall;
+        let face = land.face(cell);
         let step = (0.55 * high).clamp(5., 14.);
         let n = (width / step) as i32;
         let mut lines = String::new();
@@ -561,14 +582,33 @@ scatter ThLushGrass {} {a},{b},{c},{d} scale=.5,1.4 snap=true",
                 continue;
             }
             let y = land.shore[0] + land.bay(x) - land.foot(x);
-            // Buttresses lean on the slope, the top shows the grass.
+            // Buttresses lean on the slope. Behind and between them stands a
+            // row whose top reaches the grass on the edge.
             let back = 0.13 * high + 0.05 * step;
-            lines += &format!(
-                "put ThCliffFace {} yaw={} scale={}\n",
-                show([x, y - back, -0.6]),
-                neat(turn),
-                neat(size * share.min(1.))
-            );
+            let edge = |x: f64| {
+                let y = land.shore[0] + land.bay(x) - land.foot(x) - face;
+                (y, land.height(x, y - 1., cell))
+            };
+            let mut stand = |x: f64, y: f64, top: f64| {
+                // No teeth where a hollow meets the beach.
+                if top < 0.3 * high {
+                    return;
+                }
+                let size = (top + 0.6) / (0.93 * high);
+                lines += &format!(
+                    "put ThCliffFace {} yaw={} scale={}\n",
+                    show([x, y, -0.6]),
+                    neat(turn),
+                    neat(size.min(1.6))
+                );
+            };
+            stand(x, y - back, edge(x).1 * (size - 0.18));
+            let side = 0.5 * width - 0.5 * step;
+            let between = (x + 0.5 * step).min(side);
+            if land.crag(between) > 0.2 {
+                let (y, top) = edge(between);
+                stand(between, y - 0.1 * high, top + 2. * (size - 1.));
+            }
             for _ in 0..2 {
                 let away = rng.between(-0.6, 3.6);
                 // None lies beyond the edge of the ground.

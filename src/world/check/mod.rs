@@ -6,6 +6,7 @@
 //! A finding that is wrong costs more trust than one that is missing. In
 //! doubt a check stays silent.
 mod body;
+mod buried;
 mod doors;
 pub(crate) mod fit;
 mod flood;
@@ -319,6 +320,7 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
     let (mut things, mut places) = (vec![], vec![]);
     let mut list = ways::inspect(&scene, &rooms);
     list.extend(flood::inspect(&scene, &rooms));
+    list.extend(buried::inspect(&scene, &rooms));
 
     list.extend(sight::inspect(&scene, &rooms, memory.as_ref(), &mut places));
     list.extend(things::inspect(

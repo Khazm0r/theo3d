@@ -250,7 +250,7 @@ One line gives the shape of the land, its soils and grass, plants and rocks, lig
 * `height` sets the dunes, islands, cliffs or the cone, `clearing` the level middle, `density=0..3` the amount of plants and rocks, `seed` the variant. `ground`, `season`, `grass` and `flowers` work as before.
 * `edge=open` goes on to the horizon. `edge=mountains` or `hills` closes the area, except at a coast.
 * Buildings, `path`, `clear` and `lake` work as in every landscape. In a swamp houses and paths stand on dry ground above the water. The volcano itself lies towards +Y.
-* `scatter` finds fitting places: `scatter Crate 40 -90,-90,90,90 where=flat`. The words are `dry`, `flat`, `slope`, `shallow` (up to a knee deep), `water`, `shore`, `patch` (gravel, dune sand, mud or old lava), `main`, `strand` (where the sea leaves driftwood) and `any`.
+* `scatter` finds fitting places: `scatter Crate 40 -90,-90,90,90 where=flat`. The words are `dry`, `flat`, `slope`, `shallow` (up to a knee deep), `water`, `shore`, `patch` (gravel, dune sand, mud or old lava), `main`, `strand` (where the sea leaves driftwood), `thicket` (gentle ground, in groups with open land between them), `lee` (the same, on a coast only behind the dunes and cliffs) and `any`. With `where=` things stand on the ground, `snap=true` is not needed.
 * `ground ... land=desert:400,400,5,24,7` is the bare shape: width, depth, height, clearing and seed. A coast adds the distance of the shore, the width of the beach and the share of cliffs.
 
 ### Buildings in a landscape
@@ -542,7 +542,7 @@ put willow -9,3 snap=true
 | Crops | `cabbage`, `pumpkin`, `carrot`, `tomato`, `corn`, `wheat`, `vine` |
 
 * The season follows `biome`, or `season=` of `ground` and `landscape`. In winter shrubs and leafy trees are bare, spruce and pine carry snow. `quality standard` and `blockout` draw fewer leaves.
-* For other settings define the plant yourself: `asset Rose flower_bush height=1.5 color=c02040 variants=3 season=autumn detail=.6`. `form=` chooses a kind of `flower` (`tulip`, `daisy`, `poppy`, `bellflower`, `sunflower`), `mushroom` (`brown`, `red`) or `cactus` (`column`, `barrel`, `paddles`). `color` is that of blossoms, berries or fruit. Your own model of the same name always wins.
+* For other settings define the plant yourself: `asset Rose flower_bush height=1.5 color=c02040 variants=3 season=autumn detail=.6`. `form=` chooses a kind of `flower` (`tulip`, `daisy`, `poppy`, `bellflower`, `sunflower`), `mushroom` (`brown`, `red`) or `cactus` (`column`, `barrel`, `paddles`). `form=windswept` bends an `oak_tree` or `scots_pine` away from the wind of a coast. `color` is that of blossoms, berries or fruit. Your own model of the same name always wins.
 * Every plant has two simpler forms of its own for the distance, the trees of a forest three, so leave `lod` out. Leaves, grasses and thin trees move in the wind of Godot. The `wind` value of the materials has the direction and strength.
 * `spruce`, `scots_pine`, `oak_tree`, `beech` and `linden` are made for forests of thousands: `scatter spruce 800 -100,-100,100,100 snap=true yaw=0,360 scale=.7,1.25 spacing=3`. `fir` and `oak` stay the plain trees of older areas.
 * Only trunks and cacti stop a player. Everything else has no collision.

@@ -203,10 +203,24 @@ impl<'a> Kit<'a> {
         colors.map(|c| self.paint(Skin::Leaf, c))
     }
 
+    /// A steady wind bends everything towards -Y and flattens it.
+    fn sweep(&self, p: &Vec3) -> Vec3 {
+        if self.plant.form.as_deref() != Some("windswept") {
+            return *p;
+        }
+        let h = self.plant.height;
+        let up = (p.z / h).max(0.);
+        Vec3::new(
+            p.x,
+            p.y - 0.5 * h * up * up,
+            p.z * (1. - 0.22 * up.min(1.2)),
+        )
+    }
+
     /// One closed body. Its faces may be given inside out. A body that would
     /// cross itself is left out, that is rare and nobody misses a leaf.
     pub fn shell(&mut self, mat: Paint, points: &[Vec3], triangles: &[[u32; 3]]) {
-        let snap = |p: &Vec3| (*p * GRID).round() / GRID;
+        let snap = |p: &Vec3| (self.sweep(p) * GRID).round() / GRID;
         let mut mesh = Mesh {
             vertices: points.iter().map(snap).collect(),
             triangles: triangles.to_vec(),

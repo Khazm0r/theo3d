@@ -731,10 +731,12 @@ impl Ground {
         let ends = |f: fn(f32, f32) -> f32| heights.z.iter().copied().reduce(f).unwrap_or(0.);
         let span = [ends(f32::min).into(), ends(f32::max).into()];
         let map = Arc::new(map);
+        let land = site.terrain.shape.land.as_ref();
         let new = Self {
             spec: GroundSpec {
                 cover: dress.cover,
                 season: dress.season,
+                rocky: land.is_some_and(|l| l.shore[2] > 0.),
                 paths: soils,
                 map: Some(map.clone()),
                 shift: site.shift,
