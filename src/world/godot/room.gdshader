@@ -85,7 +85,7 @@ void fragment() {
         c *= 1.0 - 0.45 * mix(0.17, post, clamp(0.6 / px - 1.0, 0.0, 1.0));
         float cover = clamp((high - p.y) / px + 0.5, 0.0, 1.0) * beside * step(0.1, high);
         // Open shelves are lighter in rows.
-        float boards = mix(0.5, step(0.3, fract(p.y / 0.42)), clamp(0.21 / px - 0.5, 0.0, 1.0));
+        float boards = mix(0.7, clamp(0.5 + (0.147 - abs(fract(p.y / 0.42) - 0.5) * 0.42) / px, 0.0, 1.0), clamp(0.21 / px - 0.5, 0.0, 1.0));
         c = mix(c, ground * (0.35 + 0.5 * other + (r > 0.85 ? 0.7 * boards : 0.0)), cover);
         // Some cloth hangs on a free wall.
         if (r < 0.14) {
