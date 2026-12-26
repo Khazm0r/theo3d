@@ -1156,6 +1156,31 @@ impl Layout<'_> {
         }
         Ok(())
     }
+    /// Place of the pattern at which a tower breaks like the walls that meet
+    /// it, the same for every `ruin`.
+    fn suits(&self, t: &Tower, pieces: &[Piece], ends: impl Iterator<Item = [usize; 2]>) -> usize {
+        let decay = Decay {
+            ruin: self.ask.ruin,
+            seed: self.ask.seed,
+        };
+        let ends: Vec<_> = ends
+            .map(|[i, e]| {
+                let p = &pieces[i];
+                let far = self.ask.legs[p.leg].at(p.span[1 - e], 0.);
+                let face = t.exit([far[0] - t.at[0], far[1] - t.at[1]]).0;
+                (face as f64 + 0.5, decay.weak((i % PERIOD + e) as f64))
+            })
+            .collect();
+        let miss = |c: usize| {
+            let c = c as f64;
+            // The last side ends where the first one begins.
+            let round = (decay.weak(c) - decay.weak(c + 4.)).abs();
+            let all = ends.iter().map(|(u, w)| (decay.weak(c + u) - w).abs());
+            all.fold(round, f64::max)
+        };
+        let all = (0..PERIOD - 4).map(|c| (c, miss(c)));
+        all.min_by(|a, b| a.1.total_cmp(&b.1)).map_or(0, |c| c.0)
+    }
     /// Towers with a room at the height of the walk.
     fn keeps(&self, plan: &mut Plan, pieces: &[Piece], towers: &mut [Tower]) -> Result<()> {
         let a = self.ask;
@@ -1163,7 +1188,7 @@ impl Layout<'_> {
         for t in towers {
             let ends = pieces.iter().enumerate().flat_map(|(i, p)| {
                 let leg = &a.legs[p.leg];
-                [0, 1].map(|e| (gap(leg.at(p.span[e], 0.), t.at), p.z[e], i))
+                [0, 1].map(|e| (gap(leg.at(p.span[e], 0.), t.at), p.z[e], [i, e]))
             });
             let near = ends.filter(|e| e.0 < 0.8 * t.side);
             let all: Vec<_> = near.collect();
@@ -1172,7 +1197,10 @@ impl Layout<'_> {
             if !t.z.is_finite() {
                 t.z = self.relief.heights(&[t.at])?[0];
             }
-            t.cell = all.first().map_or(0, |e| e.2);
+            t.cell = all.first().map_or(0, |e| e.2[0]);
+            if a.ruin > 0. {
+                t.cell = self.suits(t, pieces, all.iter().map(|e| e.2));
+            }
             let top = a.high + ROOM;
             let decay = self.decay(t.cell);
             let turn = |x: f64, y: f64| {

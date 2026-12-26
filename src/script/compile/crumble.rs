@@ -23,6 +23,9 @@ const TOUCH: f64 = 0.06;
 const CAP: f64 = 0.4;
 /// How far a broken roof stands out from the only wall that holds it.
 const REACH: f64 = 1.3;
+/// The broken edge climbs at most this much per metre, else masonry would be
+/// left in tall spikes. A piece is so at least half as wide as high.
+const CLIMB: f64 = 1.6;
 /// Cells across the narrowest piece of a roof, with the wall below it.
 const NECK: i64 = 4;
 /// From here on nobody lives in a ruin and its fires are out.
@@ -164,6 +167,58 @@ struct Tops {
     cell: f64,
     map: BTreeMap<(i64, i64), f64>,
 }
+/// A wall seen from above: its extent, its length and the cells below it.
+struct Wall {
+    bounds: Bounds,
+    long: f64,
+    cells: BTreeSet<(i64, i64)>,
+}
+impl Wall {
+    /// A part that is high and thin, whichever way it runs or bends.
+    fn new(bounds: &Bounds, mesh: &Mesh, to: impl Fn(Vec3) -> Vec3) -> Option<Self> {
+        let place = |v: f64| (v / CAP).floor() as i64;
+        let size = bounds.hi - bounds.lo;
+        if size.z <= 1. {
+            return None;
+        }
+        let mut cells = BTreeSet::new();
+        if size.x.min(size.y) < 1.3 {
+            for i in place(bounds.lo.x)..=place(bounds.hi.x) {
+                cells.extend((place(bounds.lo.y)..=place(bounds.hi.y)).map(|j| (i, j)));
+            }
+            return Some(Self {
+                bounds: *bounds,
+                long: size.x.max(size.y),
+                cells,
+            });
+        }
+        let (mut six, mut steep) = (0., 0.);
+        for t in &mesh.triangles {
+            let [a, b, c] = t.map(|i| to(mesh.vertices[i as usize]));
+            let up = (b - a).cross(c - a);
+            let mid = bounds.lo;
+            six += (a - mid).dot((b - mid).cross(c - mid));
+            if up.z.abs() > 0.2 * up.length() {
+                continue;
+            }
+            steep += 0.5 * up.length();
+            let long = (b - a).length().max((c - a).length()).max((c - b).length());
+            let n = ((long / 0.2).ceil() as usize).clamp(1, 100);
+            for i in 0..=n {
+                for j in 0..=n - i {
+                    let p = a + (b - a) * (i as f64 / n as f64) + (c - a) * (j as f64 / n as f64);
+                    cells.insert((place(p.x), place(p.y)));
+                }
+            }
+        }
+        let thick = six.abs() / 3. / steep.max(1e-9);
+        (thick < 1.3).then(|| Self {
+            bounds: *bounds,
+            long: 0.5 * steep / size.z,
+            cells,
+        })
+    }
+}
 impl Tops {
     fn key(&self, x: f64, y: f64) -> (i64, i64) {
         (
@@ -197,38 +252,78 @@ struct Ruin<'a> {
     tops: Tops,
     /// Height below ceilings and roofs that have lost their walls.
     caps: BTreeMap<(i64, i64), f64>,
+    /// Height up to which walls stand without any help of a ceiling.
+    firm: BTreeMap<(i64, i64), f64>,
+    /// Share of the height that is left at the corners of a grid.
+    shares: BTreeMap<(i64, i64), f64>,
 }
 impl Ruin<'_> {
+    /// Take down what would stand as a spike beside a deeper gap.
+    fn slopes(&mut self) {
+        let mut spots = BTreeMap::new();
+        for ((i, j), top) in &self.tops.map {
+            let at = |v: i64| ((v as f64 + 0.5) * self.tops.cell / CAP).round() as i64;
+            for a in at(*i) - 1..=at(*i) + 1 {
+                for b in at(*j) - 1..=at(*j) + 1 {
+                    let z = spots.entry((a, b)).or_insert(*top);
+                    *z = z.max(*top);
+                }
+            }
+        }
+        let raw = |p: &(i64, i64)| self.c.left(p.0 as f64 * CAP, p.1 as f64 * CAP);
+        let raw: BTreeMap<_, _> = spots.keys().map(|p| (*p, raw(p))).collect();
+        let slow = |(p, top): (&(i64, i64), &f64)| {
+            let own = raw[p];
+            let rise = CLIMB * CAP / top.max(1.);
+            // No gap further away can matter.
+            let far = (own / rise).ceil() as i64;
+            let mut best = own;
+            for i in -far..=far {
+                for (q, left) in raw.range((p.0 + i, p.1 - far)..=(p.0 + i, p.1 + far)) {
+                    let d = (i as f64).hypot((q.1 - p.1) as f64);
+                    best = best.min(left + rise * d);
+                }
+            }
+            (*p, best)
+        };
+        self.shares = spots.iter().map(slow).collect();
+    }
+    /// What is left of the height at a place, as a share.
+    fn left(&self, x: f64, y: f64) -> f64 {
+        let (u, v) = (x / CAP, y / CAP);
+        let (i, j) = (u.floor(), v.floor());
+        let (s, t) = (u - i, v - j);
+        let at = |a: i64, b: i64| self.shares.get(&(i as i64 + a, j as i64 + b)).copied();
+        match (at(0, 0), at(1, 0), at(0, 1), at(1, 1)) {
+            (Some(a), Some(b), Some(c), Some(d)) => {
+                let (low, high) = (a + (b - a) * s, c + (d - c) * s);
+                low + (high - low) * t
+            }
+            _ => self.c.left(x, y),
+        }
+    }
     /// Ceilings and roofs need walls that still reach them: one on both
     /// sides, or one within arm's reach.
-    fn overhead(&mut self, all: &[Bounds]) {
-        let upright = |b: &&Bounds| {
-            let size = b.hi - b.lo;
-            size.z > 1. && size.x.min(size.y) < 1.3
-        };
-        let walls: Vec<_> = all.iter().filter(upright).collect();
+    fn overhead(&mut self, all: &[Bounds], walls: &[Wall]) {
         let place = |v: f64| (v / CAP).floor() as i64;
         // Columns, walls of one storey after the other, then the eaves.
         let mut sizes: BTreeMap<i64, f64> = BTreeMap::new();
-        for b in &walls {
-            let size = b.hi - b.lo;
-            *sizes.entry((b.hi.z / 0.3).round() as i64).or_default() += size.x.max(size.y);
+        for w in walls {
+            let level = (w.bounds.hi.z / 0.3).round() as i64;
+            *sizes.entry(level).or_default() += w.long;
         }
         let levels = sizes.into_iter().filter(|l| l.0 > 6 && l.1 > 4.);
         let mut caps = BTreeMap::new();
         for level in levels.map(|l| l.0 as f64 * 0.3) {
             let mut strong = BTreeSet::new();
-            let reach = |b: &&&Bounds| b.hi.z > level - 0.3 && b.lo.z < level - 0.6;
-            for b in walls.iter().filter(reach) {
-                for i in place(b.lo.x)..=place(b.hi.x) {
-                    for j in place(b.lo.y)..=place(b.hi.y) {
-                        let [x, y] = [i, j].map(|v| (v as f64 + 0.5) * CAP);
-                        if self.sky(x, y) > level - 0.4 {
-                            strong.insert((i, j));
-                        }
-                    }
+            let reach = |w: &&Wall| w.bounds.hi.z > level - 0.3 && w.bounds.lo.z < level - 0.6;
+            for (i, j) in walls.iter().filter(reach).flat_map(|w| &w.cells) {
+                let [x, y] = [*i, *j].map(|v| (v as f64 + 0.5) * CAP);
+                if self.sky(x, y) > level - 0.4 {
+                    strong.insert((*i, *j));
                 }
             }
+            self.firm.extend(strong.iter().map(|p| (*p, level)));
             let whole = Bounds::new(all.iter().flat_map(|b| [b.lo, b.hi]));
             let (a, c) = (whole.lo, whole.hi);
             let mut open = vec![];
@@ -316,11 +411,13 @@ impl Ruin<'_> {
         // An uneven edge.
         let [u, v] = [71, 72].map(|s| 0.8 * (self.c.wave(x, y, 0.5, s) - 0.5));
         let place = |v: f64| (v / CAP).floor() as i64;
+        let firm = self.firm.get(&(place(x), place(y))).copied();
         let cap = self.caps.get(&(place(x + u), place(y + v)));
+        let cap = cap.filter(|z| firm.is_none_or(|f| **z > f));
         self.edge(x, y).min(cap.copied().unwrap_or(f64::INFINITY))
     }
     fn edge(&self, x: f64, y: f64) -> f64 {
-        let left = self.c.left(x, y);
+        let left = self.left(x, y);
         match self.tops.at(x, y) {
             Some(top) if left < 1. => (left * top).max(FLOOR),
             _ => f64::INFINITY,
@@ -785,8 +882,17 @@ impl State {
             c,
             tops: Tops::new(&bounds),
             caps: BTreeMap::new(),
+            firm: BTreeMap::new(),
+            shares: BTreeMap::new(),
         };
-        ruin.overhead(&bounds);
+        ruin.slopes();
+        let walls = rests.iter().filter_map(|r| {
+            let (_, id, local, _) = &places[r.owner];
+            let mesh = models[id].as_ref()?.parts[r.part].body.mesh();
+            Wall::new(&r.bounds, mesh, |v| local.to(v))
+        });
+        let walls: Vec<_> = walls.collect();
+        ruin.overhead(&bounds, &walls);
         let whole = Bounds::new(bounds.iter().flat_map(|b| [b.lo, b.hi]));
         // Parts that loose something, one after the other or side by side.
         let done = theo_geom::try_parts(

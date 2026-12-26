@@ -56,15 +56,18 @@ impl Decay {
         let at = |k: i64| hash(self.seed, (i as i64 + k).rem_euclid(nodes), salt);
         at(0) + (at(1) - at(0)) * t
     }
+    /// Where a wall breaks first, in 0..1 and the same for every `ruin`.
+    pub fn weak(&self, u: f64) -> f64 {
+        let n =
+            0.7 * self.wave(u, 0.25, 1) + 0.21 * self.wave(u, 1., 2) + 0.09 * self.wave(u, 4., 3);
+        // Sums of noise crowd around the middle.
+        ((n - 0.5) * 1.6 + 0.5).clamp(0., 0.98)
+    }
     pub fn loss(&self, u: f64) -> f64 {
         if self.ruin <= 0. {
             return 0.;
         }
-        let n =
-            0.7 * self.wave(u, 0.25, 1) + 0.21 * self.wave(u, 1., 2) + 0.09 * self.wave(u, 4., 3);
-        // Sums of noise crowd around the middle.
-        let n = ((n - 0.5) * 1.6 + 0.5).clamp(0., 0.98);
-        ((1.35 * self.ruin - 0.9 * (1. - n)) / 0.6).clamp(0., 1.)
+        ((1.35 * self.ruin - 0.9 * (1. - self.weak(u))) / 0.6).clamp(0., 1.)
     }
 }
 

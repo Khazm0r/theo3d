@@ -8,7 +8,7 @@ const FOOT: f64 = -0.25;
 const STONES: usize = 236;
 /// Height of the breastwork and of the merlons above the walk.
 const BREAST: f64 = 0.95;
-const MERLON: f64 = 1.95;
+pub(super) const MERLON: f64 = 1.95;
 /// Its thickness, and that of the shell of a tower.
 const SHELL: f64 = 0.5;
 

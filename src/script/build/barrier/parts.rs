@@ -6,6 +6,10 @@ use super::*;
 /// Blocks stand this much before the wall.
 const PROUD: f64 = 0.03;
 const FOOT: f64 = -0.3;
+/// The top of a broken wall is loose, nothing rests on so much of it.
+const LOOSE: f64 = 0.5;
+/// Whether something carries a slab over a stretch in X and one in Y.
+type Holds<'a> = dyn Fn([f64; 2], [f64; 2]) -> bool + 'a;
 
 /// Where two lines meet, each a point and a direction.
 fn cross(p: [f64; 2], a: [f64; 2], q: [f64; 2], b: [f64; 2]) -> [f64; 2] {
@@ -46,11 +50,10 @@ impl Builder<'_> {
         self.prism(mat, rings)
     }
     /// Lower and upper edge of the blocks that are still there.
-    fn rows(&self, k: &Work<'_>, high: f64, full: f64) -> Vec<[f64; 2]> {
+    fn rows(&self, k: &Work<'_>, high: f64, full: f64, loss: f64) -> Vec<[f64; 2]> {
         let size = QUOIN.max(k.high / 14.);
         let n = ((high - FOOT) / size).round().max(1.) as usize;
         let z = steps(FOOT, high, n);
-        let loss = k.decay.loss(k.cell);
         z.windows(2)
             .enumerate()
             .take_while(|(i, p)| {
@@ -85,7 +88,10 @@ impl Builder<'_> {
         };
         let e_b = end((off(nb, s_ * half), b), (off(na, -s_ * half), a));
         let e_a = end((off(na, s_ * half), a), (off(nb, -s_ * half), b));
-        for (i, z) in self.rows(k, k.high, k.high + 0.2).into_iter().enumerate() {
+        // Without its walls a corner would be left as a pole.
+        let loss = [-0.2, -0.1, 0., 0.1, 0.2].map(|u| k.decay.loss((k.cell + u).max(0.)));
+        let loss = loss.into_iter().fold(0., f64::max);
+        for (i, z) in (self.rows(k, k.high, k.high + 0.2, loss).into_iter()).enumerate() {
             let mut rng = k.rng("arm", i);
             let arm = k.long * rng.between(0.85, 1.1);
             let mat = Self::block_mat(k, i);
@@ -112,7 +118,8 @@ impl Builder<'_> {
     /// Blocks at the free end of a wall, which runs on along X.
     pub(super) fn quoins(&mut self, k: &Work<'_>) -> Result<()> {
         let half = 0.5 * k.thick + PROUD;
-        for (i, z) in self.rows(k, k.high, k.high + 0.2).into_iter().enumerate() {
+        let loss = k.decay.loss(k.cell);
+        for (i, z) in (self.rows(k, k.high, k.high + 0.2, loss).into_iter()).enumerate() {
             let mut rng = k.rng("arm", i);
             let far = k.long * if i % 2 == 0 { 1. } else { 0.6 } * rng.between(0.9, 1.1);
             let mat = Self::block_mat(k, i);
@@ -124,7 +131,7 @@ impl Builder<'_> {
     /// A square pier with a cap, for gates.
     pub(super) fn pier(&mut self, k: &Work<'_>) -> Result<()> {
         let half = 0.5 * k.long;
-        let rows = self.rows(k, k.high, k.high + 0.1);
+        let rows = self.rows(k, k.high, k.high + 0.1, k.decay.loss(k.cell));
         let whole = rows.len() == ((k.high - FOOT) / QUOIN.max(k.high / 14.)).round() as usize;
         let top = rows.last().map_or(0., |r| r[1]);
         for (i, z) in rows.into_iter().enumerate() {
@@ -231,17 +238,24 @@ impl Builder<'_> {
         self.hull(k, [0., -0.04, low], [l, 0.04, h], 0.);
         Ok(())
     }
-    /// The inside of a tower: solid up to its room, a floor, a roof.
+    /// The inside of a tower: solid up to its room, a floor, a roof. In a ruin
+    /// it follows the four walls around it.
     pub(super) fn heart(&mut self, k: &Work<'_>) -> Result<()> {
         // `thick` is the height of the room above the walk here.
         let (half, walk, top) = (0.5 * k.long, k.thick, k.high);
         let [main, slab] = [4, 3].map(|i| k.mat(i).to_owned());
-        let loss = k.decay.loss(k.cell);
-        let full = top + 2.;
-        let left = (1. - loss) * full;
-        let foot = left.min(walk);
         let inner = half - 0.2;
-        let whole = left >= walk;
+        // Middle of the walls, which run around it one after the other.
+        let ring = half + 0.075;
+        let left = |face: usize, s: f64| {
+            let u = face as f64 + ((s + ring) / (2. * ring)).clamp(0., 1.);
+            (1. - k.decay.loss(k.cell + u)) * (top + masonry::MERLON)
+        };
+        let least = |z: f64| {
+            let all = (0..4).flat_map(|f| steps(-ring, ring, 24).into_iter().map(move |s| (f, s)));
+            k.decay.ruin <= 0. || all.into_iter().all(|(f, s)| left(f, s) >= z)
+        };
+        let whole = least(walk + LOOSE);
         let n = if whole { 1 } else { 12 };
         let xs = steps(-inner, inner, n);
         let square = Work {
@@ -252,38 +266,73 @@ impl Builder<'_> {
                 ..*k
             }
         };
+        // The filling has slid out where a wall no longer holds it.
+        let foot = |x: f64, y: f64| {
+            let sides = [[x, y], [y, -x], [-x, -y], [-y, x]].into_iter().enumerate();
+            let slope = sides.map(|(f, [out, s])| left(f, s) + 0.9 * (inner - out));
+            slope.fold(walk, f64::min)
+        };
         let rough = |i: usize, j: usize| {
-            if whole {
+            let z = foot(xs[i], xs[j]);
+            if whole || z >= walk {
                 walk - 0.02
             } else {
-                foot - 0.9 * hash(k.seed, i as i64, j as i64) * loss
+                z - 0.3 * hash(k.seed, i as i64, j as i64)
             }
         };
         self.filling(&square, &main, [&xs, &xs], -1.2, rough)?;
-        self.hull(
-            k,
-            [-inner, -inner, -1.2],
-            [inner, inner, foot - if whole { 0. } else { 0.4 * loss }],
-            0.,
-        );
-        let mut plate = |z: f64, half: f64| -> Result<()> {
-            let m = if k.coarse > 0 { 1 } else { 5 };
-            let at = steps(-half, half, m);
+        if whole {
+            self.hull(k, [-inner, -inner, -1.2], [inner, inner, walk], 0.);
+        } else {
+            let at = steps(-inner, inner, 4);
+            for (y, x) in at
+                .windows(2)
+                .flat_map(|y| at.windows(2).map(move |x| (y, x)))
+            {
+                let z = foot(0.5 * (x[0] + x[1]), 0.5 * (y[0] + y[1])) - 0.15;
+                if z > 0. {
+                    self.hull(k, [x[0], y[0], -1.2], [x[1], y[1], z], 0.);
+                }
+            }
+        }
+        // Slabs, all of them or those that something still carries.
+        let mut plate = |z: f64, holds: Option<&Holds<'_>>| -> Result<()> {
+            let m = match holds {
+                None if k.coarse > 0 => 1,
+                None => 5,
+                Some(_) => ((2. * inner / 0.9).ceil() as usize).max(5),
+            };
+            let at = steps(-inner, inner, m);
             for (j, y) in at.windows(2).enumerate() {
                 for (i, x) in at.windows(2).enumerate() {
+                    if holds.is_some_and(|h| !h([x[0], x[1]], [y[0], y[1]])) {
+                        continue;
+                    }
                     let mat = Self::block_mat(k, j * m + i);
                     let line = [[x[0], y[0]], [x[1], y[0]], [x[1], y[1]], [x[0], y[1]]];
-                    let line = line.map(|p| p.map(|v| v * 0.998));
-                    self.block_on(k, &mat, &line, [z - 0.14, z], |_| 0.)?;
+                    let thin = line.map(|p| p.map(|v| v * 0.998));
+                    self.block_on(k, &mat, &thin, [z - 0.14, z], |_| 0.)?;
+                    if holds.is_some() && z > top {
+                        let mid = v(0.5 * (x[0] + x[1]), 0.5 * (y[0] + y[1]), z - 0.27);
+                        let size = v(x[1] - x[0], y[1] - y[0], 0.2);
+                        self.block(&slab, mid, size, O)?;
+                        self.hull(k, [x[0], y[0], z - 0.35], [x[1], y[1], z], 0.);
+                    }
                 }
             }
             Ok(())
         };
         if whole {
-            plate(walk + 0.05, inner)?;
+            plate(walk + 0.05, None)?;
+        } else {
+            let on = |x: [f64; 2], y: [f64; 2]| {
+                x.iter()
+                    .all(|x| y.iter().all(|y| foot(*x, *y) >= walk - 1e-6))
+            };
+            plate(walk + 0.05, Some(&on))?;
         }
-        if left >= top {
-            plate(top + 0.05, inner)?;
+        if least(top + LOOSE) {
+            plate(top + 0.05, None)?;
             self.block(
                 &slab,
                 v(0., 0., top - 0.22),
@@ -296,6 +345,20 @@ impl Builder<'_> {
                 [inner, inner, top + 0.05],
                 0.,
             );
+        } else {
+            // A broken roof is a ledge along the walls that still reach it.
+            let on = |x: [f64; 2], y: [f64; 2]| {
+                let stands = |f: usize, a: f64, b: f64| {
+                    let mut all = steps(a.min(b) - 0.25, a.max(b) + 0.25, 8).into_iter();
+                    all.all(|s| left(f, s) >= top + LOOSE)
+                };
+                let edge = inner - 1e-6;
+                x[1] > edge && stands(0, y[0], y[1])
+                    || y[1] > edge && stands(1, -x[0], -x[1])
+                    || x[0] < -edge && stands(2, -y[0], -y[1])
+                    || y[0] < -edge && stands(3, x[0], x[1])
+            };
+            plate(top + 0.05, Some(&on))?;
         }
         Ok(())
     }
