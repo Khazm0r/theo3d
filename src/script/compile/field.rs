@@ -101,6 +101,15 @@ pub(super) struct Bed {
 }
 /// Rows and steps of one piece of soil.
 const PIECE: f64 = 14.;
+fn pieces(all: f64) -> usize {
+    ((all / PIECE).ceil() as usize).clamp(1, 12)
+}
+/// Pieces along rows of this length, steps in each of them and their length.
+fn steps(long: f64) -> (usize, usize, f64) {
+    let along = pieces(long);
+    let count = (long / along as f64 / 0.75).ceil().max(1.);
+    (along, count as usize, long / along as f64 / count)
+}
 
 impl State {
     pub(super) fn field(&mut self, w: &mut Words<'_>, line: usize, tail: &str) -> Result<()> {
@@ -138,6 +147,7 @@ impl State {
         let count = ((long / step) as usize).max(1);
         let wide = 2. * field.half[0] / rows as f64;
         let high = if bare { 0. } else { 0.02 + ridge };
+        let slope = steps(2. * field.half[1]).2;
         let taken = self.layout.members.len();
         if taken + rows * count > MAX_INSTANCES {
             return Err(Diagnostic::limit("instances", MAX_INSTANCES));
@@ -165,7 +175,13 @@ impl State {
                 {
                     continue;
                 }
-                at.z += high;
+                // Ridges run down into the ground over the last step.
+                let end = ((field.half[1] - y.abs()) / slope).min(1.);
+                at.z += if bare {
+                    0.
+                } else {
+                    high - (1. - end) * (high + 0.065)
+                };
                 let yaw = field.yaw + if free { 360. * turn } else { 0. };
                 let mut none = Words::parse("", self.unit)?;
                 let mut p = Placement::new(id, at, &mut none)?;
@@ -209,12 +225,8 @@ impl State {
     fn soil(&mut self, index: usize, bed: &Bed, ground: Option<&Heights>) -> Result<()> {
         let field = &bed.field;
         let long = 2. * field.half[1];
-        let pieces = |all: f64| ((all / PIECE).ceil() as usize).clamp(1, 12);
         let across = pieces(2. * field.half[0]).min(bed.rows);
-        let along = pieces(long);
-        let step = (long / along as f64 / 0.75).ceil().max(1.);
-        let step = long / along as f64 / step;
-        let steps = (long / along as f64 / step).round() as usize;
+        let (along, steps, step) = steps(long);
         // First row, number of rows and corner of a piece.
         let piece = |i: usize, j: usize| {
             let [a, b] = [i, i + 1].map(|i| i * bed.rows / across);

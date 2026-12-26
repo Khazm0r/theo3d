@@ -135,6 +135,45 @@ fn a_field_follows_the_ground() {
     assert!(info.get("hints").is_none(), "{info}");
 }
 
+/// The soil runs down into the ground at both ends of a row.
+#[test]
+fn plants_at_the_end_of_a_row_stand_on_the_soil() {
+    for (crop, ridge) in [
+        ("wheat", 0.05),
+        ("cabbage", 0.13),
+        ("corn", 0.11),
+        ("vines", 0.08),
+        ("flowers", 0.1),
+        ("carrots", 0.13),
+        ("pumpkins", 0.12),
+        ("tomatoes", 0.13),
+    ] {
+        let id = match crop {
+            "vines" => "vine",
+            "tomatoes" => "tomato",
+            c => c.strip_suffix('s').unwrap_or(c),
+        };
+        for more in ["", " furrows=false"] {
+            let text = format!("world A\nfield 0,0 8,9 crop={crop}{more}\n");
+            let world = json(&["--expand"], &text);
+            let mut ends = 0;
+            for p in places(&world, id) {
+                let [y, z] = [1, 2].map(|i| p["at"][i].as_f64().unwrap());
+                // Twelve steps of 0.75 m, the last one is the slope.
+                let share = ((4.5 - y.abs()) / 0.75).min(1.);
+                let soil = -0.05 + share * (ridge + 0.035 + 0.05);
+                let soil = if more.is_empty() { soil } else { 0. };
+                assert!(
+                    (-0.02..=0.).contains(&(z - soil)),
+                    "{crop}{more} {y}: {z} {soil}"
+                );
+                ends += usize::from(share < 1.);
+            }
+            assert!(ends > 0 || ["vines", "pumpkins"].contains(&crop), "{crop}");
+        }
+    }
+}
+
 #[test]
 fn crops_and_mistakes() {
     for crop in ["corn", "vines", "flowers", "pumpkins", "fern"] {
