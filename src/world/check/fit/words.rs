@@ -141,7 +141,7 @@ const RULES: [Rule; 26] = [
         name: "a tree",
         words: &["tree"],
         alone: &[
-            "oak", "fir", "pine", "birch", "spruce", "tanne", "fichte", "birke",
+            "oak", "fir", "pine", "birch", "willow", "spruce", "tanne", "fichte", "birke",
         ],
         ends: &["baum", "baeume"],
         not: &[
