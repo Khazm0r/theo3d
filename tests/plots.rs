@@ -129,7 +129,7 @@ fn stairs_open_the_ground_and_nothing_grows_inside() {
     // Bodies without height maps carry triangles in metres.
     let list = |s: &str| -> Vec<f64> {
         let s = s.split_once('(').unwrap().1.trim_end_matches(')');
-        s.split(", ").map(|v| v.parse().unwrap()).collect()
+        s.split(',').map(|v| v.trim().parse().unwrap()).collect()
     };
     let hole = option(plot, "holes=");
     let mut faces = 0;
@@ -166,8 +166,11 @@ fn stairs_open_the_ground_and_nothing_grows_inside() {
         };
         let (wide, deep) = (size(), size());
         let data = list(rest.next().unwrap());
-        let end = scene.find(&format!("shape = SubResource(\"{id}\")"));
-        let node = &scene[scene[..end.unwrap()].rfind("[node").unwrap()..];
+        // The grass reads heights of its own.
+        let Some(end) = scene.find(&format!("shape = SubResource(\"{id}\")")) else {
+            continue;
+        };
+        let node = &scene[scene[..end].rfind("[node").unwrap()..];
         let (at, step) = (
             list(line(node, "position = ")),
             list(line(node, "scale = "))[0],

@@ -330,6 +330,7 @@ pub(super) mod tests {
             relief: 6.,
             base: 1.,
             plaza: 0.,
+            origin: [0; 2],
             water: Waters::default(),
             shape: Arc::default(),
             plots: Plots::new(vec![plot]),

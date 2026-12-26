@@ -796,6 +796,9 @@ impl State {
                 self.name = w.name()?.to_owned();
                 self.seed = to_seed(w.pop("seed").unwrap_or("1"))?;
                 self.job = json!({"v":1,"seed":self.seed,"chunk":w.size("chunk",32.)?,"far":w.size("far",1000.)?,"view":[0,-10,5]});
+                if let Some(at) = w.pop("origin") {
+                    self.job["origin"] = json!(w.unit.list::<2>(at)?);
+                }
                 self.studio = json!({});
             }
             "bounce" => {

@@ -177,7 +177,7 @@ shader_parameter/rough = {}
                 write!(
                     scene,
                     "shader_parameter/mapped = true\nshader_parameter/weights = ExtResource(\"5_map\")\nshader_parameter/area = {}\n",
-                    area(g)
+                    placed(g)
                 )
                 .unwrap();
             }
@@ -210,7 +210,7 @@ shader_parameter/height = {}
 shader_parameter/span = Vector2({}, {})
 shader_parameter/flowers = {}
 "#,
-            area(g),
+            placed(g),
             self.soils.len(),
             ends(0),
             ends(1),
@@ -260,7 +260,14 @@ span = Vector2({}, {})
             g.span[1],
         )
         .unwrap();
+        if g.spec.shift != [0.; 2] {
+            writeln!(scene, "shift = {}", shift(g.spec.shift)).unwrap();
+        }
     }
+}
+/// A place in a larger world for the engine.
+pub(super) fn shift([x, y]: [f64; 2]) -> String {
+    format!("Vector3({x}, 0, {})", -y + 0.)
 }
 /// Numbers as a packed array of the engine.
 fn list(kind: &str, numbers: impl IntoIterator<Item = f64>) -> String {
@@ -274,6 +281,12 @@ fn list(kind: &str, numbers: impl IntoIterator<Item = f64>) -> String {
 fn area(g: &Ground) -> String {
     let [w, h] = g.map.size.map(|n| n as f64 * g.map.texel);
     let [x, y] = g.map.origin;
+    format!("Vector4({x}, {y}, {w}, {h})")
+}
+/// The same in a larger world, as the shaders read it.
+fn placed(g: &Ground) -> String {
+    let [w, h] = g.map.size.map(|n| n as f64 * g.map.texel);
+    let [x, y] = [0, 1].map(|k| g.map.origin[k] + g.spec.shift[k]);
     format!("Vector4({x}, {y}, {w}, {h})")
 }
 fn picture(dir: &Path, name: &str, data: &[u8], size: [usize; 2]) -> Result<()> {

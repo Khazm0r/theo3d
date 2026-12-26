@@ -7,6 +7,7 @@ mod far;
 mod godot;
 pub(crate) mod ground;
 mod hints;
+pub(crate) mod join;
 pub(crate) mod lamps;
 mod layout;
 pub(crate) mod plan;

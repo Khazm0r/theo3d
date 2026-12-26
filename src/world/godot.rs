@@ -322,14 +322,14 @@ pub(super) fn save(
 ) -> Result<Vec<String>> {
     let apart = tiles.is_some_and(|_| !land(job, models, batches).is_empty());
     let parted = tiles.map(|(side, _)| (side, tiles::split(job, models, batches, far, side)));
+    let whole = batches;
     let (batches, far) = parted.as_ref().map_or((batches, far), |(_, (rest, _))| {
         (&rest.batches[..], &rest.far)
     });
     let streamed = parted
         .as_ref()
         .map(|(side, (_, parts))| {
-            let shared = if apart { "7_tiles" } else { "2_mesh" };
-            let more = (lamps, shared, tiles.and_then(|t| t.1));
+            let more = (lamps, tiles.and_then(|t| t.1));
             tiles::save(dir, job, models, zones, parts, *side, more)
         })
         .transpose()?;
@@ -366,7 +366,6 @@ pub(super) fn save(
         + usize::from(!lamps.is_empty())
         + usize::from(streamed.is_some())
         + 2 * usize::from(distant)
-        + usize::from(apart)
         + soils.as_ref().map_or(0, |s| s.steps());
     writeln!(
         scene,
@@ -389,9 +388,6 @@ pub(super) fn save(
     }
     if streamed.is_some() {
         scene.push_str("[ext_resource type=\"Script\" path=\"stream.gd\" id=\"6_stream\"]\n");
-    }
-    if apart {
-        scene.push_str("[ext_resource type=\"PackedScene\" path=\"library.glb\" id=\"7_tiles\"]\n");
     }
     if distant {
         scene.push_str(
@@ -434,6 +430,21 @@ pub(super) fn save(
         fields.insert(i, shapes);
     }
     placed(&mut scene, job, models, batches, far, lamps);
+    if let Some(at) = job.origin.filter(|at| *at != [0.; 2]) {
+        writeln!(scene, "origin = {}", ground::shift(at)).unwrap();
+    }
+    if tiles.is_some() {
+        // Read by `theo join`.
+        let all = whole.iter().map(|b| b.bounds).reduce(Bounds::union);
+        let b = all.expect("a scene is never empty");
+        let size = b.max - b.min;
+        writeln!(
+            scene,
+            "metadata/extent = Rect2({}, {}, {}, {})",
+            b.min.x, -b.max.y, size.x, size.y
+        )
+        .unwrap();
+    }
     looks(&mut scene, job, models, batches, zones);
     live.properties(&mut scene);
     if let Some(s) = &soils {

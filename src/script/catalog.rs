@@ -123,6 +123,8 @@ struct Area {
     /// Materials of furniture so far, with their settings.
     hues: Vec<(String, String)>,
     world_seed: u32,
+    /// The area has neighbours in a larger world.
+    joined: bool,
     /// Open ground, waters and spaces of the whole scene, for buildings.
     grounded: bool,
     /// Houses or a landscape, anywhere around the origin.
@@ -716,6 +718,7 @@ pub(super) fn expand_with<'a>(
             "camera" => scene.camera = true,
             "world" if scene.world_seed == 0 => {
                 scene.world_seed = option(t, "seed=").and_then(|s| s.parse().ok()).unwrap_or(1);
+                scene.joined = option(t, "origin=").is_some();
             }
             "hall" | "cave" | "canyon" | "building" => {
                 scene.rooms = true;

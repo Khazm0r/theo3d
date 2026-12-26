@@ -29,7 +29,7 @@ impl Packed {
         let tiles: Vec<_> = layers.iter().map(|(_, t)| self.soil_tile(t)).collect();
         let broad = self.soil_tile(crate::ground::broad_tile());
         let bits = |v: f64| (v as f32).to_bits();
-        let mut head = vec![0; 12];
+        let mut head = vec![0; 14];
         head[0] = layers.len() as u32;
         if let Some(map) = ground.map() {
             head[1] = 1;
@@ -48,6 +48,7 @@ impl Packed {
         }
         head[10] = bits(ground.patches());
         head[11] = broad;
+        [head[12], head[13]] = ground.shift().map(bits);
         for ((l, _), tile) in layers.iter().zip(tiles) {
             head.push(tile);
             head.extend([l.metres, l.relief, l.rough[0], l.rough[1], l.drifting].map(bits));

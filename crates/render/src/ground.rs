@@ -174,6 +174,9 @@ pub struct GroundSpec {
     pub paths: Vec<Soil>,
     #[serde(skip)]
     pub map: Option<Arc<GroundMap>>,
+    /// Place in a larger world, so that patterns go on across a border.
+    #[serde(skip)]
+    pub shift: [f64; 2],
     /// Texels along one side of the plain picture for other viewers.
     #[serde(skip)]
     pub picture: u32,
@@ -203,6 +206,7 @@ pub(crate) struct Ground {
     map: Option<Arc<GroundMap>>,
     blade: Option<f64>,
     patches: f64,
+    shift: [f64; 2],
 }
 
 fn fetch(tile: &[[u8; 4]], u: f64, v: f64) -> [f64; 4] {
@@ -259,11 +263,15 @@ impl Ground {
             map: spec.map.clone(),
             blade: spec.blade,
             patches: spec.cover.growth(spec.season).patches,
+            shift: spec.shift,
         }
     }
     /// Blades of grass, not the ground itself.
     pub fn grows(&self) -> bool {
         self.blade.is_some()
+    }
+    pub fn shift(&self) -> [f64; 2] {
+        self.shift
     }
     pub fn covers_area(&self) -> bool {
         self.map.is_some() && !self.grows()
@@ -350,7 +358,7 @@ impl Ground {
             // Blades grow out of the colour below them and get lighter. Real
             // shadows between them take more than an engine without them, so
             // they start brighter here than in grass.gdshader.
-            let far = broad(p.x, p.y);
+            let far = broad(p.x + self.shift[0], p.y + self.shift[1]);
             let w = self.shares(p, &far);
             let up = ((p.z - map.height(p)) / tall).clamp(0., 1.2);
             let mut color = Vec3::ZERO;
@@ -363,12 +371,13 @@ impl Ground {
             return (color.clamp(Vec3::ZERO, Vec3::ONE), normal, 0.72);
         }
         let axis = n.abs();
+        let q = p + Vec3::new(self.shift[0], self.shift[1], 0.);
         let (x, y, u, v) = if axis.z >= 0.5 {
-            (p.x, p.y, Vec3::X, Vec3::Y)
+            (q.x, q.y, Vec3::X, Vec3::Y)
         } else if axis.x >= axis.y {
-            (p.y, p.z, Vec3::Y, Vec3::Z)
+            (q.y, q.z, Vec3::Y, Vec3::Z)
         } else {
-            (p.x, p.z, Vec3::X, Vec3::Z)
+            (q.x, q.z, Vec3::X, Vec3::Z)
         };
         let s = self.blend(x, y, p);
         let normal = (n + u * s.tilt[0] + v * s.tilt[1]).normalize();
@@ -398,7 +407,12 @@ impl Ground {
                                 / side as f64;
                             let (x, y) = (x0 + (x1 - x0) * u, y1 - (y1 - y0) * v);
                             sum += if area.is_some() {
-                                self.blend(x, y, Vec3::new(x, y, 0.)).color
+                                self.blend(
+                                    x + self.shift[0],
+                                    y + self.shift[1],
+                                    Vec3::new(x, y, 0.),
+                                )
+                                .color
                             } else {
                                 self.layer(0, x, y, &[0.5, 0., 0., 0.]).color
                             };

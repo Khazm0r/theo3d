@@ -25,6 +25,10 @@ pub(crate) struct Terrain {
     pub base: f64,
     #[serde(default)]
     pub plaza: f64,
+    /// Cells between the middle of a larger world and this ground. Only the
+    /// hills know it, everything else counts from the ground itself.
+    #[serde(default, skip_serializing_if = "central")]
+    pub origin: [i32; 2],
     #[serde(default, skip_serializing_if = "Waters::is_empty")]
     pub water: Waters,
     /// Level ground for buildings.
@@ -38,6 +42,9 @@ fn flat(r: &Relief) -> bool {
     r.is_flat()
 }
 
+fn central(origin: &[i32; 2]) -> bool {
+    *origin == [0; 2]
+}
 fn smooth(t: f64) -> f64 {
     t * t * (3. - 2. * t)
 }
@@ -60,6 +67,9 @@ impl Terrain {
     pub fn check(&self) -> Result<()> {
         for &i in &self.tile {
             range("tile", i as f64, -2048., 2048.)?;
+        }
+        for i in self.origin {
+            range("origin", i.into(), -1e8, 1e8)?;
         }
         range("cells", self.cells as f64, 2., 128.)?;
         range("size", self.size, 0.5, 256.)?;
@@ -93,7 +103,7 @@ impl Terrain {
         let plain = known(
             serde_json::to_value(self),
             &[
-                "tile", "cells", "size", "relief", "base", "plaza", "plots", "shape",
+                "tile", "cells", "size", "relief", "base", "plaza", "origin", "plots", "shape",
             ],
         );
         if plain && known(serde_json::to_value(&*self.shape), &["beds", "dips"]) {
@@ -180,6 +190,7 @@ impl Terrain {
     fn relief(&self, seed: u32, gx: f64, gy: f64) -> f64 {
         let x = gx / self.cells as f64;
         let y = gy / self.cells as f64;
+        let at = [x, y];
         let fade = if self.plaza > 0. {
             smooth(
                 ((libm::hypot(x, y) * self.size - self.plaza) / (self.size * 0.45)).clamp(0., 1.),
@@ -187,6 +198,10 @@ impl Terrain {
         } else {
             1.
         };
+        let [x, y] = [gx, gy];
+        // The same sum on both sides of a border gives the same height.
+        let x = (x + f64::from(self.origin[0])) / self.cells as f64;
+        let y = (y + f64::from(self.origin[1])) / self.cells as f64;
         let signal = noise(x * 1.6, y * 1.6, seed) * 0.63
             + noise(x * 3.2, y * 3.2, hash(seed ^ 385)) * 0.26
             + noise(x * 7., y * 7., hash(seed ^ 712)) * 0.11;
@@ -194,7 +209,7 @@ impl Terrain {
         if self.shape.is_flat() {
             return h;
         }
-        self.shape.shape(h, x * self.size, y * self.size)
+        self.shape.shape(h, at[0] * self.size, at[1] * self.size)
     }
 
     pub(super) fn build(&self, c: &mut Craft, seed: u32) -> Result<Value> {

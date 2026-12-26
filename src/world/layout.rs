@@ -28,6 +28,9 @@ pub(super) struct Job {
     pub chunk: f64,
     pub view: [f32; 3],
     pub far: f32,
+    /// Place of the scene in a larger world, in metres.
+    #[serde(default)]
+    pub origin: Option<[f64; 2]>,
     #[serde(
         default,
         deserialize_with = "crate::document::value::objects::<_,_,MAX_PROTOTYPES>"
@@ -112,6 +115,9 @@ struct Ground {
     distances: Vec<f64>,
     #[serde(default)]
     collision: bool,
+    /// The same as in the job. Its hills go on across the border.
+    #[serde(default)]
+    origin: [f64; 2],
     #[serde(skip)]
     water: Waters,
     /// Soils, grass and paths. Without them the ground has one colour.
@@ -157,11 +163,25 @@ impl Ground {
             relief: self.relief,
             base: self.base,
             plaza: self.plaza,
+            origin: self.origin.map(|v| (v / self.step()).round() as i32),
             water: self.water.clone(),
             plots: self.plots.clone(),
         }
     }
+    fn step(&self) -> f64 {
+        self.size / self.cells as f64
+    }
     fn check(&self) -> Result<usize> {
+        let parts = self.origin.map(|v| v / self.step());
+        if parts.iter().any(|v| (v - v.round()).abs() > 0.001) {
+            let side = self.grid.map(|n| n as f64 * self.size);
+            return Err(fail(
+                "origin",
+                "the cells of both grounds have to meet, use a multiple of step",
+            )
+            .detail("step", self.step())
+            .detail("ground", side.to_vec()));
+        }
         if self.grid.iter().any(|&v| !(1..=64).contains(&v)) {
             return Err(fail(
                 "ground.grid",
@@ -307,7 +327,17 @@ impl Job {
             terrain: g.tile(self.seed, g.first),
             grid: g.grid,
             seed: self.seed,
+            shift: g.origin,
+            mix: self.mix(),
         })
+    }
+    /// Another order of random things for each place in a larger world.
+    fn mix(&self) -> u32 {
+        let [x, y] = self.origin.unwrap_or_default().map(|v| v as i64 as u32);
+        if [x, y] == [0; 2] {
+            return 0;
+        }
+        hash(x ^ hash(y ^ 0x51ed))
     }
     fn add(&self, list: &mut Vec<Instance>, mut inst: Instance, snap: bool) -> Result<()> {
         if !valid_size(inst.scale)
@@ -427,7 +457,7 @@ impl Job {
         }
         for (i, s) in self.scatter.iter().enumerate() {
             let model = lookup(&s.id)?;
-            let mut rng = hash(self.seed ^ (i as u32).wrapping_mul(0x87d9_1783));
+            let mut rng = hash(self.seed ^ self.mix() ^ (i as u32).wrapping_mul(0x87d9_1783));
             let mut rand = |a: f32, b: f32| {
                 rng = rng.wrapping_add(0x9e37_79b9);
                 (a as f64 + (b as f64 - a as f64) * (hash(rng) as f64 / 4_294_967_296.)) as f32

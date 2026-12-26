@@ -54,8 +54,11 @@ pub(super) fn find(source: &super::super::catalog::Source<'_>) -> Result<Plots> 
 }
 
 impl State {
-    /// Give the ground its buildings.
+    /// Give the ground its buildings and its place in the world.
     pub(super) fn settle(&mut self) {
+        if let Some(at) = self.job.get("origin").cloned() {
+            self.job["ground"]["origin"] = at;
+        }
         if !self.layout.plots.is_empty() {
             self.job["ground"]["plots"] = json!(self.layout.plots);
         }

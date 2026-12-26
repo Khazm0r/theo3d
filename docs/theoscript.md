@@ -90,7 +90,7 @@ put rock 350,-120
 
 | Command | Meaning |
 | --- | --- |
-| `world NAME seed=1 chunk=32 far=1000` | First instruction. Seed is a 32-bit unsigned integer. Chunk and far distances are in metres. |
+| `world NAME seed=1 chunk=32 far=1000` | First instruction. Seed is a 32-bit unsigned integer. Chunk and far distances are in metres. `origin=X,Y` is the place in a [larger world](world.md#several-areas-side-by-side) |
 | `camera EYE TARGET fov=45` | Two vectors. The eye is also the position for choosing detail levels. |
 | `unit cm` | Centimetres for all lengths below. See [shorter notation](#shorter-notation). |
 | `model NAME unit=cm` | Centimetres only for the shapes inside this model. Placement options on the same line keep the unit of the scene. Stored [library models](library.md) use it. |

@@ -768,7 +768,14 @@ end",
             ))?;
         }
         let area = width * depth * density;
-        let [x, y] = [0.45 * width, 0.45 * depth];
+        // A neighbour goes on behind an open edge.
+        let part = if self.joined && edge == "open" {
+            0.499
+        } else {
+            0.45
+        };
+        let area = area * (part / 0.45) * (part / 0.45);
+        let [x, y] = [part * width, part * depth];
         let lane = (0.03 * width).clamp(2.5, 12.);
         let zone = format!(
             "{} exclude={},{},{},{} snap=true yaw=0,360",

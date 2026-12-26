@@ -40,6 +40,8 @@ extends Node3D
 ## Corner of the ground and its size, X and -Z.
 @export var area := Vector4(0, 0, 1, 1)
 @export var span := Vector2(0, 1)
+## Place of the area in a larger world, where the patterns go on.
+@export var shift := Vector3.ZERO
 const CHUNK := 8.0
 ## A chunk has this many bunches of 16 blades and a flower.
 const BUNCHES := 640
@@ -62,7 +64,7 @@ func _ready() -> void:
     _tell("simple", _from(SIMPLE))
     _tell("reach", reach)
     _tell("wind", Vector2(wind.x, -wind.y))
-    _tell("origin", global_position)
+    _tell("origin", global_position - shift)
 
 ## Build what needs no scene tree. A thread can do this beforehand.
 func prepare() -> void:

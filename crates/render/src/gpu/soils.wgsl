@@ -50,7 +50,7 @@ fn soil_shares(g:u32,p:vec3f,far:vec4f)->array<f32,5>{
     return array<f32,5>((1.-w.x)*rest,w.x*rest,w.y*path,w.z*(1.-w.w),w.w);
 }
 fn soil_layer(g:u32,i:u32,x:f32,y:f32,far:vec4f)->Earth{
-    let l=g+12u+i*25u;
+    let l=g+14u+i*25u;
     let u=x/soil_f(l+1u);
     let v=y/soil_f(l+1u);
     let a=soil_tile(texels[l],u,v);
@@ -94,11 +94,11 @@ fn soils(g:u32,p:vec3f,n:vec3f,ng:vec3f,v:vec3f)->Layer{
     let tall=soil_f(g+9u);
     if tall>0. {
         // Blades take the colour of the ground below them.
-        let far=soil_broad(g,p.x,p.y);
+        let far=soil_broad(g,p.x+soil_f(g+12u),p.y+soil_f(g+13u));
         var w=soil_shares(g,p,far);
         let up=clamp((p.z-soil_height(g,p))/tall,0.,1.2);
         for (var i=0u;i<2u;i++) {
-            let l=g+12u+i*25u;
+            let l=g+14u+i*25u;
             let wide=soil_f(l+5u)*smoothstep(.35,.7,far.y);
             let blade=mix(soil_v(l+19u),soil_v(l+22u),.35+.5*far.w);
             color+=mix(blade,soil_v(l+16u),.8*wide)*w[i];
@@ -107,16 +107,17 @@ fn soils(g:u32,p:vec3f,n:vec3f,ng:vec3f,v:vec3f)->Layer{
         normal=unit(n*.5+NORTH*.9);
     } else {
         let axis=abs(n);
-        var at=p.xy;
+        let q=p+vec3f(soil_f(g+12u),soil_f(g+13u),0.);
+        var at=q.xy;
         var x=vec3f(1.,0.,0.);
         var y=vec3f(0.,1.,0.);
         if axis.z<.5 {
             y=NORTH;
             if axis.x>=axis.y {
-                at=p.yz;
+                at=q.yz;
                 x=vec3f(0.,1.,0.);
             } else {
-                at=p.xz;
+                at=q.xz;
             }
         }
         let s=soil_blend(g,at.x,at.y,p);

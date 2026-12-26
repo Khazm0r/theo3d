@@ -357,3 +357,133 @@ fn a_tile_has_a_sensible_side() {
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).contains("50 to 2000"));
 }
+
+/// The same hills in a larger world, one area further along X.
+fn part(x: i32) -> String {
+    format!(
+        "world Part seed=5 origin={x},0
+landscape 160,160 relief=7 edge=open cover=none density=0 ground=meadow
+mat Clay c8bca4
+model Post
+ box Clay 0,0,.6 .3,.3,1.2
+end
+scatter Post 12 -60,-60,60,60 snap=true
+"
+    )
+}
+/// Ground collision heights along one border, by the metres along it.
+fn border(scene: &str, x: f64) -> BTreeMap<i64, f64> {
+    let mut heights = BTreeMap::new();
+    let mut maps = BTreeMap::new();
+    for text in scene
+        .split("\n[sub_resource type=\"HeightMapShape3D\" id=\"")
+        .skip(1)
+    {
+        let id = text.split('"').next().unwrap();
+        let of = |key: &str| {
+            let line = text.split(&format!("\n{key} = ")).nth(1).unwrap();
+            line.lines().next().unwrap().to_owned()
+        };
+        let width: usize = of("map_width").parse().unwrap();
+        let data = of("map_data");
+        let data = data.split(['(', ')']).nth(1).unwrap();
+        let data: Vec<f64> = data.split(',').map(|v| v.trim().parse().unwrap()).collect();
+        maps.insert(id.to_owned(), (width, data));
+    }
+    for node in scene.split("\n[node name=\"").skip(1) {
+        let node = node.split("\n[").next().unwrap();
+        let Some(id) = node.split("shape = SubResource(\"").nth(1) else {
+            continue;
+        };
+        let Some((width, data)) = maps.get(id.split('"').next().unwrap()) else {
+            continue;
+        };
+        let vector = |key: &str| -> Vec<f64> {
+            let part = node.split(&format!("\n{key} = Vector3(")).nth(1);
+            let part = part.map_or("0,0,0", |s| s.split(')').next().unwrap());
+            part.split(',').map(|v| v.trim().parse().unwrap()).collect()
+        };
+        let (at, size) = (vector("position"), vector("scale"));
+        let rows = data.len() / width;
+        let half = 0.5 * (width - 1) as f64;
+        for (column, side) in [(0, -half), (width - 1, half)] {
+            if (at[0] + side * size[0] - x).abs() > 0.001 {
+                continue;
+            }
+            for row in 0..rows {
+                let z = at[2] + (row as f64 - 0.5 * (rows - 1) as f64) * size[2];
+                let h = at[1] + data[row * width + column] * size[1];
+                heights.insert((z * 1000.).round() as i64, h);
+            }
+        }
+    }
+    heights
+}
+
+#[test]
+fn areas_side_by_side_share_their_border() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("world");
+    std::fs::create_dir(&root).unwrap();
+    for (name, x) in [("a", 0), ("b", 160)] {
+        let made = theo(&part(x), &root.join(name), &["--tiles", "100"]);
+        assert!(made["err"].is_null(), "{made}");
+    }
+    let [a, b] = ["a", "b"].map(|n| read(&root.join(n), "world.tscn"));
+    let [east, west] = [border(&a, 80.), border(&b, -80.)];
+    let shared: Vec<_> = east.iter().filter(|(z, _)| west.contains_key(z)).collect();
+    assert!(shared.len() > 10, "{} {}", east.len(), west.len());
+    for (z, h) in &shared {
+        assert!((*h - west[z]).abs() < 0.02, "{z}: {h} {}", west[z]);
+    }
+    // The other border of the same area runs elsewhere.
+    let far = border(&a, -80.);
+    assert!(
+        shared
+            .iter()
+            .any(|(z, h)| far.get(z).is_some_and(|f| (f - *h).abs() > 0.1))
+    );
+    // Things that chance places stand elsewhere in each area.
+    let mut stand = [BTreeMap::new(), BTreeMap::new()];
+    for (all, name) in stand.iter_mut().zip(["a", "b"]) {
+        for file in std::fs::read_dir(root.join(name)).unwrap() {
+            let file = file.unwrap().file_name().into_string().unwrap();
+            if file.starts_with("tile_") && !file.contains("solid") {
+                places(&read(&root.join(name), &file), all);
+            }
+        }
+    }
+    assert_ne!(stand[0], stand[1]);
+
+    let join = || {
+        let out = Command::new(env!("CARGO_BIN_EXE_theo"))
+            .arg("join")
+            .arg(&root)
+            .output()
+            .unwrap();
+        let text = [out.stdout, out.stderr].concat();
+        serde_json::from_slice::<serde_json::Value>(&text).unwrap()
+    };
+    let made = join();
+    assert_eq!(made["areas"][1]["origin"], serde_json::json!([160.0, 0.0]));
+    let scene = read(&root, "world.tscn");
+    assert!(
+        scene.contains("[\"a/world.tscn\", -80, -80, Vector2(160, 160)"),
+        "{scene}"
+    );
+    assert!(scene.contains("[\"b/world.tscn\", 80, -80, Vector2(160, 160)"));
+    assert!(scene.contains("Vector3(160, 0, 0)]"));
+    assert!(root.join("stream.gd").is_file());
+    // Again over its own result, but not with two areas in one place.
+    assert_eq!(join(), made);
+    theo(&part(160), &root.join("c"), &["--tiles", "100"]);
+    assert_eq!(join()["err"], "join");
+}
+
+#[test]
+fn borders_need_cells_that_meet() {
+    let dir = tempfile::tempdir().unwrap();
+    let odd = theo(&part(151), &dir.path().join("odd"), &[]);
+    assert_eq!(odd["field"], "origin", "{odd}");
+    assert!(odd["step"].is_number());
+}

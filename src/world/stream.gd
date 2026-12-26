@@ -1,10 +1,12 @@
 extends Node3D
 ## Loads the tiles of a large area around the camera and lets go of those far
-## behind, without a pause. Switch off `automatic` to lead it with `eye`. Reading and building happens in the background.
-## Each frame adds a few finished parts.
+## behind, without a pause. Switch off `automatic` to lead it with `eye`.
+## Reading and building happens in the background. Each frame adds a few
+## finished parts.
 
-## A tile is a list of its scene, the X and Z of its corner, its side and the
-## metres from the camera at which it is loaded. A sixth entry moves it.
+## A tile is a list of its scene, the X and Z of its corner, its side, or its
+## two sides as a vector, and the metres from the camera at which it is loaded.
+## A sixth entry moves it. A tile can be a whole area with tiles of its own.
 @export var tiles: Array = []
 @export var automatic := true
 ## Place of the camera, in the coordinates of this node.
@@ -14,10 +16,9 @@ extends Node3D
 ## Metres that the camera can go while a tile is read. So much nearer it takes
 ## the place of its simple forms, which look the same up to there.
 @export var ahead := 200.0
-## Milliseconds that a frame spends on new and old tiles.
+## Milliseconds that a frame spends on new and old tiles, for all nodes with
+## this script together.
 @export var budget := 1.5
-## Models of the tiles, in memory for as long as this node.
-@export var library: PackedScene
 ## Simple forms of all that is seen from far away. They stand in for every tile
 ## that is not loaded and share one shader.
 @export var distant: PackedScene
@@ -27,6 +28,11 @@ extends Node3D
 @export var groups: Dictionary
 @export var places: PackedFloat32Array
 signal loaded(tile: int)
+# Models of all tiles, in memory for as long as one of them is loaded.
+var _library: PackedScene
+var _models: Array[Mesh] = []
+static var _frame := -1
+static var _left := 0
 var _worlds := {}
 var _parts := {}
 var _old: Array[Node] = []
@@ -43,8 +49,9 @@ func _ready() -> void:
     if not _made_simple:
         prepare()
 
-## Build the simple forms. This needs no scene tree.
-func prepare() -> void:
+## Build the simple forms. This needs no scene tree, a thread can do it. The
+## gate opens once per frame and keeps its portions small.
+func prepare(gate: Semaphore = null) -> void:
     _made_simple = true
     # Tiles look like the scene they belong to.
     for key in ["cutoff", "full_detail", "surfaces", "small", "water", "hide_rooms", "windows"]:
@@ -72,6 +79,7 @@ func prepare() -> void:
             if old is BaseMaterial3D and old.resource_name == "ThFar":
                 mesh.surface_set_material(k, material)
     resources.free()
+    var count := 0
     for i in groups:
         var group := Node3D.new()
         group.name = "Far%d" % i
@@ -79,6 +87,11 @@ func prepare() -> void:
         for row in groups[i]:
             if meshes.has(row[0]):
                 group.add_child(_stand_in(row, meshes[row[0]]))
+                count += 1
+                if gate and count % 16 == 0:
+                    while gate.try_wait():
+                        pass
+                    gate.wait()
         add_child(group)
         _simple[i] = group
 
@@ -129,7 +142,12 @@ func settled() -> bool:
 ## The same for the tiles within these metres of `eye`.
 func complete(metres: float) -> bool:
     for i in tiles.size():
-        if _away(i) <= minf(metres, tiles[i][4]) and (not _worlds.has(i) or _parts.has(i)):
+        if _away(i) > minf(metres, tiles[i][4]):
+            continue
+        if not _worlds.has(i) or _parts.has(i):
+            return false
+        var inner: Node = _worlds[i].get_node_or_null("Tiles")
+        if inner and not inner.complete(metres):
             return false
     return true
 
@@ -137,7 +155,8 @@ func _away(i: int) -> float:
     var tile: Array = tiles[i]
     var low := Vector2(tile[1], tile[2])
     var here := Vector2(eye.x, eye.z)
-    return here.distance_to(here.clamp(low, low + Vector2.ONE * float(tile[3])))
+    var side: Vector2 = tile[3] if tile[3] is Vector2 else Vector2.ONE * float(tile[3])
+    return here.distance_to(here.clamp(low, low + side))
 
 func _next() -> int:
     var best := -1
@@ -159,7 +178,14 @@ func _process(_delta: float) -> void:
     var camera := get_viewport().get_camera_3d()
     if automatic and camera:
         eye = to_local(camera.global_position)
-    var until := Time.get_ticks_usec() + int(budget * 1000.0)
+    if _frame != Engine.get_process_frames():
+        _frame = Engine.get_process_frames()
+        _left = int(budget * 1000.0)
+    var begin := Time.get_ticks_usec()
+    _work(begin + _left)
+    _left = maxi(0, _left - (Time.get_ticks_usec() - begin))
+
+func _work(until: int) -> void:
     for i in _worlds.keys():
         if _away(i) > float(tiles[i][4]) + margin:
             _drop(i)
@@ -168,6 +194,12 @@ func _process(_delta: float) -> void:
     _attach(until)
     while not _old.is_empty() and Time.get_ticks_usec() < until:
         _clear()
+    if _library and _job < 0 and _worlds.is_empty() and _old.is_empty():
+        # Hundreds of meshes, too many to free within a frame.
+        _models = _meshes(_library)
+        _library = null
+    while not _models.is_empty() and Time.get_ticks_usec() < until:
+        _models.pop_back()
     if _job < 0:
         _job = _next()
         if _job >= 0 and ResourceLoader.load_threaded_request(_path(_job)) != OK:
@@ -188,6 +220,9 @@ func _process(_delta: float) -> void:
         _task = -1
         _made.position = _place(_job)
         _worlds[_job] = _made
+        var models: Variant = _made.get("library")
+        if _library == null and models is PackedScene and not tiles[_job][3] is Vector2:
+            _library = models
         _job = -1
     else:
         _gate.post()
@@ -204,10 +239,13 @@ func _build(scene: PackedScene, from: Vector3) -> void:
         for key in _settings:
             world.set(key, _settings[key])
         world.prepare(from, _gate)
-    for name in ["Grass", "Lights"]:
+    for name in ["Grass", "Lights", "Tiles"]:
         var part := world.get_node_or_null(name)
         if part:
-            part.prepare(world) if name == "Lights" else part.prepare()
+            match name:
+                "Lights": part.prepare(world)
+                "Tiles": part.prepare(_gate)
+                _: part.prepare()
     # Parents come before their children.
     var parts := []
     _take(world, parts)
@@ -251,6 +289,16 @@ func _drop(i: int) -> void:
     world.set_process(false)
     _old.append(world)
 
+func _meshes(library: PackedScene) -> Array[Mesh]:
+    var list: Array[Mesh] = []
+    var state := library.get_state()
+    for i in state.get_node_count():
+        for k in state.get_node_property_count(i):
+            var value: Variant = state.get_node_property_value(i, k)
+            if value is Mesh:
+                list.append(value)
+    return list
+
 # Free the last branch first, one small piece at a time.
 func _clear() -> void:
     var node: Node = _old[-1]
@@ -260,7 +308,8 @@ func _clear() -> void:
         node.free()
         return
     var child := node.get_child(count - 1)
-    if child.get_child_count() > 32:
+    # Shapes leave with their body, or it is built again for each.
+    if child.get_child_count() > 32 and not child is CollisionObject3D:
         _old.append(child)
     else:
         child.free()
@@ -278,6 +327,10 @@ func _exit_tree() -> void:
         for part in parts:
             part[1].free()
     _parts.clear()
+    for node in _old:
+        if not node.is_inside_tree():
+            node.free()
+    _old.clear()
     for world: Node3D in _worlds.values():
         if not world.is_inside_tree():
             world.free()

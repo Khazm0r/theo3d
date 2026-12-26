@@ -38,6 +38,9 @@ extends Node3D
 @export var sprays: PackedFloat32Array
 ## Materials for grounds made of soils, by the name of the material.
 @export var grounds: Dictionary
+## Place of this area in a larger world. Its patterns begin there, wherever the
+## game puts the scene.
+@export var origin := Vector3.ZERO
 ## Buildings far away are drawn as one simple model: its number, the middle and
 ## radius of the building, its place and turn.
 @export var homes: Array
@@ -97,7 +100,7 @@ func _ready() -> void:
         prepare(eye)
     for soil in grounds.values():
         if soil is ShaderMaterial:
-            soil.set_shader_parameter("origin", global_position)
+            soil.set_shader_parameter("origin", global_position - origin)
     if _walls:
         get_viewport().use_occlusion_culling = true
 

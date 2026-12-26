@@ -92,6 +92,8 @@ enum Command {
     Generate(Box<generate::Args>),
     /// Assemble reusable models and terrain into a chunked, instanced 3D scene.
     World(Box<world::Args>),
+    /// Write one scene that streams several areas exported with --tiles.
+    Join(world::join::Args),
     /// Compile or build a deterministic TheoScript area. See theo spec script.
     Script(Box<script::Args>),
     /// Save, inspect, check or combine exchangeable model libraries.
@@ -324,6 +326,7 @@ fn main() -> ExitCode {
         Some(Command::Generate(args)) => Some(generate::run(args)),
         Some(Command::Meshopt(args)) => Some(meshopt::run(args)),
         Some(Command::World(args)) => Some(world::run(args)),
+        Some(Command::Join(args)) => Some(world::join::run(args)),
         Some(Command::Library(args)) => Some(script::library::run(args)),
         Some(Command::Review { file }) => Some(world::brief::read(file)),
         Some(Command::Concept(args)) => Some(concept::run(args)),

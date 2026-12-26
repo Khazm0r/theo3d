@@ -179,6 +179,34 @@ From 160 m on things have a simple form: one surface for a whole house or tree, 
 
 Walls and furniture become solid within 150 m of the camera, the ground everywhere. Its collision consists of height maps, finer around houses, and of triangles only beside the opening of a stair. It stays within 1 cm of the drawn ground. The signal `loaded(tile)` reports a finished tile, `settled()` of the root node is true once all tiles in reach are there. `complete(metres)` of `Tiles` asks for the nearest ones only, for example before a player appears somewhere else. `python tools/theo.py walk area.ths --tiles 250` checks such an export, its walker and `tools/engine/pace.py` wait for the tiles around them.
 
+### Several areas side by side
+
+`origin=X,Y` in the first line gives an area its place in a larger world, in metres. Everything else in the script still counts from the middle of its own ground. Export each area with `--tiles` into a folder of its own, then join them:
+
+```sh
+theo script west.ths -o out/world/west --godot-only --tiles 250
+theo script east.ths -o out/world/east --godot-only --tiles 250
+theo join out/world
+```
+
+```text
+world West seed=5
+landscape 1000,1000 relief=9 edge=open ground=meadow
+```
+
+```text
+world East seed=5 origin=1000,0
+landscape 1000,1000 relief=9 edge=open ground=meadow
+```
+
+`theo join` writes `world.tscn` and `stream.gd` beside the areas. The node `Areas` works like `Tiles` one step higher: it reads an area 200 m before it comes into view, frees it behind the camera and frees its models once no tile needs them. All nodes together keep to one `budget`. `Areas.settled()` and `Areas.complete(metres)` ask through to the tiles. Run `theo join` again after adding an area or moving one, not after other changes.
+
+Ground, grass and the patterns of the soil go on across a border when both areas have the same `seed`, `relief`, `cover` and size of the ground, and `edge=open`. Then the heights agree within a millimetre. The distance between two areas must be a multiple of the ground's cells, their width always is. Trees, stones and other things of chance stand differently in each area, and with an `origin` the cover reaches the border. Some things need care:
+
+* A river crosses a border when both scripts name its whole course with the same `seed`, each in its own coordinates. Ending it at the border leaves a step in the bed.
+* Paths, buildings and lakes belong to one area. Keep them about 20 m from a border, or end a path straight across it in both scripts.
+* Each area has models of its own, also when two scripts build the same ones.
+
 Materials with a `detail` pattern and without a baked atlas receive their structure from one shared shader in `world.tscn`: colour, roughness, normals, moss, wear, wet edges and [traces of use](surfaces.md#patterns-and-traces-of-use), as in Theo's own renderer. It needs no image file and is complete in the first frame, `settled()` on the world node is true at once. Only moving water patterns and transmission stay plain. Give your own materials by name in `materials` on the world node, or set `surfaces = false` for plain ones.
 
 For compact export without the Godot files, omit `--godot`. The [measurements](ergebnisse-0.9.md) include an independent Blender import, a Godot camera replay and process memory.

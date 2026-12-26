@@ -237,6 +237,9 @@ pub(super) struct Site<'a> {
     pub terrain: Terrain,
     pub grid: [usize; 2],
     pub seed: u32,
+    /// Place in a larger world, and a number for it that changes the seeds.
+    pub shift: [f64; 2],
+    pub mix: u32,
 }
 
 /// Heights at the corners of all cells of the ground.
@@ -644,8 +647,9 @@ impl Ground {
             for (i, cell) in row.iter_mut().enumerate() {
                 let at = j * w + i;
                 let (x, y) = (middle(i, 0), middle(j, 1));
-                let far = broad(x, y);
-                let fine = broad(8. * x + 13., 8. * y - 5.);
+                let [u, v] = [x + site.shift[0], y + site.shift[1]];
+                let far = broad(u, v);
+                let fine = broad(8. * u + 13., 8. * v - 5.);
                 let [z, sx, sy] = heights.at(x, y);
                 let slope = sx.hypot(sy);
                 let mut path = [0.; 2];
@@ -711,6 +715,7 @@ impl Ground {
                 season: dress.season,
                 paths: soils,
                 map: Some(map.clone()),
+                shift: site.shift,
                 ..Default::default()
             },
             map,
@@ -719,7 +724,7 @@ impl Ground {
             span,
             grid: site.grid,
             heights,
-            seed: site.seed,
+            seed: site.seed ^ site.mix,
         };
         (new, stamps)
     }

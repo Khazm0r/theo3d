@@ -150,8 +150,8 @@ fn simple(part: &Part, models: &[Model], afar: &Afar, places: &mut Vec<[f32; 5]>
     Value::Array(rows.collect())
 }
 
-/// Write the scenes of all tiles. `lamps` shine in them, `shared`
-/// is the library of the tiles, `afar` the simple forms in the main scene. Returns the names of the files
+/// Write the scenes of all tiles. `lamps` shine in them, `afar`
+/// are the simple forms in the main scene. Returns the names of the files
 /// and the lines of the node that loads them.
 pub(super) fn save(
     dir: &Path,
@@ -160,7 +160,7 @@ pub(super) fn save(
     zones: &[Zone],
     tiles: &BTreeMap<Cell, Part>,
     side: f64,
-    (lamps, shared, afar): (&Lamps, &str, Option<&Afar>),
+    (lamps, afar): (&Lamps, Option<&Afar>),
 ) -> Result<(Vec<String>, String)> {
     let details = surface::details(job, models);
     let glow: Vec<_> = super::super::lamps::bearers(job, models).collect();
@@ -247,7 +247,7 @@ pub(super) fn save(
     fs::write(dir.join("stream.gd"), include_str!("../stream.gd"))?;
     names.push("stream.gd".to_owned());
     let mut node = format!(
-        "\n[node name=\"Tiles\" type=\"Node3D\" parent=\".\"]\nscript = ExtResource(\"6_stream\")\nlibrary = ExtResource(\"{shared}\")\ntiles = {}\n",
+        "\n[node name=\"Tiles\" type=\"Node3D\" parent=\".\"]\nscript = ExtResource(\"6_stream\")\ntiles = {}\n",
         Value::Array(rows)
     );
     if afar.is_some() {
