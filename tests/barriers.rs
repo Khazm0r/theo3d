@@ -156,9 +156,49 @@ fn seeds() -> usize {
 /// Edge of the cells in which a ruin is looked at.
 const CELL: f64 = 0.25;
 type Cells = std::collections::BTreeSet<[i64; 3]>;
-/// Cells that the surfaces of a finished world meet, Z up. Moss, rubble and
-/// what lies on the ground stay out.
+/// A collision box of a placed model.
+struct Solid {
+    name: String,
+    at: [f64; 3],
+    turn: [f64; 2],
+    lo: [f64; 3],
+    hi: [f64; 3],
+}
+impl Solid {
+    fn local(&self, p: [f64; 3]) -> [f64; 3] {
+        let ([s, c], [x, y]) = (self.turn, [p[0] - self.at[0], p[1] - self.at[1]]);
+        [c * x + s * y, c * y - s * x, p[2] - self.at[2]]
+    }
+    fn holds(&self, p: [f64; 3], gap: f64) -> bool {
+        let p = self.local(p);
+        (0..3).all(|k| self.lo[k] - gap <= p[k] && p[k] <= self.hi[k] + gap)
+    }
+    /// Share of the box, seen from above, with nothing drawn below its top.
+    fn air(&self, all: &Cells) -> f64 {
+        let n = [0, 1].map(|k| ((self.hi[k] - self.lo[k]) / 0.2).ceil() as usize);
+        let cell = |v: f64| (v / CELL).floor() as i64;
+        let top = self.at[2] + self.hi[2];
+        let low = (self.at[2] + self.lo[2]).max(top - 0.9);
+        let ([s, c], mut none) = (self.turn, 0);
+        for i in 0..n[0] * n[1] {
+            let [x, y] = [(0, i % n[0]), (1, i / n[0])].map(|(k, i)| {
+                self.lo[k] + (self.hi[k] - self.lo[k]) * (i as f64 + 0.5) / n[k] as f64
+            });
+            let x0 = cell(self.at[0] + c * x - s * y);
+            let y0 = cell(self.at[1] + s * x + c * y);
+            let seen = (cell(low - 0.2)..=cell(top + 0.3))
+                .any(|z| (0..9).any(|k| all.contains(&[x0 + k % 3 - 1, y0 + k / 3 - 1, z])));
+            none += usize::from(!seen);
+        }
+        none as f64 / (n[0] * n[1]) as f64
+    }
+}
 fn cells(text: &str) -> Cells {
+    seen(text).0
+}
+/// Cells that the surfaces of a finished world meet, Z up, and its collision.
+/// Moss, rubble and what lies on the ground stay out.
+fn seen(text: &str) -> (Cells, Vec<Solid>) {
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("out");
     let (ok, told) = raw(text, &["-o", out.to_str().unwrap()]);
@@ -174,6 +214,12 @@ fn cells(text: &str) -> Cells {
         let from = data + num(&view["byteOffset"]) + num(&a["byteOffset"]);
         (from, num(&view["byteStride"]))
     };
+    let world = std::fs::read(out.join("world.json")).unwrap();
+    let world: Value = serde_json::from_slice(&world).unwrap();
+    let boxes: std::collections::BTreeMap<_, _> = (world["prototypes"].as_array().unwrap().iter())
+        .map(|p| (p["id"].as_str().unwrap(), p["boxes"].as_array().unwrap()))
+        .collect();
+    let mut solids = vec![];
     let mut all = Cells::new();
     for node in doc["nodes"].as_array().unwrap() {
         let name = node["name"].as_str().unwrap_or("");
@@ -191,6 +237,18 @@ fn cells(text: &str) -> Cells {
         let turn = list("rotation", &[0., 0., 0., 1.]);
         let scale = list("scale", &[1.; 3])[0];
         let (s, c) = (2. * turn[1].atan2(turn[3])).sin_cos();
+        let id = name.rsplit_once('_').map_or(name, |n| n.0);
+        for b in boxes.get(id).into_iter().copied().flatten() {
+            let get = |key: &str, k: usize| scale * b[key][k].as_f64().unwrap();
+            let end = |way: f64| [0, 1, 2].map(|k| get("center", k) + way * get("size", k));
+            solids.push(Solid {
+                name: name.to_owned(),
+                at: [at[0], -at[2], at[1]],
+                turn: [s, c],
+                lo: end(-0.5),
+                hi: end(0.5),
+            });
+        }
         for part in doc["meshes"][num(&node["mesh"])]["primitives"]
             .as_array()
             .unwrap()
@@ -234,7 +292,7 @@ fn cells(text: &str) -> Cells {
             }
         }
     }
-    all
+    (all, solids)
 }
 /// Places that hang in the air or reach too far out from what carries them.
 fn hanging(all: &Cells, reach: f64) -> Vec<[f64; 3]> {
@@ -339,4 +397,81 @@ fn a_ruined_tower_breaks_like_masonry() {
             }
         }
     }
+}
+
+/// Places as high as a body where a surface is seen and nothing is solid.
+fn soft((all, solids): &(Cells, Vec<Solid>)) -> std::collections::BTreeSet<[i64; 2]> {
+    let mut open = std::collections::BTreeMap::new();
+    for c in all.iter().filter(|c| (2..6).contains(&c[2])) {
+        let p = c.map(|v| (v as f64 + 0.5) * CELL);
+        if !solids.iter().any(|b| b.holds(p, 0.35)) {
+            *open.entry([c[0], c[1]]).or_insert(0) += 1;
+        }
+    }
+    open.retain(|_, n| *n == 4);
+    open.into_keys().collect()
+}
+
+#[test]
+fn what_is_solid_in_a_ruin_can_be_seen() {
+    let mut bad = vec![];
+    for seed in 1..=seeds().div_ceil(2) {
+        for part in [
+            "barrier 0,0 26,2 24,22 -2,17 close=true kind=town towers=corners style=castle RUIN\n",
+            "tower Watch 9,5 floors=3 style=castle RUIN\n",
+            "building Keep style=castle RUIN\nroom A 9,13,5.5\nroom B 6,7,4 right=A\nend\n",
+        ] {
+            let text = |ruin: &str| {
+                let part = part.replace("RUIN", &format!("ruin={ruin}"));
+                format!("world Ruin seed={seed}\n{part}")
+            };
+            // Slender trim is not solid in a whole house either.
+            let whole = soft(&seen(&text("0")));
+            for ruin in [".25", ".5"] {
+                let text = text(ruin);
+                let left = seen(&text);
+                assert!(left.1.len() > 20, "{text}{}", left.1.len());
+                for b in left.1.iter().filter(|b| b.air(&left.0) > 0.5) {
+                    bad.push(format!(
+                        "{text}air {} {:?} {:?}",
+                        b.name,
+                        b.at,
+                        [b.lo, b.hi]
+                    ));
+                }
+                let near = |p: &[i64; 2]| {
+                    (0..9).any(|n| whole.contains(&[p[0] + n % 3 - 1, p[1] + n / 3 - 1]))
+                };
+                for p in soft(&left).iter().filter(|p| !near(p)) {
+                    bad.push(format!("{text}soft {:?}", p.map(|v| v as f64 * CELL)));
+                }
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{}\n{}",
+        bad.len(),
+        bad[..bad.len().min(40)].join("\n")
+    );
+}
+
+#[test]
+fn banners_hang_on_the_walls_of_a_round_tower() {
+    let text = unpack("world Tower seed=1\ntower Watch 9,5 floors=2 style=castle\n");
+    let mut count = 0;
+    for line in text
+        .lines()
+        .filter(|l| l.starts_with("put WatchCastleBanner "))
+    {
+        let words: Vec<_> = line.split(' ').collect();
+        let at: Vec<f64> = words[2].split(',').map(|v| v.parse().unwrap()).collect();
+        // Twelve walls, 4.5 m from the middle, and each banner looks away from its own.
+        assert!((at[0].hypot(at[1]) - 4.5).abs() < 0.01, "{line}");
+        let wall = (-at[0]).atan2(at[1]).to_degrees().rem_euclid(360.);
+        let yaw: f64 = words[3].strip_prefix("yaw=").unwrap().parse().unwrap();
+        assert!((wall - yaw).abs() < 0.1 && yaw % 30. < 0.1, "{line}");
+        count += 1;
+    }
+    assert!(count >= 4, "{count}");
 }

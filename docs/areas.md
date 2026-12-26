@@ -654,6 +654,7 @@ barrier -16,-14 16,-14 16,16 -16,16 close=true kind=ashlar ruin=.5 gap=0,-14,3
 * Floors stay. The rubble of halls and buildings is low and has no collision. Furniture you place yourself is not touched, that of `furnish=` belongs to the building.
 * A door goes when the wall around it has a hole. From `ruin=.3` on many others are missing as well, and some leaves lie on the floor. The doors that are left still open.
 * From `ruin=.3` on all flames, lamps and glowing panes of the building are out, `lit=true` keeps them. A room whose ceiling still stands is dark then. Below that, only those go out that nothing carries any more. Open roofs and broken walls of a ruin count as intended, `hole` and `dark` do not report them.
+* What is solid follows what is left, in steps of less than a metre. Rubble on the ground is not solid.
 * A broken copy needs its own shape. A ruined building therefore has more models and triangles than a whole one.
 
 ## Water in one line

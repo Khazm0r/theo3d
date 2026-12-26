@@ -91,7 +91,14 @@ impl Builder<'_> {
         // Without its walls a corner would be left as a pole.
         let loss = [-0.2, -0.1, 0., 0.1, 0.2].map(|u| k.decay.loss((k.cell + u).max(0.)));
         let loss = loss.into_iter().fold(0., f64::max);
-        for (i, z) in (self.rows(k, k.high, k.high + 0.2, loss).into_iter()).enumerate() {
+        let rows = self.rows(k, k.high, k.high + 0.2, loss);
+        // It can be left without the walls that are solid around it.
+        let top = rows.last().map_or(0., |r| r[1]);
+        if k.decay.ruin > 0. && top > 0.12 {
+            let r = 0.5 * k.thick;
+            self.hull(k, [-r, -r, FOOT], [r, r, top], 0.);
+        }
+        for (i, z) in rows.into_iter().enumerate() {
             let mut rng = k.rng("arm", i);
             let arm = k.long * rng.between(0.85, 1.1);
             let mat = Self::block_mat(k, i);

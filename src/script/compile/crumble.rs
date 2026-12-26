@@ -1002,7 +1002,10 @@ impl State {
             let axes = shared(key);
             let mut boxes = vec![];
             if model.solid {
-                boxes = columns(r, &ruin, &axes);
+                boxes = match &r.mesh {
+                    Some(m) => columns(m, |v| axes.back(v)),
+                    None => columns(p.body.mesh(), |v| axes.back(local.to(v))),
+                };
             }
             if r.mesh.is_some() && self.timber(&p.mat) == Some(false) {
                 edges.extend(r.mesh.iter().flat_map(|m| breaks(m, &ruin)));
@@ -1559,51 +1562,114 @@ fn shared(key: Key) -> Frame {
     let at = Vec3::new(key.1 as f64 * PLACE, key.2 as f64 * PLACE, 0.);
     Frame::new(at, key.0 as f64 / 1000., 1.)
 }
-/// Collision of what is left, in upright slices below the broken edge.
-fn columns(r: &Rest, ruin: &Ruin<'_>, axes: &Frame) -> Vec<Bounds> {
-    let b = r.bounds;
-    let local = |b: &Bounds| {
-        let ends = [
-            b.lo,
-            b.hi,
-            Vec3::new(b.lo.x, b.hi.y, b.lo.z),
-            Vec3::new(b.hi.x, b.lo.y, b.hi.z),
-        ];
-        Bounds::new(ends.into_iter().map(|p| axes.back(p)))
-    };
-    if r.mesh.is_none() {
-        return vec![local(&b)];
-    }
+/// A model takes this many boxes.
+const BOXES: usize = 64;
+/// Collision of a part in the axes of its model, in upright slices that follow
+/// its surface. A part that nearly fills its box takes that one.
+fn columns(mesh: &Mesh, to: impl Fn(Vec3) -> Vec3) -> Vec<Bounds> {
+    let points: Vec<Vec3> = mesh.vertices.iter().map(|v| to(*v)).collect();
+    let b = Bounds::new(points.iter().copied());
     let size = b.hi - b.lo;
-    // A model takes 64 boxes.
+    let faces = mesh.triangles.iter();
+    let faces: Vec<_> = faces.map(|t| t.map(|i| points[i as usize])).collect();
+    let six: f64 = faces.iter().map(|[a, b, c]| a.dot(b.cross(*c))).sum();
+    if six.abs() / 6. > 0.8 * size.x * size.y * size.z {
+        return vec![b];
+    }
     let step = 0.8_f64.max((size.x * size.y / 40.).sqrt());
     let n = [size.x, size.y].map(|v| ((v / step) as usize).clamp(1, 40));
-    let mut all: Vec<Bounds> = vec![];
+    // Lines through each slice, and where they enter and leave the part.
+    let m = [0, 1].map(|k| (size[k] / n[k] as f64 / 0.12).ceil().clamp(2., 12.) as usize);
+    let rows = [0, 1].map(|k| n[k] * m[k]);
+    let wide = [0, 1].map(|k| size[k] / rows[k] as f64);
+    let mut hits: Vec<Vec<f64>> = vec![vec![]; rows[0] * rows[1]];
+    for [p, q, r] in &faces {
+        let side =
+            |a: Vec3, b: Vec3, x: f64, y: f64| (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+        let all = side(*p, *q, r.x, r.y);
+        if all.abs() < 1e-12 {
+            continue;
+        }
+        let range = |k: usize| {
+            let ends = Bounds::new([*p, *q, *r].into_iter());
+            let at = |v: f64| ((v - b.lo[k]) / wide[k] - 0.5).clamp(-1., rows[k] as f64);
+            at(ends.lo[k]).ceil().max(0.) as usize..(at(ends.hi[k]).floor() + 1.).max(0.) as usize
+        };
+        for j in range(1).filter(|j| *j < rows[1]) {
+            for i in range(0).filter(|i| *i < rows[0]) {
+                // Never along an edge of a box.
+                let x = b.lo.x + (i as f64 + 0.5003) * wide[0];
+                let y = b.lo.y + (j as f64 + 0.4998) * wide[1];
+                let u =
+                    [side(*q, *r, x, y), side(*r, *p, x, y), side(*p, *q, x, y)].map(|v| v / all);
+                if u.iter().all(|v| *v >= 0.) {
+                    hits[j * rows[0] + i].push(u[0] * p.z + u[1] * q.z + u[2] * r.z);
+                }
+            }
+        }
+    }
+    let mut slices = vec![];
     for j in 0..n[1] {
         for i in 0..n[0] {
-            let at = |i: usize, j: usize| {
-                [
-                    b.lo.x + size.x * i as f64 / n[0] as f64,
-                    b.lo.y + size.y * j as f64 / n[1] as f64,
-                ]
-            };
-            let ([x0, y0], [x1, y1]) = (at(i, j), at(i + 1, j + 1));
-            let slice = Bounds {
-                lo: Vec3::new(x0, y0, b.lo.z),
-                hi: Vec3::new(x1, y1, b.hi.z),
-            };
-            let samples = Ruin::samples(&slice, 0.2);
-            let sum: f64 = samples
-                .iter()
-                .map(|p| ruin.sky(p[0], p[1]).min(b.hi.z))
-                .sum();
-            let top = sum / samples.len() as f64;
-            if top > b.lo.z + 0.05 {
-                all.push(local(&Bounds {
-                    hi: slice.hi.with_z(top),
-                    ..slice
-                }));
+            // What is solid on these lines: place, foot and top.
+            let mut solid: Vec<([usize; 2], f64, f64)> = vec![];
+            for y in j * m[1]..(j + 1) * m[1] {
+                for x in i * m[0]..(i + 1) * m[0] {
+                    let line = &mut hits[y * rows[0] + x];
+                    line.sort_by(f64::total_cmp);
+                    solid.extend(line.chunks_exact(2).map(|z| ([x, y], z[0], z[1])));
+                }
             }
+            solid.sort_by(|a, b| a.1.total_cmp(&b.1));
+            // Free height for a head between two of them parts them.
+            let mut tiers: Vec<Vec<([usize; 2], f64, f64)>> = vec![];
+            let mut top = f64::NEG_INFINITY;
+            for s in solid {
+                if s.1 > top + 0.4 {
+                    tiers.push(vec![]);
+                }
+                top = top.max(s.2);
+                tiers.last_mut().expect("a tier").push(s);
+            }
+            slices.push(tiers);
+        }
+    }
+    if slices.iter().map(Vec::len).sum::<usize>() > BOXES {
+        slices.iter_mut().for_each(|s| *s = vec![s.concat()]);
+        slices.retain(|s| !s[0].is_empty());
+    }
+    let mut all = vec![];
+    let mut next: Vec<_> = slices.into_iter().flatten().collect();
+    while let Some(tier) = next.pop() {
+        let mut tops: BTreeMap<[usize; 2], f64> = BTreeMap::new();
+        let mut foot = f64::INFINITY;
+        for (at, lo, hi) in &tier {
+            foot = foot.min(*lo);
+            let top = tops.entry(*at).or_insert(*hi);
+            *top = top.max(*hi);
+        }
+        let ends = [0, 1].map(|k| {
+            let all = tops.keys().map(|p| p[k]);
+            let first = all.clone().min().unwrap_or(0);
+            [first, all.max().map_or(0, |v| v + 1)]
+        });
+        // Around a bend a box would be mostly empty, halves of it fit better.
+        let lines = ends.map(|e| e[1] - e[0]);
+        if 2 * tops.len() < lines[0] * lines[1] && all.len() + next.len() + 2 <= BOXES {
+            let k = usize::from(lines[1] as f64 * wide[1] > lines[0] as f64 * wide[0]);
+            let mid = (ends[k][0] + ends[k][1]) / 2;
+            let halves: (Vec<_>, Vec<_>) = tier.into_iter().partition(|s| s.0[k] < mid);
+            next.extend([halves.0, halves.1]);
+            continue;
+        }
+        let top = tops.values().sum::<f64>() / tops.len() as f64;
+        if top > foot + 0.05 {
+            let at = |e: usize| [0, 1].map(|k| b.lo[k] + ends[k][e] as f64 * wide[k]);
+            let ([x0, y0], [x1, y1]) = (at(0), at(1));
+            all.push(Bounds {
+                lo: Vec3::new(x0, y0, foot),
+                hi: Vec3::new(x1, y1, top),
+            });
         }
     }
     all
@@ -1616,7 +1682,7 @@ fn chunks(pieces: Vec<Piece>) -> Vec<Vec<Piece>> {
         let more = p.boxes.len();
         let fits = all
             .last()
-            .is_some_and(|l| l.len() < 250 && boxes + more <= 64);
+            .is_some_and(|l| l.len() < 250 && boxes + more <= BOXES);
         if !fits {
             all.push(vec![]);
             boxes = 0;

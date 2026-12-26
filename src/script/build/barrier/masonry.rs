@@ -203,8 +203,9 @@ impl Builder<'_> {
                 self.broken(k, &sky, h, half - 0.6 * depth)?;
             }
         }
+        let mut above = vec![];
         if town && k.coarse < 2 {
-            self.battlement(k, &faces[0].1, [walk, breast], tower)?;
+            above = self.battlement(k, &faces[0].1, [walk, breast], tower)?;
         } else if k.coarse < 2 {
             self.cope(k, &sky)?;
         }
@@ -214,7 +215,7 @@ impl Builder<'_> {
         if self.body.parts.len() - start > STONES + 16 {
             return Ok(false);
         }
-        self.boxes(k, &sky, arch, town.then_some(breast), tower);
+        self.boxes(k, &sky, arch, (town.then_some(breast), &above), tower);
         Ok(true)
     }
     /// The filling between both faces, or all of a thin wall.
@@ -458,14 +459,15 @@ impl Builder<'_> {
         }
         Ok(())
     }
-    /// Walk, breastwork and merlons of a town wall.
+    /// Walk, breastwork and merlons of a town wall. Returns where stones stand
+    /// above the walk: both ends and the top of each.
     fn battlement(
         &mut self,
         k: &Work<'_>,
         front: &Lay,
         [walk, breast]: [f64; 2],
         tower: bool,
-    ) -> Result<()> {
+    ) -> Result<Vec<[f64; 3]>> {
         let half = 0.5 * k.thick;
         let h = k.high;
         let inner = -half + SHELL;
@@ -522,7 +524,9 @@ impl Builder<'_> {
             c.there = xs.iter().all(|x| holds(*x) >= breast - 1e-6);
         }
         let around = [-half + 0.5 * SHELL, inner];
+        let mut above = vec![];
         for c in lay.cells.iter().filter(|c| c.there) {
+            above.push([c.x[0], c.x[1], lay.lines[c.k[1]]]);
             let mut rng = k.rng("breast", c.id + 1);
             let mat = k.mat(if rng.unit() < 0.7 { 0 } else { 1 }).to_owned();
             self.dress(k, &mat, &lay.bond, lay.quad(c), around, &mut rng)?;
@@ -562,6 +566,7 @@ impl Builder<'_> {
                     self.prism(&mat, rings)?;
                     continue;
                 }
+                above.push([mid - wide, mid + wide, hi]);
                 let cut = mid + wide * rng.between(-0.35, 0.35);
                 for [a, b] in [[mid - wide, cut], [cut, mid + wide]] {
                     let quad = [
@@ -583,7 +588,7 @@ impl Builder<'_> {
                 }
             }
         }
-        Ok(())
+        Ok(above)
     }
     /// Stones around an opening, through the whole wall.
     fn vault(&mut self, k: &Work<'_>, a: Arch, tower: bool) -> Result<()> {
@@ -729,7 +734,7 @@ impl Builder<'_> {
         k: &Work<'_>,
         sky: &dyn Fn(f64) -> f64,
         arch: Option<Arch>,
-        breast: Option<f64>,
+        (breast, above): (Option<f64>, &[[f64; 3]]),
         tower: bool,
     ) {
         if !k.hulls {
@@ -779,14 +784,37 @@ impl Builder<'_> {
                     parts.push([a.max(o.mid - o.half), b.min(o.mid + o.half), low, o.low]);
                 }
             }
-            for [a, b, lo, hi] in parts {
+            for [a, b, lo, mut hi] in parts {
+                // Beside an arch only a strip of the span is left.
+                if !whole && arch.is_some() && b > a {
+                    let left = steps(a, b, 4);
+                    hi = hi.min(left.iter().map(|x| sky(*x)).fold(low, f64::max) + edge);
+                }
                 if b - a > 0.05 && hi - lo > 0.05 {
                     self.hull(k, [a, -half, lo], [b, half, hi], k.slope);
                 }
             }
-            if let Some(z) = breast.filter(|_| most) {
+            if let Some(z) = breast.filter(|_| most && whole) {
                 self.hull(k, [a, -half, top], [b, -half + SHELL, z + 0.4], k.slope);
             }
+        }
+        if whole || breast.is_none() {
+            return;
+        }
+        // Only the stones that are left of a broken breastwork stop anybody.
+        let n = (k.long / 0.1).ceil() as usize;
+        let mut spans: Vec<[f64; 3]> = vec![];
+        for p in steps(0., k.long, n).windows(2) {
+            let x = 0.5 * (p[0] + p[1]);
+            let here = above.iter().filter(|s| s[0] <= x && x <= s[1]);
+            let top = here.map(|s| s[2]).fold(k.high, f64::max);
+            match spans.last_mut() {
+                Some(s) if (s[2] - top).abs() < 0.05 => s[1] = p[1],
+                _ => spans.push([p[0], p[1], top]),
+            }
+        }
+        for [a, b, top] in spans.into_iter().filter(|s| s[2] > k.high + 0.05) {
+            self.hull(k, [a, -half, k.high], [b, -half + SHELL, top], k.slope);
         }
     }
 
@@ -912,7 +940,7 @@ impl Builder<'_> {
         } else {
             self.rowlock(k, &sky)?;
         }
-        self.boxes(k, &sky, None, None, false);
+        self.boxes(k, &sky, None, (None, &[]), false);
         Ok(())
     }
     /// Bricks on edge across the top of a wall.

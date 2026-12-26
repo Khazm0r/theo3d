@@ -889,6 +889,15 @@ impl Area {
         // What stands between two bays belongs to the edges between walls.
         let n = faces.len();
         for (name, options, body, wide) in shut.posts() {
+            // A banner would hang across the corner, away from both walls.
+            if name == "Banner" {
+                let bare = |f: &&Face| !f.door && !f.stairs && !f.window;
+                for f in faces.iter().filter(bare) {
+                    let [x, y] = polar(f.angle, half, 0.);
+                    work.put(&name, &options, &body, [x, y, 0.], f.angle);
+                }
+                continue;
+            }
             for k in 0..n {
                 let (a, b) = (&faces[k], &faces[(k + 1) % n]);
                 let tight = |f: &Face| {
