@@ -63,6 +63,9 @@ extends Node3D
 @export var ends: Dictionary
 ## Models that keep their form in the distance: fields and the ground below.
 @export var dense: PackedInt32Array
+## Distant trees of the same model share one draw over several chunks. Without
+## it a wide forest costs the processor thousands of draw calls.
+@export var gather := true
 var draws: Array[MultiMeshInstance3D] = []
 var _houses: Array[MeshInstance3D] = []
 var _own: Array = []
@@ -79,6 +82,15 @@ var _things := {}
 var _wait := PackedInt32Array()
 var active := PackedInt32Array()
 var _models: Array = []
+## Metres of the squares in which distant trees are drawn together, and the
+## distance from which on a level counts as distant.
+const WOOD := 128.0
+const WOODS := 100.0
+var _woods: Array[Dictionary] = []
+# The wood of a batch, the batches it draws now and the woods to renew.
+var _wood_of := {}
+var _lent := {}
+var _stale := {}
 var _centers := PackedVector3Array()
 ## Way of the camera so far. A batch is looked at again only when the camera has
 ## moved far enough to change it: by quarters of a metre, or in each frame.
@@ -193,19 +205,7 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
         instances.use_custom_data = not details.is_empty()
         instances.mesh = _models[int(batch[0])][0]
         instances.instance_count = int(batch[2])
-        # All copies at once: three rows of the transform, then the first place,
-        # which patterns keep so that they stay still on moving copies.
-        var data := PackedFloat32Array()
-        for i in instances.instance_count:
-            var k := 5 * (int(batch[1]) + i)
-            var turn := deg_to_rad(placements[k+3])
-            var c := cos(turn) * placements[k+4]
-            var s := sin(turn) * placements[k+4]
-            data.append_array([c, 0.0, s, placements[k], 0.0, placements[k+4], 0.0, placements[k+1],
-                -s, 0.0, c, placements[k+2]])
-            if instances.use_custom_data:
-                data.append_array([placements[k], -placements[k+2], placements[k+1], turn])
-        instances.buffer = data
+        instances.buffer = _buffer(draws.size())
         if full_detail:
             draw.lod_bias = 128.0
         elif small > 0.0:
@@ -227,6 +227,7 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
         if batch.size() > 7 and not homes.is_empty():
             _own[int(batch[7])].append(draws.size() - 1)
         _rest(1)
+    _plant()
     for thing in things:
         for part in thing.get_children():
             if part.has_meta("theo_models"):
@@ -241,6 +242,21 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
     if hide_rooms and not occluders.is_empty() and not OS.has_feature("web"):
         _hide()
     select_local(camera)
+
+# All copies at once: three rows of the transform, then the first place,
+# which patterns keep so that they stay still on moving copies.
+func _buffer(batch: int) -> PackedFloat32Array:
+    var data := PackedFloat32Array()
+    for i in int(batches[batch][2]):
+        var k := 5 * (int(batches[batch][1]) + i)
+        var turn := deg_to_rad(placements[k+3])
+        var c := cos(turn) * placements[k+4]
+        var s := sin(turn) * placements[k+4]
+        data.append_array([c, 0.0, s, placements[k], 0.0, placements[k+4], 0.0, placements[k+1],
+            -s, 0.0, c, placements[k+2]])
+        if not details.is_empty():
+            data.append_array([placements[k], -placements[k+2], placements[k+1], turn])
+    return data
 
 # The leaf of a door or a flame, drawn like a batch with a single copy.
 func _equip(part: Node3D) -> void:
@@ -673,7 +689,7 @@ func _exit_tree() -> void:
 func select_local(camera: Vector3) -> void:
     if draws.size() != batches.size():
         return
-    var rules := [cutoff, full_detail, reach, windows, _change()]
+    var rules := [cutoff, full_detail, reach, windows, _change(), gather]
     var fresh := rules != _rules or not _last.is_finite()
     if not fresh and camera == _last:
         return
@@ -717,6 +733,9 @@ func select_local(camera: Vector3) -> void:
             _due[step].append(i)
         else:
             _due[step] = [i]
+    for wood in _stale:
+        _renew(_woods[wood])
+    _stale.clear()
 
 ## Draw a building as one model or as its parts.
 func _house(i: int, camera: Vector3, list: Array[int], fresh: bool) -> float:
@@ -767,12 +786,74 @@ func _select(i: int, camera: Vector3) -> float:
         level = 0
         while level + 1 < limits.size() and distance >= float(limits[level + 1]):
             level += 1
-    if active[i] != level:
+    var wood := int(_wood_of.get(i, -1))
+    var lent: bool = gather and wood >= 0 and level >= 0 and float(limits[level]) >= WOODS
+    if active[i] != level or lent != _lent.has(i):
         if level >= 0:
             draws[i].multimesh.mesh = _models[model][level]
-        draws[i].visible = level >= 0
+        draws[i].visible = level >= 0 and not lent
+        if lent or _lent.has(i):
+            _stale[wood] = true
+        if lent:
+            _lent[i] = level
+        else:
+            _lent.erase(i)
         active[i] = level
     return slack
+
+# Batches of the same plant in one square.
+func _plant() -> void:
+    var squares := {}
+    for i in batches.size():
+        var model := int(batches[i][0])
+        # Small plants end at a distance of their own.
+        if batches[i].size() > 7 or draws[i].visibility_range_end > 0.0 or ends.has(model) or model in dense \
+                or levels[model].is_empty() or float(levels[model][-1]) < WOODS or not _grown(_models[model][0]):
+            continue
+        var key := Vector3i(floori(_centers[i].x / WOOD), model, floori(_centers[i].z / WOOD))
+        if not squares.has(key):
+            squares[key] = []
+        squares[key].append(i)
+    for key: Vector3i in squares:
+        if squares[key].size() < 2:
+            continue
+        for i in squares[key]:
+            _wood_of[i] = _woods.size()
+        _woods.append({"model": key.y, "batches": squares[key], "draws": {}, "copies": {}})
+
+func _grown(mesh: Mesh) -> bool:
+    for k in mesh.get_surface_count():
+        var mat := mesh.surface_get_material(k)
+        if mat and mat.resource_name.begins_with("Sway"):
+            return true
+    return false
+
+# One draw per level with all copies that are this far away.
+func _renew(wood: Dictionary) -> void:
+    var lists := {}
+    for i in wood.batches:
+        if _lent.has(i):
+            if not lists.has(_lent[i]):
+                lists[_lent[i]] = PackedFloat32Array()
+            if not wood.copies.has(i):
+                wood.copies[i] = _buffer(i)
+            lists[_lent[i]].append_array(wood.copies[i])
+    for level in wood.draws:
+        wood.draws[level].visible = lists.has(level)
+    for level: int in lists:
+        if not wood.draws.has(level):
+            var made := MultiMeshInstance3D.new()
+            made.multimesh = MultiMesh.new()
+            made.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+            made.multimesh.use_custom_data = not details.is_empty()
+            made.multimesh.mesh = _models[wood.model][level]
+            add_child(made)
+            wood.draws[level] = made
+        var copies: MultiMesh = wood.draws[level].multimesh
+        var count: int = lists[level].size() / (16 if copies.use_custom_data else 12)
+        if copies.instance_count != count:
+            copies.instance_count = count
+        copies.buffer = lists[level]
 
 func _process(_delta: float) -> void:
     if not _pretended.is_empty():

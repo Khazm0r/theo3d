@@ -32,10 +32,24 @@ void vertex() {
     up = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
-vec4 broad(vec2 p, vec2 dx, vec2 dy) {
+// The two broad fields once more in tiles of `size` metres, turned.
+vec2 vast(vec2 p, vec2 dx, vec2 dy, vec2 turn, float size) {
+    mat2 m = mat2(vec2(turn.x, -turn.y), vec2(turn.y, turn.x)) / size;
+    return textureGrad(tiles, vec3(m * p + 0.37, float(broad_layer)), m * dx, m * dy).xy;
+}
+
+vec4 broad(vec2 p, vec2 dx, vec2 dy, float away) {
     vec2 q = vec2(dot(p, TURN), dot(p, vec2(-TURN.y, TURN.x))) / 17.0;
     vec4 a = textureGrad(tiles, vec3(p / 67.0, float(broad_layer)), dx / 67.0, dy / 67.0);
     vec4 b = textureGrad(tiles, vec3(q, float(broad_layer)), dx / 17.0, dy / 17.0);
+    // From afar one sees many tiles in a row. Two larger ones, whose sizes and
+    // directions have nothing in common, take over beyond the grass.
+    float t = smoothstep(100.0, 380.0, away);
+    if (t > 0.0) {
+        vec2 c = vast(p, dx, dy, vec2(0.28, 0.96), 193.0);
+        vec2 d = vast(p, dx, dy, vec2(0.936, -0.352), 547.0);
+        a.xy = mix(a.xy, 0.5 + 0.72 * (c + d - 1.0), t);
+    }
     return vec4(a.xy, b.zw);
 }
 
@@ -91,7 +105,7 @@ void fragment() {
     }
     vec2 dx = dFdx(p);
     vec2 dy = dFdy(p);
-    vec4 far = broad(p, dx, dy);
+    vec4 far = broad(p, dx, dy, length(VERTEX));
     vec4 w;
     if (mapped) {
         w = textureLod(weights, (vec2(place.x, -place.z) - area.xy) / area.zw, 0.0);
