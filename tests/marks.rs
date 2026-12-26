@@ -153,6 +153,87 @@ fn wrong_lines_name_what_is_known() {
     assert!(!text.contains("marks"));
 }
 
+/// A corridor by the name of its first piece, a room by its own.
+fn part(m: &Value, rooms: &[&str]) -> (String, bool) {
+    let name = m["room"].as_str().unwrap();
+    if rooms.contains(&name) {
+        return (name.to_owned(), false);
+    }
+    let (a, b) = name.split_once('-').unwrap();
+    let end = rooms.iter().filter(|r| b.starts_with(**r));
+    let end = end.max_by_key(|r| r.len()).unwrap();
+    (format!("{a}-{end}"), true)
+}
+
+#[test]
+fn marks_spread_over_a_dungeon() {
+    for (style, count, seed) in [("stone", 10, 5), ("castle", 14, 16), ("station", 23, 26)] {
+        let n = count - 3;
+        let script = format!(
+            "world D\nquality blockout\ndungeon Depths style={style} rooms={count} seed={seed}\n\
+             marks start enemies={n} treasures=4 routes=3\n"
+        );
+        let (good, text) = raw(&script, &["--check"]);
+        assert!(good, "{text}");
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(faults(&v), [""; 0], "{style}");
+        let (_, lines) = raw(&script, &["--unpack"]);
+        let rooms = lines.lines().filter_map(|l| {
+            let l = l.strip_prefix("#   ")?;
+            let l = l.strip_prefix("room ").or(l.strip_prefix("tower "))?;
+            l.split(' ').next()
+        });
+        let rooms: Vec<_> = rooms.collect();
+        assert_eq!(rooms.len(), count);
+        let spread = |kind: &str| {
+            let mut all = std::collections::BTreeMap::new();
+            for m in list(&v, kind) {
+                *all.entry(part(m, &rooms)).or_insert(0) += 1;
+            }
+            all
+        };
+        let enemies = spread("enemy");
+        assert_eq!(enemies.values().sum::<usize>(), n);
+        assert!(enemies.values().all(|k| *k < 3), "{style} {enemies:?}");
+        let held = enemies.keys().filter(|p| !p.1).count();
+        assert!(held * 10 >= count * 6, "{style} {enemies:?}");
+        assert!(!enemies.keys().any(|p| p.0 == "Gate"));
+        let treasures = spread("treasure");
+        assert!(treasures.iter().all(|(p, k)| !p.1 || *k == 1));
+        let goal = ["Throne", "Hoard", "Tomb", "Sanctum"];
+        let first = list(&v, "treasure")[0];
+        assert!(goal.contains(&first["room"].as_str().unwrap()), "{first}");
+        assert_eq!(first["difficulty"], 1.);
+        // The routes run in different parts.
+        let routes = v["marks"]["routes"].as_array().unwrap();
+        assert_eq!(routes.len(), 3);
+        let mut starts: Vec<_> = routes.iter().map(|r| r["enemy"].to_string()).collect();
+        starts.dedup();
+        assert_eq!(starts.len(), 3);
+    }
+}
+
+#[test]
+fn the_houses_of_a_village_take_turns() {
+    let mut script = String::from(
+        "world V\nquality blockout\nlandscape 90,60 relief=1 edge=open cover=none density=0\n",
+    );
+    for i in 0..5 {
+        script += &format!(
+            "building H{i} style=timber at={},8 yaw=0\n  room Hall 7,8,3 furnish=store\n  \
+             room Back 5,6,3 behind=Hall furnish=store\nend\n",
+            i * 16 - 32
+        );
+    }
+    let (good, text) = raw(&(script + "marks start treasures=5\n"), &["--check"]);
+    assert!(good, "{text}");
+    let v: Value = serde_json::from_str(&text).unwrap();
+    let all = list(&v, "treasure");
+    let houses: std::collections::BTreeSet<_> =
+        all.iter().filter_map(|m| m["building"].as_str()).collect();
+    assert_eq!(houses.len(), 5, "{all:?}");
+}
+
 /// The numbers in Godot's scene, and with THEO_GODOT a capsule that walks.
 #[test]
 fn a_game_gets_markers_and_curves() {

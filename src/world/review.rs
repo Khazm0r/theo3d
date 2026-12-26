@@ -2,6 +2,7 @@
 //! an intentionally bright sky or dark background out of the exposure check.
 //! A clear report is an invitation to inspect the images, not art approval.
 use super::*;
+use std::collections::HashMap;
 use theo_render::{Look, Pass, Picture};
 
 pub(super) struct Inspection<'a> {
@@ -399,6 +400,22 @@ impl Inspection<'_> {
                 .collect();
             // Grass would only hide what lies on the ground.
             groups.truncate(self.batches.len());
+            let prototypes = self.job.prototypes.iter();
+            let kinds: Vec<_> = prototypes
+                .map(|p| marks::Heat::of(&p.id, p.look.as_ref()?))
+                .collect();
+            let mut heat = HashMap::new();
+            for (b, group) in self.batches.iter().zip(&groups) {
+                if let Some(kind) = kinds[b.model] {
+                    heat.extend(group.nodes.iter().map(|n| (n.object_id, kind)));
+                }
+            }
+            // Smoke hides the summit that it comes from.
+            for g in &mut groups {
+                g.nodes
+                    .retain(|n| heat.get(&n.object_id) != Some(&marks::Heat::Smoke));
+            }
+            groups.retain(|g| !g.nodes.is_empty());
             let sheet = marks::Sheet {
                 marks,
                 rooms: &rooms,
@@ -406,6 +423,7 @@ impl Inspection<'_> {
                 groups: &groups,
                 bounds: self.bounds,
                 look: self.look,
+                heat,
             };
             sheets = sheet.write(dir)?;
         }

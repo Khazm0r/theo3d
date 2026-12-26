@@ -35,6 +35,17 @@ fn simple(points: &[Vec3]) -> bool {
     turns.iter().sum::<f64>() < 1.45 * TAU && turns.iter().all(|t| *t < 2.3)
 }
 
+/// A place for each metre of a way.
+fn paces(points: &[Vec3], closed: bool) -> Vec<Vec3> {
+    let next = points.iter().skip(1).chain(closed.then(|| &points[0]));
+    let legs = points.iter().zip(next);
+    let legs = legs.flat_map(|(a, b)| {
+        let n = a.distance(*b).ceil().max(1.) as usize;
+        (0..n).map(move |i| *a + (*b - *a) * (i as f64 / n as f64))
+    });
+    legs.collect()
+}
+
 struct Draft {
     around: &'static str,
     closed: bool,
@@ -74,8 +85,25 @@ impl World<'_> {
         list
     }
 
+    fn drafts(&self, w: &Walker<'_>, around: Around) -> Vec<Draft> {
+        let all = match around {
+            Around::Rooms => self.through(w),
+            _ => self.draft(w, around).into_iter().collect(),
+        };
+        let all = all.into_iter().filter_map(|d| {
+            let around = around.name();
+            self.finish(Draft { around, ..d })
+        });
+        // The player must not begin in the middle of it.
+        let near = 0.5 * (0.14 * self.longest).clamp(6., 40.);
+        let clear = |p: &Vec3| {
+            let part = self.parts.get(self.net.rooms.at(*p, 0.));
+            flat(*p, self.start) > near.min(10.) && !part.is_some_and(|p| p.large && p.first)
+        };
+        all.filter(|d| d.points.iter().all(clear)).collect()
+    }
     fn draft(&self, w: &Walker<'_>, around: Around) -> Option<Draft> {
-        let draft = match around {
+        match around {
             Around::Camp => {
                 let camp = w.camp?;
                 let wide = 6. + 3. * chance(w.seed, 21, 0);
@@ -94,19 +122,12 @@ impl World<'_> {
             }
             Around::Building => self.outside(w),
             Around::Path => self.along(w),
-            Around::Rooms => self.through(w),
-        }?;
-        let draft = self.finish(Draft {
-            around: around.name(),
-            ..draft
-        })?;
-        // The player must not begin in the middle of it.
-        let near = 0.5 * (0.14 * self.longest).clamp(6., 40.);
-        let clear = draft
-            .points
-            .iter()
-            .all(|p| flat(*p, self.start) > near.min(10.));
-        clear.then_some(draft)
+            Around::Rooms => None,
+        }
+    }
+
+    fn large(&self, s: &Spot) -> bool {
+        self.parts.get(s.room).is_some_and(|p| p.large)
     }
 
     /// A free place of the net close to a position.
@@ -319,11 +340,14 @@ impl World<'_> {
         })
     }
 
-    /// Through the rooms next to the own one and back.
-    fn through(&self, w: &Walker<'_>) -> Option<Draft> {
-        let first = w.spot.room?;
+    /// Through the rooms next to the own one and back, some ways to choose
+    /// from.
+    fn through(&self, w: &Walker<'_>) -> Vec<Draft> {
+        let Some((first, start)) = w.spot.room.zip(w.spot.place) else {
+            return vec![];
+        };
         let group = &self.zones[first].group;
-        let start = w.spot.place?;
+        let hall = |r: usize| self.parts.get(Some(r)).is_some_and(|p| p.hall);
         let middle = |r: usize| {
             let z = &self.zones[r];
             // Tables stand in the middle, so look around it.
@@ -339,12 +363,13 @@ impl World<'_> {
             })
         };
         let mut open: Vec<Place> = (0..self.zones.len())
-            .filter(|r| *r != first && self.zones[*r].group == *group)
+            .filter(|r| *r != first && self.zones[*r].group == *group && !hall(*r))
             .filter_map(middle)
             .collect();
         // One end lies in the own room, the other in one that is a good walk
         // away. The way there leads through those between.
-        let long = 12. + 26. * chance(w.seed, 28, 0);
+        let least = if self.large(w.spot) { 20. } else { 12. };
+        let long = least + 26. * chance(w.seed, 28, 0);
         let off = |d: f64| (d - long).abs();
         let far = |p: &Place| self.net.at(*p).distance(self.net.at(start));
         open.sort_by(|a, b| off(far(a)).total_cmp(&off(far(b))));
@@ -353,7 +378,9 @@ impl World<'_> {
             let long: f64 = d.points.windows(2).map(|p| p[0].distance(p[1])).sum();
             (long < 0.7 * LONG).then_some((off(long), d))
         });
-        ways.min_by(|a, b| a.0.total_cmp(&b.0)).map(|w| w.1)
+        let mut ways: Vec<_> = ways.collect();
+        ways.sort_by(|a, b| a.0.total_cmp(&b.0));
+        ways.into_iter().take(4).map(|w| w.1).collect()
     }
 
     /// Corners farther from walls, and the real height of the ground between.
@@ -585,17 +612,25 @@ impl Search<'_> {
             |_| 1,
             |_, w| {
                 let all = world.choices(w).into_iter();
-                let all = all.filter_map(|a| Some((a, world.draft(w, a)?)));
+                let all = all.map(|a| (a, world.drafts(w, a)));
                 // A second kind leaves a choice.
-                let all = all.filter(|(_, d)| {
+                let inside = |d: &Draft| {
                     d.points.iter().all(|p| {
                         let [x, y] = [p.x, p.y];
                         region.area.is_none_or(|[a, b, c, d]| {
                             x > a - 2. && y > b - 2. && x < c + 2. && y < d + 2.
                         })
                     })
+                };
+                let all = all.filter_map(|(a, mut d)| {
+                    d.retain(inside);
+                    (!d.is_empty()).then_some((a, d))
                 });
-                Ok::<_, std::convert::Infallible>(all.take(2).collect::<Vec<_>>())
+                let all = all.take(2).enumerate().flat_map(|(k, (a, d))| {
+                    let each = d.into_iter().enumerate();
+                    each.map(move |(i, d)| (k as f64 + 0.2 * i as f64, a, d))
+                });
+                Ok::<_, std::convert::Infallible>(all.collect::<Vec<_>>())
             },
         );
         let made = made.unwrap_or_else(|e| match e {});
@@ -605,20 +640,37 @@ impl Search<'_> {
             .filter(|(_, d)| !d.is_empty())
             .collect();
         let mut used = [0usize; 5];
+        // Every metre of the routes so far.
+        let mut trodden: Vec<Vec3> = vec![];
+        for r in &self.marks.routes {
+            trodden.extend(paces(&r.points, r.closed));
+        }
         while self.marks.routes.len() < first + w.routes && !open.is_empty() {
-            // As many different kinds as there are.
-            let mut best = (usize::MAX, 0, 0);
-            for (i, (_, drafts)) in open.iter().enumerate() {
-                for (k, (around, _)) in drafts.iter().enumerate() {
-                    let key = (2 * used[*around as usize] + k, i, k);
-                    if key < best {
-                        best = key;
+            // As many different kinds as there are, and each in another part.
+            let mut best = (f64::INFINITY, 0, 0);
+            for (i, (walker, drafts)) in open.iter().enumerate() {
+                let large = world.large(walker.spot);
+                for (k, (rank, around, d)) in drafts.iter().enumerate() {
+                    let steps = paces(&d.points, d.closed);
+                    let same = |p: &&Vec3| trodden.iter().any(|q| q.distance(**p) < 2.5);
+                    let twice = steps.iter().filter(same).count() as f64;
+                    let share = twice / steps.len().max(1) as f64;
+                    // Many rooms are walked through, again and again.
+                    let kind = match around {
+                        Around::Rooms if large => 0.,
+                        _ if large => 3.,
+                        _ => 2. * used[*around as usize] as f64,
+                    };
+                    let cost = kind + rank + 5. * share;
+                    if cost < best.0 {
+                        best = (cost, i, k);
                     }
                 }
             }
             let (walker, mut drafts) = open.remove(best.1);
-            let (around, draft) = drafts.swap_remove(best.2);
+            let (_, around, draft) = drafts.swap_remove(best.2);
             used[around as usize] += 1;
+            trodden.extend(paces(&draft.points, draft.closed));
             let enemy = walker.mark.map(|m| self.marks.list[m].name.clone());
             let name = self.route_name();
             if let Some(m) = walker.mark {

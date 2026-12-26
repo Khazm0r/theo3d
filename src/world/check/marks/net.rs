@@ -5,7 +5,7 @@ use super::super::*;
 use super::flat;
 use crate::generate::basin::Waters;
 use std::cmp::Reverse;
-use std::collections::BinaryHeap;
+use std::collections::{BTreeSet, BinaryHeap};
 
 /// Places of the open land.
 const PLACES: f64 = 200_000.;
@@ -350,6 +350,88 @@ impl<'a> Net<'a> {
         });
         rooms.chain(land.map(|i| (self.patches.len(), i)))
     }
+    /// The rooms on the way into a building up to a place, the last one first.
+    pub fn trail(&self, (patch, mut node): Place) -> Vec<usize> {
+        let Some(p) = self.patches.get(patch) else {
+            return vec![];
+        };
+        let mut rooms = vec![];
+        loop {
+            let room = p.room[node];
+            if room != NONE && rooms.last() != Some(&(room as usize)) {
+                rooms.push(room as usize);
+            }
+            let from = p.reach.nodes[node].from;
+            if from == node || node == 0 {
+                return rooms;
+            }
+            node = from;
+        }
+    }
+    /// Pairs of parts that a door, an opening or a stair joins, if `of` names
+    /// the part of each room.
+    pub fn doors(&self, of: &[Option<usize>]) -> BTreeSet<[usize; 2]> {
+        let mut pairs = BTreeSet::new();
+        for p in self.patches.iter().filter(|p| p.door) {
+            let nodes = &p.reach.nodes;
+            let part = |i: usize| match p.room[i] {
+                NONE => None,
+                r => of[r as usize],
+            };
+            let mut squares = HashMap::<[i32; 2], Vec<usize>>::new();
+            for (i, n) in nodes.iter().enumerate() {
+                squares.entry(n.spot).or_default().push(i);
+            }
+            let beside = |i: usize| {
+                let [x, y] = nodes[i].spot;
+                let near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(|[a, b]| [x + a, y + b]);
+                let near = near.into_iter().filter_map(|k| squares.get(&k)).flatten();
+                let level = move |j: &usize| (nodes[*j].at.z - nodes[i].at.z).abs() < 0.6;
+                near.copied().filter(level).collect::<Vec<_>>()
+            };
+            let mut join = |a: usize, b: usize| {
+                if a != b {
+                    pairs.insert([a.min(b), a.max(b)]);
+                }
+            };
+            // Doorways and stairs belong to no room. All that lies around one
+            // of them is joined by it.
+            let mut done = vec![false; nodes.len()];
+            for i in 0..nodes.len() {
+                if let Some(a) = part(i) {
+                    for b in beside(i).into_iter().filter_map(part) {
+                        join(a, b);
+                    }
+                    continue;
+                }
+                if std::mem::replace(&mut done[i], true) {
+                    continue;
+                }
+                let mut stack = vec![i];
+                let mut rim = BTreeSet::new();
+                while let Some(k) = stack.pop() {
+                    for j in beside(k) {
+                        match part(j) {
+                            Some(b) => {
+                                rim.insert(b);
+                            }
+                            None if !done[j] => {
+                                done[j] = true;
+                                stack.push(j);
+                            }
+                            None => {}
+                        }
+                    }
+                }
+                for a in &rim {
+                    for b in rim.range(a + 1..) {
+                        join(*a, *b);
+                    }
+                }
+            }
+        }
+        pairs
+    }
     /// The next place of a net to a position, by its height too.
     pub fn next(&self, p: Vec3, reach: f64) -> Option<Place> {
         let mut best: Option<(f64, Place)> = None;
@@ -448,7 +530,8 @@ impl<'a> Net<'a> {
         let mut seeds = vec![];
         for p in &mut self.patches {
             // A search from the start itself knows it as its first node.
-            let near = |n: &body::Node| n.at.distance_squared(start) < CELL * CELL;
+            let wide = CELL * f64::from(p.steps());
+            let near = |n: &body::Node| n.at.distance(start) < wide;
             if let Some(i) = p.reach.nodes.iter().position(near) {
                 // From outside the way in is a matter of the open land.
                 if i > 0 && p.room[i] == NONE && self.land.is_some() {
@@ -470,6 +553,17 @@ impl<'a> Net<'a> {
                 }
             }
             land.spread(&seeds);
+        }
+        // On the doorstep of a building without any land before it.
+        if seeds.is_empty() && self.patches.iter().all(|p| p.first.is_infinite()) {
+            for p in &mut self.patches {
+                let wide = CELL * f64::from(p.steps());
+                let near = |n: &body::Node| n.at.distance(start) < wide;
+                if p.reach.nodes.iter().any(near) {
+                    p.flood(self.field, self.rooms, start);
+                    p.first = 0.;
+                }
+            }
         }
         // Out of one part into the next until nothing new follows.
         loop {
@@ -724,12 +818,15 @@ impl Patch {
         patch.flood(field, rooms, from);
         Some(patch)
     }
+    /// Cells from one place to the next, more in a building that is very wide.
+    fn steps(&self) -> u32 {
+        let [a, b, c, d] = self.area;
+        let size = (c - a) * (d - b);
+        (size / (CELL * CELL * INDOORS)).sqrt().ceil().max(1.) as u32
+    }
     /// All places that somebody reaches from here.
     fn flood(&mut self, field: &Field<'_>, rooms: &Rooms<'_>, from: Vec3) {
-        let area = self.area;
-        let size = (area[2] - area[0]) * (area[3] - area[1]);
-        let steps = (size / (CELL * CELL * INDOORS)).sqrt().ceil().max(1.);
-        self.reach = field.hall.stride(from, area, PERSON, steps as u32);
+        self.reach = (field.hall).stride(from, self.area, PERSON, self.steps());
         self.measure();
         let room = |n: &body::Node| {
             let own = rooms.at(n.at, 0.).filter(|i| self.own.contains(i));

@@ -157,6 +157,12 @@ end
             "fits Bed anywhere",
             "fits Bed anywhere\nput spruce -90,60 snap=true\nput beech 70,80 snap=true",
         ),
+        // Places for a game are found anew.
+        (
+            "quality blockout\n",
+            "quality blockout\nmarks start enemies=4 treasures=2 routes=2\n",
+        ),
+        ("enemies=4", "enemies=5"),
     ];
     let mut session = Command::new(env!("CARGO_BIN_EXE_theo"))
         .arg("script")

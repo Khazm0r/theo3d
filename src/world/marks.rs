@@ -4,6 +4,7 @@
 //! scene. The models of the scene never change.
 use super::*;
 use crate::canvas::{Canvas, PAPER};
+use std::collections::HashMap;
 use theo_render::{Camera, CameraSpec, Look, Pass};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -189,6 +190,40 @@ const COLORS: [[u8; 3]; 6] = [
 const WAY: [u8; 3] = [255, 120, 105];
 
 /// The scene from above with everything that was found.
+/// What a plan shows in another way than a picture.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Heat {
+    /// It would only hide the ground.
+    Smoke,
+    Lava,
+    /// Cooled plates that drift on lava.
+    Crust,
+}
+impl Heat {
+    pub fn of(id: &str, look: &Look) -> Option<Self> {
+        let ends = |end: &str| {
+            let names = look.materials.iter().map(|m| m.name.as_deref());
+            names.flatten().any(|n| n.ends_with(end))
+        };
+        // The bed of a stream carries its name too, but nothing glows there.
+        let glows = look.materials.iter().any(|m| m.emission != [0.; 3]);
+        match glows {
+            true if ends("Smoke") => Some(Self::Smoke),
+            true if ends("Lava") => Some(Self::Lava),
+            // Clinker on the banks is of the same stuff.
+            false if ends("Crust") && id.ends_with("Plates") => Some(Self::Crust),
+            _ => None,
+        }
+    }
+    /// Lava is out of reach and seen at once.
+    fn color(self) -> [f64; 3] {
+        match self {
+            Self::Crust => [214., 74., 16.],
+            _ => [255., 122., 24.],
+        }
+    }
+}
+
 pub(super) struct Sheet<'a> {
     pub marks: &'a Marks,
     pub rooms: &'a [Zone],
@@ -196,6 +231,8 @@ pub(super) struct Sheet<'a> {
     pub groups: &'a [LayoutGroup],
     pub bounds: Bounds,
     pub look: &'a Look,
+    /// By the number of a placement, for lava and its crust.
+    pub heat: HashMap<u16, Heat>,
 }
 impl Sheet<'_> {
     /// What the picture shows, and floor and height of the first storey if
@@ -209,7 +246,7 @@ impl Sheet<'_> {
         }
         // A room belongs to it as a whole.
         let (low, high) = (lo - Vec3::splat(4.), hi + Vec3::splat(4.));
-        let mut share = 0.;
+        let mut share = 0f64;
         let mut floor = f64::INFINITY;
         let mut tall = 0f64;
         for r in self.rooms {
@@ -230,8 +267,21 @@ impl Sheet<'_> {
                 floor = floor.min(r.at.z);
             }
         }
-        for r in self.rooms.iter().filter(|r| (r.at.z - floor).abs() < 1.) {
-            share += r.size.x * r.size.y;
+        if floor.is_infinite() {
+            // Everything lies below the ground.
+            let near = self.rooms.iter().filter(|r| r.size.z > 0.);
+            let top = near.max_by(|a, b| a.at.z.total_cmp(&b.at.z));
+            (floor, tall) = top.map_or((0., 0.), |r| (r.at.z, r.size.z));
+        }
+        // Of a dungeon the gate alone stands above the ground.
+        for z in self
+            .rooms
+            .iter()
+            .map(|r| r.at.z)
+            .filter(|z| *z < floor + 1.)
+        {
+            let level = self.rooms.iter().filter(|r| (r.at.z - z).abs() < 1.);
+            share = level.map(|r| r.size.x * r.size.y).sum::<f64>().max(share);
         }
         let size = hi - lo;
         let cut = share > 0.1 * size.x * size.y;
@@ -249,7 +299,9 @@ impl Sheet<'_> {
                 list.push([r.at.z, r.size.z]);
             }
         }
-        list[1..].sort_by(|a, b| a[0].total_cmp(&b[0]));
+        // Down through the cellars, then up through the floors.
+        let order = |z: f64| if z < first[0] { -1e6 - z } else { z };
+        list[1..].sort_by(|a, b| order(a[0]).total_cmp(&order(b[0])));
         list
     }
     /// Which storey a place belongs to. The open land is on the first one.
@@ -321,7 +373,7 @@ impl Sheet<'_> {
             pixels: image.pixels().to_vec(),
         };
         let from = image.camera();
-        shade(&mut canvas, &from, &probe, cut.is_some());
+        shade(&mut canvas, &from, &probe, cut.is_some(), &self.heat);
         let [w, h] = size.map(f64::from);
         let place = |p: Vec3| {
             let ([u, v], _) = (from.project(p.with_z(height - 1.))).unwrap_or(([0.5; 2], 1.));
@@ -401,8 +453,14 @@ impl Sheet<'_> {
     }
 }
 
-/// Slopes darker, cut walls light.
-fn shade(canvas: &mut Canvas, from: &Camera, probe: &theo_render::Probe, cut: bool) {
+/// Slopes darker, cut walls light, lava bright.
+fn shade(
+    canvas: &mut Canvas,
+    from: &Camera,
+    probe: &theo_render::Probe,
+    cut: bool,
+    heat: &HashMap<u16, Heat>,
+) {
     let [w, h] = canvas.size.map(|n| n as usize);
     // One ray may slip through a seam, so most of them decide.
     let ways = [0.38, 1.9, 2.8, 4.1, 5.5].map(|a| {
@@ -422,8 +480,16 @@ fn shade(canvas: &mut Canvas, from: &Camera, probe: &theo_render::Probe, cut: bo
                 let inside =
                     |d: &&Vec3| probe.cast(at, **d).is_some_and(|h| h.normal.dot(**d) > 0.);
                 let solid = cut && ways.iter().filter(inside).count() > 2;
+                let hot = hit.as_ref().and_then(|h| heat.get(&h.object_id));
+                if let Some(color) = hot.filter(|_| !solid).map(|h| h.color()) {
+                    for (c, v) in p.iter_mut().zip(color) {
+                        *c = v as u8;
+                    }
+                    p[3] = 255;
+                    continue;
+                }
                 for (c, paper) in p.iter_mut().zip(PAPER) {
-                    *c = match hit {
+                    *c = match &hit {
                         _ if solid => 205,
                         Some(h) => {
                             let light = 0.32 + 0.42 * h.normal.z.max(0.) + 0.1 * h.normal.x;

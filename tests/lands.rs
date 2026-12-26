@@ -75,6 +75,69 @@ fn unknown_kinds_and_places_name_the_choice() {
     let d = check(&scene("landscape 120,120 kind=coast edge=hills"), false);
     assert!(d.to_string().contains("sea"), "{d}");
 }
+/// Metres from a place to a stream that has half a width at each point.
+fn beside([x, y]: [f64; 2], line: &[[f64; 3]]) -> f64 {
+    let legs = line.windows(2).map(|l| {
+        let ([a, b, p], [c, d, q]) = (l[0], l[1]);
+        let long = (c - a).powi(2) + (d - b).powi(2);
+        let t = (((x - a) * (c - a) + (y - b) * (d - b)) / long.max(1e-9)).clamp(0., 1.);
+        (x - a - t * (c - a)).hypot(y - b - t * (d - b)) - p - t * (q - p)
+    });
+    legs.fold(f64::INFINITY, f64::min)
+}
+#[test]
+fn no_mark_and_no_route_touches_lava() {
+    for seed in [2, 4] {
+        let text = scene(&format!(
+            "landscape 200,200 kind=volcano seed={seed}\n\
+             marks start enemies=8 camps=1 treasures=4 points=2 rests=2 routes=5\n"
+        ));
+        // Every stream of lava with half of its width at each point, and the
+        // crater.
+        let mut lava: Vec<Vec<[f64; 3]>> = vec![];
+        for l in unpack(&text).lines().filter(|l| l.starts_with("dig ")) {
+            let word = |key: &str| l.split(' ').find_map(|w| w.strip_prefix(key));
+            if !word("water=").is_some_and(|w| w.ends_with("Lava")) {
+                continue;
+            }
+            let numbers = |w: &str| -> Vec<f64> {
+                let all = w.split(',').map(|v| v.parse());
+                all.collect::<Result<_, _>>().unwrap_or_default()
+            };
+            let mut words = l.split(' ').skip(1);
+            if words.next() == Some("lake") {
+                let size = numbers(words.next().unwrap());
+                let at = numbers(word("at=").unwrap());
+                lava.push(vec![[at[0], at[1], 0.4 * size[0]]; 2]);
+            } else {
+                let points = words.map(numbers).take_while(|p| p.len() == 3);
+                lava.push(points.map(|p| [p[0], p[1], p[2]]).collect());
+            }
+        }
+        assert!(lava.len() > 1 && lava.iter().all(|l| l.len() > 1));
+        let v = check(&text, true);
+        let marks = v["marks"]["list"].as_array().unwrap();
+        assert_eq!(marks.len(), 1 + 8 + 1 + 4 + 2 + 2);
+        let mut places: Vec<[f64; 2]> = vec![];
+        let flat = |p: &Value| [0, 1].map(|i| p[i].as_f64().unwrap());
+        places.extend(marks.iter().map(|m| flat(&m["at"])));
+        for r in v["marks"]["routes"].as_array().unwrap() {
+            let mut points: Vec<_> = r["points"].as_array().unwrap().iter().map(flat).collect();
+            if r["closed"] == true {
+                points.push(points[0]);
+            }
+            for leg in points.windows(2) {
+                let part = |i: usize, t: f64| leg[0][i] + (leg[1][i] - leg[0][i]) * t;
+                places.extend((0..=40).map(|k| [0, 1].map(|i| part(i, f64::from(k) / 40.))));
+            }
+        }
+        for p in places {
+            let gap = lava.iter().map(|l| beside(p, l));
+            let gap = gap.fold(f64::INFINITY, f64::min);
+            assert!(gap > 0., "{p:?} lies in lava, seed {seed}");
+        }
+    }
+}
 #[test]
 fn lava_closes_a_way_until_a_bridge_crosses_it() {
     let text = |line: &str| {

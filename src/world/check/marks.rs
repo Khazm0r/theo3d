@@ -3,12 +3,14 @@
 //! free of things. Among them the best one by the rules of its kind is taken,
 //! then the next one with some distance to it.
 mod net;
+mod parts;
 mod patrol;
 use super::super::marks::{Kind, Mark, Marks, Order, Single, Wish};
 use super::body::PERSON;
 use super::fit::Site;
 use super::*;
 use net::{Field, Net, Place, Rooms};
+use parts::Parts;
 use std::f64::consts::TAU;
 
 /// Places of the open land and of each room to choose from.
@@ -17,6 +19,8 @@ const SPACE: usize = 160;
 const ROOM: usize = 14;
 /// Somebody seen from the start is a dot from here on.
 const EYE: f64 = 1.6;
+/// More than any two rooms differ, so that all have one mark before a second.
+const ROUND: f64 = 4.;
 
 /// Even numbers in 0..1, the same for the same question.
 pub(super) fn chance(seed: u32, a: u32, b: u32) -> f64 {
@@ -82,6 +86,7 @@ struct Spot {
 struct World<'a> {
     net: Net<'a>,
     zones: &'a [Zone],
+    parts: Parts,
     kinds: Vec<Vec<&'static str>>,
     sites: Vec<Site>,
     /// Buildings in which people live, by the index of their rooms.
@@ -491,11 +496,13 @@ impl<'a> World<'a> {
                 ground[*i] = low.unwrap_or(0.);
             }
         }
+        let parts = Parts::new(&net, zones, &kinds, start);
         let wild =
             net.field.scene.input.facts.ways.is_empty() && zones.iter().all(|z| z.group.is_empty());
         Self {
             net,
             zones,
+            parts,
             kinds,
             sites,
             home,
@@ -675,7 +682,9 @@ impl<'a> World<'a> {
 
     /// How well a place suits a kind of mark. None if it is out of question.
     fn score(&self, kind: Kind, s: &Spot, asked: bool) -> Option<f64> {
-        let far = (s.dist / self.longest).min(1.);
+        let part = self.parts.get(s.room).filter(|p| p.large);
+        // In a large building the way through it counts, not that to it.
+        let far = part.map_or((s.dist / self.longest).min(1.), |p| p.share);
         let site = self.site(s);
         let room = |all: &[(&str, f64)]| {
             let known = all.iter().filter(|(k, _)| self.is(s.room, k));
@@ -717,6 +726,11 @@ impl<'a> World<'a> {
                 let hidden = 1.3 * s.cover + if s.tip { 0.8 } else { 0. };
                 let away = 0.5 * (s.path / 25.).min(1.);
                 let place = if site == "graveyard" { 0.4 } else { 0. };
+                // The purpose of a room decides less where many can be chosen.
+                let rooms = match part {
+                    Some(p) => 0.5 * rooms + p.hoard(),
+                    None => rooms,
+                };
                 1.2 * far
                     + close
                     + rooms
@@ -750,6 +764,10 @@ impl<'a> World<'a> {
                 };
                 let peace = if home && !asked { 1.8 } else { 0. }
                     + if near_home && !asked { 1.2 } else { 0. };
+                let rooms = match part {
+                    Some(p) => 0.3 * rooms + p.guard(),
+                    None => rooms,
+                };
                 0.6 * far + rooms + place + ambush + 0.4 * s.cover - peace
             }
             Kind::Camp => {
@@ -860,7 +878,11 @@ impl Search<'_> {
             site: s
                 .site
                 .map_or(String::new(), |i| world.sites[i].zone.name.clone()),
-            difficulty: world.difficulty(s.dist),
+            // Whoever guards the goal is as strong as anybody in the building.
+            difficulty: world.difficulty(match world.parts.get(s.room) {
+                Some(p) if p.goal => p.last,
+                _ => s.dist,
+            }),
             camp: None,
             route: None,
         });
@@ -1061,7 +1083,11 @@ impl Search<'_> {
     /// What the marks around take from a place. None if one is too close.
     fn crowd(&self, kind: Kind, s: &Spot, gap: f64, exact: bool) -> Option<f64> {
         let world = self.world;
-        let mut loss = 0.;
+        let part = world.parts.at(s.room);
+        let mut loss = match part {
+            Some(p) => self.full(kind, p, s)?,
+            None => 0.,
+        };
         for ((m, o), room) in self.marks.list.iter().zip(&self.spots).zip(&self.rooms) {
             let far = o.at.distance(s.at);
             let same = m.kind == kind;
@@ -1077,7 +1103,14 @@ impl Search<'_> {
             if !(exact && same) && (s.room.is_some() || room.is_some()) {
                 least = if *room == s.room {
                     let size = s.room.map_or(Vec3::ONE, |r| world.zones[r].size);
-                    least.min(0.45 * size.x.max(size.y))
+                    // A guard stands beside what lies there.
+                    let guard = foe(kind) != foe(m.kind) && !matches!(kind, Kind::Rest);
+                    let most = if guard && m.kind != Kind::Rest {
+                        1.8
+                    } else {
+                        9.
+                    };
+                    least.min(0.45 * size.x.max(size.y)).min(most)
                 } else {
                     least.min(3.)
                 };
@@ -1085,20 +1118,61 @@ impl Search<'_> {
             if far < least.max(1.2) {
                 return None;
             }
-            if same && s.room.is_some() {
-                let house = |r: Option<usize>| r.map(|r| &world.zones[r].group);
-                loss += match (*room == s.room, house(*room) == house(s.room)) {
-                    (true, _) if kind == Kind::Treasure => 1.4,
-                    (true, _) => 0.5,
-                    (_, true) if kind == Kind::Treasure => 0.5,
-                    (_, true) => 0.15,
-                    _ => 0.,
-                };
+            // A cave has no doors, its marks only keep apart.
+            if same && part.is_none() && s.room.is_some() && *room == s.room {
+                loss += if kind == Kind::Treasure { 1.4 } else { 0.5 };
             }
             // One mark of interest for each place with a name.
             if same && kind != Kind::Enemy && s.site.is_some() && s.site == o.site {
                 loss += 1.2;
             }
+        }
+        Some(loss)
+    }
+
+    /// What the marks of the same kind in a building take from a room. Every
+    /// room gets one before any gets a second, and corridors come after rooms.
+    fn full(&self, kind: Kind, p: usize, s: &Spot) -> Option<f64> {
+        let world = self.world;
+        let part = world.parts.get(s.room)?;
+        let group = |r: Option<usize>| r.map(|r| &world.zones[r].group);
+        let (mut own, mut house) = (0, 0);
+        let mut loss = 0.;
+        for (m, room) in self.marks.list.iter().zip(&self.rooms) {
+            if m.kind != kind || group(*room) != group(s.room) {
+                continue;
+            }
+            house += 1;
+            let other = world.parts.at(*room);
+            if other == Some(p) {
+                own += 1;
+            } else if let Some(near) = part.near.iter().find(|n| Some(n.0) == other) {
+                loss += [0., 0.9, 0.6, 0.25][near.1];
+            }
+        }
+        let treasure = kind == Kind::Treasure;
+        if part.hall && treasure && own > 0 {
+            return None;
+        }
+        // The next houses of a village first, a large one counts as several.
+        let each = if treasure { 1.5 } else { 0.6 };
+        loss += each * f64::from(house) / (part.rooms as f64 / 3.).max(1.);
+        // A single hall holds more than a chamber.
+        let room = if part.large {
+            1.
+        } else {
+            (part.area / 90.).max(1.)
+        };
+        let round = f64::from(own) / room + if part.hall { 1. } else { 0. };
+        // Large rooms far along the way are the first with a second one.
+        loss += ROUND * round * (1.2 - 0.4 * part.share * part.wide.sqrt());
+        // The first one lies at the goal.
+        if treasure && part.goal && own == 0 {
+            loss -= 2. * ROUND;
+        }
+        let hostile = matches!(kind, Kind::Enemy | Kind::Camp);
+        if part.calm && part.large && hostile {
+            loss += 2. * ROUND;
         }
         Some(loss)
     }

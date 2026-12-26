@@ -180,14 +180,14 @@ mark Boss enemy 0,3 in=Throne yaw=180
 mark Watch route 20,4 26,4 26,12 closed=true
 ```
 
-`marks` looks for good places in the finished area: where the player starts, enemies wait, treasures lie, and so on. A person of the [check](check.md) reaches every one of them, stands dry and level and touches nothing. The receipt lists them under `marks`, a [Godot export](world.md#marks-and-patrols) holds them as nodes and `--review` draws them into `marks.png`, with `marks_2.png` and so on for the other storeys of a building. Without these words nothing changes.
+`marks` looks for good places in the finished area: where the player starts, enemies wait, treasures lie, and so on. A person of the [check](check.md) reaches every one of them, stands dry and level and touches nothing. The receipt lists them under `marks`, a [Godot export](world.md#marks-and-patrols) holds them as nodes and `--review` draws them into `marks.png`, with `marks_2.png` and so on for the other storeys of a building. Lava is bright orange in these plans, and smoke is left out. Without these words nothing changes.
 
 | Word on `marks` | What it finds |
 | --- | --- |
 | `start` | One place at the end of a path, near the camera, at the mouth of a cave or before a house, looking at the area. |
 | `enemies=N` | Never in sight of the start or close to it, never on a `market`. Guard rooms, crypts, camps and the edge of a path come first, homes last. |
 | `camps=N` | Free level ground for a fire with three enemies around it. These count as `enemies`. |
-| `treasures=N` | Hidden: far away, in corners and dead ends, in treasuries, cellars and upper floors. |
+| `treasures=N` | Hidden: at the goal of a dungeon, far away, in corners and dead ends, in treasuries, cellars and upper floors. |
 | `points=N` | Things to look at: each `site`, throne rooms, churches and places with a wide view. |
 | `rests=N` | Sheltered places near a path or in a tavern, away from enemies. |
 | `routes=N` | Patrols of the enemies: around a camp or building, along a path, through the rooms of a house or on a round. |
@@ -200,10 +200,11 @@ mark Watch route 20,4 26,4 26,12 closed=true
 | `away=METRES` | Way of the enemies from the start at least. Then they may stand in its sight. |
 | `apart=METRES` | Distance between two of a kind. By default as far as the part of the area allows. |
 
+* In a building with rooms and corridors enemies spread first: each room gets one before any gets a second, rooms come before corridors, and all pieces of one corridor count as one place. The entrance stays calm, large rooms and those near the goal get more. The first treasure lies at the goal, the farthest large room, the others in side rooms and dead ends, at most one in a corridor. Routes lead from room to room, each through another part. In a village the houses take turns in the same way.
 * Several `marks` lines work one after the other and keep off each other's places. A number counts what `mark` lines of the author already give this part of the area, so `enemies=8` with two of your own finds six.
 * `mark NAME KIND x,y` sets a single one. KIND is `start`, `camp`, `enemy`, `treasure`, `point` or `rest`. Without a height it stands on the ground or floor, `x,y,z` puts it elsewhere, such as on a table. With `in=` the position counts from the middle of that room. `yaw=` turns the front, as for a model.
 * `mark NAME route x,y x,y ...` is a patrol through these points, there and back or with `closed=true` around. Theo finds the way between them past walls and furniture.
-* Each mark has a `difficulty` from 0 to 1, the length of the way from the start compared to the longest one.
+* Each mark has a `difficulty` from 0 to 1, the length of the way from the start compared to the longest one. The goal of a building with many rooms counts as its farthest place.
 * When fewer places fit than you ask for, or nobody reaches a mark of yours, the check says so with `why: "mark"`.
 
 ### Repeat a group

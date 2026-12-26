@@ -212,6 +212,8 @@ dungeon Depths style=stone rooms=12 seed=3
 
 Every room can be reached, at least one loop lies beside the main way if the plan has room for it, and each room and corridor is a zone. The rooms are named by what they are for, such as `Guardroom`, `Cells`, `Crypt`, `Shrine` or `Hoard`. Large dungeons repeat sizes and are drawn like `quality standard`, so that they fit into one scene. `--unpack` prints the lines of the `building` as a comment above the models. Copy them without the `#` to move rooms, add doors or change furniture. Below a `landscape` line the entrance stands on the terrain and everything else lies in the ground.
 
+Add [`marks`](theoscript.md#marks-for-the-game) to fill it: `marks start enemies=8 treasures=4 routes=4` puts one enemy into each room before any gets a second, the first treasure into the goal room and the others into rooms beside the main way.
+
 #### Large buildings in Godot
 
 A scene with rooms hides what lies behind closed walls. `world.gd` builds one `OccluderInstance3D` from the real wall and floor faces, so doors and windows stay open, and switches on `use_occlusion_culling` of its viewport. In a castle of 40 rooms this left 350 of 1,210 draw calls per view, shadows not counted. Web exports leave it out.
