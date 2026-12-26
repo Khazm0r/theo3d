@@ -14,12 +14,13 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
-pub(super) const MAX_INSTANCES: usize = 50_000;
+/// A furnished house takes about a thousand, a place has up to a hundred.
+pub(crate) const MAX_INSTANCES: usize = 200_000;
 // A building of twenty rooms in one style has about 250 models.
 // A 256-part group can expand into several fragments. Keep the aggregate
 // triangle, placement, memory, source and work budgets independent of this cap.
-pub(crate) const MAX_PROTOTYPES: usize = 1024;
-pub(super) const MAX_COLLIDERS: usize = 32_768;
+pub(crate) const MAX_PROTOTYPES: usize = 2048;
+pub(super) const MAX_COLLIDERS: usize = 65_536;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -325,10 +326,28 @@ pub(crate) fn heights(
     seed: u32,
     list: &[[f32; 3]],
 ) -> Result<Vec<f64>> {
-    let mut ground: Ground = crate::generate::parse_job(&ground.to_string())?;
-    ground.water = water.clone();
-    ground.check()?;
-    list.iter().map(|&at| ground.height(seed, at)).collect()
+    Heights::new(ground, water, seed)?.at(list)
+}
+/// A finished ground that is asked more than once.
+pub(crate) struct Heights(Ground, u32);
+impl Heights {
+    pub fn new(ground: &serde_json::Value, water: &Waters, seed: u32) -> Result<Self> {
+        let mut ground: Ground = crate::generate::parse_job(&ground.to_string())?;
+        ground.water = water.clone();
+        ground.check()?;
+        Ok(Self(ground, seed))
+    }
+    pub fn at(&self, list: &[[f32; 3]]) -> Result<Vec<f64>> {
+        // One after the other builds the ground, the rest shares it.
+        let first = list.first().map(|&at| self.0.height(self.1, at));
+        first.transpose()?;
+        let rows = list.chunks(512);
+        let some = |_, row: &[[f32; 3]]| -> Result<Vec<f64>> {
+            row.iter().map(|&at| self.0.height(self.1, at)).collect()
+        };
+        let all = theo_geom::try_parts(rows, 8 * list.len(), |r| r.len(), some)?;
+        Ok(all.concat())
+    }
 }
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Instance {

@@ -397,7 +397,10 @@ impl Watch<'_> {
     /// Nothing touches this thing. Report a slip, not a cloud or a bird.
     fn loose(&self, pieces: &[usize], bounds: Bounds, points: &[Vec3]) -> Option<Finding> {
         let item = &self.items[pieces[0]];
-        let dirs = [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y, Vec3::Z];
+        // A wall behind the thing may be turned with it.
+        let (s, c) = libm::sincos(f64::from(item.place.yaw).to_radians());
+        let (x, y) = (Vec3::new(c, s, 0.), Vec3::new(-s, c, 0.));
+        let dirs = [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y, Vec3::Z, x, -x, y, -y];
         let height = bounds.max.z - bounds.min.z;
         // From the lower side of the thing straight down.
         let low = bounds.min.z + 0.02 + 0.05 * height;

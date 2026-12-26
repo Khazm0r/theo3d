@@ -39,7 +39,7 @@ fn fixture() -> (Library, Vec<LayoutGroup>, Scene) {
         parts.push(part(&name, dimensions * k as f64, at.as_dvec3()));
         nodes.push(LayoutNode {
             name,
-            object_id: i as u16 + 1,
+            object_id: i as u32 + 1,
             mesh: 0,
             position: at.to_array(),
             scale: k,

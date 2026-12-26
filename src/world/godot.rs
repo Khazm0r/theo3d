@@ -366,10 +366,11 @@ pub(super) fn save(
         .map(|_| "use.gd".to_owned())
         .collect();
     let things = if tiles.is_some() { &[][..] } else { things };
+    let details = surface::details(job, models);
     let streamed = parted
         .as_ref()
         .map(|(side, (_, parts))| {
-            let more = (lamps, tiles.and_then(|t| t.1));
+            let more = (lamps, &details, tiles.and_then(|t| t.1));
             tiles::save(dir, job, models, zones, parts, *side, more)
         })
         .transpose()?;
@@ -396,7 +397,6 @@ pub(super) fn save(
     let distant = dir.join("far.glb").is_file();
     let water = staged.is_some() && studio::water(job);
     let live = water::Water::new(job);
-    let details = surface::details(job, models);
     let whole_far = windows::any(far);
     let pretend = whole_far
         || (parted.as_ref()).is_some_and(|(_, (_, p))| p.values().any(|p| windows::any(&p.far)));

@@ -13,6 +13,8 @@ pub(crate) const SITES: [&str; 8] = [
     "forest",
     "yard",
 ];
+/// The `site` around a whole village, in which people live in peace.
+pub(crate) const VILLAGE: &str = "village";
 /// Everything that `fits` takes.
 pub(crate) const PLACES: [&str; 32] = [
     "anywhere",

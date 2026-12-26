@@ -61,8 +61,8 @@ fn deep(k: &Work<'_>) -> f64 {
     -(0.5 + 0.12 * k.high).min(1.6)
 }
 /// Bond of a kind, with courses that leave enough parts for a high wall.
-fn bond(k: &Work<'_>) -> Bond {
-    match k.kind {
+fn bond(k: &Work<'_>, larger: f64) -> Bond {
+    let mut bond = match k.kind {
         "fieldstone" => {
             let c = FIELD.course.max(k.high / 9.);
             let s = c / FIELD.course;
@@ -90,18 +90,37 @@ fn bond(k: &Work<'_>) -> Bond {
                 ..ASHLAR
             }
         }
-    }
+    };
+    bond.course *= larger;
+    bond.long = bond.long.map(|v| v * larger);
+    bond
 }
 
 impl Builder<'_> {
     pub(super) fn stones(&mut self, k: &Work<'_>, w: &mut Words<'_>) -> Result<()> {
-        let town = matches!(k.kind, "town" | "tower");
         let tower = k.kind == "tower";
         // The walk that meets a tower, which rises above it.
         let walk = w.len("walk", k.high)?;
         let arch = Arch::read(w, if tower { walk } else { -1. })?;
+        let start = (self.body.parts.len(), self.body.bytes);
+        // A gate has more small stones than a plain piece, some draws too many.
+        for larger in [1., 1.12, 1.25, 1.4, 1.6] {
+            self.body.parts.truncate(start.0);
+            self.body.bytes = start.1;
+            if self.laid(k, walk, arch, larger)? {
+                return Ok(());
+            }
+        }
+        Err(error(
+            "this piece of wall has too many stones, make it shorter",
+        ))
+    }
+    /// False if the stones are too many for one piece.
+    fn laid(&mut self, k: &Work<'_>, walk: f64, arch: Option<Arch>, larger: f64) -> Result<bool> {
+        let town = matches!(k.kind, "town" | "tower");
+        let tower = k.kind == "tower";
         let start = self.body.parts.len();
-        let bond = bond(k);
+        let bond = bond(k, larger);
         let (h, half) = (k.high, 0.5 * k.thick);
         let full = if town { h + MERLON } else { h + 0.2 };
         let depth = (0.45 * k.thick).min(if town { 0.36 } else { 0.22 });
@@ -193,12 +212,10 @@ impl Builder<'_> {
             self.vault(k, a, tower)?;
         }
         if self.body.parts.len() - start > STONES + 16 {
-            return Err(error(
-                "this piece of wall has too many stones, make it shorter",
-            ));
+            return Ok(false);
         }
         self.boxes(k, &sky, arch, town.then_some(breast), tower);
-        Ok(())
+        Ok(true)
     }
     /// The filling between both faces, or all of a thin wall.
     fn core(

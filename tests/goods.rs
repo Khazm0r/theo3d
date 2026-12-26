@@ -57,6 +57,25 @@ const HOME: [Kind; 15] = [
     ("rug", [1.7, 2.5, 0.022]),
     ("hooks", [1.5, 0.24, 0.7]),
 ];
+/// What stands in the streets and yards of a village.
+const YARD: [Kind; 16] = [
+    ("well", [2.3, 1.9, 2.75]),
+    ("stall", [2.7, 1.7, 2.55]),
+    ("cart", [1.72, 3.5, 1.3]),
+    ("haystack", [2.7, 2.65, 2.7]),
+    ("woodpile", [2.1, 0.62, 1.2]),
+    ("gravestone", [0.7, 2.1, 0.92]),
+    ("trough", [1.9, 0.7, 0.56]),
+    ("beehive", [0.62, 0.62, 1.15]),
+    ("signpost", [1.5, 0.9, 2.6]),
+    ("lantern_post", [0.35, 1.03, 2.95]),
+    ("clothesline", [3.7, 0.7, 1.95]),
+    ("privy", [1.3, 1.62, 2.35]),
+    ("inn_sign", [1.15, 0.24, 2.7]),
+    ("smithy_sign", [1.15, 0.24, 2.7]),
+    ("bakery_sign", [1.15, 0.24, 2.7]),
+    ("store_sign", [1.15, 0.24, 2.7]),
+];
 
 fn raw(args: &[&str], text: &str, ok: bool) -> String {
     let mut child = Command::new(env!("CARGO_BIN_EXE_theo"))
@@ -163,6 +182,11 @@ fn outside_builds_in_every_style() {
 #[test]
 fn home_pieces_build_in_every_style() {
     group(&HOME);
+}
+
+#[test]
+fn yard_pieces_build_in_every_style() {
+    group(&YARD);
 }
 
 #[test]

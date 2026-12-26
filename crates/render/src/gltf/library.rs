@@ -105,7 +105,7 @@ impl JoinedMesh {
 pub struct LayoutNode {
     pub name: String,
     /// Stable one-based placement id, also used by the ID image pass.
-    pub object_id: u16,
+    pub object_id: u32,
     pub mesh: usize,
     pub position: [f32; 3],
     pub degrees: f32,
@@ -251,7 +251,7 @@ impl Library {
             .filter(|(i, _)| keep(*i))
             .map(|(i, (name, _))| LayoutNode {
                 name: name.clone(),
-                object_id: (i + 1) as u16,
+                object_id: (i + 1) as u32,
                 mesh: i,
                 position: [0.; 3],
                 degrees: 0.,

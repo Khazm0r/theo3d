@@ -2,6 +2,7 @@
 //! The existing parser and topology checks remain the authority for them.
 mod building;
 mod craft;
+pub(crate) mod downs;
 pub(crate) use craft::hash;
 pub(crate) mod basin;
 mod flora;
@@ -216,8 +217,15 @@ impl Recipe {
         if let Some(grown) = self.grow(0).transpose()? {
             return self.grown(grown);
         }
+        let near = if let Make::Terrain(t) = &self.make {
+            t.check()?;
+            Some(t.near())
+        } else {
+            None
+        };
         let mut craft = Craft::new(self.seed);
         let mut border = vec![];
+        let mut field = None;
         let (kind, info) = match self.make {
             Make::Pine(Pine {
                 height,
@@ -236,7 +244,14 @@ impl Recipe {
             }) => ("grass", flora::grass(&mut craft, height, blades, flowers)?),
             Make::Rock(Rock { size, moss }) => ("rock", flora::rock(&mut craft, size, moss)?),
             Make::Terrain(ref t) => {
-                let info = t.build(&mut craft, self.seed)?;
+                let t = near.as_ref().unwrap_or(t);
+                // Both ask for all heights, below a village for a million.
+                let info = std::thread::scope(|scope| {
+                    let made = scope.spawn(|| t.field(self.seed));
+                    let info = t.build(&mut craft, self.seed);
+                    field = made.join().expect("the heights of a ground");
+                    info
+                })?;
                 border.extend(craft.ids());
                 ("terrain", info)
             }
@@ -259,16 +274,12 @@ impl Recipe {
             } else {
                 None
             },
-            floor: if let Make::Terrain(t) = &self.make {
+            floor: if let Some(t) = &near {
                 t.floor(self.seed)
             } else {
                 None
             },
-            field: if let Make::Terrain(t) = &self.make {
-                t.field(self.seed)
-            } else {
-                None
-            },
+            field,
             trunk: None,
             recipe: serde_json::to_string_pretty(self).unwrap(),
         })

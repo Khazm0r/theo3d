@@ -68,9 +68,27 @@ impl Land {
     fn whole(&self) -> Option<Whole> {
         serde_json::from_value(self.ground["land"].clone()).ok()
     }
+    pub(super) fn floor(&self) -> Option<f64> {
+        self.whole()?.floor()
+    }
     /// Add what later lines did to the ground: places of buildings, paths.
     pub fn finish(&mut self, text: &str) {
         super::super::compile::ground::finished(text, &mut self.ground);
+    }
+    /// x0, y0, x1, y1 of the whole ground.
+    pub fn area(&self) -> [f64; 4] {
+        let n = |key: &str, k: usize| self.ground[key][k].as_f64().unwrap_or(0.);
+        let size = self.ground["size"].as_f64().unwrap_or(0.);
+        let low = [0, 1].map(|k| n("first", k) * size);
+        let high = [0, 1].map(|k| low[k] + n("grid", k) * size);
+        [low[0], low[1], high[0], high[1]]
+    }
+    pub fn wet(&self, [x, y]: [f64; 2], shore: f64) -> bool {
+        self.waters.wet(x, y, shore)
+    }
+    /// The finished ground, for many questions one after the other.
+    pub fn relief(&self) -> Result<crate::world::Heights> {
+        crate::world::Heights::new(&self.ground, &self.waters, self.seed)
     }
     pub fn heights(&self, points: &[[f64; 2]]) -> Result<Vec<f64>> {
         let points: Vec<_> = points
@@ -309,6 +327,7 @@ impl Area {
             .drain(..)
             .map(|p| self.unit.list(p))
             .collect::<Result<_>>()?;
+        let given = line.len() + ends.iter().filter(|e| e.1.is_some()).count();
         for (key, name) in ends {
             let Some(name) = name else { continue };
             let house = self.houses.iter().find(|h| h.name == name);
@@ -344,13 +363,28 @@ impl Area {
             while far > near && self.outlines(0.5 * width).any(|q| holds(&q, ahead(far))) {
                 far -= 0.4;
             }
-            if key == "from" {
-                line.splice(0..0, [ahead(start), ahead(far)]);
+            let next = if key == "from" {
+                line.first()
             } else {
-                line.extend([ahead(far), ahead(start)]);
+                line.last()
+            };
+            // From a point between the two it would run back and forth.
+            let within = next.is_some_and(|p| {
+                let d = [p[0] - door[0], p[1] - door[1]];
+                let side = d[1] * out[0] - d[0] * out[1];
+                let before = d[0] * out[0] + d[1] * out[1];
+                side.abs() < 0.5 * width && (0. ..far + 0.3).contains(&before)
+            });
+            let mut end = vec![ahead(far), ahead(start)];
+            end.drain(..usize::from(within));
+            if key == "from" {
+                end.reverse();
+                line.splice(0..0, end);
+            } else {
+                line.extend(end);
             }
         }
-        if line.len() < 3 {
+        if given < 2 {
             return Err(error(
                 "a path needs a start, for example path -20,-30 to=Keep",
             ));

@@ -37,7 +37,7 @@ pub(super) fn variants(name: &str) -> usize {
         "hooks" => 3,
         "bed" | "bowl" | "book" => 3,
         "sack" | "hoard" | "sarcophagus" => 2,
-        _ => 1,
+        _ => outside::variants(name),
     }
 }
 pub(super) const THINGS: [Thing; 38] = [
@@ -271,7 +271,8 @@ pub(super) const THINGS: [Thing; 38] = [
     },
 ];
 pub(super) fn find(kind: &str) -> Option<&'static Thing> {
-    THINGS.iter().find(|t| t.name == kind)
+    let all = THINGS.iter().chain(&outside::YARD);
+    all.into_iter().find(|t| t.name == kind)
 }
 
 /// A copy of a thing. High numbers are the forms of a station, and the things
@@ -502,7 +503,7 @@ pub(super) fn extras(style: &str) -> Vec<(String, String)> {
     let look = LOOKS.iter().find(|l| l.style == style).unwrap_or(&LOOKS[0]);
     let mut all = std::collections::BTreeMap::new();
     let forms = decks::FORMS.iter().filter(|_| style == "station");
-    let usual = THINGS.iter().map(|t| (0, t));
+    let usual = THINGS.iter().chain(&outside::YARD).map(|t| (0, t));
     let forms = forms.chain(&bath::FORMS);
     for (variant, thing) in usual.chain(forms.map(|(n, t)| (*n, t))) {
         let mut g = Good::new(look, thing, Quality::Hero, variant);
@@ -624,6 +625,7 @@ const BREAD: &str = "b77a3c detail=stone frequency=16 contrast=.35 bump=.08 roug
 
 /// A thing under construction. The makers append lines of TheoScript.
 pub(super) struct Good {
+    name: &'static str,
     /// Name of the style, `stone` for plain country furniture.
     style: &'static str,
     prefix: &'static str,
@@ -640,6 +642,7 @@ pub(super) struct Good {
 impl Good {
     fn new(look: &Look, thing: &Thing, q: Quality, variant: usize) -> Self {
         Self {
+            name: thing.name,
             style: look.style,
             prefix: look.prefix,
             q,

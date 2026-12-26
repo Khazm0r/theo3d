@@ -232,7 +232,7 @@ pub(super) struct Sheet<'a> {
     pub bounds: Bounds,
     pub look: &'a Look,
     /// By the number of a placement, for lava and its crust.
-    pub heat: HashMap<u16, Heat>,
+    pub heat: HashMap<u32, Heat>,
 }
 impl Sheet<'_> {
     /// What the picture shows, and floor and height of the first storey if
@@ -459,7 +459,7 @@ fn shade(
     from: &Camera,
     probe: &theo_render::Probe,
     cut: bool,
-    heat: &HashMap<u16, Heat>,
+    heat: &HashMap<u32, Heat>,
 ) {
     let [w, h] = canvas.size.map(|n| n as usize);
     // One ray may slip through a seam, so most of them decide.

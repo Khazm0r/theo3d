@@ -298,6 +298,7 @@ impl Library {
             spaces: source.spaces,
             frames: source.frames,
             known: source.known,
+            stage: source.stage,
         })
     }
 

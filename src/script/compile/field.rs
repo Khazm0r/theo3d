@@ -2,6 +2,7 @@
 //! it in rows. Rows run along Y and turn with `yaw`.
 use super::*;
 use crate::generate::plants::{SPECIES, soil::Furrows, species};
+use crate::world::{Heights, MAX_INSTANCES};
 
 /// Names for a crop, its plant, metres between and along the rows, height of
 /// the ridges, whether its copies turn freely and how much they differ.
@@ -138,8 +139,8 @@ impl State {
         let wide = 2. * field.half[0] / rows as f64;
         let high = if bare { 0. } else { 0.02 + ridge };
         let taken = self.layout.members.len();
-        if taken + rows * count > 50_000 {
-            return Err(Diagnostic::limit("instances", 50_000));
+        if taken + rows * count > MAX_INSTANCES {
+            return Err(Diagnostic::limit("instances", MAX_INSTANCES));
         }
         self.layout.spend(rows * count)?;
         for i in 0..rows {
@@ -193,14 +194,19 @@ impl State {
 
     /// Lay the soil of all fields on the finished ground.
     pub(super) fn plough(&mut self) -> Result<()> {
-        for (n, bed) in std::mem::take(&mut self.beds).into_iter().enumerate() {
+        let beds = std::mem::take(&mut self.beds);
+        let ground = self.job.get("ground").filter(|_| !beds.is_empty());
+        let ground = ground.map(|g| Heights::new(g, &self.layout.water, self.seed));
+        let ground = ground.transpose()?;
+        for (n, bed) in beds.into_iter().enumerate() {
             let line = bed.field.line;
             self.layout.line = line;
-            self.soil(n + 1, &bed).map_err(|e| e.detail("line", line))?;
+            self.soil(n + 1, &bed, ground.as_ref())
+                .map_err(|e| e.detail("line", line))?;
         }
         Ok(())
     }
-    fn soil(&mut self, index: usize, bed: &Bed) -> Result<()> {
+    fn soil(&mut self, index: usize, bed: &Bed, ground: Option<&Heights>) -> Result<()> {
         let field = &bed.field;
         let long = 2. * field.half[1];
         let pieces = |all: f64| ((all / PIECE).ceil() as usize).clamp(1, 12);
@@ -209,30 +215,38 @@ impl State {
         let step = (long / along as f64 / 0.75).ceil().max(1.);
         let step = long / along as f64 / step;
         let steps = (long / along as f64 / step).round() as usize;
+        // First row, number of rows and corner of a piece.
+        let piece = |i: usize, j: usize| {
+            let [a, b] = [i, i + 1].map(|i| i * bed.rows / across);
+            let x0 = a as f64 * bed.spacing - field.half[0];
+            (b - a, x0, (j * steps) as f64 * step - field.half[1])
+        };
+        let mut points = vec![];
+        for (i, j) in (0..across).flat_map(|i| (0..along).map(move |j| (i, j))) {
+            let (rows, x0, y0) = piece(i, j);
+            for m in 0..=steps {
+                for k in 0..=2 * rows {
+                    let x = x0 + 0.5 * k as f64 * bed.spacing;
+                    let p = field.world(x, y0 + m as f64 * step);
+                    points.push([p.x as f32, p.y as f32, 0.]);
+                }
+            }
+        }
+        // All at once, a long list is shared between the cores.
+        let all = match ground {
+            Some(g) => (g.at(&points)).map_err(|_| error("the field reaches beyond the ground"))?,
+            None => vec![0.; points.len()],
+        };
+        let mut all = all.into_iter();
         let mut made: Vec<(String, String)> = vec![];
         for i in 0..across {
-            let [a, b] = [i, i + 1].map(|i| i * bed.rows / across);
             for j in 0..along {
-                let rows = b - a;
-                let x0 = a as f64 * bed.spacing - field.half[0];
-                let y0 = (j * steps) as f64 * step - field.half[1];
+                let (rows, x0, y0) = piece(i, j);
                 let mid = [
                     x0 + 0.5 * rows as f64 * bed.spacing,
                     y0 + 0.5 * steps as f64 * step,
                 ];
-                let mut points = vec![];
-                for m in 0..=steps {
-                    for k in 0..=2 * rows {
-                        let x = x0 + 0.5 * k as f64 * bed.spacing;
-                        let p = field.world(x, y0 + m as f64 * step);
-                        points.push([p.x as f32, p.y as f32, 0.]);
-                    }
-                }
-                let mut heights = match self.job.get("ground") {
-                    Some(g) => crate::world::heights(g, &self.layout.water, self.seed, &points)
-                        .map_err(|_| error("the field reaches beyond the ground"))?,
-                    None => vec![0.; points.len()],
-                };
+                let mut heights: Vec<_> = all.by_ref().take((steps + 1) * (2 * rows + 1)).collect();
                 let mean = heights.iter().sum::<f64>() / heights.len() as f64;
                 let level = (mean * 1000.).round() / 1000.;
                 for h in &mut heights {

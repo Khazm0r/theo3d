@@ -76,9 +76,19 @@ pub(super) fn inspect(scene: &Scene<'_>, rooms: &[Zone]) -> Vec<Finding> {
     for r in rooms.iter().filter(|r| r.group.is_empty()) {
         walk.space(r, &mut list);
     }
-    for w in &scene.input.facts.ways {
-        walk.path(w, &mut list);
-    }
+    let ways = &scene.input.facts.ways;
+    let found = theo_geom::try_parts(
+        ways.iter(),
+        ways.len() * 2000,
+        |w| w.points.len(),
+        |_, w| {
+            let mut list = vec![];
+            walk.path(w, &mut list);
+            Ok::<_, std::convert::Infallible>(list)
+        },
+    )
+    .unwrap_or_else(|e| match e {});
+    list.extend(found.into_iter().flatten());
     list
 }
 
@@ -99,6 +109,15 @@ fn within(r: &Reach, room: &Zone) -> Option<usize> {
         .as_ref()
         .filter(near)
         .map(|n| n.0)
+}
+
+/// Metres from a point to a piece of a path.
+fn aside(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let long = (d[0] * d[0] + d[1] * d[1]).max(1e-12);
+    let t = ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / long;
+    let t = t.clamp(0., 1.);
+    (p[0] - a[0] - t * d[0]).hypot(p[1] - a[1] - t * d[1])
 }
 
 struct Walk<'a> {
@@ -345,10 +364,6 @@ impl Walk<'_> {
         }) else {
             return;
         };
-        let person = self.hall.flood(start, area, PERSON);
-        if person.full {
-            return;
-        }
         let close = |r: &Reach, p: [f64; 2]| {
             let reach = (0.5 * w.width).max(0.75);
             let near = |n: &body::Node| (n.at.x - p[0]).hypot(n.at.y - p[1]) < reach;
@@ -358,6 +373,18 @@ impl Walk<'_> {
         let Some(&last) = w.points.last() else {
             return;
         };
+        // Most paths can, and then the ground far beside a long one is no help.
+        let beside = |p: [f64; 2]| {
+            let mut pairs = w.points.windows(2);
+            pairs.any(|s| aside(p, s[0], s[1]) < margin)
+        };
+        if close(&self.hall.wander(start, area, PERSON, 1, beside), last).is_some() {
+            return;
+        }
+        let person = self.hall.flood(start, area, PERSON);
+        if person.full {
+            return;
+        }
         if close(&person, last).is_some() {
             return;
         }

@@ -1,7 +1,7 @@
 //! Shapes of whole landscapes: far country, banded rock, bare trees, dry
 //! shrubs, driftwood, basalt columns and the crust on lava.
 use super::*;
-use crate::generate::{basin::noise, relief::smooth};
+use crate::generate::{basin::noise, downs::Downs, relief::smooth};
 
 /// What the limbs of one tree share.
 struct Wood<'a> {
@@ -25,6 +25,7 @@ impl Builder<'_> {
     pub(super) fn country(&mut self, cmd: &str, mat: &str, w: &mut Words<'_>) -> Result<()> {
         match cmd {
             "apron" => self.apron(mat, w),
+            "downs" => self.downs(mat, w),
             "strata" => self.strata(mat, w),
             "snag" => self.snag(mat, w),
             "shrub" => self.shrub(mat, w),
@@ -70,6 +71,48 @@ impl Builder<'_> {
             });
             rows.push(row.collect::<Vec<_>>());
         }
+        self.slab(mat, &rows, true, false)
+    }
+
+    /// Wooded hills around a ground, in ever larger steps from its edge.
+    fn downs(&mut self, mat: &str, w: &mut Words<'_>) -> Result<()> {
+        let size = w.point()?;
+        positive(size.min_element())?;
+        let reach = w.limited_len("reach", 3. * size.z, 10., 4000.)?;
+        let around = w.n("cells", 320, 720)?.max(24);
+        let count = w.whole("rings", 30, 100)?.max(8) as i32;
+        let foot = w.pop("foot").unwrap_or("0").split('/');
+        let unit = w.unit;
+        let foot = foot.map(|s| unit.len(s)).collect::<Result<Vec<_>>>()?;
+        let hills = Downs {
+            size: [size.x, size.y],
+            tall: size.z,
+            reach,
+            seed: self.rng.0,
+            foot,
+        };
+        let long = hills.around();
+        // The first metres are steep and need small steps.
+        let mut outs = vec![-1., 0.7, 1.4, 2.1, 2.8, 3.5, 4.5];
+        let first = outs.len() as i32;
+        let grow = (reach / 4.5).powf(1. / f64::from((count - first).max(4)));
+        while outs[outs.len() - 1] * grow < 1.001 * reach {
+            outs.push(outs[outs.len() - 1] * grow);
+        }
+        let rows: Vec<Vec<[Vec3; 2]>> = outs
+            .iter()
+            .map(|out| {
+                let row = (0..around).map(|i| {
+                    let (p, _) = hills.edge(long * i as f64 / around as f64);
+                    // The corners of the ground stay corners.
+                    let k = [size.x, size.y].map(|v| 1. + 2. * out / v);
+                    let [x, y] = [p[0] * k[0], p[1] * k[1]];
+                    let z = hills.height(x, y) - if *out < 0. { 0.7 } else { 0. };
+                    [v(x, y, z), v(x, y, z - 3.)]
+                });
+                row.collect()
+            })
+            .collect();
         self.slab(mat, &rows, true, false)
     }
 

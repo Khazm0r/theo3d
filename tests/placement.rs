@@ -530,8 +530,8 @@ fn mistakes_are_explained_at_their_line() {
     );
     assert!(v["line"] == 4 || v["line"] == 2, "{v}");
     // Limits hold for blocks inside blocks.
-    let many = "repeat 300 by=1,0\nrepeat 300 by=0,1\nput Crate 0,0\nend\nend";
-    assert_eq!(fails(&format!("{MODELS}{many}"))["max"], 50000);
+    let many = "repeat 500 by=1,0\nrepeat 500 by=0,1\nput Crate 0,0\nend\nend";
+    assert_eq!(fails(&format!("{MODELS}{many}"))["max"], 200_000);
 }
 
 fn drums(count: usize) -> String {
@@ -547,17 +547,23 @@ fn drums(count: usize) -> String {
 fn measured_models_share_the_triangles_of_a_world() {
     // Each one is allowed, all together are more than a world may store.
     // The finished world would notice this at the last definition, `Few`.
+    let ball = "ico Stone 0,0,1 1,1,1 level=5 repeat=48 by=3,0,0";
+    let many: String = (1..=9)
+        .map(|i| format!("model Many{i}\n{ball}\nend\n"))
+        .collect();
+    let puts: String = (2..=9)
+        .rev()
+        .map(|i| format!("put Many{} on=Many{i}\n", i - 1))
+        .collect();
     let src = format!(
-        "world Full\nmodel Many\n{}end\nmodel More\n{}end\nmodel Few\n{}end\nput Few 0,0\nput More on=Few\nput Many on=More",
-        drums(121),
-        drums(121),
-        drums(4)
+        "world Full\n{many}model Few\n{}end\nput Few 0,0\nput Many9 on=Few\n{puts}",
+        drums(4),
     );
     let v = raw(&["script", "-", "--expand"], &src, false);
     let v: Value = serde_json::from_str(&v).unwrap();
     assert_eq!(v["resource"], "world_triangles", "{v}");
-    assert_eq!(v["model"], "Many", "{v}");
-    assert_eq!(v["max"], 2_000_000);
+    assert_eq!(v["model"], "Many1", "{v}");
+    assert_eq!(v["max"], 8_000_000);
 }
 
 #[test]

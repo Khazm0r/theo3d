@@ -69,7 +69,7 @@ path 0,0 40,-14 100,-10 width=1.6 kind=planks
 | Line | Meaning |
 | --- | --- |
 | `ground ... cover=meadow` | `meadow forest earth gravel sand snow rock mud moor straw slabs cobbles dunes swamp coast ash`. `season=summer\|autumn\|winter`, `grass=0..3` and `flowers=0..3` change the amount. Collision is always on, cells are below a metre where the budget allows it, and `first` centres the grid. |
-| `path x,y x,y ...` | A smooth way through 2 to 64 points, `width=2` and `kind=earth\|gravel\|cobbles\|slabs\|planks`. It is level from side to side and worn a few centimetres into the ground. `scatter` keeps clear of it, wherever the line stands. One ground takes up to 32 paths with two soils, planks lie on earth. The kinds [`cobble`, `flagstones`, `stepping`, `boards` and `pebbles`](#ways-of-single-stones) are modelled. |
+| `path x,y x,y ...` | A smooth way through 2 to 64 points, `width=2` and `kind=earth\|gravel\|cobbles\|slabs\|planks`. It is level from side to side and worn a few centimetres into the ground. `scatter` keeps clear of it, wherever the line stands. One ground takes up to 128 paths with two soils, planks lie on earth. The kinds [`cobble`, `flagstones`, `stepping`, `boards` and `pebbles`](#ways-of-single-stones) are modelled. |
 | `biome ... ground=forest` · `landscape ... ground=meadow` | The same soils for an area. A biome passes its season on, `landscape` takes `season=`. |
 | `mat Floor ground=straw` | Soils in world metres on any shape. `hall` in the stone style and `cave` take `floor=straw`. |
 
@@ -133,7 +133,7 @@ For procedural detail, emission and transmission, use the [material settings](pr
 
 ## Limits
 
-Up to 1,024 prototypes including ground tiles, 50,000 placements, 4,096 occupied chunks, 32,768 batches and 32,768 requested collision shapes. The complete library holds at most 2,000,000 triangles, a single model 1,000,000, and 160 MiB of packed working payload. The total full-detail count including every placement is limited to 1,000,000,000 triangles. Preview textures are limited to 32 Mi texels for the selected mesh set. Counts, references and scatter constraints are checked before modeling. Bounds-dependent checks and exact geometry sizes follow as models become available.
+Up to 2,048 prototypes including ground tiles, 200,000 placements, 4,096 occupied chunks, 65,536 batches and 65,536 requested collision shapes. The complete library holds at most 8,000,000 triangles, a single model 1,000,000, and 640 MiB of packed working payload. The total full-detail count including every placement is limited to 1,000,000,000 triangles. Preview textures are limited to 32 Mi texels for the selected mesh set. Counts, references and scatter constraints are checked before modeling. Bounds-dependent checks and exact geometry sizes follow as models become available.
 
 ### Large worlds
 

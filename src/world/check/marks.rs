@@ -7,7 +7,7 @@ mod parts;
 mod patrol;
 use super::super::marks::{Kind, Mark, Marks, Order, Single, Wish};
 use super::body::PERSON;
-use super::fit::Site;
+use super::fit::{Site, VILLAGE};
 use super::*;
 use net::{Field, Net, Place, Rooms};
 use parts::Parts;
@@ -126,6 +126,8 @@ struct Region {
     area: Option<[f64; 4]>,
     rooms: Option<Vec<usize>>,
     site: Option<usize>,
+    /// A village holds other sites.
+    village: Option<Zone>,
 }
 impl Region {
     fn holds(&self, s: &Spot) -> bool {
@@ -133,7 +135,10 @@ impl Region {
         self.area
             .is_none_or(|[a, b, c, d]| p.x >= a && p.y >= b && p.x <= c && p.y <= d)
             && (self.rooms.as_ref()).is_none_or(|r| s.room.is_some_and(|i| r.contains(&i)))
-            && self.site.is_none_or(|i| s.site == Some(i))
+            && match &self.village {
+                Some(z) => within(z, p),
+                None => self.site.is_none_or(|i| s.site == Some(i)),
+            }
     }
     fn whole(&self) -> bool {
         self.rooms.is_none() && self.site.is_none()
@@ -145,6 +150,7 @@ fn region(name: &str, zones: &[Zone], sites: &[Site]) -> Option<Region> {
     if let Some(i) = sites.iter().position(|s| s.zone.name == name) {
         return Some(Region {
             site: Some(i),
+            village: (sites[i].kind == VILLAGE).then(|| sites[i].zone.clone()),
             ..Region::default()
         });
     }
@@ -174,7 +180,8 @@ pub(super) fn find(scene: &Scene<'_>, zones: &[Zone], list: &mut Vec<Finding>) -
     let order = &scene.input.facts.marks;
     let field = Field::new(scene, zones);
     let rooms = Rooms::new(zones);
-    let (kinds, sites) = fit::meaning(scene, zones);
+    let (kinds, mut sites) = fit::meaning(scene, zones);
+    sites.extend(scene.input.facts.known.villages.iter().cloned());
     let mut told = vec![];
     // The place of each line, and its region.
     let mut regions = vec![];
@@ -416,7 +423,7 @@ fn starts(
 
 fn site_at(sites: &[Site], p: Vec3) -> Option<usize> {
     let area = |i: &usize| sites[*i].zone.size.x * sites[*i].zone.size.y;
-    let all = (0..sites.len()).filter(|i| within(&sites[*i].zone, p));
+    let all = (0..sites.len()).filter(|i| sites[*i].kind != VILLAGE && within(&sites[*i].zone, p));
     all.min_by(|a, b| area(a).total_cmp(&area(b)))
 }
 
@@ -520,6 +527,25 @@ impl<'a> World<'a> {
     }
     fn is(&self, room: Option<usize>, kind: &str) -> bool {
         room.is_some_and(|r| self.kinds[r].contains(&kind))
+    }
+    /// In a village: before and in the houses of its people and on their
+    /// fields, not in a dungeon below them.
+    fn peaceful(&self, at: Vec3, room: Option<usize>) -> bool {
+        let mut villages = self.sites.iter().filter(|s| s.kind == VILLAGE);
+        villages.any(|v| {
+            let own = |name: &str| {
+                let rest = name.strip_prefix(&v.zone.name);
+                rest.is_some_and(|n| n.starts_with('_'))
+            };
+            let near = || within(&v.zone, at);
+            match room {
+                Some(r) => own(&self.zones[r].group) || self.home[r] && near(),
+                None => {
+                    let field = |i: usize| own(&self.sites[i].zone.name);
+                    near() || site_at(&self.sites, at).is_some_and(field)
+                }
+            }
+        })
     }
     fn site(&self, s: &Spot) -> &'static str {
         s.site.map_or("", |i| self.sites[i].kind)
@@ -682,6 +708,10 @@ impl<'a> World<'a> {
 
     /// How well a place suits a kind of mark. None if it is out of question.
     fn score(&self, kind: Kind, s: &Spot, asked: bool) -> Option<f64> {
+        let quiet = matches!(kind, Kind::Enemy | Kind::Camp | Kind::Treasure);
+        if quiet && !asked && self.peaceful(s.at, s.room) {
+            return None;
+        }
         let part = self.parts.get(s.room).filter(|p| p.large);
         // In a large building the way through it counts, not that to it.
         let far = part.map_or((s.dist / self.longest).min(1.), |p| p.share);

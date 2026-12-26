@@ -12,6 +12,7 @@ mod rehearse;
 mod slim;
 mod spaces;
 mod styles;
+mod village;
 mod waters;
 pub(super) use styles::own::{Own, Styles, builtin, scan};
 
@@ -36,6 +37,9 @@ pub(super) struct Source<'a> {
     pub frames: Vec<[usize; 2]>,
     /// What rooms and models are, for the check of the scene.
     pub known: Known,
+    /// The script with its villages written out, if it has any, and what
+    /// became of them.
+    pub stage: Option<(String, serde_json::Value)>,
 }
 
 impl Source<'_> {
@@ -332,6 +336,7 @@ impl Area {
                 first.or_insert_with(|| mood.to_owned()).clone()
             }
         };
+        let style = self.furniture(&style);
         if self.named.insert(name.to_owned()) {
             self.define(name, thing, &style, 0)?;
             self.stock.insert(name.to_owned(), (style.clone(), 0));
@@ -383,6 +388,7 @@ impl Area {
         style: &str,
         variant: usize,
     ) -> Result<String> {
+        let style = self.furniture(style);
         let key = (thing.name, style.to_owned(), variant);
         if let Some(name) = self.wares.get(&key) {
             return Ok(name.clone());
@@ -391,9 +397,14 @@ impl Area {
         if variant > 0 {
             name += &format!("_{}", variant + 1);
         }
-        self.define(&name, thing, style, variant)?;
+        self.define(&name, thing, &style, variant)?;
         self.wares.insert(key, name.clone());
         Ok(name)
+    }
+    /// The style of the furniture in a room of this style.
+    fn furniture(&self, style: &str) -> String {
+        let own = self.styles.get(style).and_then(|o| o.furniture());
+        own.unwrap_or(style).to_owned()
     }
     fn define(
         &mut self,
@@ -402,6 +413,7 @@ impl Area {
         style: &str,
         variant: usize,
     ) -> Result<()> {
+        let style = &*self.furniture(style);
         let own = self.chosen(style)?;
         self.wear(style, own, "put")?;
         let done = self.metric(|s| s.good(name, thing, Some(style), "", variant));
@@ -694,6 +706,10 @@ pub(super) fn expand_with<'a>(
     memory: Option<&furnish::Memory>,
 ) -> Result<Source<'a>> {
     let raw = text.trim_start_matches('\u{feff}');
+    if let Some(stage) = village::stage(raw, packs)? {
+        let done = expand_with(&stage.text, packs, link, memory).map_err(|e| stage.blame(e))?;
+        return Ok(stage.finish(done));
+    }
     let named = declared(raw);
     if !raw.lines().map(head).any(|(cmd, tail)| {
         shorthand(cmd)
@@ -709,6 +725,7 @@ pub(super) fn expand_with<'a>(
             spaces: vec![],
             frames: vec![],
             known: Known::default(),
+            stage: None,
         });
     }
     let mut scene = Area {
@@ -888,6 +905,7 @@ pub(super) fn expand_with<'a>(
         spaces: scene.spaces,
         frames: scene.frames,
         known: scene.known,
+        stage: None,
     };
     lands::drain(&mut source)?;
     Ok(source)

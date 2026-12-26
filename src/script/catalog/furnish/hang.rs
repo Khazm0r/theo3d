@@ -216,14 +216,15 @@ impl Hung {
             .filter_map(|(is, way)| is.then_some(way))
     }
     /// Points over which the leaves pass, in the frame of the gate.
-    fn path(&self) -> Vec<[f64; 2]> {
+    fn path(&self, more: f64) -> Vec<[f64; 2]> {
         let m = &self.make;
+        let angle = m.angle + more;
         let (pin, w) = (m.arch.half - LINING, m.leaf());
         let mut list = vec![];
         for way in self.pins() {
-            let n = (m.angle / 7.).ceil() as usize;
+            let n = (angle / 7.).ceil() as usize;
             for i in 1..=n {
-                let a = (m.angle * i as f64 / n as f64).to_radians();
+                let a = (angle * i as f64 / n as f64).to_radians();
                 let (s, c) = libm::sincos(a);
                 let k = (w / 0.12).ceil() as usize;
                 list.extend((1..=k).map(|k_| {
@@ -270,6 +271,8 @@ struct Around<'a> {
     others: &'a [Hung],
     /// Whether people need this place for the stairs.
     stairs: &'a dyn Fn(Vec3) -> bool,
+    /// Where the stairs begin.
+    feet: Vec<Vec3>,
 }
 
 /// The best door for a gate, with the price of its place.
@@ -395,13 +398,13 @@ fn place(
     let two = make.double();
     let top = arch.top(0., LINING);
     let boxes = world.solids(gate.at, a.half + 2. * make.leaf() + 1.);
-    let z = [gate.at.z + make.low + 0.05, gate.at.z + top - 0.05];
+    let z = [gate.at.z + make.low + 0.05, gate.at.z + top];
     let boxes: Vec<_> = boxes
         .into_iter()
         .filter(|(q, low)| *low < z[1] && q.top > z[0])
         // The wall itself, whose stones reach over an arch.
         .filter(|(q, _)| {
-            !(-10..=10).any(|k| {
+            !(-9..=9).any(|k| {
                 let x = 0.1 * f64::from(k) * (arch.half - LINING);
                 q.distance(gate.world([x, front + 0.5 * t])) == 0.
             })
@@ -422,8 +425,9 @@ fn place(
             };
             let mut cost = k as f64;
             if !slide {
-                let path = hung.path();
-                let blocked = path.iter().any(|p| {
+                let path = hung.path(0.);
+                // It rests with some room behind it.
+                let blocked = hung.path(2.).iter().any(|p| {
                     let [x, y] = gate.world(*p);
                     let p = Vec3::new(x, y, gate.at.z);
                     boxes.iter().any(|(q, _)| q.distance([x, y]) < 0.025)
@@ -461,6 +465,24 @@ fn place(
                 }
                 let crowds = path.iter().any(|p| steps(*p));
                 cost += if crowds { 4. } else { 0. };
+                // A leaf that ends close before a flight or wall shuts the way
+                // past it. Best that is not the way to the stairs.
+                let shut = |([a, b], way): ([[f64; 2]; 2], f64)| {
+                    let d = [b[0] - a[0], b[1] - a[1]];
+                    let long = libm::hypot(d[0], d[1]).max(0.01);
+                    let ends = (1..=5).any(|i| {
+                        let k = 0.1 * f64::from(i) / long;
+                        let at = gate.world([b[0] + k * d[0], b[1] + k * d[1]]);
+                        boxes.iter().any(|(q, _)| q.distance(at) < 0.02)
+                    });
+                    let behind = |p: &Vec3| {
+                        let p = gate.local(*p);
+                        p.y < front && -way * p.x > a[0].abs()
+                    };
+                    ends && near.feet.iter().any(behind)
+                };
+                let bars = hung.open().zip(hung.pins()).any(shut);
+                cost += if bars { 6. } else { 0. };
                 // An open leaf rests best along the wall of a corner.
                 let way = if left { -1. } else { 1. };
                 let room = (1..=10).find(|i| {
@@ -503,69 +525,95 @@ fn door() -> &'static Thing {
         .expect("the catalog has a door")
 }
 
+/// The doors of one house, one after the other.
+fn choose(world: &World, gates: &[Gate], floors: &BTreeMap<[String; 2], Floor>) -> Vec<Hung> {
+    let mut hung: Vec<Hung> = vec![];
+    let mut done = vec![false; gates.len()];
+    for i in 0..gates.len() {
+        if done[i] {
+            continue;
+        }
+        let g = &gates[i];
+        let mut sides = vec![g.clone()];
+        for (j, o) in gates.iter().enumerate().skip(i + 1) {
+            if !done[j] && g.meets(o) {
+                done[j] = true;
+                sides.push(o.clone());
+            }
+        }
+        if g.outside {
+            sides.push(g.behind());
+        }
+        let floors: Vec<_> = floors
+            .iter()
+            .filter(|(k, f)| k[0] == g.room[0] && (f.at.z - g.at.z).abs() < 1.)
+            .map(|(_, f)| (f, libm::sincos(f.yaw.to_radians())))
+            .collect();
+        let stairs = |p: Vec3| {
+            floors.iter().any(|(f, (s, c))| {
+                let d = p - f.at;
+                let [x, y] = [d.x * c + d.y * s, d.y * c - d.x * s];
+                let lane = |r: &[f64; 4]| r[0] < x && x < r[1] && r[2] < y && y < r[3];
+                f.lanes.iter().any(lane)
+                    || f.feet.iter().any(|q| libm::hypot(q[0] - x, q[1] - y) < 0.7)
+            })
+        };
+        let around = Around {
+            others: &hung,
+            stairs: &stairs,
+            feet: (floors.iter())
+                .flat_map(|(f, (s, c))| {
+                    let place = move |q: &[f64; 2]| {
+                        let more = [q[0] * c - q[1] * s, q[0] * s + q[1] * c];
+                        f.at + Vec3::new(more[0], more[1], 0.)
+                    };
+                    f.feet.iter().map(place)
+                })
+                .collect(),
+        };
+        let most = sides.iter().fold(0_f64, |a, s| a.max(s.area));
+        let best = sides
+            .iter()
+            .enumerate()
+            .filter_map(|(k, s)| {
+                let (cost, h) = fit(world, s, &around)?;
+                // The first side of an entrance is the inside.
+                let more = if g.outside {
+                    5. * k as f64
+                } else {
+                    0.5 * (1. - s.area / most.max(1.))
+                };
+                Some((cost + more, h))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        hung.extend(best.map(|b| b.1));
+    }
+    hung
+}
+
 impl Area {
     /// Hang doors into all gates, and keep their swing free of furniture.
     pub(super) fn hang(&mut self, world: &World, wishes: &mut [Wish]) -> Result<()> {
         let gates = std::mem::take(&mut self.gates);
-        let mut hung: Vec<Hung> = vec![];
-        let mut done = vec![false; gates.len()];
         // Houses stand apart, their doors do not meet.
-        for i in 0..gates.len() {
-            if done[i] {
-                continue;
+        let mut houses: Vec<Vec<Gate>> = vec![];
+        let mut known = HashMap::new();
+        for g in gates {
+            let n = houses.len();
+            let i = *known.entry(g.room[0].clone()).or_insert(n);
+            if i == n {
+                houses.push(vec![]);
             }
-            let g = &gates[i];
-            let mut sides = vec![g.clone()];
-            for (j, o) in gates.iter().enumerate().skip(i + 1) {
-                if !done[j] && g.meets(o) {
-                    done[j] = true;
-                    sides.push(o.clone());
-                }
-            }
-            if g.outside {
-                sides.push(g.behind());
-            }
-            let near: Vec<_> = hung
-                .iter()
-                .position(|h| h.gate.room[0] == g.room[0])
-                .map_or(vec![], |k| hung.drain(k..).collect());
-            let floors: Vec<_> = self
-                .dwellings
-                .iter()
-                .filter(|(k, f)| k[0] == g.room[0] && (f.at.z - g.at.z).abs() < 1.)
-                .map(|(_, f)| (f, libm::sincos(f.yaw.to_radians())))
-                .collect();
-            let stairs = |p: Vec3| {
-                floors.iter().any(|(f, (s, c))| {
-                    let d = p - f.at;
-                    let [x, y] = [d.x * c + d.y * s, d.y * c - d.x * s];
-                    let lane = |r: &[f64; 4]| r[0] < x && x < r[1] && r[2] < y && y < r[3];
-                    f.lanes.iter().any(lane)
-                        || f.feet.iter().any(|q| libm::hypot(q[0] - x, q[1] - y) < 0.7)
-                })
-            };
-            let around = Around {
-                others: &near,
-                stairs: &stairs,
-            };
-            let most = sides.iter().fold(0_f64, |a, s| a.max(s.area));
-            let best = sides
-                .iter()
-                .enumerate()
-                .filter_map(|(k, s)| {
-                    let (cost, h) = fit(world, s, &around)?;
-                    // The first side of an entrance is the inside.
-                    let more = if g.outside {
-                        5. * k as f64
-                    } else {
-                        0.5 * (1. - s.area / most.max(1.))
-                    };
-                    Some((cost + more, h))
-                })
-                .min_by(|a, b| a.0.total_cmp(&b.0));
-            hung.extend(near);
-            hung.extend(best.map(|b| b.1));
+            houses[i].push(g);
         }
+        let floors = &self.dwellings;
+        let hung = theo_geom::try_parts(
+            houses.iter(),
+            20_000 * houses.len(),
+            |g| g.len(),
+            |_, g| Ok::<_, Diagnostic>(choose(world, g, floors)),
+        )?;
+        let hung: Vec<Hung> = hung.into_iter().flatten().collect();
         let line = self.line;
         for h in &hung {
             self.line = h.gate.line;
@@ -578,7 +626,9 @@ impl Area {
             })?;
             for wish in wishes.iter_mut() {
                 let f = &mut wish.floor;
-                if (f.at.z - h.gate.at.z).abs() > 1. || h.make.slide {
+                let d = f.at - h.gate.at;
+                let reach = 0.5 * libm::hypot(f.size[0], f.size[1]) + 6.;
+                if d.z.abs() > 1. || h.make.slide || libm::hypot(d.x, d.y) > reach {
                     continue;
                 }
                 let (s, c) = libm::sincos(f.yaw.to_radians());
@@ -588,7 +638,7 @@ impl Area {
                     let (x, y) = (x - f.at.x, y - f.at.y);
                     [x * c + y * s, y * c - x * s]
                 };
-                for p in h.path() {
+                for p in h.path(0.) {
                     let p = inside(p);
                     r = [
                         r[0].min(p[0]),

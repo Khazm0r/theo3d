@@ -78,8 +78,18 @@ fn linear(c: &Color) -> Option<[f64; 3]> {
 /// Values equal to the defaults of the shader are left out.
 pub(super) fn details(job: &Job, models: &[Model]) -> Option<Value> {
     let mut all = BTreeMap::new();
-    for p in job.prototypes.iter().filter(|p| p.atlas.is_none()) {
-        let grown = p.recipe.as_ref().and_then(|r| r.finish());
+    let list: Vec<_> = (job.prototypes.iter())
+        .filter(|p| p.atlas.is_none())
+        .collect();
+    // Only a grown plant knows its materials.
+    let grown = theo_geom::try_parts(
+        list.iter(),
+        usize::MAX,
+        |_| 1,
+        |_, p| Ok::<_, std::convert::Infallible>(p.recipe.as_ref().and_then(|r| r.finish())),
+    );
+    let Ok(grown) = grown;
+    for (p, grown) in list.into_iter().zip(grown) {
         let look = p.look.as_ref().or(grown.as_ref());
         for m in look.iter().flat_map(|l| &l.materials) {
             let (Some(name), Some(d)) = (&m.name, &m.detail) else {

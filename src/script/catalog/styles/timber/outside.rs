@@ -62,12 +62,17 @@ impl Kit<'_> {
         let slope = self.timber_slope([self.size[0], self.size[2]]);
         let high = if s.covered {
             s.height + if s.deck { 0.3 } else { 0. }
+        } else if !s.end {
+            // Before the wall the roof is lower, the plate stays below its tiles.
+            let [w, _] = slope.ends();
+            let ([out, z], [eave, low]) = (slope.at(0., 0.), slope.at(w, 0.));
+            z - (face + OAK - PLASTER) * (z - low) / (eave - out)
         } else {
             slope.at(0., 0.)[1]
         };
         let low = if s.low > 0. {
             s.low
-        } else if s.raised {
+        } else if s.raised && !s.end {
             -0.6
         } else {
             -0.3
@@ -624,7 +629,8 @@ impl Kit<'_> {
 
     pub(super) fn timber_corner(&mut self, s: &Span) -> Drawn {
         let [oak, stone] = ["Post", "Stone"].map(|r| self.mat(r));
-        let b = self.timber_bay(s);
+        // The post stands below the eaves.
+        let b = self.timber_bay(&Span { end: false, ..*s });
         let front = b.face + OAK - PLASTER + 0.022;
         // It also covers the edge of the end wall.
         let back = -(self.thick + 0.02).max(0.24);

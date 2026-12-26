@@ -12,6 +12,7 @@ pub(crate) mod lamps;
 mod layout;
 pub(crate) mod marks;
 pub(crate) mod plan;
+mod quick;
 mod reuse;
 mod review;
 mod rooms;
@@ -21,8 +22,8 @@ use crate::{
     game::prototype::{Catalog, Model, Prototype},
     stage::Stage,
 };
+pub(crate) use layout::{Heights, MAX_INSTANCES, MAX_PROTOTYPES, height, heights};
 use layout::{Instance, Job};
-pub(crate) use layout::{MAX_PROTOTYPES, height, heights};
 pub(crate) use reuse::{Built, Past};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -34,7 +35,7 @@ use theo_geom::{Bounds, Vec3};
 use theo_render::{LayoutGroup, LayoutNode, Library};
 
 const MAX_CHUNKS: usize = 4096;
-const MAX_BATCHES: usize = 32_768;
+const MAX_BATCHES: usize = 65_536;
 
 pub(crate) fn limits() -> Value {
     use crate::game::prototype::{EXPANDED, PAYLOAD, STORED};
@@ -156,7 +157,7 @@ impl Batch {
             .enumerate()
             .map(|(i, p)| LayoutNode {
                 name: format!("{id}_{:05}", self.first + i),
-                object_id: (self.first + i + 1) as u16,
+                object_id: (self.first + i + 1) as u32,
                 mesh: models[self.model].levels[level].mesh,
                 position: p.at,
                 degrees: p.yaw,
@@ -192,15 +193,33 @@ fn partition(
             _ => None,
         })
         .collect();
+    let bounds = |p: &Instance| {
+        p.bounds(models[p.model].bounds)
+            .map_err(|e| e.detail("prototype", p.model))
+    };
+    // Fences, small things in the yard and what also stands far from every
+    // building are no part of a house. Equal houses share one simple model.
+    let fence = |p: &Prototype| p.id.starts_with("ThBarrier");
+    let mut loose: Vec<_> = job.prototypes.iter().map(fence).collect();
+    for p in &instances {
+        if !loose[p.model] {
+            let b = bounds(p)?;
+            loose[p.model] = buildings.around((b.min + b.max) * 0.5).is_none();
+        }
+    }
     let mut groups = BTreeMap::<Key, (Bounds, Vec<Instance>)>::new();
     let mut cells = BTreeSet::new();
     for p in instances {
-        let bounds = p
-            .bounds(models[p.model].bounds)
-            .map_err(|e| e.detail("prototype", p.model))?;
+        let bounds = bounds(&p)?;
         let center = (bounds.min + bounds.max) * 0.5;
         let room = rooms::room(zones, center);
-        let home = buildings.around(center);
+        let home = buildings
+            .around(center)
+            .filter(|(out, _)| {
+                let small = (bounds.max - bounds.min).length() < 3.;
+                *out == 0. || !loose[p.model] && !(small && *out > 0.5)
+            })
+            .map(|(_, home)| home);
         let center = room.map_or(center, |i| zones[i].at);
         let cell = [center.x, center.y].map(|v| (v / job.chunk).floor() as i32);
         cells.insert(cell);
@@ -353,9 +372,9 @@ fn snapshot(
 }
 
 /// Grass belongs to the first ground tile in the ID pass.
-fn turf_id(job: &Job, batches: &[Batch]) -> u16 {
+fn turf_id(job: &Job, batches: &[Batch]) -> u32 {
     let tile = |b: &&Batch| job.prototypes[b.model].id.starts_with('@');
-    batches.iter().find(tile).map_or(1, |b| b.first as u16 + 1)
+    batches.iter().find(tile).map_or(1, |b| b.first as u32 + 1)
 }
 
 fn describe(m: &Model, id: &str, count: usize) -> Value {
@@ -625,6 +644,19 @@ pub(crate) fn execute(
         summary["time_us"] = json!({"plan":planned.as_micros(),"models":(built-planned).as_micros(),
             "partition":(chunked-built).as_micros()});
     }
+    let godot = args.godot || prepared.as_ref().is_some_and(|s| s.only && !s.staged);
+    // Edits of an open scene replace its places, not its library.
+    let written = stage.is_some();
+    let simple = || {
+        if !written || !godot || prepared.as_ref().is_some_and(|s| s.delta || s.review) {
+            return far::Far::default();
+        }
+        let past = prepared.as_ref().and_then(|s| s.past.far.as_ref());
+        let old = last.map_or(past, |l| l.far.get());
+        let tiled = args.tiles.is_some() && job.far > afar::AFAR;
+        far::Far::new(&job, &scene, &batches, zones, bounds, tiled, old)
+    };
+    let mut far = None;
     let mut marks = None;
     if let Some(s) = &prepared {
         let begin = Instant::now();
@@ -645,7 +677,14 @@ pub(crate) fn execute(
             known: last.map_or(s.past.known.as_ref(), |l| l.known.get()),
             keep: s.cache,
         };
-        let (faults, route, found, known) = check::inspect(&input)?;
+        // The simple houses take as long as the check, and none needs the other.
+        let checked = std::thread::scope(|t| {
+            let houses = t.spawn(simple);
+            let checked = check::inspect(&input);
+            far = Some(houses.join().expect("simple houses panicked"));
+            checked
+        });
+        let (faults, route, found, known) = checked?;
         if let Some(known) = known {
             let _ = scene.known.set(known);
         }
@@ -691,17 +730,9 @@ pub(crate) fn execute(
         return Ok((summary, scene));
     };
     let dir = stage.dir();
-    // Edits of an open scene replace its places, not its library.
-    let mut far = far::Far::default();
-    let godot = args.godot || prepared.as_ref().is_some_and(|s| s.only && !s.staged);
-    if godot && !prepared.as_ref().is_some_and(|s| s.delta || s.review) {
-        let past = prepared.as_ref().and_then(|s| s.past.far.as_ref());
-        let old = last.map_or(past, |l| l.far.get());
-        let tiled = args.tiles.is_some() && job.far > afar::AFAR;
-        far = far::Far::new(&job, &scene, &batches, zones, bounds, tiled, old);
-        if let Some(kept) = far.kept.take() {
-            let _ = scene.far.set(kept);
-        }
+    let mut far = far.unwrap_or_else(simple);
+    if let Some(kept) = far.kept.take() {
+        let _ = scene.far.set(kept);
     }
     let levels = models.iter().map(|m| m.levels.len()).sum();
     let distant = (godot && args.tiles.is_some() && job.far > afar::AFAR)

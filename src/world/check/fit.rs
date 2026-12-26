@@ -6,7 +6,7 @@
 //! reported, and neither is what the catalog places itself.
 mod words;
 use super::*;
-pub(crate) use words::{PLACES, SITES};
+pub(crate) use words::{PLACES, SITES, VILLAGE};
 use words::{Rule, title};
 
 /// Smaller things are toys and ornaments.
@@ -44,6 +44,8 @@ pub(crate) struct Known {
     /// Models of the catalog and what they are.
     pub things: BTreeMap<String, &'static str>,
     pub sites: Vec<Site>,
+    /// The ground of villages. Only marks ask for it.
+    pub villages: Vec<Site>,
     pub fits: Vec<Fits>,
     /// Lines with `odd=true`.
     pub odd: HashSet<usize>,

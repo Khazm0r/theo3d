@@ -156,7 +156,7 @@ fn preview_rotations(device: crate::Device) {
         nodes.push(crate::LayoutNode {
             mesh,
             name: format!("object{i}"),
-            object_id: i as u16 + 1,
+            object_id: i as u32 + 1,
             position: [(i as f32 - 1.) * 1.25, 0., 0.],
             scale: 1.,
             degrees: if i == 2 { 90. } else { 0. },

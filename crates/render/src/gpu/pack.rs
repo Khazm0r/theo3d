@@ -272,7 +272,7 @@ impl Packed {
         zoom: f64,
         s: f64,
         c: f64,
-        id: u16,
+        id: u32,
     ) -> Result<()> {
         let transform = [
             c * zoom,

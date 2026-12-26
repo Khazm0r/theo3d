@@ -614,8 +614,12 @@ impl Search<'_> {
                 let all = world.choices(w).into_iter();
                 let all = all.map(|a| (a, world.drafts(w, a)));
                 // A second kind leaves a choice.
+                let calm = region.whole() && !world.peaceful(w.spot.at, w.spot.room);
                 let inside = |d: &Draft| {
                     d.points.iter().all(|p| {
+                        if calm && world.peaceful(*p, world.net.rooms.at(*p, 0.)) {
+                            return false;
+                        }
                         let [x, y] = [p.x, p.y];
                         region.area.is_none_or(|[a, b, c, d]| {
                             x > a - 2. && y > b - 2. && x < c + 2. && y < d + 2.

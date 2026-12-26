@@ -107,7 +107,7 @@ lighting golden_morning shaft=false
 | `hall W,D,H` | [`style=`](#one-word-for-the-character) for its character, eleven to choose from. Free size between the walls and up to the ceiling. `columns=8` in **each** of two rows. `windows=tall\|high\|none`, `arch=round\|pointed\|flat`, `roof=beams\|vault\|flat\|open`, `doors=0..2`, `glass=true`, `lamps=0..4`. With a vault, `H` is the crown. |
 | `cave W,D,H` | `rough=0..1`, `openings=0..4` (near, far, right, left), `mouth` and `clear` for their width and height, `passage` for their length, `pillars=0..8`, `drops=0..30` hanging stones, `stones=0..24` at the walls, `lamps=0..4`. |
 | `canyon W,D,H` | `W` is the way at the bottom. `bends=0..12`, `sway` for their width, `slope=0..1.5` how far the walls lean back, `ledges=0..12`, `rough=0..1`, `stones=0..48`. Both ends are open. |
-| `landscape W,D` | Ground with collision for open country. `relief` for hills, `edge=mountains\|hills\|open` with `height`, `cover=fir\|oak\|none` or a forest of modelled trees with `cover=spruce\|pines\|leafy\|mixed`, `density=0..3`, `clearing` for a flat middle. A lane along Y stays free. Once per script, instead of `biome` or `ground`. [`kind=`](#desert-swamp-coast-and-volcano) makes a desert, swamp, coast or volcano of it. |
+| `landscape W,D` | Ground with collision for open country. `relief` for hills, `edge=mountains\|hills\|open` with `height`, `cover=fir\|oak\|none` or a forest of modelled trees with `cover=spruce\|pines\|leafy\|mixed`, which stands in groups with open land between them and, with `edge=hills`, goes on over soft hills around the ground, `density=0..3`, `clearing` for a flat middle. A lane along Y stays free. Once per script, instead of `biome` or `ground`. [`kind=`](#desert-swamp-coast-and-volcano) makes a desert, swamp, coast or volcano of it. |
 
 The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon` accept `at=x,y,z yaw=degrees`, and `id=East` for a second one. [The canyon with a cave behind it](../examples/script/gorge.ths) joins two of them. All lengths follow `unit cm`. Without your own `camera` the first space puts one at its entrance at eye height. Several spaces share six lamps by default. `lamps=N` sets the number for one of them.
 
@@ -133,7 +133,7 @@ The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon`
 
 `cave` and `canyon` take `style=rock|ice|lava|moss|sandstone|limestone|dune|crystal|abyss`. This changes surfaces and lamp colour only. `dune` is red rock above pale sand, `crystal` has violet stones that glow faintly, `abyss` is dark rock with embers.
 
-Halls of different styles fit into one scene with their own `id`. Each one uses up to 20 of the 1,024 models a scene may have. Materials are called `Th`, style, part, such as `ThCastleWall`, `ThTempleColumn`, `ThIndustrialBrick`, `ThTimberFloor` or `ThIceRock`. `--unpack` lists them. A `mat` of that name before the first space of that style replaces it. [Four halls side by side](../examples/script/styles.ths).
+Halls of different styles fit into one scene with their own `id`. Each one uses up to 20 of the 2,048 models a scene may have. Materials are called `Th`, style, part, such as `ThCastleWall`, `ThTempleColumn`, `ThIndustrialBrick`, `ThTimberFloor` or `ThIceRock`. `--unpack` lists them. A `mat` of that name before the first space of that style replaces it. [Four halls side by side](../examples/script/styles.ths).
 
 ### Rooms that belong together
 
@@ -323,6 +323,42 @@ Single pieces work like all catalog models, for example `put wardrobe 2,3 in=Att
 | Working and heating | `stove workbench anvil campfire` |
 | On the floor and on tables | `rug runner plate cup bowl book jug candle` |
 | Outside | `tent fence` |
+| Streets and yards | `well stall cart trough haystack woodpile gravestone beehive clothesline privy signpost lantern_post` (with its light) `inn_sign smithy_sign bakery_sign store_sign` |
+
+### Villages and towns
+
+One line makes a place where people live: streets that follow the ground, houses for different trades with furnished rooms, a market, a church with its graves, gardens, farms, lanterns and trees.
+
+```text
+world Valley seed=7
+landscape 500,500 relief=9 ground=meadow edge=hills cover=mixed
+lake 90,60 at=120,40
+village Aubach houses=20
+```
+
+| Line | Settings and effect |
+| --- | --- |
+| `village NAME` | 5 to 100 `houses`, 20 by default, in loose rows with fenced gardens behind them, farms and fields at the edge and an old tree on the green |
+| `town NAME` | 40 `houses` by default, narrow and close together, with a paved market, a town hall, side streets and kitchen gardens inside the wall |
+
+| Option | Effect |
+| --- | --- |
+| `style=` | One of the [styles](#one-word-for-the-character) or your own, or several with commas: `style=timber,stone`. A timber village gets a few colours of plaster, and a church of stone |
+| `church=` | The style of church and town hall |
+| `at=x,y` `yaw=` | The middle and the direction of the main street. Without them the place looks for level, dry ground and follows the slope or shore |
+| `furnish=false` | Empty rooms |
+| `wall=true\|false` | A town wall close around the houses, with towers and a gate for every road that leaves, usual for towns from 16 houses. A palisade around a village |
+| `seed=` | Another place on the same ground |
+
+* The ground, waters and roads come first. An existing `path` near the middle becomes the main street. Streets avoid steep ground, water, and what the script puts there. Without a ground line the place brings a small landscape of its own, without a `camera` one that looks up the main street.
+* The seed picks the plan: houses along one street, two streets that cross beside the market, or a lane around the green. Up to 15 houses share one street, more bring side lanes. In a town a street runs into the square. Country roads lead from the main street to the edge of the ground, in a town through its gates, which have a tower on each side. Free ground inside the wall becomes orchards, and a well, a cart or a trough closes a lane that leads no further.
+* Every doorway has a [door that opens](#doors-and-things-to-use).
+* A smithy, a bakery, a store and more appear with the number of houses. Signs hang before the houses of the trades.
+* [`marks`](theoscript.md#marks-for-the-game) keep enemies, camps and treasures out of the place, unless `in=NAME` names it.
+* If the ground has no room for all houses, the error names how many find a place.
+* `places` in the answer counts what was asked for and what stands there, such as `"fields":[17,18]`, and `missing` gives the place and the reason for the rest: no free ground behind a house, no level field around a farm, water in the way of the wall.
+* The church has a nave, a steeple and a round choir with its altar. Its style follows `church=`.
+* `theo script FILE --unpack` prints the place as ordinary lines: `path`, `building` with its rooms, `put`, `site`. Keep that file to move a house, change its rooms or add your own.
 
 ### Doors and things to use
 
@@ -491,6 +527,7 @@ A style without `mat` lines needs no `end`. It may stand anywhere in the script,
 | `shade=.6` | Makes every surface darker or, above 1, lighter. |
 | `arch=` `roof=` `windows=` `columns=` `glass=` | Defaults for the `hall` line, which still wins. |
 | `aisles=14` `bay=.3` `wall=.9` | Columns appear from this width of the hall on. Length of a bay as a share of the width. Thickness of the walls. |
+| `goods=base` | Furniture stays as it is in the built-in style and shares its models. Houses in several colours of one style then cost little more than one. |
 | `lamp=eaf2ff,1.2` | Colour of lamps and flames, then their power beside the built-in one. The colour alone makes a room neither brighter nor darker. A pale colour is enough. |
 
 A `mat` line inside a style names a role instead of a material and changes only what it says. `mat Wall 9fb2bd` keeps the stone, `mat Floor rough=.2` keeps the colour. Another `detail=` or `texture=` replaces the old one, and `material Wall {...}` replaces everything. `Wood` also covers `Board`, its twin with level grain. Things with a shade of `Wood`, `Cloth` or `Metal` of their own, such as a blanket, follow it. `theo library list --find castle --details` names all roles with their colours. In a style of halls `Floor` and `Stone` belong to the hall. Write `CaveFloor`, `CaveStone` or `GoodCloth` for one group only. Tint and palette do not touch roles you set yourself.
@@ -593,6 +630,7 @@ barrier -20,-8 -4,-10 kind=rails gap=-12,-9,3
 | `style=` | Colours of one of the eleven styles or of [your own](#your-own-style). |
 | `ruin=0..1` | [A ruin](#ruins) of the same wall. |
 | `z=` | A fixed height, for example on a floor. |
+| `variants=1..5` | Fewer different pieces, for a place with many fences. Lines without an `id` share equal pieces. |
 | `id= seed=` | Name of its models, another set of stones. |
 
 A side is straight between two points, up to 256 points make a curve. Pieces repeat as instances with variants and carry simpler shapes for a distance, so a long fence stays affordable. Scattered plants, grass and stones keep off the line. Collision is one closed row of boxes that follows a slope, a player walks on the walk of a town wall and through its gates and gaps.

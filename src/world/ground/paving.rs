@@ -30,6 +30,10 @@ const BEND: f64 = 0.12;
 const RISE: f64 = 0.07;
 /// Most triangles of slabs before their edges get simpler.
 const SLABS: usize = 600_000;
+/// Metres between a shared piece and the ground that anybody sees.
+const LOOSE: f64 = 0.06;
+/// The same for the cobbles that one way cuts to their place.
+const CUT: usize = 300_000;
 
 /// The middle of a way with its directions.
 struct Line {
@@ -145,15 +149,17 @@ pub(super) fn settle(mut beds: Vec<Bed>, ways: &[Way]) -> Vec<Bed> {
             if i == j || !leads || !(ways[i].built() || ways[j].built()) {
                 continue;
             }
-            let near = |p: &[f64; 3]| beds[i].nearest(p[0], p[1]).0;
+            let most = 0.5 * (ways[i].width + ways[j].width);
+            // Most ways of a place are far from each other.
+            let near = |p: &[f64; 3]| beds[i].close(p[0], p[1], most + 0.01);
             let all = beds[j].line.iter().enumerate();
             let Some((k, d)) = all
-                .map(|(k, p)| (k, near(p)))
+                .filter_map(|(k, p)| Some((k, near(p)?.0)))
                 .min_by(|a, b| a.1.total_cmp(&b.1))
             else {
                 continue;
             };
-            if d <= 0.5 * (ways[i].width + ways[j].width) {
+            if d <= most {
                 meets.push((i, j, k));
             }
         }
@@ -572,6 +578,11 @@ impl Mason<'_> {
         (steps as i32, 0.25 * (a + b) + 0.5 * at(0.))
     }
 
+    /// Ways of this kind. More than four of them share what four may take.
+    fn many(&self, kind: Kind) -> usize {
+        let ways = self.all.roads.iter().filter(|r| r.way.kind == kind);
+        ways.count()
+    }
     fn cobbles(&self, list: &mut Vec<Extra>) {
         let (line, half) = (&self.road.line, self.road.half());
         let count = (line.long() / PIECE).round().max(1.);
@@ -580,6 +591,7 @@ impl Mason<'_> {
         let mut own: Vec<i64> = vec![];
         // Pieces on folds of the ground. A long way keeps to shared models.
         let mut folds = 0;
+        let most = FOLDS * 4 / self.many(Kind::Cobble).max(4);
         for i in 0..count as i64 {
             let s = (i as f64 + 0.5) * pitch;
             let (p, d) = line.frame(s);
@@ -600,12 +612,14 @@ impl Mason<'_> {
             let turns = (bend * half / BEND).round();
             let flip = turns < 0.;
             let (rise, z) = self.rise(p, d, 0.5 * PIECE);
-            let flat = (-2..=2).all(|k| {
+            let off = (-2..=2).map(|k| {
                 let q = line.place(s, f64::from(k) * 0.48 * half);
-                (self.height(q) - z).abs() < 0.022
+                (self.height(q) - z).abs()
             });
+            let off = off.fold(0., f64::max);
+            let flat = off < 0.022;
             folds += usize::from(!flat);
-            if !clear || !flat && folds <= FOLDS || turns.abs() > 6. {
+            if !clear || !flat && (folds <= most || off > LOOSE) || turns.abs() > 6. {
                 own.push(i);
                 continue;
             }
@@ -639,6 +653,19 @@ impl Mason<'_> {
             });
         }
         // Stones cut to their place, a few metres in one model.
+        let mut style = self.style;
+        let most = CUT * 4 / self.many(Kind::Cobble).max(4);
+        let stones = own.len() as f64 * 2. * style.width / 0.19;
+        for (grade, cost) in [(Grade::Standard, 66.), (Grade::Blockout, 44.)] {
+            if style.grade > grade && stones * cost > most as f64 {
+                style.grade = grade;
+            }
+        }
+        let mason = Mason {
+            style,
+            palette: self.palette.clone(),
+            ..*self
+        };
         let mut at = 0;
         while at < own.len() {
             let mut end = at + 1;
@@ -660,7 +687,7 @@ impl Mason<'_> {
             let from = run[0] as f64 * pitch;
             let to = (run[run.len() - 1] + 1) as f64 * pitch;
             let name = format!("own{}", run[0]);
-            list.extend(self.fitted(&name, &stones, pitch / PIECE, [from, to], &COBBLE));
+            list.extend(mason.fitted(&name, &stones, pitch / PIECE, [from, to], &COBBLE));
         }
     }
 
@@ -678,7 +705,7 @@ impl Mason<'_> {
         let (p, _) = line.frame(0.5 * (from + to));
         let origin = [p[0], p[1], self.height(p)].map(|v| (v * 100.).round() / 100.);
         let ground = |q: P2| self.height([q[0] + origin[0], q[1] + origin[1]]) - origin[2];
-        let mut set = vec![];
+        let mut set: Vec<(Stone, P2)> = vec![];
         for s in stones {
             let m = craft::middle(&s.outline);
             let mut outline: Vec<P2> = s
@@ -711,6 +738,10 @@ impl Mason<'_> {
             }
             for p in &mut outline {
                 *p = [p[0] - origin[0], p[1] - origin[1]];
+            }
+            // In a bend that is tighter than the way is wide they meet inside.
+            if set.iter().any(|(o, _)| craft::clash(&o.outline, &outline)) {
+                continue;
             }
             let local = Stone {
                 outline,
@@ -786,7 +817,8 @@ impl Mason<'_> {
         let long = self.road.line.long();
         let stones = craft::flags(self.seed, long, &self.style);
         let mut style = self.style;
-        while style.grade > Grade::Blockout && stones.len() * 60 > SLABS {
+        let most = SLABS * 4 / self.many(Kind::Flagstones).max(4);
+        while style.grade > Grade::Blockout && stones.len() * 60 > most {
             style.grade = Grade::Blockout;
         }
         let count = (long / LONG).round().max(1.);

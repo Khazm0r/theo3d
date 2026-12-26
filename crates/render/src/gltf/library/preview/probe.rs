@@ -10,7 +10,7 @@ pub struct Contact {
     pub distance: f64,
     /// Geometric normal. It points along the ray when the ray leaves a solid.
     pub normal: Vec3,
-    pub object_id: u16,
+    pub object_id: u32,
 }
 
 /// One acceleration structure for any number of single rays.

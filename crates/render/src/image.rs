@@ -332,7 +332,11 @@ pub(crate) fn store(
             output[3] = byte(coverage);
         }
         Pass::Mask => output[0] = byte(coverage),
-        Pass::Id => output.copy_from_slice(&(mean.x as u16).to_be_bytes()),
+        // The picture has 16 bits. An object behind them counts as none.
+        Pass::Id => {
+            let id = u16::try_from(mean.x as u32).unwrap_or(0);
+            output.copy_from_slice(&id.to_be_bytes());
+        }
         Pass::Depth => {
             output[..2].copy_from_slice(&word(mean.x));
             output[2..].copy_from_slice(&word(coverage));

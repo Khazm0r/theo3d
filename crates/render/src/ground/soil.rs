@@ -229,9 +229,17 @@ impl Soil {
     }
 }
 
+static TILES: [OnceLock<Vec<[u8; 4]>>; 22] = [const { OnceLock::new() }; 22];
 pub(super) fn tile(soil: Soil) -> &'static [[u8; 4]] {
-    static TILES: [OnceLock<Vec<[u8; 4]>>; 22] = [const { OnceLock::new() }; 22];
     TILES[soil as usize].get_or_init(|| draw(soil))
+}
+/// Draw those that nobody has asked for yet at the same time.
+pub(super) fn prepare(soils: impl Iterator<Item = Soil>) {
+    std::thread::scope(|scope| {
+        for soil in soils.filter(|s| TILES[*s as usize].get().is_none()) {
+            scope.spawn(move || tile(soil));
+        }
+    });
 }
 
 /// Seamless value noise with `n` cells along the tile.

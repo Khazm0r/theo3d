@@ -128,6 +128,19 @@ fn inner(p: &[P2], c: P2) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 /// Every corner becomes two, `r` metres apart from it.
+/// Whether the outlines of two stones cross.
+pub(crate) fn clash(a: &[P2], b: &[P2]) -> bool {
+    let turn = |p: P2, q: P2, r: P2| (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    let sides = |p: &[P2], i: usize| [p[i], p[(i + 1) % p.len()]];
+    (0..a.len()).any(|i| {
+        let [p, q] = sides(a, i);
+        (0..b.len()).any(|j| {
+            let [r, s] = sides(b, j);
+            turn(p, q, r) * turn(p, q, s) < -1e-12 && turn(r, s, p) * turn(r, s, q) < -1e-12
+        })
+    })
+}
+
 fn rounded(p: &[P2], r: f64) -> Vec<P2> {
     let n = p.len();
     let mut out = Vec::with_capacity(2 * n);

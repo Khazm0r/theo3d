@@ -59,7 +59,7 @@ model Wall colliders=2
   box Stone 0,0,3 .5,.2,2
 end
 mat Stone 888888
-grid Wall 200,100 0,0 2,2";
+grid Wall 200,200 0,0 2,2";
     let r = check(text, "2", false);
     assert_eq!(r["resource"], "colliders");
     let message = r["message"].as_str().unwrap();

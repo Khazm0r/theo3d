@@ -175,9 +175,8 @@ pub(super) fn save(
     zones: &[Zone],
     tiles: &BTreeMap<Cell, Part>,
     side: f64,
-    (lamps, afar): (&Lamps, Option<&Afar>),
+    (lamps, details, afar): (&Lamps, &Option<Value>, Option<&Afar>),
 ) -> Result<(Vec<String>, String)> {
-    let details = surface::details(job, models);
     let glow: Vec<_> = super::super::lamps::bearers(job, models).collect();
     let afar = afar.filter(|_| dir.join("far.glb").is_file());
     let write = |_, (cell, part): (&Cell, &Part)| {
@@ -197,7 +196,7 @@ pub(super) fn save(
         if afar.is_some() {
             scene.push_str("[ext_resource type=\"PackedScene\" path=\"far.glb\" id=\"8_far\"]\n");
         }
-        if let Some(v) = &details {
+        if let Some(v) = details {
             surface::resource(&mut scene, v);
         }
         if super::windows::any(&part.far) {
@@ -208,7 +207,7 @@ pub(super) fn save(
         super::boxes(&mut scene, models, |i| moving.contains(&i));
         super::placed(&mut scene, job, models, &part.batches, &part.far, lamps);
         super::looks(&mut scene, job, models, &part.batches, zones);
-        if let Some(v) = &details {
+        if let Some(v) = details {
             writeln!(scene, "details = {v}\nsurface = SubResource(\"Surface\")").unwrap();
         }
         if !lamps.is_empty() {

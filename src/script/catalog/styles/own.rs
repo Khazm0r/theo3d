@@ -25,9 +25,9 @@ impl Group {
     }
 }
 
-const OPTIONS: [&str; 14] = [
+const OPTIONS: [&str; 15] = [
     "from", "rock", "tint", "shade", "palette", "arch", "roof", "windows", "columns", "glass",
-    "aisles", "bay", "wall", "lamp",
+    "aisles", "bay", "wall", "lamp", "goods",
 ];
 /// Options of a `hall` line that a style may preset.
 const PRESETS: [&str; 5] = ["arch", "roof", "windows", "columns", "glass"];
@@ -464,6 +464,7 @@ impl Own {
         one("arch", &ARCHES)?;
         one("windows", &WINDOWS)?;
         one("glass", &["true", "false"])?;
+        one("goods", &["base", "own"])?;
         if hall == "stone" {
             one("roof", &["beams", "vault", "flat", "open"])?;
         } else {
@@ -826,6 +827,11 @@ impl Own {
             self.aisles.unwrap_or(style.columns),
             self.wall.map_or(style.thick, |t| [t; 3]),
         )
+    }
+    /// The built-in style, if its furniture stays as it is.
+    pub fn furniture(&self) -> Option<&'static str> {
+        let base = self.options.get("goods").is_some_and(|s| s == "base");
+        base.then_some(self.hall)
     }
     /// Whether it is a style of caves, whose halls are plain stone.
     pub fn rocky(&self) -> bool {

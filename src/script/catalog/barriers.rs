@@ -1,7 +1,6 @@
 //! `barrier` lines: walls, fences and hedges along points. They are laid out
 //! after all other lines, because they follow the finished ground and leave
 //! gaps for the paths.
-use super::plots::Land;
 use super::spaces::{neat, show};
 use super::styles::own::Group;
 use super::*;
@@ -266,6 +265,8 @@ struct Ask {
     gates: Vec<(P2, Option<f64>, Hole)>,
     crossing: Option<Hole>,
     towers: Vec<P2>,
+    /// Sets of stones or boards for pieces of the same form.
+    variants: usize,
 }
 
 fn spots(w: &mut Words<'_>, key: &str) -> Result<Vec<(P2, Option<f64>)>> {
@@ -318,6 +319,7 @@ fn ask(w: &mut Words<'_>, usual: u32) -> Result<Ask> {
     if id.len() > 40 {
         return Err(error("use a shorter id for this barrier").detail("option", "id"));
     }
+    let variants = w.whole("variants", 5, 5)?.max(1);
     let z = match w.clone().pop("z") {
         Some(_) => Some(w.len("z", 0.)?),
         None => None,
@@ -438,6 +440,7 @@ fn ask(w: &mut Words<'_>, usual: u32) -> Result<Ask> {
         gates,
         crossing,
         towers,
+        variants,
     })
 }
 
@@ -536,13 +539,16 @@ impl Plan {
 }
 /// Heights of the ground for many points at once.
 struct Relief<'a> {
-    land: Option<&'a Land>,
+    land: Option<&'a crate::world::Heights>,
     flat: f64,
 }
 impl Relief<'_> {
     fn heights(&self, points: &[P2]) -> Result<Vec<f64>> {
         match self.land {
-            Some(land) if !points.is_empty() => land.heights(points),
+            Some(land) if !points.is_empty() => {
+                let points = points.iter().map(|p| [p[0] as f32, p[1] as f32, 0.]);
+                land.at(&points.collect::<Vec<_>>())
+            }
             _ => Ok(vec![self.flat; points.len()]),
         }
     }
@@ -905,6 +911,10 @@ impl Layout<'_> {
         let ground: Vec<[f64; 2]> = z.chunks(2).map(|z| [z[0], z[1]]).collect();
         let mut plan = Plan::default();
         for (grain, variants) in [(0.05, 5), (0.1, 3), (0.2, 2), (0.2, 1)] {
+            if variants > a.variants && a.variants > 1 {
+                continue;
+            }
+            let variants = variants.min(a.variants);
             self.climb(&mut pieces, &ground, grain);
             plan = Plan::default();
             self.runs(&mut plan, &pieces, variants);
@@ -1256,12 +1266,14 @@ impl Area {
         if let Some(land) = &mut land {
             land.finish(&self.text);
         }
-        let mut names: BTreeSet<String> = BTreeSet::new();
+        let land = land.map(|l| l.relief()).transpose()?;
+        let mut names = BTreeSet::new();
+        let mut shared = BTreeMap::new();
         for b in all {
             self.line = b.line;
             self.unit = b.unit;
             self.frames.push([b.line; 2]);
-            let done = self.barrier(&b, land.as_ref(), &ways, &mut names);
+            let done = self.barrier(&b, land.as_ref(), &ways, &mut names, &mut shared);
             self.skin = None;
             done.map_err(|e| e.detail("line", b.line))?;
         }
@@ -1270,9 +1282,10 @@ impl Area {
     fn barrier(
         &mut self,
         b: &Barrier,
-        land: Option<&Land>,
+        land: Option<&crate::world::Heights>,
         ways: &[(Vec<P2>, f64)],
         names: &mut BTreeSet<String>,
+        shared: &mut BTreeMap<String, String>,
     ) -> Result<()> {
         let mut w = Words::parse(&b.tail, b.unit)?;
         let name = w.pop("style").unwrap_or(&b.mood).to_owned();
@@ -1324,13 +1337,25 @@ impl Area {
                 }
             }
             let plain = s.skin.is_none();
+            // Fences without a name of their own use the same pieces.
+            let share = plain && a.id == "ThBarrier";
+            let mut pieces = vec![];
             for (i, shape) in plan.models.iter().enumerate() {
                 let shape = if plain {
                     shape.replace("ThBarrier", &prefix)
                 } else {
                     shape.clone()
                 };
-                text += &format!("model {id}_{} {shape}\nend\n", i + 1);
+                let name = format!("{id}_{}", i + 1);
+                if let Some(known) = shared.get(&shape).filter(|_| share) {
+                    pieces.push(known.clone());
+                    continue;
+                }
+                text += &format!("model {name} {shape}\nend\n");
+                if share {
+                    shared.insert(shape, name.clone());
+                }
+                pieces.push(name);
             }
             for (i, at, yaw) in &plan.puts {
                 let yaw = neat(yaw - 360. * (yaw / 360.).round());
@@ -1339,7 +1364,7 @@ impl Area {
                 } else {
                     format!(" yaw={yaw}")
                 };
-                text += &format!("put {id}_{} {}{turn}\n", i + 1, show(at.map(round)));
+                text += &format!("put {} {}{turn}\n", pieces[*i], show(at.map(round)));
             }
             for line in a.line(64) {
                 let points: Vec<_> = line

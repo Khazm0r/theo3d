@@ -3,6 +3,7 @@
 //! the collision shape keep fitting together.
 use super::{Result, invalid};
 use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
 
 /// A way through the terrain, level from side to side.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -14,6 +15,20 @@ pub(crate) struct Bed {
     pub half: f64,
     pub depth: f64,
     pub shoulder: f64,
+    #[serde(skip)]
+    pub spans: Spans,
+}
+/// Points of a way that share a box in `Spans`.
+const SPAN: usize = 8;
+/// Boxes around a way and its parts, made when they are asked for first. The
+/// middle of a way never moves, only its height.
+#[derive(Clone, Default)]
+pub(crate) struct Spans(OnceLock<([f64; 4], Vec<[f64; 4]>)>);
+impl std::fmt::Debug for Spans {
+    // They add nothing to the way, and prints of a ground compare this text.
+    fn fmt(&self, _: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        Ok(())
+    }
 }
 /// A hollow below a water surface.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -47,32 +62,86 @@ pub(crate) fn smooth(lo: f64, hi: f64, x: f64) -> f64 {
     t * t * (3. - 2. * t)
 }
 
+/// Square of the distance to a piece of a way, and the height there.
+fn beside(pair: &[[f64; 3]], x: f64, y: f64) -> (f64, f64) {
+    let ([ax, ay, az], [bx, by, bz]) = (pair[0], pair[1]);
+    let (dx, dy) = (bx - ax, by - ay);
+    let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)).clamp(0., 1.);
+    let d = (x - ax - dx * t).powi(2) + (y - ay - dy * t).powi(2);
+    (d, az + (bz - az) * t)
+}
 impl Bed {
     /// Distance from the middle and the height there.
     pub fn nearest(&self, x: f64, y: f64) -> (f64, f64) {
         let mut best = (f64::INFINITY, 0.);
         for pair in self.line.windows(2) {
-            let ([ax, ay, az], [bx, by, bz]) = (pair[0], pair[1]);
-            let (dx, dy) = (bx - ax, by - ay);
-            let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)).clamp(0., 1.);
-            let d = (x - ax - dx * t).powi(2) + (y - ay - dy * t).powi(2);
+            let (d, z) = beside(pair, x, y);
             if d < best.0 {
-                best = (d, az + (bz - az) * t);
+                best = (d, z);
             }
         }
         (best.0.sqrt(), best.1)
     }
+    /// Distance to the way and its height there, or None from `reach` on.
+    pub fn close(&self, x: f64, y: f64, reach: f64) -> Option<(f64, f64)> {
+        let (whole, spans) = self.spans.0.get_or_init(|| {
+            let last = self.line.len().saturating_sub(1);
+            let part = |i: usize| {
+                let points = &self.line[i * SPAN..=((i + 1) * SPAN).min(last)];
+                let far = f64::INFINITY;
+                points.iter().fold([far, far, -far, -far], |b, p| {
+                    [
+                        b[0].min(p[0]),
+                        b[1].min(p[1]),
+                        b[2].max(p[0]),
+                        b[3].max(p[1]),
+                    ]
+                })
+            };
+            let parts: Vec<_> = (0..last.div_ceil(SPAN)).map(part).collect();
+            let far = f64::INFINITY;
+            let whole = parts.iter().fold([far, far, -far, -far], |a, b| {
+                [
+                    a[0].min(b[0]),
+                    a[1].min(b[1]),
+                    a[2].max(b[2]),
+                    a[3].max(b[3]),
+                ]
+            });
+            (whole, parts)
+        });
+        if x < whole[0] - reach
+            || x > whole[2] + reach
+            || y < whole[1] - reach
+            || y > whole[3] + reach
+        {
+            return None;
+        }
+        let mut best = (reach * reach, 0.);
+        let mut found = false;
+        for (i, b) in spans.iter().enumerate() {
+            let dx = (b[0] - x).max(x - b[2]).max(0.);
+            let dy = (b[1] - y).max(y - b[3]).max(0.);
+            // Rounding must not hide the nearest point.
+            if dx * dx + dy * dy > best.0 * (1. + 1e-9) {
+                continue;
+            }
+            let end = ((i + 1) * SPAN).min(self.line.len() - 1);
+            for pair in self.line[i * SPAN..=end].windows(2) {
+                let (d, z) = beside(pair, x, y);
+                if d < best.0 {
+                    best = (d, z);
+                    found = true;
+                }
+            }
+        }
+        found.then(|| (best.0.sqrt(), best.1))
+    }
     fn shape(&self, h: f64, x: f64, y: f64) -> f64 {
         let reach = self.half + self.shoulder;
-        let near = |k: usize, v: f64| {
-            let all = || self.line.iter().map(|p| p[k]);
-            v > all().fold(f64::INFINITY, f64::min) - reach
-                && v < all().fold(f64::NEG_INFINITY, f64::max) + reach
-        };
-        if !near(0, x) || !near(1, y) {
+        let Some((d, z)) = self.close(x, y, reach) else {
             return h;
-        }
-        let (d, z) = self.nearest(x, y);
+        };
         let share = 1. - smooth(self.half, reach, d);
         let hollow = self.depth * (1. - 0.3 * (d / self.half).min(1.).powi(2));
         h + (z - hollow - h) * share

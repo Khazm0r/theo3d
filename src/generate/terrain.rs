@@ -121,6 +121,28 @@ impl Terrain {
         print.finish()
     }
 
+    /// The same tile without the houses and paths that `print` leaves out.
+    pub(super) fn near(&self) -> Self {
+        let step = self.size / self.cells as f64;
+        let [x, y] = self.tile.map(|i| f64::from(i) * self.size);
+        let [a, b] = [-3. * step, self.size + 3. * step];
+        let rect = [x + a, y + a, x + b, y + b];
+        let mut near = self.clone();
+        // Water may lower the ground by any amount.
+        if self.water.is_empty() {
+            let span = self.shape.span(0.5 * self.relief);
+            let (plots, shape) = (self.plots.within(rect, step, span), self.shape.within(rect));
+            // One without any is made in another way.
+            if !plots.is_empty() {
+                near.plots = plots;
+            }
+            if !shape.is_flat() {
+                near.shape = Arc::new(shape);
+            }
+        }
+        near
+    }
+
     /// Ground to stand on. The bed of a lake or river counts as ground.
     pub fn sample(&self, seed: u32, gx: i32, gy: i32) -> f64 {
         self.height(seed, f64::from(gx), f64::from(gy), true)

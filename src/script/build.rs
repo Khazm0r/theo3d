@@ -140,7 +140,7 @@ impl Body {
         self.unit += 1;
         self.nature = match cmd {
             "boulder" | "spray" | "cavern" | "gorge" | "ridge" | "pool" | "bed" | "apron"
-            | "strata" | "columns" | "crust" | "plume" => Nature::Stone,
+            | "downs" | "strata" | "columns" | "crust" | "plume" => Nature::Stone,
             "root" | "branch" | "fir" | "crown" | "fern" | "ivy" | "brook" | "fall" | "leaf"
             | "cascade" | "reeds" | "rope" | "cloth" | "banner" | "robe" | "snag" | "shrub"
             | "driftwood" => Nature::Soft,
@@ -195,8 +195,8 @@ impl Body {
                     b.masonry(cmd, &mut args)?
                 }
                 "root" | "fir" | "crown" | "fern" | "branch" | "ivy" | "brook" | "fall"
-                | "boulder" | "pool" | "bed" | "cascade" | "reeds" | "apron" | "strata"
-                | "snag" | "shrub" | "driftwood" | "columns" | "crust" | "plume" => {
+                | "boulder" | "pool" | "bed" | "cascade" | "reeds" | "apron" | "downs"
+                | "strata" | "snag" | "shrub" | "driftwood" | "columns" | "crust" | "plume" => {
                     b.garden(cmd, &mut args)?
                 }
                 "bell" | "rope" | "banner" | "lantern" | "leaf" | "spray" | "cloth" | "robe" => {

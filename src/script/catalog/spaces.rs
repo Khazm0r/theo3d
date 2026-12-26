@@ -3,6 +3,8 @@
 use super::furnish::{Door, Floor, hang::Gate};
 use super::goods::doors::Arch;
 use super::*;
+use crate::generate::downs::{BANK, Downs};
+use crate::script::compile::wooded;
 use theo_geom::Vec3;
 
 pub(super) const MATERIALS: &str =
@@ -824,7 +826,14 @@ end",
         self.rocks()?;
         let q = self.quality;
         // The ground continues below the edge.
-        let margin = if edge == "open" { 0. } else { 0.25 * tall };
+        // The forests of these kinds stand in groups below wooded hills.
+        let woods = !forest(cover).is_empty();
+        let soft = woods && edge == "hills";
+        let margin = match edge {
+            "open" => 0.,
+            _ if soft => 6.,
+            _ => 0.25 * tall,
+        };
         let [gx, gy] = [width, depth].map(|v| v + 2. * margin);
         let grid = tiles([gx, gy], q);
         let relief = relief.min(grid.tile);
@@ -833,7 +842,11 @@ end",
             neat(relief),
             neat(clearing)
         )))?;
-        if edge != "open" {
+        let mut hills = String::new();
+        if soft {
+            self.valley = Some([0.5 * width, 0.5 * depth]);
+            hills = self.downs([width, depth, tall], cover, &soil, density)?;
+        } else if edge != "open" {
             self.valley = Some([0.5 * width, 0.5 * depth]);
             let rough = if edge == "hills" { 0.25 } else { 0.6 };
             let band = if edge == "hills" { 3. } else { 1.7 } * tall;
@@ -857,7 +870,11 @@ end",
         };
         let area = area * (part / 0.45) * (part / 0.45);
         let [x, y] = [part * width, part * depth];
-        let lane = (0.03 * width).clamp(2.5, 12.);
+        let lane = if woods {
+            2.5
+        } else {
+            (0.03 * width).clamp(2.5, 12.)
+        };
         let zone = format!(
             "{} exclude={},{},{},{} snap=true yaw=0,360",
             [-x, -y, x, y].map(|v| neat(v).to_string()).join(","),
@@ -867,6 +884,11 @@ end",
             neat(y + 1.)
         );
         let amount = |per: f64, max: f64| (area / per).round().min(max) as usize;
+        let groves = if woods {
+            format!(" groves={}", neat((0.16 * small).clamp(24., 90.).round()))
+        } else {
+            String::new()
+        };
         let trees = amount(if cover == "oak" { 420. } else { 170. }, 15_000.);
         // Hundreds of copies do without the finest twigs.
         let fine = self.quality;
@@ -879,10 +901,11 @@ end",
             if n >= 1. {
                 self.plant(name, kind)?;
                 self.emit(&format!(
-                    "scatter {name} {n} {zone} scale=.7,1.25 spacing=3.4"
+                    "scatter {name} {n} {zone} scale=.7,1.25 spacing=3.4{groves}"
                 ))?;
             }
         }
+        self.emit(&hills)?;
         if matches!(cover, "fir" | "oak") && trees > 1 {
             self.piece("ThTree", cover, " variants=2")?;
             self.emit(&format!(
@@ -890,10 +913,12 @@ end",
                 if cover == "oak" { 6 } else { 3 }
             ))?;
         }
-        let rocks = amount(700., 3_000.);
+        let rocks = amount(if woods { 1600. } else { 700. }, 3_000.);
         if rocks > 1 {
             self.piece("ThBoulder", "river_rock", " variants=2 colliders=1")?;
-            self.emit(&format!("scatter ThBoulder {rocks} {zone} scale=.6,2.6"))?;
+            self.emit(&format!(
+                "scatter ThBoulder {rocks} {zone} scale=.6,2.6{groves}"
+            ))?;
         }
         self.quality = fine;
         let site = Site {
@@ -912,6 +937,104 @@ end",
             [0., -0.24 * depth, eye + 0.01 * depth],
             60.,
         )
+    }
+}
+impl Area {
+    /// Hills around the ground of a landscape. Returns the lines of their trees.
+    fn downs(
+        &mut self,
+        [width, depth, tall]: [f64; 3],
+        cover: &str,
+        soil: &str,
+        density: f64,
+    ) -> Result<String> {
+        let own = seed("ThEdge", self.world_seed);
+        let mut hills = Downs {
+            size: [width, depth],
+            tall,
+            reach: 3.2 * tall,
+            seed: own,
+            foot: vec![],
+        };
+        let long = hills.around();
+        let n = (long / 8.).round().clamp(40., 250.) as usize;
+        let edge: Vec<_> = (0..n)
+            .map(|i| hills.edge(long * i as f64 / n as f64))
+            .collect();
+        let points: Vec<_> = edge.iter().map(|e| e.0).collect();
+        if let Some(land) = self.land(&|_| false) {
+            let all = land.heights(&points)?;
+            hills.foot = all.iter().map(|z| (z * 100.).round() / 100.).collect();
+        } else {
+            hills.foot = vec![0.; n];
+        }
+        let foot: Vec<_> = hills.foot.iter().map(|z| neat(*z).to_string()).collect();
+        let ground = option(soil, "cover=").unwrap_or("meadow");
+        // Hidden in the bank stand boxes that nobody walks through.
+        let mut text = format!(
+            "mat ThFar ground={ground}
+model ThEdge at=0,0,0
+  downs ThFar {} reach={} seed={own} cells={} rings={} foot={}
+end
+model ThRim at=0,0,0 colliders=256
+",
+            show([width, depth, tall]),
+            neat(hills.reach),
+            self.quality.pick(160, 320, 480),
+            self.quality.pick(18, 30, 40),
+            foot.join("/")
+        );
+        let step = long / n as f64;
+        for (i, (_, out)) in edge.iter().enumerate() {
+            let (p, _) = hills.edge(long * (i as f64 + 0.5) / n as f64);
+            let z = 0.5 * (hills.foot[i] + hills.foot[(i + 1) % n]) + 0.6 * BANK;
+            let [x, y] = [p[0] + 3.4 * out[0], p[1] + 3.4 * out[1]];
+            let wide = [0.5 * step + 0.2, 0.6];
+            let [a, b] = if out[0] == 0. {
+                wide
+            } else {
+                [wide[1], wide[0]]
+            };
+            text += &block("ThFar", [x - a, y - b, z - 5.], [x + a, y + b, z]);
+        }
+        text += "end\n";
+        self.emit(&text)?;
+        // Woods on the hills, thinner towards the top.
+        let room = long * 0.6 * hills.reach;
+        let count = (room / 150. * density).min(1500.) as usize;
+        let mut rng = Rng(seed("woods", own));
+        let size = (0.16 * width.min(depth)).clamp(24., 90.);
+        let list = forest(cover);
+        let mut text = String::new();
+        for _ in 0..count {
+            let (p, out) = hills.edge(long * rng.unit());
+            let far = 7. + (0.75 * hills.reach - 7.).max(1.) * rng.unit();
+            let slide = rng.between(-1., 1.) * far;
+            let p = [
+                p[0] + far * out[0] - slide * out[1],
+                p[1] + far * out[1] + slide * out[0],
+            ];
+            let part = rng.unit();
+            let mut sum = 0.;
+            let kind = list.iter().find(|k| {
+                sum += k.2;
+                part < sum
+            });
+            let turn = rng.between(0., 360.).round();
+            let scale = rng.between(0.8, 1.3);
+            let Some(kind) = kind.filter(|k| wooded(p, size, self.world_seed, k.0, &mut rng))
+            else {
+                continue;
+            };
+            let z = hills.height(p[0], p[1]) - 0.15;
+            text += &format!(
+                "put {} {} yaw={turn} scale={}\n",
+                kind.0,
+                show([p[0], p[1], z].map(|v| (v * 100.).round() / 100.)),
+                (scale * 100.).round() / 100.
+            );
+        }
+        Ok(text)
     }
 }
 /// The tiles of a wide ground around 0,0.

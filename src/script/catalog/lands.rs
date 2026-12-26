@@ -552,7 +552,7 @@ model ThLushGrass variants=<2|3|3>
 end",
             self.quality,
         ))?;
-        let [a, b, c, d] = [x - 0.95 * r, y - 0.8 * r, x + 0.95 * r, y + 0.8 * r].map(neat);
+        let [a, b, c, d] = [x - 1.2 * r, y - r, x + 1.2 * r, y + r].map(neat);
         let n = |per: f64| (r * r / per).round().clamp(4., 400.);
         self.emit(&format!(
             "scatter ThLushShrub {} {a},{b},{c},{d} scale=.5,1.3 spacing=1.6 snap=true

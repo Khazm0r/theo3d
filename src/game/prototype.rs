@@ -28,8 +28,8 @@ pub(crate) struct Bake {
 }
 
 /// Triangles of all models of a world. One model keeps the limit of a part.
-pub(crate) const STORED: usize = 2_000_000;
-pub(crate) const PAYLOAD: usize = 160 * 1024 * 1024;
+pub(crate) const STORED: usize = 8_000_000;
+pub(crate) const PAYLOAD: usize = 640 * 1024 * 1024;
 pub(crate) const EXPANDED: u64 = 1_000_000_000;
 
 #[derive(Default, Debug, Deserialize)]
@@ -185,6 +185,7 @@ type Batch = Vec<(usize, Program)>;
 impl Catalog {
     fn independent(p: &Prototype) -> bool {
         p.recipe.is_none()
+            && p.courses.is_empty()
             && p.lod.is_empty()
             && !p.bake_normals.as_ref().is_some_and(|b| b.high.is_some())
             && p.texture_size.is_none()
@@ -734,7 +735,7 @@ mod tests {
     #[test]
     fn large_library_keeps_each_window_inside_the_parallel_budget() {
         let template = r#"{"id":"stone","model":{"v":1,"parts":[{"id":"rock","shape":{"icosphere":{"radius":1,"level":6}}}]}}"#;
-        let models: Vec<Prototype> = (0..26)
+        let models: Vec<Prototype> = (0..98)
             .map(|_| serde_json::from_str(template).unwrap())
             .collect();
         let plan = Catalog::default().planned(&models[..9], &[1; 9]).unwrap();
@@ -743,7 +744,7 @@ mod tests {
             plan.iter()
                 .all(|b| b.iter().map(|p| p.0).sum::<usize>() <= 400_000)
         );
-        assert!(Catalog::default().planned(&models, &[1; 26]).is_none());
+        assert!(Catalog::default().planned(&models, &[1; 98]).is_none());
         assert!(
             Catalog::default()
                 .planned(&models[..8], &[2001; 8])

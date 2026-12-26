@@ -2,7 +2,7 @@
 //! check reads them, the world stays the same.
 use super::*;
 use crate::world::Zone;
-use crate::world::check::fit::{Fits, PLACES, SITES, Site};
+use crate::world::check::fit::{Fits, PLACES, SITES, Site, VILLAGE};
 
 /// More open places than that belong into several scenes.
 const MOST: usize = 256;
@@ -18,13 +18,22 @@ impl State {
     /// `site Cemetery graveyard 20,8 18,12 yaw=30`
     pub(super) fn site(&mut self, w: &mut Words<'_>, line: usize) -> Result<()> {
         let name = w.name()?.to_owned();
-        let kind = place(w.next("a kind of place")?, &SITES)?;
+        let kind = match w.next("a kind of place")? {
+            VILLAGE => VILLAGE,
+            word => place(word, &SITES)?,
+        };
         let at = w.place()?;
         let [x, y] = w.unit.list(w.next("a size W,D")?)?;
-        let sites = &mut self.known.sites;
-        if sites.iter().any(|s| s.zone.name == name) {
+        let known = &mut self.known;
+        let mut all = known.sites.iter().chain(&known.villages);
+        if all.any(|s| s.zone.name == name) {
             return Err(error(format!("duplicate site {name}")));
         }
+        let sites = if kind == VILLAGE {
+            &mut known.villages
+        } else {
+            &mut known.sites
+        };
         if sites.len() >= MOST {
             return Err(Diagnostic::limit("sites", MOST));
         }

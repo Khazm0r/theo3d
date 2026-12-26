@@ -215,7 +215,7 @@ impl<'a> Survey<'a> {
         let digits = 100. * self.plan.unit;
         (x / self.plan.unit * digits).round() / digits + 0.
     }
-    fn is_terrain(&self, id: u16) -> bool {
+    fn is_terrain(&self, id: u32) -> bool {
         self.terrain.get(id as usize) == Some(&true)
     }
     fn compare(&self, why: &str, planned: f64, built: f64, issues: &mut Vec<Value>) {

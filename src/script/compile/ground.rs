@@ -1,5 +1,6 @@
 //! `ground ... cover=`, `path` and materials made of soils.
 use super::*;
+use crate::world::ground::MAX_PATHS;
 use theo_render::COVERS;
 
 pub(in crate::script) const SEASONS: [&str; 3] = ["summer", "autumn", "winter"];
@@ -303,6 +304,7 @@ fn plain(text: &str) -> super::super::catalog::Source<'_> {
         spaces: vec![],
         frames: vec![],
         known: Default::default(),
+        stage: None,
     }
 }
 /// Give a ground the paths and buildings of a text. Mistakes are reported
@@ -339,8 +341,8 @@ pub(super) fn wear(job: &mut Value, w: &mut Words<'_>) -> Result<()> {
         dress["paths"] = json!([]);
     }
     let list = dress["paths"].as_array_mut().expect("a list of paths");
-    if list.len() >= 32 {
-        return Err(Diagnostic::limit("paths", 32));
+    if list.len() >= MAX_PATHS {
+        return Err(Diagnostic::limit("paths", MAX_PATHS));
     }
     // Planks lie on a bed of earth. Modelled stones need no paint of their own.
     let free = |kind: &str| LAID.contains(&kind) && kind != "pebbles";

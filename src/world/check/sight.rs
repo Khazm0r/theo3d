@@ -1,5 +1,6 @@
 //! Rays from inside of rooms: holes in floor, wall and roof, and light. The
 //! cost of the picture from each room comes from the same places.
+use super::super::far::{Far, REACH};
 use super::*;
 use std::f64::consts::TAU;
 
@@ -8,6 +9,8 @@ const GRID: f64 = 0.3;
 const RAYS: usize = 12_000;
 /// Triangles in one direction of view, at the distances of the game.
 const HEAVY: f64 = 6e6;
+/// A thing is drawn up to this many times its size, see `small` in world.gd.
+const SMALL: f64 = 300.;
 /// Collision boxes that a physics engine still handles without a thought.
 const BOXES: usize = 6000;
 
@@ -411,21 +414,54 @@ impl Scene<'_> {
     fn heavy(&self, rooms: &[Zone], list: &mut Vec<Finding>) {
         let mut eyes: Vec<_> = rooms
             .iter()
-            .map(|r| (r.at + Vec3::Z * 1.6, r.name.as_str(), r.line))
+            .map(|r| {
+                (
+                    r.at + Vec3::Z * 1.6,
+                    r.name.as_str(),
+                    r.line,
+                    r.group.as_str(),
+                )
+            })
             .collect();
-        eyes.push((point(self.input.job.view), "", 0));
+        eyes.push((point(self.input.job.view), "", 0, ""));
+        // Walls hide what stands in the rooms of other houses.
+        let homes: Vec<_> = (self.input.batches.iter())
+            .map(|b| {
+                let mid = (b.bounds.min + b.bounds.max) * 0.5;
+                let room = rooms
+                    .iter()
+                    .filter(|r| !r.group.is_empty() && r.holds(mid, 0.));
+                room.map(|r| r.group.as_str())
+                    .find(|_| b.bounds.max.z - b.bounds.min.z < 2.4)
+            })
+            .collect();
+        let size = self.input.bounds.max - self.input.bounds.min;
+        let far = Far::wanted(self.input.job, size);
         // Eight directions, each with its share of the batches.
-        let look = |eye: &Vec3| {
+        let look = |eye: &Vec3, group: &str| {
             let mut sums = [0f64; 8];
             let mut parts = vec![[0f64; 8]; self.input.models.len()];
-            for b in self.input.batches {
+            for (b, home) in self.input.batches.iter().zip(&homes) {
+                if home.is_some_and(|h| h != group) {
+                    continue;
+                }
                 let mid = Vec3::from_array(b.center.map(f64::from));
                 let (radius, way) = (f64::from(b.radius), mid - *eye);
                 let gap = (way.length() - radius).max(0.);
                 if gap >= f64::from(self.input.job.far) {
                     continue;
                 }
+                // From there on one simple model stands for a whole house.
+                if far && b.home.is_some() && gap > f64::from(REACH) {
+                    continue;
+                }
                 let model = &self.input.models[b.model];
+                // Small things end where they are less than a pixel.
+                let scale = b.items.iter().map(|i| i.scale).fold(0., f32::max);
+                let size = (model.bounds.max - model.bounds.min).length() * f64::from(scale);
+                if gap > SMALL * size {
+                    continue;
+                }
                 let level = model
                     .levels
                     .partition_point(|l| f64::from(l.distance) <= gap);
@@ -448,7 +484,7 @@ impl Scene<'_> {
             eyes.iter(),
             eyes.len() * self.input.batches.len(),
             |_| 1,
-            |_, e| Ok::<_, std::convert::Infallible>(look(&e.0).0),
+            |_, e| Ok::<_, std::convert::Infallible>(look(&e.0, e.3).0),
         )
         .unwrap_or_else(|e| match e {});
         let mut worst = (0., 0, 0);
@@ -460,8 +496,8 @@ impl Scene<'_> {
             }
         }
         if worst.0 > HEAVY {
-            let (at, room, _) = eyes[worst.1];
-            let parts = look(&at).1;
+            let (at, room, _, group) = eyes[worst.1];
+            let parts = look(&at, group).1;
             let part = |m: usize| parts[m][worst.2];
             let top = (0..parts.len()).max_by(|a, b| part(*a).total_cmp(&part(*b)));
             let item = self.items.iter().find(|i| Some(i.place.model) == top);
@@ -483,7 +519,8 @@ impl Scene<'_> {
                 self.input.models[i.place.model].boxes.len();
         }
         let all: usize = boxes.values().sum();
-        if all > BOXES {
+        // Furniture of many houses is spread over the whole place.
+        if all > BOXES.max(150 * rooms.len()) {
             let top = boxes.iter().max_by_key(|(m, n)| (**n, **m)).map(|b| *b.0);
             if let Some(item) = self.items.iter().find(|i| Some(i.place.model) == top) {
                 let model = self.name(item);

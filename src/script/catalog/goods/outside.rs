@@ -1,7 +1,9 @@
 //! Jug, candle, tent and fence.
+mod yard;
 use super::seats::HAIR;
 use super::*;
 use std::f64::consts::TAU;
+pub(super) use yard::{YARD, variants};
 
 type Flat = [f64; 2];
 type Point = [f64; 3];

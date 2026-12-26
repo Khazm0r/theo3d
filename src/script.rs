@@ -254,7 +254,9 @@ fn execute_expanded(
     let (mut value, built) = world::execute(&params, Some(data), prev.map(|v| &v.built))
         .map_err(|e| scene.locations.explain(e, args.look.is_none()))?;
     if args.unpack {
-        value = Value::String(expanded.text.trim_end().to_owned());
+        // A village shows its houses and streets, not the bricks of them.
+        let text = (expanded.stage.as_ref()).map_or(&*expanded.text, |s| s.0.as_str());
+        value = Value::String(text.trim_end().to_owned());
     } else if args.expand {
         value = serde_json::from_str(&scene.world).map_err(|_| error("invalid compiled source"))?;
     } else {
@@ -269,6 +271,9 @@ fn execute_expanded(
         }
         if args.draft {
             value["draft"] = json!(true);
+        }
+        if let Some((_, places)) = &expanded.stage {
+            value["places"] = places.clone();
         }
         value["area"] = json!(scene.name);
     }

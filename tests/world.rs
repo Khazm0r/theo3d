@@ -225,8 +225,8 @@ fn ridiculous_counts_precede_geometry_and_do_not_overflow() {
     let root = tempfile::tempdir().unwrap();
     for (count, resource) in [
         (usize::MAX, "instances"),
-        (50_000, "instances"),
-        (32_768, "colliders"),
+        (200_000, "instances"),
+        (65_536, "colliders"),
     ] {
         let mut job = basic();
         job["prototypes"][0]["program"] = json!("this should never be parsed");

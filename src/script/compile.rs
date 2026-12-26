@@ -22,6 +22,7 @@ mod relation;
 mod site;
 mod usable;
 mod water;
+pub(super) use distribution::wooded;
 use distribution::{Layout, Placement};
 
 pub(super) struct Compiled {

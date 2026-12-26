@@ -321,6 +321,7 @@ impl Area {
                 spaces: vec![],
                 frames: vec![],
                 known: Known::default(),
+                stage: None,
             })?)
         };
         let world = read(Cow::Borrowed(&self.text))?;
@@ -432,6 +433,7 @@ impl Area {
             spaces: vec![],
             frames: vec![],
             known: Known::default(),
+            stage: None,
         })
     }
     fn deliver(&mut self, floor: &Floor, room: &Filled) -> Result<()> {
@@ -1314,7 +1316,10 @@ impl<'a> Den<'a> {
             // An iron strap of a lid may run between its corners.
             let strap = || {
                 let mut inner = spots[1..].iter().map(|p| up(p.map(|v| 0.5 * v)));
-                inner.any(|z| z.is_some_and(|z| z > first + 0.012))
+                let over = |z: Option<f64>| z.is_some_and(|z| z > first + 0.012);
+                let row = |k: usize| k as f64 / 12. - 0.5;
+                let mut fine = (0..169).map(|k| up([row(k % 13), row(k / 13)]));
+                inner.any(over) || base.thing == "chest" && fine.any(over)
             };
             if z.iter()
                 .all(|z| z.is_some_and(|z| (z - first).abs() < 0.012))

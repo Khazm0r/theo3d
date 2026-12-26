@@ -236,7 +236,7 @@ struct Placement {
     s: f64,
     c: f64,
     bounds: Bounds,
-    object_id: u16,
+    object_id: u32,
 }
 impl Placement {
     fn new(node: &LayoutNode, mesh: usize, obj: &Object, space: Space) -> Result<Self> {
@@ -489,7 +489,7 @@ impl Library {
         groups: &[LayoutGroup],
         bounds: Bounds,
         looks: &[Look],
-    ) -> Result<Vec<Vec<u16>>> {
+    ) -> Result<Vec<Vec<u32>>> {
         if looks.len() > 24
             || looks
                 .iter()

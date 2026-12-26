@@ -3,7 +3,9 @@ use super::{
     BTreeMap, Diagnostic, Result, Rng, Unit, Value, Vec3, Words, count, error, json, point, seed,
     to_seed,
 };
-use crate::generate::{basin::Waters, plots::Plots};
+use crate::generate::basin::{Waters, noise};
+use crate::generate::{plots::Plots, relief::smooth};
+use crate::world::MAX_INSTANCES;
 use std::collections::BTreeSet;
 type Names = BTreeMap<String, Vec<String>>;
 
@@ -134,8 +136,8 @@ impl Layout {
         hit
     }
     pub fn put(&mut self, mut p: Placement) -> Result<()> {
-        if self.members.len() >= 50000 {
-            return Err(Diagnostic::limit("instances", 50000));
+        if self.members.len() >= MAX_INSTANCES {
+            return Err(Diagnostic::limit("instances", MAX_INSTANCES));
         }
         p.check()?;
         // A repeat copies placements of other lines.
@@ -167,7 +169,7 @@ impl Layout {
                 self.put(p)
             }
             "row" => {
-                let n = w.length(50000)?;
+                let n = w.length(MAX_INSTANCES)?;
                 let start = w.place()?;
                 let by = w.place()?;
                 let rot = w.opt("turn", 0.)?;
@@ -187,7 +189,7 @@ impl Layout {
                     .next("a grid like 4,3")?
                     .split_once(',')
                     .ok_or_else(|| error("expected two counts like 4,3"))?;
-                let [nx, ny] = [count(nx, 50000)?, count(ny, 50000)?];
+                let [nx, ny] = [count(nx, MAX_INSTANCES)?, count(ny, MAX_INSTANCES)?];
                 let mut start = w.place()?;
                 let [dx, dy] = w.unit.list(w.next("a step x,y")?)?;
                 if w.flag("center")? {
@@ -205,7 +207,7 @@ impl Layout {
                 Ok(())
             }
             "ring" => {
-                let n = w.length(50000)?;
+                let n = w.length(MAX_INSTANCES)?;
                 let center = w.place()?;
                 let radius = Vec3::new(w.dim()?, 0., 0.);
                 let from = w.opt("from", 0.)?;
@@ -231,7 +233,7 @@ impl Layout {
                 Ok(())
             }
             "move" => {
-                let n = w.length(50000)?;
+                let n = w.length(MAX_INSTANCES)?;
                 let by = w.place()?;
                 self.spend(self.members.len())?;
                 let p = self
@@ -257,7 +259,7 @@ impl Layout {
     }
     // Sample by arc length. In local coordinates +X is along the guide.
     fn trail(&mut self, id: &str, w: &mut Words<'_>, sd: u32) -> Result<()> {
-        let n = w.length(50000)?;
+        let n = w.length(MAX_INSTANCES)?;
         let [lo, hi] = interval(w.pop("scale").unwrap_or("1"), Unit::Metre)?;
         let [a, b] = interval(w.pop("yaw").unwrap_or("0"), Unit::Metre)?;
         let jitter = w.limited_len("jitter", 0., 0., 65536.)?;
@@ -320,9 +322,9 @@ impl Layout {
     }
     fn scatter(&mut self, id: &str, w: &mut Words<'_>, sd: u32) -> Result<()> {
         let unit = w.unit;
-        let n = w.length(50000)?;
-        if self.members.len() + n > 50000 {
-            return Err(Diagnostic::limit("instances", 50000));
+        let n = w.length(MAX_INSTANCES)?;
+        if self.members.len() + n > MAX_INSTANCES {
+            return Err(Diagnostic::limit("instances", MAX_INSTANCES));
         }
         let [a, b, c, d] = rect(w.next("a rectangle")?, w.unit)?;
         let [lo, hi] = interval(w.pop("scale").unwrap_or("1"), Unit::Metre)?;
@@ -331,9 +333,11 @@ impl Layout {
         let spacing = w.limited_len("spacing", 0., 0., 65536.)?;
         let snap = w.flag("snap")?;
         let avoid = w.pop("exclude").map(|s| rect(s, unit)).transpose()?;
+        // Woods of about this size with open land between them.
+        let groves = w.limited_len("groves", 0., 0., 2000.)?;
         let wanted = self.wanted(w)?;
         // A place on the land is a place on its surface.
-        let snap = snap || wanted.is_some();
+        let snap = snap || wanted.is_some() || groves > 0.;
         let (on, sought) = (wanted.unwrap_or(super::land::On::Dry), wanted.is_some());
         // What the sea has left lies on the bare part of the beach.
         let margin = match (&self.land, on) {
@@ -362,10 +366,25 @@ impl Layout {
         // Trunks may stand closer than the wide boulders of a landscape.
         let foot = hi * if id == "ThBoulder" { 1.2 } else { 0.4 };
         let mut accepted = 0;
-        'trial: for trial in 0..(32 * n + 16) {
+        let most = 32 * n + 16;
+        // A village may cover all the ground of a plant. A few then grow
+        // beyond, because no model goes without a copy.
+        let beyond = (self.land.as_ref().filter(|_| id.starts_with("Th"))).map(|l| {
+            let [w, h] = l.land.size.map(|v| 0.4 * v);
+            [a.min(-w), b.min(-h), c.max(w), d.max(h)]
+        });
+        'trial: for trial in 0..most + 512 {
+            let [a, b, c, d] = match beyond {
+                _ if trial < most => [a, b, c, d],
+                Some(wide) if accepted < SOME.min(n) => wide,
+                _ => break,
+            };
             self.spend(1 + self.clear.len())?;
             let at = Vec3::new(rng.between(a, c), rng.between(b, d), rng.between(z0, z1));
             if self.clear.iter().any(|r| inside(*r, at)) || avoid.is_some_and(|r| inside(r, at)) {
+                continue;
+            }
+            if groves > 0. && !wooded([at.x, at.y], groves, sd, id, &mut rng) {
                 continue;
             }
             if self.water.wet(at.x, at.y, margin) {
@@ -425,7 +444,11 @@ impl Layout {
             }
         }
         // A landscape has as many shores and slopes as it has.
-        if sought && accepted >= SOME.min(n) {
+        if (sought || groves > 0.) && accepted >= SOME.min(n) {
+            return Ok(());
+        }
+        // The plants of a landscape make room for a village or its waters.
+        if id.starts_with("Th") {
             return Ok(());
         }
         Err(error(format!("insufficient clear space for {id}"))
@@ -478,8 +501,8 @@ impl Layout {
                 .get(id)
                 .ok_or_else(|| error(format!("unknown model {}", p.id)))?;
             for id in aliases {
-                if output.len() >= 50000 {
-                    return Err(Diagnostic::limit("instances", 50000));
+                if output.len() >= MAX_INSTANCES {
+                    return Err(Diagnostic::limit("instances", MAX_INSTANCES));
                 }
                 let mut v = json!({"id":id,"at":point(p.at)});
                 if p.yaw != 0. {
@@ -497,4 +520,25 @@ impl Layout {
         }
         Ok((output, lines))
     }
+}
+
+/// Whether a plant of a wood stands here. All kinds share the woods of a seed,
+/// and each has parts of them where it is common.
+pub(in crate::script) fn wooded(
+    [x, y]: [f64; 2],
+    size: f64,
+    sd: u32,
+    id: &str,
+    rng: &mut Rng,
+) -> bool {
+    let at = |k: f64, salt: u32| noise(k * x / size, k * y / size, sd ^ salt);
+    let wood = smooth(
+        -0.08,
+        0.2,
+        at(1., 0x5b) + 0.35 * at(2.7, 0x17) + 0.12 * at(8., 0x2f),
+    );
+    let own = seed(id, sd);
+    let kind = 0.15 + 0.85 * smooth(-0.3, 0.3, at(0.8, own) + 0.4 * at(3.1, own ^ 0x35));
+    // A few stand alone in the open.
+    rng.unit() < (wood * kind).max(0.012)
 }

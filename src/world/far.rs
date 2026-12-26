@@ -1,6 +1,7 @@
 //! One simple model per building for the distance. A furnished house has more
 //! than a hundred batches, from far away it is a single thing. Things in
 //! closed rooms are left out and details below a pixel are drawn together.
+use super::quick::Quick;
 use super::{Batch, Bounds, Instance, Job, Model, Zone};
 use crate::keep::{Keep, read_large, read_small, write_large, write_small};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -58,8 +59,9 @@ impl<'a> Buildings<'a> {
         });
         Self(list.collect())
     }
-    /// Number of the building around the middle of a placement.
-    pub fn around(&self, p: Vec3) -> Option<usize> {
+    /// The building around the middle of a placement: metres to its nearest
+    /// room and its number.
+    pub fn around(&self, p: Vec3) -> Option<(f64, usize)> {
         let mut best = None;
         for (i, b) in self.0.iter().enumerate() {
             if (p - b.middle).truncate().length() > b.reach {
@@ -78,7 +80,7 @@ impl<'a> Buildings<'a> {
                 }
             }
         }
-        best.map(|(_, i)| i)
+        best
     }
 }
 
@@ -242,6 +244,10 @@ impl Keep for Kept {
 }
 
 impl Far {
+    /// Whether anybody gets far enough away.
+    pub fn wanted(job: &Job, size: Vec3) -> bool {
+        size.truncate().length() >= 2. * REACH as f64 && job.far > REACH
+    }
     pub fn new(
         job: &Job,
         scene: &super::Built,
@@ -252,9 +258,7 @@ impl Far {
         last: Option<&Kept>,
     ) -> Self {
         let (models, library) = (&scene.models, &scene.catalog.library);
-        let size = (bounds.max - bounds.min).truncate().length();
-        // Nobody gets far enough away.
-        if zones.is_empty() || size < 2. * REACH as f64 || job.far <= REACH {
+        if zones.is_empty() || !Self::wanted(job, bounds.max - bounds.min) {
             return Self::default();
         }
         let buildings = Buildings::new(zones);
@@ -364,37 +368,83 @@ impl Far {
                 })
             })
             .collect();
-        let drawn = theo_geom::try_parts(
-            firsts.iter(),
+        // Both forms of every new one, and each from all sides.
+        let mut wanted = vec![];
+        for (n, i) in firsts.iter().enumerate() {
+            let old = last.and_then(|k| k.drawn.get(&shells[*i]));
+            if old.is_none() {
+                wanted.push((n, false));
+            }
+            if tiled && old.is_none_or(|d| d.afar.is_none()) {
+                wanted.push((n, true));
+            }
+        }
+        let of_kind = |n: usize| each(&homes[firsts[n]]);
+        let simple = theo_geom::try_parts(
+            wanted.iter(),
             usize::MAX,
-            |i| things[homes[**i].model].len(),
-            |_, i| {
-                let old = last.and_then(|k| k.drawn.get(&shells[*i]));
-                let mut drawn = old.cloned().unwrap_or_else(|| {
-                    let (b, items) = each(&homes[*i]);
-                    let (palette, parts) = load();
-                    let (faces, seen) = simple(b, items, parts, palette, CELL);
-                    Drawn {
-                        mesh: None,
-                        faces: Arc::new(faces),
-                        seen,
-                        afar: None,
-                    }
-                });
-                (drawn.mesh)
-                    .get_or_insert_with(|| JoinedMesh::from_faces(&load().0, &drawn.faces).into());
-                if tiled && drawn.afar.is_none() {
-                    let (b, items) = each(&homes[*i]);
-                    let (palette, parts) = load();
+            |w| of_kind(w.0).1.len(),
+            |_, &(n, afar)| {
+                let (b, items) = of_kind(n);
+                let (palette, parts) = load();
+                Ok::<_, std::convert::Infallible>(if afar {
                     let large = |p: &&&Instance| super::afar::seen(models, p.model, p.scale);
                     let items: Vec<_> = items.iter().filter(large).copied().collect();
-                    let (faces, _) = simple(b, &items, parts, palette, super::afar::CELL);
-                    drawn.afar = Some(Arc::new(JoinedMesh::painted(palette, &faces)));
-                }
-                Ok::<_, std::convert::Infallible>(drawn)
+                    Simple::new(b, items, parts, palette, super::afar::CELL)
+                } else {
+                    Simple::new(b, items.clone(), parts, palette, CELL)
+                })
             },
         );
-        let Ok(drawn) = drawn;
+        let Ok(simple) = simple;
+        let sides: Vec<_> = (0..simple.len())
+            .flat_map(|i| (0..SIDES).map(move |k| (i, k)))
+            .collect();
+        let shown = theo_geom::try_parts(
+            sides.iter(),
+            usize::MAX,
+            |(i, _)| simple[*i].faces.len(),
+            |_, &(i, k)| Ok::<_, std::convert::Infallible>(simple[i].visible(k)),
+        );
+        let Ok(shown) = shown;
+        let done = theo_geom::try_parts(
+            simple.into_iter().zip(shown.chunks(SIDES)),
+            usize::MAX,
+            |(s, _)| s.faces.len(),
+            |i, (s, shown)| {
+                let (faces, seen) = s.finish(shown);
+                let palette = &load().0;
+                let mesh = if wanted[i].1 {
+                    JoinedMesh::painted(palette, &faces)
+                } else {
+                    JoinedMesh::from_faces(palette, &faces)
+                };
+                Ok::<_, std::convert::Infallible>((faces, seen, Arc::new(mesh)))
+            },
+        );
+        let Ok(done) = done;
+        let mut drawn: Vec<_> = (firsts.iter())
+            .map(|i| {
+                let old = last.and_then(|k| k.drawn.get(&shells[*i])).cloned();
+                old.unwrap_or_else(|| Drawn {
+                    mesh: None,
+                    faces: Arc::default(),
+                    seen: Key::new(),
+                    afar: None,
+                })
+            })
+            .collect();
+        for ((n, afar), (faces, seen, mesh)) in wanted.into_iter().zip(done) {
+            let one = &mut drawn[n];
+            if afar {
+                one.afar = Some(mesh);
+            } else {
+                (one.faces, one.seen, one.mesh) = (Arc::new(faces), seen, Some(mesh));
+            }
+        }
+        for d in drawn.iter_mut().filter(|d| d.mesh.is_none()) {
+            d.mesh = Some(JoinedMesh::from_faces(&load().0, &d.faces).into());
+        }
         // Houses that look the same from outside share a model.
         let mut known = HashMap::<Key, usize>::new();
         let mut meshes = vec![];
@@ -653,137 +703,183 @@ fn lining(size: Vec3, q: [Vec3; 3]) -> Option<(usize, f64)> {
     side.map(|s| (s, 0.5 * area))
 }
 
-/// The visible faces of a building on a coarse grid of `size` metres.
-fn simple(
-    b: &Building,
-    items: &[&Instance],
-    parts: &Parts,
-    palette: &Swatches,
-    size: f64,
-) -> (Vec<Face>, Key) {
-    let first = b.rooms[0];
-    let (all, _) = outer(b, items, parts, palette);
-    // The corners of a cell meet in their middle. Each material on its own, or
-    // tiles would sink into the boards below them.
-    let cell = |m: usize, p: Vec3| {
-        let [x, y, z] = [p.x, p.y, p.z].map(|v| (v / size).round() as i32);
-        (m, x, y, z)
-    };
-    let mut cells = HashMap::<_, (Vec3, f64)>::new();
-    for (_, f, q, _) in &all {
-        for p in q {
-            let e = cells
-                .entry(cell(f.material, *p))
-                .or_insert((Vec3::ZERO, 0.));
-            e.0 += *p;
-            e.1 += 1.;
-        }
-    }
-    let mut seen = HashSet::new();
-    let mut result = vec![];
-    for (number, mut f, q, normals) in all {
-        let keys = q.map(|p| cell(f.material, p));
-        if keys[0] == keys[1] || keys[1] == keys[2] || keys[2] == keys[0] {
-            continue;
-        }
-        // The same three corners in the same turn are the same face.
-        let start = (0..3).min_by_key(|i| keys[*i]).unwrap();
-        if !seen.insert([0, 1, 2].map(|i| keys[(start + i) % 3])) {
-            continue;
-        }
-        let q = keys.map(|k| cells[&k].0 / cells[&k].1);
-        let normal = (q[1] - q[0]).cross(q[2] - q[0]);
-        if normal.length() < 1e-6 {
-            continue;
-        }
-        let normal = normal.normalize();
-        f.corners = q.map(|p| [p.x as f32, p.y as f32, p.z as f32]);
-        f.normals = normals.map(|n| {
-            let n = if n.dot(normal) > 0.6 { n } else { normal };
-            // Rounded, so that neighbours can share a corner.
-            [n.x, n.y, n.z].map(|v| ((v * 64.).round() / 64.) as f32)
-        });
-        result.push((number, f, q));
-    }
-    let shown = visible(&result, size);
-    let mut key = Key::new();
-    let mut last = None;
-    let mut faces = vec![];
-    for ((number, f, _), _) in result.into_iter().zip(shown).filter(|(_, s)| *s) {
-        faces.push(f);
-        if last.replace(number) == Some(number) {
-            continue;
-        }
-        let p = items[number];
-        let q = local(first, super::point(p.at)) * 20.;
-        let turn = (p.yaw as f64 - first.yaw).rem_euclid(360.).round() as i64 % 360;
-        let [x, y, z] = [q.x, q.y, q.z].map(|v| v.round() as i64);
-        let scale = (p.scale as f64 * 100.).round() as i64;
-        key.push([p.model as i64, x, y, z, turn, scale]);
-    }
-    key.sort_unstable();
-    (faces, key)
-}
+/// Groups of views that are drawn at the same time.
+const SIDES: usize = 8;
 
-/// Which faces can be seen from outside: draw all of them from many sides
-/// without perspective and count their pixels.
-fn visible(faces: &[(usize, Face, [Vec3; 3])], pixel: f64) -> Vec<bool> {
-    let mut most = vec![0u32; faces.len()];
-    let mut buffer = vec![];
-    for (rise, turns) in [(4f64, 12), (30., 12), (60., 6), (90., 1)] {
-        for k in 0..turns {
-            let (s, c) = libm::sincos((k as f64 + 0.5) * std::f64::consts::TAU / turns as f64);
-            let (up, flat) = libm::sincos(rise.to_radians());
-            // Towards the eye, to the right and up in the picture.
-            let eye = Vec3::new(c * flat, s * flat, up);
-            let right = Vec3::new(-s, c, 0.);
-            let top = eye.cross(right);
-            let flat = |p: Vec3| Vec3::new(p.dot(right), p.dot(top), p.dot(eye)) / pixel;
-            let all = || faces.iter().map(|f| f.2.map(flat));
-            let start = [Vec3::splat(f64::INFINITY), Vec3::splat(f64::NEG_INFINITY)];
-            let [lo, hi] = all()
-                .flatten()
-                .fold(start, |[a, b], p| [a.min(p), b.max(p)]);
-            let [w, h] = [hi.x - lo.x, hi.y - lo.y].map(|v| (v.max(0.) as usize + 2).min(2048));
-            buffer.clear();
-            buffer.resize(w * h, (f64::NEG_INFINITY, usize::MAX));
-            for (i, q) in all().enumerate() {
-                let q = q.map(|p| p - lo);
-                let area = (q[1] - q[0]).truncate().perp_dot((q[2] - q[0]).truncate());
-                // Seen from behind or from the side.
-                if area <= 1e-9 {
+/// The faces of a building on a coarse grid of `size` metres.
+struct Simple<'a> {
+    first: &'a Zone,
+    items: Vec<&'a Instance>,
+    size: f64,
+    faces: Vec<(usize, Face, [Vec3; 3])>,
+}
+impl<'a> Simple<'a> {
+    fn new(
+        b: &Building<'a>,
+        items: Vec<&'a Instance>,
+        parts: &Parts,
+        palette: &Swatches,
+        size: f64,
+    ) -> Self {
+        let first = b.rooms[0];
+        let (all, _) = outer(b, &items, parts, palette);
+        // The corners of a cell meet in their middle. Each material on its own, or
+        // tiles would sink into the boards below them.
+        let cell = |m: usize, p: Vec3| {
+            let [x, y, z] = [p.x, p.y, p.z].map(|v| (v / size).round() as i32);
+            (m, x, y, z)
+        };
+        let mut cells = HashMap::<_, (Vec3, f64), Quick>::default();
+        for (_, f, q, _) in &all {
+            for p in q {
+                let e = cells
+                    .entry(cell(f.material, *p))
+                    .or_insert((Vec3::ZERO, 0.));
+                e.0 += *p;
+                e.1 += 1.;
+            }
+        }
+        let mut seen = HashSet::<_, Quick>::default();
+        let mut result = vec![];
+        for (number, mut f, q, normals) in all {
+            let keys = q.map(|p| cell(f.material, p));
+            if keys[0] == keys[1] || keys[1] == keys[2] || keys[2] == keys[0] {
+                continue;
+            }
+            // The same three corners in the same turn are the same face.
+            let start = (0..3).min_by_key(|i| keys[*i]).unwrap();
+            if !seen.insert([0, 1, 2].map(|i| keys[(start + i) % 3])) {
+                continue;
+            }
+            let q = keys.map(|k| cells[&k].0 / cells[&k].1);
+            let normal = (q[1] - q[0]).cross(q[2] - q[0]);
+            if normal.length() < 1e-6 {
+                continue;
+            }
+            let normal = normal.normalize();
+            f.corners = q.map(|p| [p.x as f32, p.y as f32, p.z as f32]);
+            f.normals = normals.map(|n| {
+                let n = if n.dot(normal) > 0.6 { n } else { normal };
+                // Rounded, so that neighbours can share a corner.
+                [n.x, n.y, n.z].map(|v| ((v * 64.).round() / 64.) as f32)
+            });
+            result.push((number, f, q));
+        }
+        Self {
+            first,
+            items,
+            size,
+            faces: result,
+        }
+    }
+    /// The faces that any of the views shows, and what they come from.
+    fn finish(self, shown: &[Vec<bool>]) -> (Vec<Face>, Key) {
+        let (first, items) = (self.first, self.items);
+        let seen = (0..self.faces.len()).map(|i| shown.iter().any(|s| s[i]));
+        let mut key = Key::new();
+        let mut last = None;
+        let mut faces = vec![];
+        for ((number, f, _), _) in self.faces.into_iter().zip(seen).filter(|(_, s)| *s) {
+            faces.push(f);
+            if last.replace(number) == Some(number) {
+                continue;
+            }
+            let p = items[number];
+            let q = local(first, super::point(p.at)) * 20.;
+            let turn = (p.yaw as f64 - first.yaw).rem_euclid(360.).round() as i64 % 360;
+            let [x, y, z] = [q.x, q.y, q.z].map(|v| v.round() as i64);
+            let scale = (p.scale as f64 * 100.).round() as i64;
+            key.push([p.model as i64, x, y, z, turn, scale]);
+        }
+        key.sort_unstable();
+        (faces, key)
+    }
+    /// Which faces can be seen from outside: draw all of them from many sides
+    /// without perspective and count their pixels. Every group has its share.
+    fn visible(&self, group: usize) -> Vec<bool> {
+        let (faces, pixel) = (&self.faces, self.size);
+        let mut most = vec![0u32; faces.len()];
+        let mut count = vec![0u32; faces.len()];
+        let mut buffer = vec![];
+        let mut all = vec![];
+        let mut number = 0;
+        for (rise, turns) in [(4f64, 12), (30., 12), (60., 6), (90., 1)] {
+            for k in 0..turns {
+                number += 1;
+                if number % SIDES != group {
                     continue;
                 }
-                let span = |v: [f64; 3], end: usize| {
-                    let low = v[0].min(v[1]).min(v[2]).ceil().max(0.) as usize;
-                    let high = v[0].max(v[1]).max(v[2]).floor().max(-1.) + 1.;
-                    low..(high as usize).min(end)
-                };
-                for y in span(q.map(|p| p.y), h) {
-                    for x in span(q.map(|p| p.x), w) {
-                        let side = |a: Vec3, b: Vec3| {
-                            (b.x - a.x) * (y as f64 - a.y) - (b.y - a.y) * (x as f64 - a.x)
-                        };
-                        let n = [side(q[1], q[2]), side(q[2], q[0]), side(q[0], q[1])];
-                        if n.iter().any(|v| *v < 0.) {
-                            continue;
+                let (s, c) = libm::sincos((k as f64 + 0.5) * std::f64::consts::TAU / turns as f64);
+                let (up, flat) = libm::sincos(rise.to_radians());
+                // Towards the eye, to the right and up in the picture.
+                let eye = Vec3::new(c * flat, s * flat, up);
+                let right = Vec3::new(-s, c, 0.);
+                let top = eye.cross(right);
+                let flat = |p: Vec3| Vec3::new(p.dot(right), p.dot(top), p.dot(eye)) / pixel;
+                all.clear();
+                all.extend(faces.iter().map(|f| f.2.map(flat)));
+                let start = [Vec3::splat(f64::INFINITY), Vec3::splat(f64::NEG_INFINITY)];
+                let points = all.iter().flatten();
+                let [lo, hi] = points.fold(start, |[a, b], p| [a.min(*p), b.max(*p)]);
+                let [w, h] = [hi.x - lo.x, hi.y - lo.y].map(|v| (v.max(0.) as usize + 2).min(2048));
+                buffer.clear();
+                buffer.resize(w * h, (f64::NEG_INFINITY, usize::MAX));
+                for (i, q) in all.iter().enumerate() {
+                    let q = q.map(|p| p - lo);
+                    let area = (q[1] - q[0]).truncate().perp_dot((q[2] - q[0]).truncate());
+                    // Seen from behind or from the side.
+                    if area <= 1e-9 {
+                        continue;
+                    }
+                    // `low` is rounded up and `high` down.
+                    let span = |low: f64, high: f64, end: usize| {
+                        let first = low.max(0.) as usize;
+                        let first = first + usize::from((first as f64) < low);
+                        let last = if high < 0. { 0 } else { high as usize + 1 };
+                        first..last.min(end)
+                    };
+                    let ends = |v: [f64; 3]| (v[0].min(v[1]).min(v[2]), v[0].max(v[1]).max(v[2]));
+                    let (left, right) = ends(q.map(|p| p.x));
+                    let (low, high) = ends(q.map(|p| p.y));
+                    let sides = [(q[1], q[2]), (q[2], q[0]), (q[0], q[1])];
+                    for y in span(low, high, h) {
+                        let rows = sides.map(|(a, b)| ((b.x - a.x) * (y as f64 - a.y), b.y - a.y));
+                        // Where a row crosses the sides, with a pixel to spare.
+                        let (mut from, mut to) = (left, right);
+                        let wide = right - left > 8.;
+                        for ((c, d), (a, _)) in rows.iter().zip(sides).filter(|_| wide) {
+                            if d.abs() > 1e-6 {
+                                let x = a.x + c / d;
+                                if *d > 0. {
+                                    to = to.min(x + 1.);
+                                } else {
+                                    from = from.max(x - 1.);
+                                }
+                            }
                         }
-                        let z = (n[0] * q[0].z + n[1] * q[1].z + n[2] * q[2].z) / area;
-                        let old = &mut buffer[y * w + x];
-                        if z > old.0 {
-                            *old = (z, i);
+                        for x in span(from, to, w) {
+                            let side = |k: usize| rows[k].0 - rows[k].1 * (x as f64 - sides[k].0.x);
+                            let n = [side(0), side(1), side(2)];
+                            if n.iter().any(|v| *v < 0.) {
+                                continue;
+                            }
+                            let z = (n[0] * q[0].z + n[1] * q[1].z + n[2] * q[2].z) / area;
+                            let old = &mut buffer[y * w + x];
+                            if z > old.0 {
+                                *old = (z, i);
+                            }
                         }
                     }
                 }
-            }
-            let mut count = HashMap::<usize, u32>::new();
-            for (_, i) in buffer.iter().filter(|b| b.1 != usize::MAX) {
-                *count.entry(*i).or_default() += 1;
-            }
-            for (i, n) in count {
-                most[i] = most[i].max(n);
+                count.fill(0);
+                for (_, i) in buffer.iter().filter(|b| b.1 != usize::MAX) {
+                    count[*i] += 1;
+                }
+                for (m, n) in most.iter_mut().zip(&count) {
+                    *m = (*m).max(*n);
+                }
             }
         }
+        most.iter().map(|n| *n >= LEAST).collect()
     }
-    most.iter().map(|n| *n >= LEAST).collect()
 }

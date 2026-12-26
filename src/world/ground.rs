@@ -29,6 +29,8 @@ const BLADES: f64 = 420.;
 /// Loose stones of one scene.
 const STONES: usize = 4000;
 const BOARDS: usize = 8000;
+/// Ways of one ground, enough for a town with a path to each door.
+pub(crate) const MAX_PATHS: usize = 128;
 
 fn one() -> f64 {
     1.
@@ -46,7 +48,7 @@ pub(super) struct Dress {
     flowers: f64,
     #[serde(
         default,
-        deserialize_with = "crate::document::value::bounded::<_,_,32>"
+        deserialize_with = "crate::document::value::bounded::<_,_,MAX_PATHS>"
     )]
     paths: Vec<Way>,
 }
@@ -220,6 +222,7 @@ impl Dress {
                         .enumerate()
                         .map(|(i, p)| [p[0], p[1], smoothed(i)])
                         .collect(),
+                    spans: Default::default(),
                 }
             })
             .collect();
@@ -1134,7 +1137,7 @@ impl Turf {
         Ok(turf)
     }
     /// All tufts as one group for the renderer. They count as `object`.
-    pub fn group(&self, object: u16) -> Option<LayoutGroup> {
+    pub fn group(&self, object: u32) -> Option<LayoutGroup> {
         (!self.places.is_empty()).then(|| LayoutGroup {
             name: "Turf".into(),
             nodes: self

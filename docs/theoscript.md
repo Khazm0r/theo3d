@@ -125,8 +125,9 @@ Defaults are Stone, Bronze, Copper, Gold, Bark, Moss, Leaf, Iron, Water, Foam an
 | `repeat N by=V turn=0 about=0,0` ... `end` | Repeats the placements up to `end`. See [repeat a group](#repeat-a-group). |
 | `field V WIDTH,LENGTH crop=wheat yaw=0` | A ploughed field with rows of plants. See [plants and fields](areas.md#plants-and-fields). |
 | `trail ID N V V ... jitter=0` | N positions at equal arc lengths, endpoints included. A single copy sits at half length. Local X follows the path. Jitter is a lateral distance. |
-| `scatter ID N xmin,ymin,xmax,ymax` | Reproducible scatter. Optional `z=0`, `exclude=xmin,ymin,xmax,ymax` and `spacing=0`. On a [landscape with a `kind`](areas.md#desert-swamp-coast-and-volcano) `where=flat` and other words pick the place. |
+| `scatter ID N xmin,ymin,xmax,ymax` | Reproducible scatter. Optional `z=0`, `exclude=xmin,ymin,xmax,ymax` and `spacing=0`. `groves=40` gathers the copies in woods of about 40 m with open land between them, on the ground by itself, the same woods for every line of a scene. On a [landscape with a `kind`](areas.md#desert-swamp-coast-and-volcano) `where=flat` and other words pick the place. |
 | `clear xmin,ymin,xmax,ymax` | Reserve a rectangle for all following scatter commands. Explicit rows, trails and individual placements can cross it. |
+| `village NAME houses=20` · `town NAME` | A whole place with streets, houses and market. See [villages and towns](areas.md#villages-and-towns). |
 | `site NAME KIND V W,D` · `fits ID PLACES` | What an open place is, and where a model belongs. See [places and what belongs there](#places-and-what-belongs-there). |
 | `marks start enemies=8 ...` · `mark NAME KIND V` | Places and patrols for a game. See [marks for the game](#marks-for-the-game). |
 | `plan room W,D,H` · `gauge ID door` | Planned size of the space and of known things, measured in every receipt. See [plan the space first](areas.md#plan-the-space-first). |
@@ -193,7 +194,7 @@ put Grave 1,1 in=Study odd=true
 
 These words change no model and no export. The [check](check.md#things-in-odd-places) reads them to tell a gravestone in a graveyard from one in a bedroom.
 
-* `site NAME KIND x,y W,D yaw=0` names an open place around its middle. Kinds are `graveyard`, `garden`, `market`, `farm`, `harbour`, `camp`, `forest` and `yard`. It is no room, so nobody looks for a roof or lamps there. Where two overlap the smaller one counts.
+* `site NAME KIND x,y W,D yaw=0` names an open place around its middle. Kinds are `graveyard`, `garden`, `market`, `farm`, `harbour`, `camp`, `forest` and `yard`. It is no room, so nobody looks for a roof or lamps there. Where two overlap the smaller one counts. The kind `village` goes around a whole place with other sites in it: `marks` puts no enemies, camps and treasures there.
 * `fits NAME PLACES` says where a model belongs and replaces the usual rule for it. PLACES is a list with commas of `anywhere`, `inside`, `outside`, the kinds of a site, and the kinds of rooms `tavern`, `kitchen`, `bedroom`, `dormitory`, `dining`, `living`, `study`, `library`, `store`, `treasury`, `throne`, `guard`, `workshop`, `bath`, `church`, `crypt`, `shrine`, `cells`, `barn`, `greenhouse` and `cave`. NAME is a model of the script or a word of the catalog, above or below this line.
 * `odd=true` on `put`, `row`, `grid`, `ring`, `trail`, `scatter` or beside `at=` means that the copies of this line stand there on purpose.
 
@@ -221,12 +222,13 @@ mark Watch route 20,4 26,4 26,12 closed=true
 | Option | Meaning |
 | --- | --- |
 | `seed=1` | Another choice. The same script always finds the same places. |
-| `in=NAME` | Only in this room (`House/Room` if two share a name), building, hall, cave or `site`. Then a market or home can have enemies too. |
+| `in=NAME` | Only in this room (`House/Room` if two share a name), building, hall, cave or `site`. Then a market, a home or a village can have enemies too. |
 | `area=x0,y0,x1,y1` | Only in this rectangle. |
 | `away=METRES` | Way of the enemies from the start at least. Then they may stand in its sight. |
 | `apart=METRES` | Distance between two of a kind. By default as far as the part of the area allows. |
 
 * In a building with rooms and corridors enemies spread first: each room gets one before any gets a second, rooms come before corridors, and all pieces of one corridor count as one place. The entrance stays calm, large rooms and those near the goal get more. The first treasure lies at the goal, the farthest large room, the others in side rooms and dead ends, at most one in a corridor. Routes lead from room to room, each through another part. In a village the houses take turns in the same way.
+* People live in peace in a `village` or `town`: no enemies, camps, treasures and routes between or in its houses or on its fields, only the start, points and rests. `in=NAME` with the name of the village asks for them.
 * Several `marks` lines work one after the other and keep off each other's places. A number counts what `mark` lines of the author already give this part of the area, so `enemies=8` with two of your own finds six.
 * `mark NAME KIND x,y` sets a single one. KIND is `start`, `camp`, `enemy`, `treasure`, `point` or `rest`. Without a height it stands on the ground or floor, `x,y,z` puts it elsewhere, such as on a table. With `in=` the position counts from the middle of that room. `yaw=` turns the front, as for a model.
 * `mark NAME route x,y x,y ...` is a patrol through these points, there and back or with `closed=true` around. Theo finds the way between them past walls and furniture.
@@ -271,6 +273,7 @@ All shape commands except `part` accept `scale=1 rot=0,0,0 at=0,0,0` in that ord
 | `root A P P ...` · `branch A P P ...` | First material for the core. Options `ribs grain fibres moss twist sides steps flute forks floor flatten reach around`. Branches omit additional ribs by default. |
 | `fern A HEIGHT` · `ivy A P P ...` | Options `stem fronds pairs` for fern, `stem leaves size` for ivy. |
 | `cavern A W,D,H` · `gorge A W,D,H` · `ridge A W,D,H` | Rock around a free space, with materials `shell/floor/stones`. The settings are those of [`cave` and `canyon`](areas.md#large-spaces-in-one-line). `ridge` is a ring of mountains with `band` for its width, `sink` below the ground and `rough`. `cells=1..16` faces per panel edge. |
+| `downs A W,D,H` | Soft hills around a ground of W × D, up to H high, that begin with a steep bank. `reach` is their width, `foot=0/.5/1` the height of the ground at equal steps along its edge from the corner −X −Y, `cells` and `rings` the fineness. |
 | `barrier PART KIND A L,T,H` | One piece of [a wall or fence](areas.md#walls-and-fences-in-one-line) along +X: `run`, `corner`, `end`, `pier`, `post`, `leaf`, `drum` or `heap`. The scene line `barrier x,y x,y ...` places them, `--unpack` shows them. |
 | `leaf M START END WIDTH normal=0,0,1` · `boulder A RADII` | Folded leaf or rock. Rock accepts `wear sides layers`. |
 | `brook M P P ...` · `fall M P P ...` | Fourth component is **full width**. Brook runs along the ground. Fall spans X. Options `steps across depth waves foamlines foamwidth foam flecks broken`. Add `bank edge stones radius rocks impact` on brooks or `streams splash` on falls. Use water materials explicitly for refraction. |
@@ -352,4 +355,4 @@ The initial output is `0000`. Only successful edits advance the counter. `replac
 
 Each export needs a fresh target and an existing parent. With `--godot-only` import `world.tscn`, `world.gd` and `library.glb` together. With `--delta`, start from revision 0000 and overlay each later revision in order. A delta may contain only `world.tscn`. For a final standalone folder rerun from the latest saved source without `--delta`. Retain the initial script and edits yourself when using the three-file mode. The game supplies its own lighting, camera, shaders, gameplay and navigation.
 
-Use `theo info` for the current engine budgets. They apply after expansion, including generated models and tiles. The main caps are 1,024 prototypes, 50,000 placements, two million stored triangles and 32 MiB of expanded source. When a group grows, prefer reusable placements, then separate independently loaded areas if needed.
+Use `theo info` for the current engine budgets. They apply after expansion, including generated models and tiles. The main caps are 2,048 prototypes, 200,000 placements, eight million stored triangles and 64 MiB of expanded source. When a group grows, prefer reusable placements, then separate independently loaded areas if needed.

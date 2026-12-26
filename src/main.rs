@@ -31,7 +31,7 @@ use std::process::ExitCode;
 
 const MAX_BYTES: usize = 8 * 1024 * 1024;
 /// A script after its catalog lines and models are written out.
-const MAX_EXPANDED: usize = 32 * 1024 * 1024;
+const MAX_EXPANDED: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, Parser)]
 #[command(name = "theo", version, about, args_conflicts_with_subcommands = true)]

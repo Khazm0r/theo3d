@@ -46,8 +46,8 @@ fn api_version_and_install_check_do_not_need_a_checkout() {
     assert_eq!(info["theo"], env!("CARGO_PKG_VERSION"));
     assert_eq!(info["v"], 1);
     assert_eq!(info["kind"], "info");
-    assert_eq!(info["limits"]["world"]["instances"], 50_000);
-    assert_eq!(info["limits"]["world"]["prototypes"], 1024);
+    assert_eq!(info["limits"]["world"]["instances"], 200_000);
+    assert_eq!(info["limits"]["world"]["prototypes"], 2048);
     assert_eq!(info["limits"]["image"]["caustic_photons"], 16_777_216);
     assert!(
         info["transport"]
@@ -119,7 +119,7 @@ fn world_jobs_reject_positional_nested_records_nulls_and_excess_before_generatio
         ),
         (
             "prototypes",
-            json!(vec![json!({"id":"a","program":"b"}); 1025]),
+            json!(vec![json!({"id":"a","program":"b"}); 2049]),
         ),
         (
             "scatter",
@@ -140,7 +140,7 @@ fn world_jobs_reject_positional_nested_records_nulls_and_excess_before_generatio
 #[test]
 fn ground_that_cannot_fit_is_rejected_before_tessellation() {
     let job = json!({"v":1,"seed":0,"view":[0,1,5],"chunk":12,"far":25,
-        "ground":{"first":[-2,-2],"grid":[8,8],"cells":128,"size":12,"relief":2,"base":1}});
+        "ground":{"first":[-2,-2],"grid":[16,16],"cells":128,"size":12,"relief":2,"base":1}});
     let r = call(&["world", "-", "-o", "new"], &job.to_string(), 2);
     assert_eq!(r["resource"], "world_triangles");
 }

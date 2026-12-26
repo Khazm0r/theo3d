@@ -274,9 +274,10 @@ struct Sample {
 }
 impl Ground {
     pub fn new(spec: &GroundSpec) -> Self {
+        let layers = spec.layers();
+        soil::prepare(layers.iter().map(|l| l.soil).chain([Soil::Broad]));
         Self {
-            layers: spec
-                .layers()
+            layers: layers
                 .into_iter()
                 .map(|l| (l, soil::tile(l.soil)))
                 .collect(),

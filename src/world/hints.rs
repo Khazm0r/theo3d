@@ -270,7 +270,7 @@ impl Scene<'_> {
             sources.map(|m| m.source.clone()).collect(),
             from.iter()
                 .map(|o| Origin {
-                    line: o.line - first.line,
+                    line: o.line.wrapping_sub(first.line),
                     ..*o
                 })
                 .collect(),

@@ -814,12 +814,22 @@ end",
                 }
             }
         };
+        let mut old = vec![];
         let mut put = |name: &str, p: [f64; 2], z: f64, rng: &mut Rng, scale: f64| {
             let [x, y] = plan.world(p);
+            let yaw = rng.between(0., 360.).round();
+            // The shore has only so many corners, two could meet in one.
+            let same = |o: &(String, [f64; 3])| {
+                let [u, v, turn] = o.1;
+                o.0 == name && libm::hypot(u - x, v - y) < 0.01 && (turn - yaw).abs() < 2.
+            };
+            if old.iter().any(same) {
+                return;
+            }
+            old.push((name.to_owned(), [x, y, yaw]));
             s += &format!(
-                "put {name} {} yaw={} scale={}\n",
+                "put {name} {} yaw={yaw} scale={}\n",
                 show([x, y, b.at[2] + z]),
-                rng.between(0., 360.).round(),
                 (scale * 1000.).round() / 1000.
             );
         };

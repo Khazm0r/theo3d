@@ -116,7 +116,7 @@ fn check(probe: bool) -> Result<Value> {
             .into_iter()
             .enumerate()
             .map(|(i, x)| LayoutNode {
-                object_id: i as u16 + 1,
+                object_id: i as u32 + 1,
                 name: format!("Box{i}"),
                 position: [x, 0., 0.],
                 scale: 1.,

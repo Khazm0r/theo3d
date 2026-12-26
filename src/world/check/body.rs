@@ -1,6 +1,7 @@
 //! Where a person can stand and go. The same rules as `tools/engine/walk.gd`
 //! on the same boxes, slopes and height fields that a game gets, so a script
 //! can be checked without an engine.
+use super::super::quick::Quick;
 use super::{HeightField, Input, Instance, Vec3};
 use std::collections::{HashMap, HashSet};
 
@@ -17,6 +18,8 @@ const LIFT: f64 = 0.12;
 const LIMIT: usize = 400_000;
 const CRACK: f64 = 0.002;
 const HASH: f64 = 1.;
+/// Metres of one square in the table of grounds.
+const LAND: f64 = 16.;
 
 /// A collision box, turned around Z. A ramp fills its lower half along +Y.
 #[derive(Clone)]
@@ -126,7 +129,7 @@ pub(super) struct Node {
 #[derive(Default)]
 pub(super) struct Reach {
     pub nodes: Vec<Node>,
-    seen: HashSet<[i32; 3]>,
+    seen: HashSet<[i32; 3], Quick>,
     pub full: bool,
 }
 fn key(spot: [i32; 2], z: f64) -> [i32; 3] {
@@ -159,14 +162,15 @@ struct Field<'a> {
     map: &'a HeightField,
     mid: Vec3,
     step: f64,
-    /// Triangles of each such cell by column and row from the north.
-    open: HashMap<(usize, usize), Vec<[Vec3; 3]>>,
+    /// Triangles of each such cell, in rows from the north. Empty without any.
+    open: Vec<Option<Vec<[Vec3; 3]>>>,
 }
 impl<'a> Field<'a> {
     fn new(map: &'a HeightField, mid: Vec3, step: f64) -> Self {
-        let mut open = HashMap::new();
+        let mut open = vec![];
         if let Some(p) = &map.patches {
             let n = map.side - 1;
+            open.resize(n * n, None);
             let even = |i: usize, j: usize| {
                 let j = n - 1 - j;
                 p.maps
@@ -176,7 +180,7 @@ impl<'a> Field<'a> {
             for i in 0..n {
                 for j in 0..n {
                     if !even(i, j) {
-                        open.insert((i, j), vec![]);
+                        open[j * n + i] = Some(vec![]);
                     }
                 }
             }
@@ -188,8 +192,8 @@ impl<'a> Field<'a> {
                     Vec3::new(v.x + half, half - v.y, v.z)
                 });
                 let m = (f[0] + f[1] + f[2]) / 3.;
-                let key = (m.x as usize, m.y as usize);
-                open.entry(key).or_insert_with(Vec::new).push(f);
+                let [i, j] = [m.x, m.y].map(|v| (v as usize).min(n - 1));
+                open[j * n + i].get_or_insert_with(Vec::new).push(f);
             }
         }
         Self {
@@ -209,7 +213,7 @@ impl<'a> Field<'a> {
             return None;
         }
         let [i, j] = [u, v].map(|t| (t as usize).min(h.side - 2));
-        let z = if let Some(list) = self.open.get(&(i, j)) {
+        let z = if let Some(Some(list)) = self.open.get(j * (h.side - 1) + i) {
             list.iter().find_map(|[a, b, c]| {
                 let (e, f) = (*b - *a, *c - *a);
                 let whole = e.x * f.y - e.y * f.x;
@@ -232,8 +236,10 @@ impl<'a> Field<'a> {
 
 pub(super) struct Hall<'a> {
     blocks: Vec<Block>,
-    cells: HashMap<(i32, i32), Vec<u32>>,
+    cells: HashMap<(i32, i32), Vec<u32>, Quick>,
     fields: Vec<Field<'a>>,
+    /// Numbers of the grounds around each square.
+    lands: HashMap<(i32, i32), Vec<u32>, Quick>,
     /// Things that somebody could move away.
     pub loose: Vec<bool>,
     /// Lakes and streams of lava.
@@ -253,19 +259,31 @@ impl<'a> Hall<'a> {
     pub fn new(input: &Input<'a>, loose: Vec<bool>) -> Self {
         let mut hall = Self {
             blocks: vec![],
-            cells: HashMap::new(),
+            cells: HashMap::default(),
             fields: vec![],
+            lands: HashMap::default(),
             loose,
             lava: input.job.water.0.iter().filter(|p| p.lava()).collect(),
         };
         let items = input.batches.iter().flat_map(|b| &b.items);
+        let lands: Vec<_> = (items.clone())
+            .filter_map(|i| Some((i, input.models[i.model].terrain.as_ref()?)))
+            .collect();
+        let fields = theo_geom::try_parts(
+            lands.into_iter(),
+            usize::MAX,
+            |(_, h)| h.patches.as_ref().map_or(0, |p| p.faces.len()),
+            |_, (item, h)| {
+                let mid = item.transform(h.center);
+                let field = Field::new(h, mid, h.step * f64::from(item.scale));
+                Ok::<_, std::convert::Infallible>(field)
+            },
+        );
+        let Ok(fields) = fields;
+        fields.into_iter().for_each(|f| hall.lay(f));
         for (owner, item) in items.enumerate() {
             let model = &input.models[item.model];
             let scale = f64::from(item.scale);
-            if let Some(h) = &model.terrain {
-                let mid = item.transform(h.center);
-                hall.fields.push(Field::new(h, mid, h.step * scale));
-            }
             // People open doors on their way.
             let usable = &input.job.prototypes[item.model].usable;
             let open = usable.iter().find_map(|u| u.way.pose(item, 1.));
@@ -280,6 +298,17 @@ impl<'a> Hall<'a> {
             }
         }
         hall
+    }
+    fn lay(&mut self, f: Field<'a>) {
+        let id = self.fields.len() as u32;
+        let reach = 0.5 * f.step * (f.map.side - 1) as f64 + 0.01;
+        let square = |v: f64| (v / LAND).floor() as i32;
+        for i in square(f.mid.x - reach)..=square(f.mid.x + reach) {
+            for j in square(f.mid.y - reach)..=square(f.mid.y + reach) {
+                self.lands.entry((i, j)).or_default().push(id);
+            }
+        }
+        self.fields.push(f);
     }
     fn add(&mut self, b: Block) {
         let (s, c) = b.turn;
@@ -319,7 +348,9 @@ impl<'a> Hall<'a> {
         all.filter(move |b| !ghost || !self.loose[b.owner])
     }
     fn land(&self, x: f64, y: f64) -> Option<f64> {
-        let heights = self.fields.iter().filter_map(|f| f.height(x, y));
+        let [i, j] = [x, y].map(|v| (v / LAND).floor() as i32);
+        let near = self.lands.get(&(i, j)).into_iter().flatten();
+        let heights = near.filter_map(|i| self.fields[*i as usize].height(x, y));
         heights.reduce(f64::max)
     }
     /// Lower and upper corner of the terrain.
@@ -415,6 +446,17 @@ impl<'a> Hall<'a> {
     }
     /// The same with places only every so many steps, for a large area.
     pub fn stride(&self, start: Vec3, area: [f64; 4], g: Gait, steps: u32) -> Reach {
+        self.wander(start, area, g, steps, |_| true)
+    }
+    /// The same where `allowed` says so.
+    pub fn wander(
+        &self,
+        start: Vec3,
+        area: [f64; 4],
+        g: Gait,
+        steps: u32,
+        allowed: impl Fn([f64; 2]) -> bool,
+    ) -> Reach {
         let wide = CELL * f64::from(steps);
         let first = Node {
             at: start,
@@ -423,7 +465,7 @@ impl<'a> Hall<'a> {
         };
         let mut r = Reach {
             nodes: vec![first],
-            seen: HashSet::from([key([0; 2], start.z)]),
+            seen: HashSet::from_iter([key([0; 2], start.z)]),
             full: false,
         };
         let mut i = 0;
@@ -438,6 +480,7 @@ impl<'a> Hall<'a> {
                     || y < area[1]
                     || x > area[2]
                     || y > area[3]
+                    || !allowed([x, y])
                 {
                     continue;
                 }

@@ -2,6 +2,7 @@
 //! Both are resolved here, so world v1 only ever sees plain positions.
 use super::distribution::{Layout, Placement};
 use super::*;
+use crate::world::MAX_INSTANCES;
 
 const SIDES: [(&str, Side); 6] = [
     ("right", Side::Right),
@@ -276,7 +277,7 @@ impl State {
         w: &mut Words<'_>,
     ) -> Result<()> {
         let (name, number) = match target.split_once(':') {
-            Some((name, n)) => (ident(name)?, Some(count(n, 50000)?)),
+            Some((name, n)) => (ident(name)?, Some(count(n, MAX_INSTANCES)?)),
             None => (ident(target)?, None),
         };
         // `put` defines a catalog model, a target has to stand there already.
@@ -316,7 +317,7 @@ impl State {
     }
 
     pub(super) fn repeat(&mut self, w: &mut Words<'_>, line: usize) -> Result<()> {
-        let count = w.length(50000)?;
+        let count = w.length(MAX_INSTANCES)?;
         let by = w.position("by", Vec3::ZERO)?;
         let turn = w.opt("turn", 0.)?;
         if by == Vec3::ZERO && turn == 0. {

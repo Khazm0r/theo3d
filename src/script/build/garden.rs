@@ -58,9 +58,8 @@ impl Builder<'_> {
             "bed" => self.bed(mat, w),
             "cascade" => self.cascade(mat, w),
             "reeds" => self.reeds(mat, w),
-            "apron" | "strata" | "snag" | "shrub" | "driftwood" | "columns" | "crust" | "plume" => {
-                self.country(cmd, mat, w)
-            }
+            "apron" | "downs" | "strata" | "snag" | "shrub" | "driftwood" | "columns" | "crust"
+            | "plume" => self.country(cmd, mat, w),
             _ => unreachable!(),
         }
     }

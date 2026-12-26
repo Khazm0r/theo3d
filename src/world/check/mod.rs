@@ -226,7 +226,7 @@ impl<'a> Scene<'a> {
         scene.squares = squares;
         Ok(scene)
     }
-    fn item(&self, object: u16) -> &Item<'a> {
+    fn item(&self, object: u32) -> &Item<'a> {
         &self.items[object as usize - 1]
     }
     /// Name of a model as in the script.
@@ -318,19 +318,25 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
     let rooms = scene.rooms();
     let memory = input.keep.then(|| Memory::new(&scene, input.known));
     let (mut things, mut places) = (vec![], vec![]);
-    let mut list = ways::inspect(&scene, &rooms);
-    list.extend(flood::inspect(&scene, &rooms));
-    list.extend(buried::inspect(&scene, &rooms));
-
-    list.extend(sight::inspect(&scene, &rooms, memory.as_ref(), &mut places));
-    list.extend(things::inspect(
-        &scene,
-        &rooms,
-        memory.as_ref(),
-        &mut things,
-    ));
-    list.extend(things::houses(&rooms));
-    list.extend(twins::inspect(&scene));
+    let memo = memory.as_ref();
+    // Each of them only reads the scene.
+    let mut list = std::thread::scope(|t| {
+        let ways = t.spawn(|| ways::inspect(&scene, &rooms));
+        let sight = t.spawn(|| sight::inspect(&scene, &rooms, memo, &mut places));
+        let flood = t.spawn(|| flood::inspect(&scene, &rooms));
+        let buried = t.spawn(|| buried::inspect(&scene, &rooms));
+        let twins = t.spawn(|| twins::inspect(&scene));
+        let near = things::inspect(&scene, &rooms, memo, &mut things);
+        let done = |h: std::thread::ScopedJoinHandle<'_, _>| h.join().expect("check panicked");
+        let mut list = done(ways);
+        list.extend(done(flood));
+        list.extend(done(buried));
+        list.extend(done(sight));
+        list.extend(near);
+        list.extend(things::houses(&rooms));
+        list.extend(done(twins));
+        list
+    });
     list.extend(fit::inspect(&scene, &rooms));
     // Without a floor nobody gets there, one of the two is enough.
     let holes: Vec<_> = (list.iter().filter(|f| f.why == "hole"))

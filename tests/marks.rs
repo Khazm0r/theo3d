@@ -279,3 +279,67 @@ fn walk(out: &Path) {
         String::from_utf8_lossy(&run.stdout).into_owned() + &String::from_utf8_lossy(&run.stderr);
     assert!(run.status.success(), "{text}");
 }
+
+/// People of a village live in peace, unless the script says otherwise. The
+/// start, a dungeon and the land around them are free.
+#[test]
+fn a_village_has_no_enemies() {
+    let base = "world W seed=3\nquality blockout\nlandscape 420,420 relief=6 ground=meadow edge=open cover=none\nvillage Aubach houses=8 seed=2\n";
+    let get = |text: &str| -> Value {
+        let (good, out) = raw(text, &["--check"]);
+        assert!(good, "{out}");
+        serde_json::from_str(&out).unwrap()
+    };
+    let lines = |text: &str| {
+        let (good, out) = raw(text, &["--unpack"]);
+        assert!(good, "{out}");
+        out
+    };
+    let marks = "marks start enemies=8 camps=1 treasures=4 routes=2 points=2\n";
+    let whole = format!("{base}{marks}");
+    let written = lines(&whole);
+    let site = written
+        .lines()
+        .find(|l| l.starts_with("site Aubach village "));
+    let words: Vec<_> = site.unwrap().split_whitespace().collect();
+    let pair = |s: &str| -> [f64; 2] {
+        let (x, y) = s.split_once(',').unwrap();
+        [x.parse().unwrap(), y.parse().unwrap()]
+    };
+    let (mid, size) = (pair(words[3]), pair(words[4]));
+    let yaw: f64 = words[5].strip_prefix("yaw=").unwrap().parse().unwrap();
+    let inside = |p: [f64; 3]| {
+        let (s, c) = yaw.to_radians().sin_cos();
+        let [x, y] = [p[0] - mid[0], p[1] - mid[1]];
+        (c * x + s * y).abs() < 0.5 * size[0] && (c * y - s * x).abs() < 0.5 * size[1]
+    };
+    // The same for the lines of the village.
+    for text in [&whole, &written] {
+        let v = get(text);
+        assert!(faults(&v).is_empty(), "{:?}", faults(&v));
+        for (kind, n) in [("enemy", 8), ("camp", 1), ("treasure", 4)] {
+            let all = list(&v, kind);
+            assert_eq!(all.len(), n, "{kind}");
+            for m in all {
+                assert!(!inside(at(m)), "{m}");
+                for key in ["building", "site"] {
+                    let name = m[key].as_str().unwrap_or("");
+                    assert!(!name.starts_with("Aubach_"), "{m}");
+                }
+            }
+        }
+        for r in v["marks"]["routes"].as_array().unwrap() {
+            for p in r["points"].as_array().unwrap() {
+                let p = [0, 1, 2].map(|i| p[i].as_f64().unwrap());
+                assert!(!inside(p), "{r}");
+            }
+        }
+    }
+    // Whoever asks for them gets them.
+    let v = get(&format!(
+        "{base}marks start\nmarks enemies=3 treasures=1 in=Aubach\n"
+    ));
+    let all = [list(&v, "enemy"), list(&v, "treasure")].concat();
+    assert_eq!(all.len(), 4, "{:?}", faults(&v));
+    assert!(all.iter().all(|m| inside(at(m))));
+}
