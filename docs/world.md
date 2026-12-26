@@ -69,15 +69,39 @@ path 0,0 40,-14 100,-10 width=1.6 kind=planks
 | Line | Meaning |
 | --- | --- |
 | `ground ... cover=meadow` | `meadow forest earth gravel sand snow rock mud moor straw slabs cobbles`. `season=summer\|autumn\|winter`, `grass=0..3` and `flowers=0..3` change the amount. Collision is always on, cells are below a metre where the budget allows it, and `first` centres the grid. |
-| `path x,y x,y ...` | A smooth way through 2 to 64 points, `width=2` and `kind=earth\|gravel\|cobbles\|slabs\|planks`. It is level from side to side and worn a few centimetres into the ground. `scatter` keeps clear of it, wherever the line stands. One ground takes up to 32 paths with two soils, planks lie on earth. |
+| `path x,y x,y ...` | A smooth way through 2 to 64 points, `width=2` and `kind=earth\|gravel\|cobbles\|slabs\|planks`. It is level from side to side and worn a few centimetres into the ground. `scatter` keeps clear of it, wherever the line stands. One ground takes up to 32 paths with two soils, planks lie on earth. The kinds [`cobble`, `flagstones`, `stepping`, `boards` and `pebbles`](#ways-of-single-stones) are modelled. |
 | `biome ... ground=forest` · `landscape ... ground=meadow` | The same soils for an area. A biome passes its season on, `landscape` takes `season=`. |
 | `mat Floor ground=straw` | Soils in world metres on any shape. `hall` in the stone style and `cave` take `floor=straw`. |
+
+### Ways of single stones
+
+Five more kinds of `path` have real stones or boards with gaps between them, for places where somebody walks. The painted kinds stay as they are.
+
+```text
+path -60,-9 -12,-4 24,-6 60,-4 width=4 kind=cobble kerb=true ruts=.5
+path from=Inn -6,-3 width=1.8 kind=flagstones
+path 16,-4 18,8 14,24 width=2.8 kind=earth ruts=.7
+```
+
+| Option | Meaning |
+| --- | --- |
+| `kind=cobble` | Rows of set stones across the way, worn round, with earth and small weeds in the joints |
+| `kind=flagstones` | Large broken slabs that fit into each other |
+| `kind=stepping` | Single flat stones a step apart, the grass grows between them |
+| `kind=boards` | Boards with nails on bearers |
+| `kind=pebbles` | Gravel with loose stones on top |
+| `kerb=true` | Long stones along both rims, also beside painted kinds. They leave openings where another way joins |
+| `ruts=0..1` | Two tracks of wheels, 1.4 m apart. In `earth`, `gravel` and `pebbles` they are pressed into the soil and turf grows between them. In `cobble` and `flagstones` the stones sink |
+| `wear=0..1` | From new (0) to old (1): gaps, missing stones, tilted boards and weeds. Default 0.4, needs a kerb or a modelled kind |
+| `detail=hero\|standard\|blockout` | Facets of the stones. In an area it follows `quality` |
+
+Where ways meet, one goes through and the others are cut along its rim: boards before stones, stones before paint, a way that ends there gives way, then the wider one. The ground below a modelled way is level a little beyond its rim. Its stones stop at water and end in a straight row, at a door below its step. They are part of the ground: feet stand on the terrain a few centimetres below their tops, they have no collision of their own and `--tiles` keeps them in the main scene. In Godot the full stones reach about 16 m, simple ones 70 m, and further away the soil shows its painted stones.
 
 Grass leaves out paths, water, steep rock and the inside of models. Native pictures show tufts up to 95 m from the camera. They are not part of the GLB files, whose ground has a plain picture instead. The Vulkan renderer shows the same soils and grass as the CPU.
 
 The Godot export adds `ground.gdshader`, textures with their `.import` files and the node `Grass`. Keep all files together. `Grass` has `enabled`, `density`, `reach`, `wind`, `shadows` (off, the grass then casts none) and `benders`, up to four nodes that press the blades down. Blades become fewer and wider with the distance, take on the colour of the ground and end at `reach`. Where a blade is as thin as a pixel, its own light and shade fade, so a meadow stays calm while the camera moves. MSAA 4x suits it best. TAA is calm too, but softens near blades. The engine knows how the wind moves the blades, but not how `benders` do. All parts work in Forward+, Mobile and Compatibility. A world may be moved, but not turned or scaled, because soils and grass count in metres of the world.
 
-In a world job the same settings are `ground.dress` with `cover`, `season`, `grass`, `flowers` and `paths` (`points`, `width`, `kind`). `ground.dips` lowers any terrain below water: `outline` of the shore, `level`, `depth` and the width of the `bank`.
+In a world job the same settings are `ground.dress` with `cover`, `season`, `grass`, `flowers` and `paths` (`points`, `width`, `kind`, `kerb`, `ruts`, `wear`, `detail`). `ground.dips` lowers any terrain below water: `outline` of the shore, `level`, `depth` and the width of the `bank`.
 
 ## Files and measurements
 

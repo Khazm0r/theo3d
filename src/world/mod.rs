@@ -204,7 +204,8 @@ fn partition(
         let delta = (bounds.max - center.as_dvec3()).max(center.as_dvec3() - bounds.min);
         let radius = (delta.length() * (1. + 2. * f32::EPSILON as f64)) as f32;
         let distance = (point(job.view).as_vec3().distance(center) - radius).max(0.);
-        let choice = (distance < job.far).then(|| {
+        let end = job.prototypes[model].until.unwrap_or(job.far);
+        let choice = (distance < job.far.min(end)).then(|| {
             models[model]
                 .levels
                 .partition_point(|l| l.distance <= distance)

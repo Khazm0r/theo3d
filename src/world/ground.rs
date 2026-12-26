@@ -1,8 +1,9 @@
 //! Soils, paths and plants of the generated ground. The weight map and the
 //! density of the grass are drawn once from the finished models, so nothing
 //! grows inside of them. The native pictures and the Godot scene share both.
+mod paving;
 use super::{Built, Instance, Job, Model, Result, fail, layout::Plan, point};
-use crate::game::prototype::Prototype;
+use crate::game::prototype::{Course, Prototype};
 use crate::generate::{
     hash,
     relief::{Bed, curve, smooth},
@@ -55,6 +56,26 @@ enum Kind {
     Cobbles,
     Slabs,
     Planks,
+    // Modelled stone by stone, see paving.rs.
+    Cobble,
+    Flagstones,
+    Stepping,
+    Boards,
+    Pebbles,
+}
+impl Kind {
+    fn laid(self) -> bool {
+        use Kind::*;
+        matches!(self, Cobble | Flagstones | Stepping | Boards | Pebbles)
+    }
+}
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum Finish {
+    Blockout,
+    Standard,
+    #[default]
+    Hero,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -62,23 +83,42 @@ struct Way {
     points: Vec<[f64; 2]>,
     width: f64,
     kind: Kind,
+    /// A row of stones on both sides.
+    #[serde(default)]
+    kerb: bool,
+    /// Depth of the tracks of wheels, 0 to 1.
+    #[serde(default)]
+    ruts: f64,
+    /// Loose and missing stones, 0 to 1.
+    #[serde(default = "worn")]
+    wear: f64,
+    #[serde(default)]
+    detail: Finish,
+}
+fn worn() -> f64 {
+    0.4
 }
 impl Way {
+    /// Whether anything of it is modelled.
+    fn built(&self) -> bool {
+        self.kind.laid() || self.kerb || self.ruts > 0.
+    }
     fn soil(&self) -> Soil {
         match self.kind {
-            Kind::Earth | Kind::Planks => Soil::Earth,
-            Kind::Gravel => Soil::Gravel,
-            Kind::Cobbles => Soil::Cobbles,
-            Kind::Slabs => Soil::Slabs,
+            Kind::Earth | Kind::Planks | Kind::Boards | Kind::Stepping => Soil::Earth,
+            Kind::Gravel | Kind::Pebbles => Soil::Gravel,
+            Kind::Cobbles | Kind::Cobble => Soil::Cobbles,
+            Kind::Slabs | Kind::Flagstones => Soil::Slabs,
         }
     }
     fn depth(&self) -> f64 {
         match self.kind {
             Kind::Earth => 0.09,
             Kind::Gravel => 0.06,
-            Kind::Planks => 0.05,
-            Kind::Cobbles => 0.04,
-            Kind::Slabs => 0.03,
+            Kind::Planks | Kind::Boards | Kind::Pebbles => 0.05,
+            Kind::Cobbles | Kind::Cobble => 0.04,
+            Kind::Slabs | Kind::Flagstones => 0.03,
+            Kind::Stepping => 0.,
         }
     }
 }
@@ -106,6 +146,7 @@ impl Dress {
                 || !near
                 || !w.points.windows(2).all(apart)
                 || !(0.3..=20.).contains(&w.width)
+                || ![w.ruts, w.wear].iter().all(|v| (0. ..=1.).contains(v))
             {
                 return Err(fail(
                     "path",
@@ -124,9 +165,20 @@ impl Dress {
     /// Soils of the paths in order of their first use.
     fn soils(&self) -> Vec<Soil> {
         let mut list = vec![];
-        for s in self.paths.iter().map(Way::soil) {
+        let paint = |w: &&Way| !w.kind.laid() || w.kind == Kind::Pebbles;
+        for s in self.paths.iter().filter(paint).map(Way::soil) {
             if !list.contains(&s) {
                 list.push(s);
+            }
+        }
+        // Modelled ways take what is left, far away their stones are paint.
+        for bare in [false, true] {
+            let laid = self.paths.iter().filter(|w| w.kind.laid());
+            let laid = laid.filter(|w| (w.kind == Kind::Boards) == bare);
+            for s in laid.filter(|w| w.kind != Kind::Stepping).map(Way::soil) {
+                if list.len() < 2 && !list.contains(&s) {
+                    list.push(s);
+                }
             }
         }
         list
@@ -141,7 +193,8 @@ impl Dress {
             (at(0., 0.) * (1. - u) + at(1., 0.) * u) * (1. - v)
                 + (at(0., 1.) * (1. - u) + at(1., 1.) * u) * v
         };
-        self.paths
+        let beds: Vec<_> = self
+            .paths
             .iter()
             .map(|w| {
                 let line = way(&w.points);
@@ -151,10 +204,12 @@ impl Dress {
                     let r = 3.min(i).min(z.len() - 1 - i);
                     z[i - r..=i + r].iter().sum::<f64>() / (2 * r + 1) as f64
                 };
+                // Every cell that a stone touches is level from side to side.
+                let more = if w.built() { (1.42 * step).min(2.) } else { 0. };
                 Bed {
-                    half: 0.5 * w.width,
+                    half: 0.5 * w.width + more,
                     depth: w.depth(),
-                    shoulder: 0.5 + 0.35 * w.width,
+                    shoulder: 0.5 + 0.35 * w.width + 0.8 * more,
                     line: line
                         .iter()
                         .enumerate()
@@ -162,7 +217,8 @@ impl Dress {
                         .collect(),
                 }
             })
-            .collect()
+            .collect();
+        paving::settle(beds, &self.paths)
     }
     fn growth(&self) -> Growth {
         let mut g = self.cover.growth(self.season);
@@ -520,10 +576,22 @@ impl Ground {
         // Distance to the edge of each kind of path, negative on it.
         let mut away = [vec![9f32; w * size[1]], vec![9f32; w * size[1]]];
         for (way, bed) in dress.paths.iter().zip(&site.terrain.shape.beds) {
-            let slot = soils.iter().position(|s| *s == way.soil()).unwrap();
-            for pair in bed.line.windows(2) {
+            if way.kind == Kind::Stepping {
+                continue;
+            }
+            // Without a soil of its own a modelled way lies on another one.
+            let own = soils.iter().position(|s| *s == way.soil());
+            if own.is_none() && way.kind == Kind::Boards {
+                continue;
+            }
+            let alike = || soils.iter().position(|s| s.laid());
+            let slot = own.or_else(alike).unwrap_or(0);
+            // The paint ends below the outer stones.
+            let half = 0.5 * way.width - if way.kind.laid() { 0.24 } else { 0. };
+            let last = bed.line.len() - 2;
+            for (k, pair) in bed.line.windows(2).enumerate() {
                 let (a, b) = (pair[0], pair[1]);
-                let reach = bed.half + 2.;
+                let reach = 0.5 * way.width + 2.;
                 let span = |k: usize| {
                     let lo = (a[k].min(b[k]) - reach - origin[k]) / texel;
                     let hi = (a[k].max(b[k]) + reach - origin[k]) / texel;
@@ -533,14 +601,20 @@ impl Ground {
                 for y in span(1) {
                     for x in span(0) {
                         let (px, py) = (middle(x, 0) - a[0], middle(y, 1) - a[1]);
-                        let t = ((px * dx + py * dy) / (dx * dx + dy * dy)).clamp(0., 1.);
-                        let d = (px - dx * t).hypot(py - dy * t) - bed.half;
+                        let along = (px * dx + py * dy) / (dx * dx + dy * dy);
+                        let t = along.clamp(0., 1.);
+                        let mut d = (px - dx * t).hypot(py - dy * t) - half;
+                        // Stones end in a straight row.
+                        if way.kind.laid() && (k == 0 && along < 0. || k == last && along > 1.) {
+                            d = d.max((along - t).abs() * dx.hypot(dy) + 0.24);
+                        }
                         let cell = &mut away[slot][y * w + x];
                         *cell = cell.min(d as f32);
                     }
                 }
             }
         }
+        let trodden = paving::Trodden::new(dress, &site.terrain.shape.beds, &map);
         let laid = |k: usize| soils.get(k).is_some_and(|s| s.laid());
         let bare_ring = matches!(
             dress.cover,
@@ -562,6 +636,9 @@ impl Ground {
                     let d = f64::from(away[k][at]) + ragged * (fine[3] - 0.5);
                     *share = 1. - smooth(-0.2, 0.26, d);
                 }
+                // Turf stands between the tracks of a cart.
+                let ridge = trodden.ridge(at) * (0.45 + 0.55 * smooth(0.2, 0.75, 0.5 * (fine[2] + fine[3])));
+                path = path.map(|p| p * (1. - 0.72 * ridge * growth.grass.min(1.)));
                 let edge = f64::from(away[0][at].min(away[1][at]));
                 let beside = 1. - smooth(0., 1.4, edge);
                 let hollow = (-z / relief).clamp(-0.5, 0.5);
@@ -595,6 +672,7 @@ impl Ground {
                 }
                 grass *= (1. - steep * 1.15).max(0.) * (1. - 1.9 * on).max(0.);
                 let house = site.terrain.plots.covers(x, y, 0.1);
+                grass *= trodden.grass(at, fine[3]);
                 if prints.taken[at] || house || shore > -0.25 || site.terrain.water.wet(x, y, -0.15)
                 {
                     grass = 0.;
@@ -672,6 +750,27 @@ struct Extra {
     doc: serde_json::Value,
     look: serde_json::Value,
     places: Vec<Instance>,
+    /// Stones by distance in place of the model.
+    courses: Vec<Course>,
+    /// Simple models by distance, and where the drawing ends.
+    simple: Vec<(f64, serde_json::Value, serde_json::Value)>,
+    until: Option<f32>,
+    /// Takes the soils of the ground itself.
+    soil: bool,
+}
+impl Extra {
+    fn new(id: String, doc: serde_json::Value, look: serde_json::Value) -> Self {
+        Self {
+            id,
+            doc,
+            look,
+            places: vec![],
+            courses: vec![],
+            simple: vec![],
+            until: None,
+            soil: false,
+        }
+    }
 }
 fn stand(at: [f64; 3], yaw: f64, scale: f64) -> Instance {
     Instance {
@@ -710,10 +809,8 @@ impl Ground {
             for (i, places) in places.into_iter().enumerate() {
                 let (doc, look) = turf::board(hash(site.seed ^ i as u32), way.width, 0.21, STEP);
                 list.push(Extra {
-                    id: format!("@board{k}:{i}"),
-                    doc,
-                    look,
                     places,
+                    ..Extra::new(format!("@board{k}:{i}"), doc, look)
                 });
             }
         }
@@ -726,7 +823,7 @@ impl Ground {
         Ok(list)
     }
     /// Loose stones, more of them where the grass is thin.
-    fn stones(&self) -> Result<Vec<Extra>> {
+    fn stones(&self, paved: &paving::Paving<'_>) -> Result<Vec<Extra>> {
         let color = match self.spec.cover {
             Cover::Sand => "a08a68",
             Cover::Forest | Cover::Moor | Cover::Mud => "6f6a5e",
@@ -738,12 +835,7 @@ impl Ground {
         let mut list = vec![];
         for i in 0..if count == 0 { 0 } else { 4u32 } {
             let (doc, look) = turf::stones(hash(self.seed ^ 0x57 ^ i), color)?;
-            list.push(Extra {
-                id: format!("@stone{i}:0"),
-                doc,
-                look,
-                places: vec![],
-            });
+            list.push(Extra::new(format!("@stone{i}:0"), doc, look));
         }
         for i in 0..count as i64 {
             let r = |k| chance(self.seed ^ 0x7031, i, 0, k);
@@ -758,7 +850,7 @@ impl Ground {
                 let at = self.texel(x + 0.5 * c * size, y + 0.5 * s * size);
                 at.is_some_and(|i| self.map.weights[i][2].max(self.map.weights[i][3]) < 90)
             });
-            if a + b > 0.1 || !clear || r(2) < few {
+            if a + b > 0.1 || !clear || r(2) < few || paved.near(x, y, 0.5 * size) {
                 continue;
             }
             let z = self.heights.at(x, y)[0];
@@ -787,7 +879,9 @@ pub(super) fn build(
     let site = job.dressed().expect("a dressed ground");
     let ground = Ground::new(&site, job, &scene.models, &plan.instances);
     let mut extras = ground.boards(&site)?;
-    extras.extend(ground.stones()?);
+    let paved = paving::Paving::new(&site, &ground);
+    extras.extend(ground.stones(&paved)?);
+    extras.extend(paved.extras(&site, &ground)?);
     let mut spec = ground.spec.clone();
     let side = (tiles.len() as f64).sqrt();
     spec.picture = ((f64::from(picture) / side) as u32).clamp(64, 1024);
@@ -801,10 +895,28 @@ pub(super) fn build(
         plan.counts.push(e.places.len());
         plan.instances
             .extend(e.places.into_iter().map(|p| Instance { model, ..p }));
+        let raw = |doc| serde_json::value::to_raw_value(doc).expect("a model");
+        let own = |look: &serde_json::Value| {
+            if e.soil {
+                let picture = 64;
+                let spec = GroundSpec {
+                    picture,
+                    ..spec.clone()
+                };
+                return dressed(look, "Ground", spec);
+            }
+            Ok(Look::parse(&look.to_string())?)
+        };
+        let simple = e.simple.iter();
+        let simple = simple.map(|(d, doc, look)| Ok((*d, raw(doc), own(look)?)));
+        let (simple, look) = (simple.collect::<Result<_>>()?, own(&e.look)?);
         job.prototypes.push(Prototype {
+            model: e.courses.is_empty().then(|| raw(&e.doc)),
+            courses: e.courses,
+            look: Some(look),
+            simple,
+            until: e.until,
             id: e.id,
-            model: Some(serde_json::value::to_raw_value(&e.doc).expect("a model")),
-            look: Some(Look::parse(&e.look.to_string())?),
             ..Default::default()
         });
     }

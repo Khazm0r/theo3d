@@ -170,6 +170,14 @@ batches = {}"#,
         sep = ",";
     }
     scene.push_str(")\n");
+    let used: std::collections::BTreeSet<_> = batches.iter().map(|b| b.model).collect();
+    let ends = used
+        .into_iter()
+        .filter_map(|i| Some(format!("{i}: {}", job.prototypes[i].until?)));
+    let ends: Vec<_> = ends.collect();
+    if !ends.is_empty() {
+        writeln!(scene, "ends = {{{}}}", ends.join(", ")).unwrap();
+    }
     if !far.homes.is_empty() {
         let cut = |v: f64| (v * 1000.).round() / 1000.;
         let homes: Vec<_> = far

@@ -6,6 +6,7 @@ pub(crate) use craft::hash;
 pub(crate) mod basin;
 mod flora;
 pub(crate) mod net;
+pub(crate) mod paving;
 pub(crate) mod plots;
 pub(crate) mod relief;
 pub(crate) mod terrain;

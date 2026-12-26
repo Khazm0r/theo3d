@@ -143,6 +143,18 @@ impl JoinedMesh {
         mesh.optimize();
         mesh
     }
+    /// Add the surfaces of a mesh without pictures behind those of this one.
+    pub fn append(&mut self, other: Self) {
+        debug_assert!(other.pngs.is_empty() && other.surface_tiles.is_none());
+        let first = self.materials.len();
+        self.materials.extend(other.materials);
+        self.effects.extend(other.effects);
+        let groups = other.groups.into_iter();
+        self.groups.extend(groups.map(|(m, g)| (m + first, g)));
+        for (a, b) in self.misses.iter_mut().zip(other.misses) {
+            *a += b;
+        }
+    }
     pub fn triangles(&self) -> usize {
         self.groups.iter().map(|(_, g)| g.indices.len() / 3).sum()
     }

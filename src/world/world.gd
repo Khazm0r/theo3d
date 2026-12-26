@@ -51,6 +51,9 @@ extends Node3D
 ## Models with a flame of `Lights`, in the scene of a tile. Their body must
 ## not hide the light.
 @export var bearers: PackedInt32Array
+## Metres at which small stones of a way give way to the ground below them, by
+## the number of the model.
+@export var ends: Dictionary
 var draws: Array[MultiMeshInstance3D] = []
 var _houses: Array[MeshInstance3D] = []
 var _own: Array = []
@@ -652,14 +655,15 @@ func _select(i: int, camera: Vector3) -> float:
     var model := int(batch[0])
     var distance := maxf(camera.distance_to(_centers[i]) - float(batch[6]), 0.0)
     var limits: Array = levels[model]
-    var slack := absf(distance - cutoff)
+    var end := minf(cutoff, float(ends.get(model, cutoff)))
+    var slack := absf(distance - end)
     for limit in limits:
         if float(limit) > 0.0:
             slack = minf(slack, absf(distance - float(limit)))
     var level := -1
     if full_detail:
         level = 0
-    elif distance < cutoff:
+    elif distance < end:
         level = 0
         while level + 1 < limits.size() and distance >= float(limits[level + 1]):
             level += 1

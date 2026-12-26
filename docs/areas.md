@@ -201,7 +201,7 @@ path -10,-70 to=Keep
 * `at=x,y` puts the entrance floor at the mean height of the ground below the house. `at=x,y,z` sets that height yourself. The ground becomes level below all rooms and runs out into the hills with a slope that a person can climb.
 * Cellars have no windows, because earth lies behind their walls, and leave no ground inside. Stairs open the ground and its collision, so a player walks down. The cells of the ground get finer along walls and openings, the rest keeps its size.
 * Scattered plants, rocks, grass and trees of `biome` keep out of the house. Things you `put` stay where you put them. Without a camera line the scene shows the first house from outside, with no tree in front of it.
-* `path -10,-70 to=Keep` ends at the door, `path from=Keep 20,-40 to=Lodge` leads from one house to another. A straight part that would cross a building goes around it. Paths need soils, for example `ground=meadow` in a `landscape`.
+* `path -10,-70 to=Keep` ends at the door, `path from=Keep 20,-40 to=Lodge` leads from one house to another. A straight part that would cross a building goes around it. Paths need soils, for example `ground=meadow` in a `landscape`. `kind=cobble kerb=true ruts=.4` makes a street of [real stones](world.md#ways-of-single-stones).
 * Several buildings and all waters of the next section fit into one world. Water within the walls stands on the floor, all other water is dug into the ground. A house in a lake or beyond the ground is an error that names both.
 
 The ground line comes first. [The whole valley](../examples/script/hillside.ths). [Three furnished houses by a lake](../examples/script/lakeside.ths):

@@ -1,5 +1,6 @@
 //! The same reference masks and progressive schedule as `game`, with a
 //! joined output per material and a hard limit on the complete library.
+mod shells;
 use super::{Args, Diagnostic, Format, Look, Result, collision, levels, quality};
 use crate::{
     generate::Recipe,
@@ -10,6 +11,8 @@ use serde_json::{Value, json};
 use theo_geom::Bounds;
 use theo_geom::MAX_TRIANGLES;
 use theo_render::{AtlasOptions, GameMaterials, Library};
+
+pub(crate) use shells::Course;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -72,6 +75,16 @@ pub(crate) struct Prototype {
         deserialize_with = "crate::document::value::bounded::<_, _, 8>"
     )]
     pub glow: Vec<crate::world::lamps::Glow>,
+    /// Simple models with their materials that replace this one from a
+    /// distance on. Only the generators of the ground make them.
+    #[serde(skip)]
+    pub simple: Vec<(f64, Box<serde_json::value::RawValue>, Look)>,
+    /// Stones of a way instead of a model, by distance.
+    #[serde(skip)]
+    pub courses: Vec<Course>,
+    /// Nothing is drawn beyond this distance.
+    #[serde(skip)]
+    pub until: Option<f32>,
 }
 #[derive(Clone)]
 pub(crate) struct Level {
@@ -223,7 +236,7 @@ impl Catalog {
             let start = models.len();
             let tiles = protos[start..until]
                 .iter()
-                .take_while(|p| p.recipe.is_some())
+                .take_while(|p| p.recipe.is_some() || !p.courses.is_empty())
                 .count();
             if tiles > 1 {
                 self.recipes(models, protos, counts, start + tiles)?;
@@ -353,6 +366,9 @@ impl Catalog {
         copies: usize,
         prepared: Option<(Program, usize)>,
     ) -> Result<Model> {
+        if !proto.courses.is_empty() {
+            return self.courses(&proto.courses, index, copies);
+        }
         let generated = proto.recipe.as_ref().map(Recipe::generate).transpose()?;
         let row_budget = prepared.as_ref().map(|(_, n)| *n);
         let source = if let Some((program, _)) = prepared {
@@ -520,6 +536,31 @@ impl Catalog {
             list.push(Level {
                 mesh: self.library.insert(name, mesh),
                 distance: d as f32,
+                triangles: n,
+                report,
+            });
+        }
+        for (d, model, look) in &proto.simple {
+            let scene = crate::build_with_limit(model.get(), Some(MAX_TRIANGLES), None)?.0;
+            let scene = scene.scene.ok_or(theo_io::ExportError::EmptyResult)?;
+            let n = scene.size().triangles;
+            if self.triangles + n > STORED {
+                return Err(Diagnostic::limit("world_triangles", STORED));
+            }
+            let mesh = GameMaterials::new(&scene, look, None, None)?.join(&scene)?;
+            self.bytes += mesh.payload();
+            if self.bytes > PAYLOAD {
+                return Err(Diagnostic::limit("world_mesh_bytes", PAYLOAD));
+            }
+            let name = format!("P{index:03}L{}", list.len());
+            let mut report = mesh.report();
+            report["name"] = json!(name);
+            report["cap"] = json!(n);
+            report["distance"] = json!(*d as f32);
+            self.triangles += n;
+            list.push(Level {
+                mesh: self.library.insert(name, mesh),
+                distance: *d as f32,
                 triangles: n,
                 report,
             });

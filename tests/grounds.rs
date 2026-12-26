@@ -187,3 +187,72 @@ fn mistakes_name_the_line_and_the_way_out() {
         assert!(v["message"].as_str().unwrap().contains(words), "{v}");
     }
 }
+
+const STREET: &str = "world Street seed=5
+ground size=20 grid=2,2 relief=2 cells=27 cover=meadow
+path -19,-3 0,0 19,-4 width=3 kind=cobble kerb=true ruts=.5
+path 2,-19 0,0 -3,19 width=2 kind=flagstones
+path -10,-2 -12,17 width=1.4 kind=boards
+path 9,-19 10,-3 width=1.2 kind=stepping
+path 11,-2 14,18 width=2 kind=pebbles
+";
+
+fn number(v: &Value, key: &str) -> u64 {
+    v[key].as_u64().unwrap()
+}
+
+#[test]
+fn modelled_ways_stay_affordable_and_repeat() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ok, v) = theo(dir.path(), STREET, &["--check", "--stats"]);
+    assert!(ok, "{v}");
+    assert!(v.get("hints").is_none(), "{v}");
+    assert!(number(&v, "stored_triangles") < 400_000, "{v}");
+    let a = export(dir.path(), "a", STREET, "--godot-only");
+    let b = export(dir.path(), "b", STREET, "--godot-only");
+    for file in ["world.tscn", "library.glb"] {
+        assert!(fs::read(a.join(file)).unwrap() == fs::read(b.join(file)).unwrap());
+    }
+    // The far end of the stones reaches the engine.
+    let scene = fs::read_to_string(a.join("world.tscn")).unwrap();
+    assert!(scene.contains("\nends = {"));
+    // Painted ways need none of it.
+    let c = export(dir.path(), "c", MEADOW, "--godot-only");
+    let scene = fs::read_to_string(c.join("world.tscn")).unwrap();
+    assert!(!scene.contains("\nends = "));
+}
+
+#[test]
+fn quality_makes_stones_of_an_area_simpler() {
+    let dir = tempfile::tempdir().unwrap();
+    let count = |quality: &str| {
+        let text = format!(
+            "world Q seed=2
+quality {quality}
+landscape 60,60 relief=1 density=0 ground=meadow
+path -25,-20 25,-18 width=3 kind=cobble
+"
+        );
+        let (ok, v) = theo(dir.path(), &text, &["--check"]);
+        assert!(ok, "{v}");
+        number(&v, "triangles")
+    };
+    let [hero, standard, blockout] = ["hero", "standard", "blockout"].map(count);
+    assert!(hero > standard && standard > blockout, "{hero} {standard} {blockout}");
+}
+
+#[test]
+fn options_of_modelled_ways_name_their_kinds() {
+    let dir = tempfile::tempdir().unwrap();
+    for (tail, option) in [
+        ("kind=boards ruts=.5", "ruts"),
+        ("kind=stepping kerb=true", "kerb"),
+        ("kind=earth wear=.5", "wear"),
+        ("kind=cobble wear=2", "wear"),
+        ("kind=cobble ruts=2", "ruts"),
+    ] {
+        let text = format!("world A\nground cover=meadow\npath 0,0 5,5 {tail}\n");
+        let (ok, v) = theo(dir.path(), &text, &["--check"]);
+        assert!(!ok && v["option"] == option, "{tail} {v}");
+    }
+}

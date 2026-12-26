@@ -3,7 +3,30 @@ use super::*;
 use theo_render::COVERS;
 
 pub(in crate::script) const SEASONS: [&str; 3] = ["summer", "autumn", "winter"];
-pub(in crate::script) const KINDS: [&str; 5] = ["earth", "gravel", "cobbles", "slabs", "planks"];
+pub(in crate::script) const KINDS: [&str; 10] = [
+    "earth",
+    "gravel",
+    "cobbles",
+    "slabs",
+    "planks",
+    "cobble",
+    "flagstones",
+    "stepping",
+    "boards",
+    "pebbles",
+];
+/// Kinds made of single stones or boards instead of paint.
+const LAID: [&str; 5] = ["cobble", "flagstones", "stepping", "boards", "pebbles"];
+
+/// Whether a `path` line asks for modelled stones, whose detail follows the
+/// `quality` of an area.
+pub(in crate::script) fn modelled(tail: &str) -> bool {
+    tail.split_ascii_whitespace().any(|w| {
+        w.starts_with("kerb=")
+            || w.starts_with("ruts=")
+            || w.strip_prefix("kind=").is_some_and(|k| LAID.contains(&k))
+    }) && !tail.contains("detail=")
+}
 
 /// One name out of a list, or an error that lists them.
 pub(in crate::script) fn one_of<'a>(key: &str, name: &'a str, all: &[&str]) -> Result<&'a str> {
@@ -104,9 +127,59 @@ struct Path {
     points: Vec<[f64; 2]>,
     width: f64,
     kind: String,
+    /// Settings of modelled ways, none for painted ones.
+    laid: serde_json::Map<String, Value>,
+}
+/// `kerb=true ruts=.4 wear=.6` and the amount of detail.
+fn laid(kind: &str, w: &mut Words<'_>) -> Result<serde_json::Map<String, Value>> {
+    let mut all = serde_json::Map::new();
+    match w.pop("kerb") {
+        Some("true") => {
+            all.insert("kerb".into(), json!(true));
+        }
+        None | Some("false") => {}
+        _ => return Err(error("use kerb=true or false").detail("option", "kerb")),
+    }
+    if kind == "stepping" && all.contains_key("kerb") {
+        return Err(error("stepping stones lie in the grass, leave the kerb out")
+            .detail("option", "kerb"));
+    }
+    let ruts = w.limited("ruts", 0., 0., 1.)?;
+    if ruts > 0. {
+        const SOFT: [&str; 5] = ["earth", "gravel", "pebbles", "cobble", "flagstones"];
+        if !SOFT.contains(&kind) {
+            return Err(error(format!(
+                "wheels leave ruts= in kind={}",
+                SOFT.join("|")
+            ))
+            .detail("option", "ruts"));
+        }
+        all.insert("ruts".into(), json!(ruts));
+    }
+    let known = LAID.contains(&kind) || all.contains_key("kerb");
+    if let Some(wear) = w.pop("wear") {
+        if !known {
+            return Err(
+                error(format!("wear= needs kerb=true or kind={}", LAID.join("|")))
+                    .detail("option", "wear"),
+            );
+        }
+        let wear = wear.parse().ok().filter(|v| (0. ..=1.).contains(v));
+        let wear: f64 =
+            wear.ok_or_else(|| error("use wear=0 to 1").detail("option", "wear"))?;
+        all.insert("wear".into(), json!(wear));
+    }
+    if let Some(detail) = w.pop("detail") {
+        let detail = one_of("detail", detail, &["hero", "standard", "blockout"])?;
+        if detail != "hero" {
+            all.insert("detail".into(), json!(detail));
+        }
+    }
+    Ok(all)
 }
 fn path(w: &mut Words<'_>) -> Result<Path> {
     let kind = one_of("kind", w.pop("kind").unwrap_or("earth"), &KINDS)?.to_owned();
+    let laid = laid(&kind, w)?;
     let width = w.limited_len("width", 2., 0.3, 20.)?;
     let mut points: Vec<[f64; 2]> = vec![];
     while w.has() {
@@ -128,6 +201,7 @@ fn path(w: &mut Words<'_>) -> Result<Path> {
         points,
         width,
         kind,
+        laid,
     })
 }
 
@@ -216,21 +290,32 @@ pub(super) fn wear(job: &mut Value, w: &mut Words<'_>) -> Result<()> {
     if list.len() >= 32 {
         return Err(Diagnostic::limit("paths", 32));
     }
-    // Planks lie on a bed of earth.
-    let bed = |kind: &str| if kind == "planks" { "earth" } else { kind }.to_owned();
+    // Planks lie on a bed of earth. Modelled stones need no paint of their own.
+    let free = |kind: &str| LAID.contains(&kind) && kind != "pebbles";
+    let bed = |kind: &str| match kind {
+        "planks" => "earth".to_owned(),
+        "pebbles" => "gravel".to_owned(),
+        _ => kind.to_owned(),
+    };
     let mut kinds: BTreeSet<_> = list
         .iter()
         .filter_map(|p| p["kind"].as_str())
+        .chain([&*p.kind])
+        .filter(|k| !free(k))
         .map(bed)
         .collect();
-    kinds.insert(bed(&p.kind));
+    if free(&p.kind) {
+        kinds.clear();
+    }
     if kinds.len() > 2 {
         return Err(
             error("one ground takes paths of two kinds, use one of them again")
                 .detail("option", "kind"),
         );
     }
-    list.push(json!({"points":p.points,"width":p.width,"kind":p.kind}));
+    let mut way = json!({"points":p.points,"width":p.width,"kind":p.kind});
+    way.as_object_mut().expect("a way").extend(p.laid);
+    list.push(way);
     Ok(())
 }
 

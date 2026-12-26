@@ -437,6 +437,17 @@ impl Area {
         } else {
             (raw, tail)
         };
+        let plain;
+        let (raw, tail) = if cmd == "path"
+            && self.quality != Quality::Hero
+            && super::compile::ground::modelled(tail.split('#').next().unwrap_or(""))
+        {
+            let line = raw.split('#').next().unwrap_or("").trim_end();
+            plain = format!("{line} detail={}", self.quality.name());
+            (plain.as_str(), head(&plain).1)
+        } else {
+            (raw, tail)
+        };
         if !shorthand(cmd) {
             if matches!(cmd, "mat" | "material") {
                 self.overrides.insert(head(tail).0.into());
