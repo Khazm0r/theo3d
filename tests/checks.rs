@@ -400,7 +400,7 @@ fn things_at_their_place_stay_silent() {
         "row Grave 3 -3,-28 2,0 snap=true\nput Well 1,1 in=Yard\nput bed 1,1 in=Bedroom\n\
          put bed -34,-22 snap=true\nput campfire -30,-19 snap=true\nput tent -26,-20 snap=true\n\
          put shelf 28,-20 snap=true\nput FlowerBed 12,-12 snap=true\nput Inkwell 1,-1 in=Bedroom\n\
-         put Grave 1,1 in=Side\nput shelf 1,3.7 in=Kitchen",
+         put Grave 1,1 in=Side\nput shelf 1,3.7 in=Kitchen\nput Well 3,-25 snap=true",
     );
     silent("at home", &text);
 }

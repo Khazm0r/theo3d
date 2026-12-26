@@ -133,17 +133,7 @@ const RULES: [Rule; 26] = [
         words: &["well", "waterwell"],
         ends: &["brunnen"],
         not: &["ink", "stair", "stairs", "light", "fare"],
-        odd: &[
-            REST,
-            &[
-                "living",
-                "dining",
-                "tavern",
-                "treasury",
-                "throne",
-                "graveyard",
-            ],
-        ],
+        odd: &[REST, &["living", "dining", "tavern", "treasury", "throne"]],
         better: &["yard", "farm", "market", "garden", "outside"],
         ..NONE
     },

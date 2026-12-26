@@ -37,7 +37,7 @@ Theo looks at an area the way a player would and says what is wrong, where, and 
 | Beds, wardrobes, shelves, desks, thrones, stoves, bathtubs | Under the open sky, in a scene that has rooms. A camp or market may have most of them. |
 | Anvils, forges, toilets | In a bedroom, dining room, library and the like. |
 | Campfires | Right beside a tent, cart, stall, haystack, bed, shelf or curtain. |
-| Wells | On or right beside a grave, or in a graveyard. |
+| Wells | On or right beside a grave. Elsewhere in a graveyard they are fine. |
 | `shelf` `wardrobe` `chest` `stove` `hooks` `throne` of the catalog | With the front to a wall closer than 0.45 m. |
 
 * The name of a model says what it is, in English or German. Its last word decides: `StoneWell`, `well_2` and `Steinbrunnen` are wells, `WellStone` and `Inkwell` are not. A `prefab` or `asset` is what its kind says, whatever its name. Words with two meanings and things below 0.5 m are left out.
