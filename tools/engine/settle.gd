@@ -37,5 +37,36 @@ func wait(area: Node3D, camera: Camera3D) -> void:
             meshes += 1
     if meshes == 0:
         failed.append("nothing to draw")
+    if area.has_node("Grass"):
+        failed.append_array(blades(area.get_node("Grass")))
     print("THEO_SETTLE ", JSON.stringify({"failed": failed, "ms": time, "meshes": meshes}))
     quit(1 if failed else 0)
+
+# A farther chunk of grass has the first blades of a nearer one, so nobody
+# sees the change. At the end of its reach the grass has the colour of the soil.
+func blades(grass: Node3D) -> Array:
+    var failed := []
+    if grass._chunks.is_empty():
+        failed.append("no grass around the camera")
+    if grass.material.get_shader_parameter("soil")[3] != 1.0:
+        failed.append("the grass does not know its soil")
+    for density in [0.5, 1.0, 2.0]:
+        grass.density = density
+        for level in range(1, grass.LEVELS.size()):
+            if grass._from(level) <= grass._from(level - 1) \
+                or density * grass._share(grass._from(level)) > grass.LEVELS[level]:
+                failed.append("level %d of the grass starts too early" % level)
+    var last := {}
+    for level: int in grass._meshes.size():
+        var arrays: Array = grass._meshes[level].surface_get_arrays(0)
+        var here := {}
+        for i in arrays[Mesh.ARRAY_VERTEX].size():
+            var p: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
+            if p.y == 0.0:
+                here[Vector2(p.x, p.z)] = arrays[Mesh.ARRAY_TEX_UV][i].y
+        for root in here:
+            if level > 0 and last.get(root) != here[root]:
+                failed.append("level %d of the grass has other blades" % level)
+                break
+        last = here
+    return failed
