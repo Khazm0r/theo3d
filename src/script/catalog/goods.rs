@@ -34,11 +34,11 @@ pub(super) fn variants(name: &str) -> usize {
         "shelf" => stores::COPIES,
         "hooks" => 3,
         "bed" | "bowl" | "book" => 3,
-        "sack" | "hoard" => 2,
+        "sack" | "hoard" | "sarcophagus" => 2,
         _ => 1,
     }
 }
-pub(super) const THINGS: [Thing; 33] = [
+pub(super) const THINGS: [Thing; 37] = [
     Thing {
         name: "table",
         size: [1.8, 0.9, 0.75],
@@ -236,6 +236,30 @@ pub(super) const THINGS: [Thing; 33] = [
         size: [0.2, 0.27, 0.11],
         boxes: 0,
         make: seats::home::book,
+    },
+    Thing {
+        name: "sarcophagus",
+        size: [1.1, 2.3, 0.98],
+        boxes: 1,
+        make: seats::home::tombs::sarcophagus,
+    },
+    Thing {
+        name: "altar",
+        size: [1.8, 0.85, 1.],
+        boxes: 1,
+        make: seats::home::tombs::altar,
+    },
+    Thing {
+        name: "brazier",
+        size: [0.68, 0.68, 1.36],
+        boxes: 1,
+        make: seats::home::tombs::brazier,
+    },
+    Thing {
+        name: "cage",
+        size: [2.3, 2., 2.25],
+        boxes: 6,
+        make: seats::home::tombs::cage,
     },
 ];
 pub(super) fn find(kind: &str) -> Option<&'static Thing> {

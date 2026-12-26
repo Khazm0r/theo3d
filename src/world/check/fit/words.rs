@@ -14,7 +14,7 @@ pub(crate) const SITES: [&str; 8] = [
     "yard",
 ];
 /// Everything that `fits` takes.
-pub(crate) const PLACES: [&str; 30] = [
+pub(crate) const PLACES: [&str; 32] = [
     "anywhere",
     "inside",
     "outside",
@@ -34,6 +34,8 @@ pub(crate) const PLACES: [&str; 30] = [
     "bath",
     "church",
     "crypt",
+    "shrine",
+    "cells",
     "barn",
     "greenhouse",
     "cave",

@@ -43,6 +43,63 @@ impl BoxGroup {
             list.join(", ")
         )
     }
+    /// The convex hull of its parts, around the centre of `shape`.
+    pub fn hull(&self, id: &str, scene: &Scene) -> String {
+        let c = self.shape().0;
+        let parts = self.members.iter().map(|i| &scene.parts()[*i].solid);
+        let list: Vec<_> = parts
+            .flat_map(|s| s.mesh().vertices.iter())
+            .flat_map(|p| [p.x - c.x, p.z - c.z, c.y - p.y])
+            .map(|v| (v as f32).to_string())
+            .collect();
+        format!(
+            "[sub_resource type=\"ConvexPolygonShape3D\" id=\"{id}\"]\npoints = PackedVector3Array({})",
+            list.join(", ")
+        )
+    }
+    /// The same as a step of winding stairs. Both ends point at the origin of
+    /// the model, so that the next one goes on without an edge. Such a slope
+    /// is twisted, narrow strips follow it where one hull would be too steep.
+    pub fn wind(&self, id: &str) -> String {
+        let (c, size) = self.shape();
+        let b = self.bounds;
+        let (side, near, far) = if c.x < 0. {
+            (-1., -b.max.x, -b.min.x)
+        } else {
+            (1., b.min.x, b.max.x)
+        };
+        let near = near.max(0.05 * far);
+        let n = (libm::log(far / near) / 0.08).ceil().clamp(1., 40.) as usize;
+        let slope = b.max.y / far;
+        let z = 0.5 * size.z;
+        // Low and high end of the slope and what lies below, across strips.
+        let line = |i: usize| {
+            let r = near + (far - near) * i as f64 / n as f64;
+            let r = if i == n { far } else { r };
+            let x = side * r - c.x;
+            let [lo, hi] = [-1., 1.].map(|k| k * r * slope - c.y);
+            [[x, lo, -z], [x, hi, z], [x, hi, -z]]
+        };
+        let mut list = vec![];
+        for i in 0..n {
+            let ([a, b, c], [d, e, f]) = (line(i), line(i + 1));
+            for quad in [[a, d, e, b], [b, e, f, c], [c, f, d, a]] {
+                let [p, q, r, s] = quad;
+                list.extend([p, q, r, p, r, s]);
+            }
+        }
+        let ends = [line(0), line(n)];
+        list.extend(ends.into_iter().flatten());
+        let list: Vec<_> = list
+            .into_iter()
+            .flat_map(|[x, y, z]| [x, z, -y])
+            .map(|v| v.to_string())
+            .collect();
+        format!(
+            "[sub_resource type=\"ConcavePolygonShape3D\" id=\"{id}\"]\ndata = PackedVector3Array({})\nbackface_collision = true",
+            list.join(", ")
+        )
+    }
 }
 /// The trunk of a plant. Nothing stops at its leaves.
 pub(crate) fn trunk([radius, height]: [f64; 2]) -> Vec<BoxGroup> {

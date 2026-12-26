@@ -119,6 +119,9 @@ fn places(scene: &mut String, zones: &[Zone]) {
             godot_size(z.size)
         )
         .unwrap();
+        if let Some(n) = z.sides {
+            writeln!(scene, "metadata/sides = {n}").unwrap();
+        }
     }
 }
 
@@ -229,7 +232,14 @@ fn boxes(scene: &mut String, models: &[Model], used: impl Fn(usize) -> bool) {
     for (i, m) in models.iter().enumerate().filter(|(i, _)| used(*i)) {
         for (j, b) in m.boxes.iter().enumerate() {
             if m.ramp {
-                writeln!(scene, "\n{}", b.ramp(&format!("B{i}_{j}"))).unwrap();
+                let id = format!("B{i}_{j}");
+                let shape = if m.wind { b.wind(&id) } else { b.ramp(&id) };
+                writeln!(scene, "\n{shape}").unwrap();
+                continue;
+            }
+            if m.hull {
+                let shape = b.hull(&format!("B{i}_{j}"), &m.source);
+                writeln!(scene, "\n{shape}").unwrap();
                 continue;
             }
             writeln!(

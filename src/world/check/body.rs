@@ -24,6 +24,8 @@ struct Block {
     half: Vec3,
     turn: (f64, f64),
     ramp: bool,
+    /// Where the origin of a winding step lies beside its middle.
+    wind: Option<f64>,
     /// Placement it belongs to.
     owner: usize,
 }
@@ -33,13 +35,19 @@ impl Block {
         let [x, y] = [x - self.mid.x, y - self.mid.y];
         [c * x + s * y, c * y - s * x]
     }
+    /// Half the length of a ramp there. Winding steps narrow to the origin.
+    fn long(&self, u: f64) -> f64 {
+        let part = |o: f64| (u - o).abs() / (o.abs() + self.half.x);
+        self.half.y * self.wind.map_or(1., |o| part(o).clamp(0.02, 1.))
+    }
     /// Height of its upper side at a position inside its outline.
     fn top(&self, x: f64, y: f64) -> Option<f64> {
         let [u, v] = self.local(x, y);
         // Two boxes that touch leave no crack between them.
         (u.abs() <= self.half.x + CRACK && v.abs() <= self.half.y + CRACK).then(|| {
             let share = if self.ramp {
-                (v / self.half.y).min(1.)
+                let share = (v / self.long(u)).min(1.);
+                self.wind.map_or(share, |_| share.max(-1.))
             } else {
                 1.
             };
@@ -52,14 +60,15 @@ impl Block {
         let side = |d: f64, h: f64| (d.abs() - h).max(0.);
         let flat = side(u, self.half.x).hypot(side(v, self.half.y));
         let top = if self.ramp {
-            self.mid.z + self.half.z * (v / self.half.y).clamp(-1., 1.)
+            self.mid.z + self.half.z * (v / self.long(u)).clamp(-1., 1.)
         } else {
             self.mid.z + self.half.z
         };
         let mut up = (low - top).max(self.mid.z - self.half.z - high).max(0.);
         if self.ramp && up > 0. {
             // Straight to the slope instead of straight down.
-            up *= self.half.y / self.half.y.hypot(self.half.z);
+            let long = self.long(u);
+            up *= long / long.hypot(self.half.z);
         }
         flat.hypot(up)
     }
@@ -239,6 +248,7 @@ impl<'a> Hall<'a> {
                     half: size * (0.5 * scale),
                     turn: libm::sincos(f64::from(item.yaw).to_radians()),
                     ramp: model.ramp,
+                    wind: model.wind.then_some(-mid.x * scale),
                     owner,
                 };
                 hall.add(block);

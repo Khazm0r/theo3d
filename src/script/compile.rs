@@ -233,11 +233,25 @@ fn options(w: &mut Words<'_>) -> Result<Value> {
         prop["colliders"] = json!(count(n, 256)?);
     }
     // One slope over the whole model instead of boxes, for stairs.
-    if w.flag("ramp")? {
+    let ramp = w.pop("ramp");
+    let wind = ramp == Some("wind");
+    if let Some(v) = ramp.filter(|_| !wind) {
+        w.usual("ramp", v);
+    }
+    if wind || w.flag("ramp")? {
         if prop.get("colliders").is_none() {
             return Err(error("ramp=true needs colliders=1").detail("option", "ramp"));
         }
         prop["ramp"] = json!(true);
+        if wind {
+            prop["wind"] = json!(true);
+        }
+    }
+    if w.flag("hull")? {
+        if prop.get("colliders").is_none() || prop.get("ramp").is_some() {
+            return Err(error("hull=true needs colliders=N and no ramp=").detail("option", "hull"));
+        }
+        prop["hull"] = json!(true);
     }
     if let Some(n) = w.pop("atlas") {
         let side = count(n, 2048)?;
@@ -922,6 +936,16 @@ impl State {
                     at: w.place()?,
                     size: w.point()?,
                     yaw: w.opt("yaw", 0.)?,
+                    sides: match w.pop("sides") {
+                        Some(s) => {
+                            let n = count(s, 64)?;
+                            if n < 8 || n % 4 != 0 {
+                                return Err(error("use sides= 8, 12, 16 or more for a zone"));
+                            }
+                            Some(n)
+                        }
+                        None => None,
+                    },
                     line,
                 };
                 if self

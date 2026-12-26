@@ -3,7 +3,7 @@
 use super::*;
 
 /// Pieces that carry others.
-pub(super) const SURFACES: [&str; 7] = [
+pub(super) const SURFACES: [&str; 8] = [
     "table",
     "counter",
     "desk",
@@ -11,9 +11,10 @@ pub(super) const SURFACES: [&str; 7] = [
     "crate",
     "workbench",
     "chest",
+    "altar",
 ];
 
-const NAMES: [(&str, &str); 45] = [
+const NAMES: [(&str, &str); 53] = [
     ("kitchen", "kitchen"),
     ("bakery", "kitchen"),
     ("scullery", "kitchen"),
@@ -28,6 +29,14 @@ const NAMES: [(&str, &str); 45] = [
     ("treasur", "treasury"),
     ("vault", "treasury"),
     ("hoard", "treasury"),
+    ("crypt", "crypt"),
+    ("tomb", "crypt"),
+    ("grave", "crypt"),
+    ("shrine", "shrine"),
+    ("chapel", "shrine"),
+    ("prison", "cells"),
+    ("dungeon", "cells"),
+    ("gaol", "cells"),
     ("dorm", "dormitory"),
     ("barrack", "dormitory"),
     ("bunk", "dormitory"),
@@ -147,6 +156,9 @@ impl Den<'_> {
             "library" => self.study(true),
             "store" => self.store(),
             "treasury" => self.treasury(),
+            "crypt" => self.crypt(),
+            "shrine" => self.shrine(),
+            "cells" => self.cells(),
             "throne" => self.throne(),
             "guard" => self.guard(),
             "workshop" => self.workshop(),
@@ -986,6 +998,105 @@ impl Den<'_> {
         g.used(i);
         let yaws = self.square();
         self.open(&g, &yaws, Spot::Spread);
+    }
+    /// Fire bowls while the scene has lamps for them.
+    fn bowls(&mut self, n: usize, spot: Spot) {
+        for _ in 0..n {
+            if self.flames == 0 {
+                return;
+            }
+            let mut g = Group::default();
+            g.put("brazier", [0., -0.4], 0.);
+            if !self.wall(0.8, &g, spot) {
+                return;
+            }
+        }
+    }
+    pub(super) fn crypt(&mut self) {
+        // One coffin for the lord of the place, the others along the walls.
+        if self.area() > 34. {
+            let mut g = Group::default();
+            g.put("sarcophagus", [0.; 2], 0.);
+            let yaws = self.square();
+            self.open(&g, &yaws, Spot::Middle);
+        }
+        self.bowls(1, Spot::Far);
+        // A large tomb has rows in the open too.
+        for _ in 0..(self.area() / 45.) as usize {
+            let mut g = Group::default();
+            g.put("sarcophagus", [0.; 2], 0.);
+            let yaws = self.square();
+            self.open(&g, &yaws, Spot::Spread);
+        }
+        for _ in 0..self.many(11.).clamp(1, 12) {
+            let mut g = Group::default();
+            g.put("sarcophagus", [0., -1.17], 0.);
+            if !self.wall(1.5, &g, Spot::Row) {
+                break;
+            }
+        }
+        let n = self.many(45.).clamp(1, 3);
+        self.bowls(n, Spot::Corner);
+        for _ in 0..self.many(30.).clamp(1, 4) {
+            self.piece("stand", &["candle"], Spot::Spread);
+        }
+    }
+    pub(super) fn shrine(&mut self) {
+        let mut g = Group::default();
+        let i = g.put("altar", [0., -0.75], 0.);
+        for x in [-0.62, 0.62] {
+            self.top(&mut g, i, "candle", [x, 0.05], 0.);
+        }
+        self.top(&mut g, i, "bowl", [0., 0.05], 0.);
+        g.marks.push(([0., -1.75], 0.4));
+        if self.floor.size[1].min(self.floor.size[0]) > 4.5 {
+            g.rug("rug", [0., -2.3], 90.);
+        }
+        let entry = self.entry();
+        let far = entry.map_or(2, |d| (d.side + 2) % 4);
+        self.must(|den| {
+            [Spot::Side(far), Spot::Far, Spot::Any]
+                .into_iter()
+                .any(|spot| den.wall(1.9, &g, spot))
+        });
+        let n = self.many(28.).clamp(1, 4);
+        self.bowls(n, Spot::Corner);
+        for _ in 0..self.many(16.).clamp(1, 8) {
+            if !self.piece("bench", &[], Spot::Row) {
+                break;
+            }
+        }
+        self.piece("lectern", &[], Spot::Any);
+        self.piece("stand", &["jug", "bowl"], Spot::Any);
+        self.piece("chest", &[], Spot::Corner);
+    }
+    pub(super) fn cells(&mut self) {
+        let mut free = false;
+        for k in 0..self.many(12.).clamp(1, 12) {
+            let mut g = Group::default();
+            let i = g.put("cage", [0., -1.02], 0.);
+            g.used(i);
+            let fits = if k == 0 {
+                self.wall(2.32, &g, Spot::Far) || self.wall(2.32, &g, Spot::Row)
+            } else {
+                self.wall(2.32, &g, Spot::Row)
+            };
+            // Between narrow bays no cage fits, there they stand free.
+            free |= k == 0 && !fits;
+            let yaws = [0., 90., 180., 270.];
+            if !(fits || free && k < 3 && self.open(&g, &yaws, Spot::Any)) {
+                break;
+            }
+        }
+        // A place for whoever has the keys.
+        let g = self.round("stool");
+        let yaws = self.square();
+        self.open(&g, &yaws, Spot::Spread);
+        self.bowls(1, Spot::Any);
+        self.piece("rack", &[], Spot::Any);
+        self.piece("bench", &[], Spot::Any);
+        let n = self.many(40.).clamp(1, 3);
+        self.stores(n, &["barrel", "sack", "crate"], Spot::Corner);
     }
     fn throne(&mut self) {
         let mut g = Group::default();

@@ -8,6 +8,28 @@ impl Room<'_> {
     fn rises(&self, ground: f64) -> bool {
         self.at[2] + self.size[2] + 0.5 * STOREY > ground - 0.1
     }
+    /// Rectangles that fill its floor. Those of a round room end in its walls.
+    fn opening(&self) -> Vec<[f64; 4]> {
+        let q = self.inner().0;
+        if self.round.is_none() {
+            return vec![q];
+        }
+        let (n, half) = (8, 0.5 * (q[1] - q[0]));
+        let mid = [0.5 * (q[0] + q[1]), 0.5 * (q[2] + q[3])];
+        let at = |i: i32| half * f64::from(i) / f64::from(n);
+        (-n..n)
+            .map(|i| {
+                let near = at(i).abs().min(at(i + 1).abs());
+                let long = (half * half - near * near).sqrt();
+                [
+                    mid[0] + at(i),
+                    mid[0] + at(i + 1),
+                    mid[1] - long,
+                    mid[1] + long,
+                ]
+            })
+            .collect()
+    }
 }
 /// Outer edges of rooms, without those inside of a larger one.
 fn outlines<'a>(all: impl Iterator<Item = &'a Room<'a>>) -> Vec<[f64; 4]> {
@@ -36,7 +58,7 @@ impl Plan<'_> {
                 cellars.push(q);
                 // A tall cellar also opens the ground above.
                 if r.rises(ground) {
-                    holes.push(r.inner().0);
+                    holes.extend(r.opening());
                 }
             }
         }
@@ -45,6 +67,12 @@ impl Plan<'_> {
             let level = self.rooms[s.upper].at[2];
             if low < ground - 0.1 && level > ground - 0.1 {
                 holes.push(s.rect(s.well).0);
+            }
+        }
+        for s in &self.spirals {
+            let (low, r) = (&self.rooms[s.lower], &self.rooms[s.upper]);
+            if low.at[2] < ground - 0.1 && r.at[2] > ground - 0.1 && !low.rises(ground) {
+                holes.extend(low.opening());
             }
         }
         Ask {

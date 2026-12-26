@@ -247,7 +247,7 @@ impl Watch<'_> {
                 (y + 1 < ny).then_some(k + nx),
             ];
             for n in next.into_iter().flatten() {
-                if inner[n] {
+                if inner[n] || !r.round(place(n)) {
                     continue;
                 }
                 let (p, q) = (at(k), at(n));
@@ -308,11 +308,13 @@ impl Watch<'_> {
                     let s = 0.05 + i as f64 * step - 0.5 * long;
                     let [x, y] = turn(s, 0.5 * deep - 0.25f64.min(0.3 * deep));
                     let p = r.point(x, y, z);
+                    let round = r.round([x, y]);
                     let [dx, dy] = turn(0., 1.);
                     let dir = r.point(dx, dy, 0.) - r.at;
                     // Wall above the slit, or below it, so this is no door.
                     let wall = r.point(x, y, if name == "foot" { 1. } else { h - 0.5 });
                     let open = i < n
+                        && round
                         && self.seen(p, dir).is_none()
                         && self.see(wall, dir).is_some_and(|h| h.0 < 1.5)
                         && doors.iter().all(|q| q.distance(p) > 2.5)

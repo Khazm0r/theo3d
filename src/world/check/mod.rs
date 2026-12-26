@@ -235,6 +235,7 @@ impl<'a> Scene<'a> {
                 at: p.at,
                 size: p.size,
                 yaw: p.yaw,
+                sides: None,
                 line: p.line,
             });
         }
@@ -252,6 +253,15 @@ impl Zone {
         let (s, c) = libm::sincos(self.yaw.to_radians());
         let d = p - self.at;
         [c * d.x + s * d.y, c * d.y - s * d.x]
+    }
+    /// Whether a place lies before all walls of a round room.
+    fn round(&self, [x, y]: [f64; 2]) -> bool {
+        self.sides.is_none_or(|n| {
+            (0..n).all(|k| {
+                let (s, c) = libm::sincos(std::f64::consts::TAU * k as f64 / n as f64);
+                x * c + y * s < 0.5 * self.size.x - 0.05
+            })
+        })
     }
     /// Whether a point is above its floor and below its ceiling.
     pub(super) fn holds(&self, p: Vec3, margin: f64) -> bool {

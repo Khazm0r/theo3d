@@ -35,6 +35,7 @@ impl State {
                 name,
                 at,
                 size: Vec3::new(positive(x)?, positive(y)?, 0.),
+                sides: None,
                 yaw: w.opt("yaw", 0.)?,
                 line,
             },

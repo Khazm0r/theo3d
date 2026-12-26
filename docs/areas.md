@@ -156,8 +156,9 @@ put table 0,-1 in=Kitchen
 | --- | --- |
 | `building ID` | `at=x,y,z yaw=degrees` for the whole house. `style`, `windows`, `arch`, `roof`, `glass` and `columns` are defaults for all rooms. |
 | `room NAME W,D,H` | `right`, `left`, `front`, `behind`, `above` or `under=ROOM`. `shift=2` slides it along the wall, `shift=x,y` over or under a room. `gap=3` leaves a distance and bridges it with a passage. `door=none\|open\|WIDTH`. `along=x` turns the length of the hall across. All options of `hall` but `doors` work here too. |
+| `tower NAME W,H` | A [round tower](#round-rooms-and-towers) of several floors, placed like a room. |
 | `link A B` | Another doorway between two rooms that touch, or stairs between two that lie above each other. `door=`, `shift=`. |
-| `corridor A B` | A way between two rooms that do not touch, straight or with bends. `width=`, `height=`, `style=`, `door=`. |
+| `corridor A B` | A way between two rooms that do not touch, straight or with bends. `width=`, `height=`, `style=`, `door=`, `windows=`, `arch=`, `roof=`. |
 | `entrance ROOM [SIDE]` | The way in, by default at the front of the first room, or at another side where a room stands close before it. `entrance none` closes the house. |
 
 The first room stands in the middle of `at`. A doorway is 1.4 to 2.4 m wide and lies in the middle of the shared wall. Stairs start where both floors have room for them, with an opening in the ceiling and a rail. The slabs or boards of the upper floor are cut along the opening. A storey is as high as the lower room plus 0.6 m. `in=ROOM` after `put` counts from the middle of a room and turns with the house. Only rooms with the same floor height can touch in a doorway.
@@ -165,6 +166,51 @@ The first room stands in the middle of `at`. A doorway is 1.4 to 2.4 m wide and 
 Each room keeps the wall of its own style, both stand back to back. Windows are left out where a room lies behind the wall, columns and furniture of the style where a doorway or stairs need the place. If rooms overlap or no way leads to one, the message names both. A vault leaves low side walls, use `roof=beams` there if a doorway does not fit. The rooms share the lamps of a scene and equal models, so twenty rooms need between 40 and 250 models, depending on the style and the number of different sizes. Furniture adds 30 to 40. Largest rooms get their light first.
 
 A Godot export contains a `Marker3D` for each room below `Rooms/ID`, with its size as metadata, and `entrance`. `python tools/engine/walk.py GODOT EXPORT` sends a real character body of 1.8 m through all doors and stairs and names each room it cannot reach. With `--script AREA.ths` it also walks to every doorway and seat of [furnished rooms](#furnish-a-room). `start=x,y,z goal=x,y,z` checks other areas, `reach=60` limits the search in a landscape. [Check a finished area](check.md) adds pictures and frame times. [The whole keep](../examples/script/keep.ths).
+
+#### Round rooms and towers
+
+`sides=8`, `12`, `16` or `round` on a `room` line makes it round. Width and depth are the same, 3.4 to 30 m. The largest number of sides that leaves a wall wide enough for a doorway is `round`. Doors to neighbours lie in the wall that faces them, in the middle of the room.
+
+`tower` puts several round rooms on top of each other and joins them with stairs. It works as a line of a `building` and alone:
+
+```text
+world Keep seed=4
+building Keep style=castle furnish=auto
+  room Hall 12,16,6
+  tower Keep 8,4 floors=3 right=Hall
+end
+tower Watch 7,3.6 floors=4 at=30,0 style=nordic top=spire
+```
+
+| Setting | Effect |
+| --- | --- |
+| `W,H` | Width, at least 4 m, and height of each floor. |
+| `floors=3` | 1 to 12. The rooms are called `Keep`, `Keep_2`, `Keep_3`. Battlements add `Keep_top`, where people stand in the open. |
+| `sides=round` | `8`, `12`, `16` or `round`. |
+| `stairs=` | `wall` climbs along the wall, usual from 5.6 m. `newel` winds around a pillar in the middle, for widths up to 7 m. |
+| `top=` | `battlements` (`castle`, `dwarven`), `spire`, `dome` (`desert`, `temple`) or `flat` (`station`, `industrial`). |
+
+Windows follow the stairs: where a flight passes a wall, its loophole rises with the steps. Furniture keeps the flight and its landings free. A zone of a round room carries `sides=`.
+
+### Dungeons
+
+One line builds a gate, a stair down, a main way to a goal room, side rooms with a purpose and further ways between them.
+
+```text
+world Below seed=4
+dungeon Depths style=stone rooms=12 seed=3
+```
+
+| Setting | Effect |
+| --- | --- |
+| `rooms=12` | 5 to 32 rooms with the gate. `castle`, `nordic` and `temple` hold up to 24, `dwarven`, `elven` and `underworld` 18, `desert` 12, because their walls carry more detail. |
+| `levels=` | Floors below the ground, 1 to 5, by default 1 to 3 depending on `rooms`. Each needs three rooms. |
+| `seed=` | Another plan, by default the seed of the world. |
+| `goal=` | `throne`, `treasury`, `crypt` or `shrine` at the end of the main way. |
+| `deep=STYLE` | Another style for the lowest floor. |
+| `at= yaw= base= furnish= arch= roof= columns= windows= glass=` | As for `building`. Cellars have no windows. |
+
+Every room can be reached, at least one loop lies beside the main way if the plan has room for it, and each room and corridor is a zone. The rooms are named by what they are for, such as `Guardroom`, `Cells`, `Crypt`, `Shrine` or `Hoard`. Large dungeons repeat sizes and are drawn like `quality standard`, so that they fit into one scene. `--unpack` prints the lines of the `building` as a comment above the models. Copy them without the `#` to move rooms, add doors or change furniture. Below a `landscape` line the entrance stands on the terrain and everything else lies in the ground.
 
 #### Large buildings in Godot
 
@@ -231,13 +277,14 @@ furnish 0,-30,0 camp size=18,18
 | `furnish ROOM [KIND]` | A room, a hall or cave by its `id` (`ThHall` and `ThCave` without one), or all rooms of a building. Replaces the word on the line above. Settings: `density=.1..2`, `seed=`, `style=` |
 | `furnish x,y,z KIND size=W,D` | A free rectangle, also outside. `yaw=` turns it. On a `ground` the pieces follow its height |
 
-Kinds are `tavern kitchen bedroom dormitory dining study library store treasury throne guard workshop bath camp passage empty`. `empty` leaves a few things behind. `auto`, the default, goes by the name of the room (`Kitchen`, `Cellar`, `Guardroom`, `Smithy`, `Bath`) and otherwise by its size.
+Kinds are `tavern kitchen bedroom dormitory dining study library store treasury throne guard workshop bath crypt shrine cells camp passage empty`. `empty` leaves a few things behind. `auto`, the default, goes by the name of the room (`Kitchen`, `Cellar`, `Guardroom`, `Smithy`, `Bath`) and otherwise by its size.
 
 * The furniture comes after all other lines. It leaves room for what the script puts into the room and for benches, thrones and columns of the hall.
 * Doorways, stairs and links stay connected by ways at least 1 m wide where the room allows it. The first 1.4 m behind a doorway stay free. Every bed, chair and stool can be reached. High pieces do not stand before windows.
 * Candles, hearths and stoves are [lamps](#lamps-in-the-game) and share the light of the scene.
 * Shelves in one room hold different things that fit it: books in a library, food and dishes in a kitchen, jars and bottles in a store, tools in a workshop, linen in a bedroom.
 * `bath` has a tub full of water in the look of the style, a stand with a bowl and a mirror, towels and pails. From about 42 m² on it is a bath house with a pool, benches along the walls and more tubs in the largest. `auto` finds it by `Bad`, `Badezimmer`, `Bath`, `Baths`, `Bathroom`, `Therme`, `Waschraum` or `Washroom`. The water moves in Godot, and the walls of a pool have boxes, its water has none.
+* `crypt` has stone coffins and bowls of fire, `shrine` an altar with candles, a rug and benches, `cells` cages along the walls and a table for the guard. `auto` finds them by names such as `Crypt`, `Tomb`, `Chapel`, `Prison` or `Dungeon`. The pieces are also there one by one: `sarcophagus`, `altar`, `brazier`, `cage`.
 * In `station` the same words give what belongs on board: consoles around a display for `throne`, computers for `library`, bunks and lockers for `dormitory`, freight for `store`, suits for `guard`, cabins with showers for `bath`. There `auto` makes the largest room without a word such a bridge, and `rack` holds suits, `hoard` crystals, and `campfire` is a heater.
 * A scene holds 256 materials. When they run short, furniture uses similar ones that are already there. Nine styles in one scene still fit.
 * Rooms that are too full or too small get less. A hall above 40 by 60 m is furnished around its middle.

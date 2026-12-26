@@ -73,6 +73,8 @@ impl Quality {
 #[derive(Default)]
 struct Area {
     text: String,
+    /// Many small rooms get fewer boxes for each wall.
+    sparse: bool,
     origins: Vec<u32>,
     line: usize,
     quality: Quality,
@@ -168,6 +170,8 @@ fn shorthand(c: &str) -> bool {
             | "lighting"
             | "hall"
             | "building"
+            | "tower"
+            | "dungeon"
             | "furnish"
             | "cave"
             | "canyon"
@@ -238,7 +242,7 @@ fn style(tail: &str) -> Option<&str> {
 /// The style that furniture takes over from a line, if it sets one.
 fn mood<'a>(cmd: &str, tail: &'a str, own: &Styles) -> Option<&'a str> {
     match cmd {
-        "hall" | "building" => Some(style(tail).unwrap_or("stone")),
+        "hall" | "building" | "tower" | "dungeon" => Some(style(tail).unwrap_or("stone")),
         "cave" | "canyon" => style(tail).filter(|s| own.contains_key(*s)),
         _ => None,
     }
@@ -720,9 +724,9 @@ pub(super) fn expand_with<'a>(
                 scene.world_seed = option(t, "seed=").and_then(|s| s.parse().ok()).unwrap_or(1);
                 scene.joined = option(t, "origin=").is_some();
             }
-            "hall" | "cave" | "canyon" | "building" => {
+            "hall" | "cave" | "canyon" | "building" | "tower" | "dungeon" => {
                 scene.rooms = true;
-                scene.overview |= c == "building" && scene.grounded;
+                scene.overview |= matches!(c, "building" | "tower" | "dungeon") && scene.grounded;
                 if scene.mood.is_empty() {
                     scene.mood = mood(c, t, &scene.styles).unwrap_or("").into();
                 }
@@ -796,6 +800,30 @@ pub(super) fn expand_with<'a>(
                 scene.rehearse(&all);
             }
             house = Some((i + 1, tail, vec![]));
+            continue;
+        }
+        if matches!(cmd, "tower" | "dungeon") {
+            if scene.text.is_empty() {
+                let e = error("the first instruction must be world NAME");
+                return Err(e.detail("line", i + 1));
+            }
+            let outside = |s: &str| packs.contains_key(s) && !own.contains_key(s);
+            linked |= [style(tail), option(tail, "deep=")]
+                .into_iter()
+                .flatten()
+                .any(outside);
+            scene.line = i + 1;
+            scene.mood = style(tail).unwrap_or("stone").into();
+            scene
+                .metric(|a| {
+                    a.palette()?;
+                    if cmd == "tower" {
+                        a.tower(tail)
+                    } else {
+                        a.dungeon(tail)
+                    }
+                })
+                .map_err(|e| e.detail("line", i + 1))?;
             continue;
         }
         match cmd {

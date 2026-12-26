@@ -2,6 +2,7 @@
 //! other. This file reads the block and solves the floor plan, `house` builds
 //! it. X runs to the right, Y to the back, the front looks towards -Y.
 use super::own::Own;
+use super::round::{Round, Spiral};
 use super::*;
 use std::collections::{HashSet, VecDeque};
 
@@ -55,7 +56,7 @@ impl Rect {
     }
 }
 /// Outwards from a side.
-fn away(s: usize) -> f64 {
+pub(super) fn away(s: usize) -> f64 {
     if s == 1 || s == 2 { 1. } else { -1. }
 }
 /// A box that starts at `from` on side `s` of something and reaches `deep`
@@ -116,6 +117,10 @@ pub(super) struct Room<'a> {
     pub covered: bool,
     pub raised: bool,
     roofed: bool,
+    /// Collision boxes for one row of bays.
+    pub boxes: usize,
+    /// Eight or more walls around a middle, inside the square of `size`.
+    pub round: Option<Round>,
 }
 impl<'a> Hall<'a> {
     /// A hall in a style, with the options of `w`.
@@ -161,6 +166,28 @@ impl Room<'_> {
     }
     pub fn outer(&self) -> Rect {
         self.rect(true)
+    }
+    /// The range of a wall on this side in which a door may stand.
+    fn reach(&self, side: usize) -> [f64; 2] {
+        self.face(self.inner(), side)
+    }
+    /// Only one wall of a round room touches a side of its square.
+    pub fn face(&self, square: Rect, side: usize) -> [f64; 2] {
+        let (_, [a, b]) = square.side(side);
+        match &self.round {
+            Some(r) => {
+                let half = 0.5 * (b - a) * r.slope();
+                [0.5 * (a + b) - half, 0.5 * (a + b) + half]
+            }
+            None => [a, b],
+        }
+    }
+    /// The largest rectangle inside its walls.
+    fn clear(&self) -> Rect {
+        match &self.round {
+            Some(_) => self.inner().grow(-0.15 * self.size[0]),
+            None => self.inner(),
+        }
     }
     /// The side of the plan seen from the hall: near, right, far, left.
     pub fn local(&self, side: usize) -> usize {
@@ -438,6 +465,7 @@ fn turned([x, y]: [f64; 2], quarter: usize) -> [f64; 2] {
 pub(super) struct Plan<'a> {
     pub rooms: Vec<Room<'a>>,
     pub stairs: Vec<Stairs>,
+    pub spirals: Vec<Spiral>,
     /// Room and side of the way in.
     pub entrance: Option<(usize, Opening)>,
     links: Vec<[usize; 2]>,
@@ -486,6 +514,7 @@ impl<'a> Plan<'a> {
         let mut plan = Self {
             rooms: vec![],
             stairs: vec![],
+            spirals: vec![],
             entrance: None,
             links: vec![],
         };
@@ -497,7 +526,7 @@ impl<'a> Plan<'a> {
                 let (cmd, tail) = super::super::head(raw);
                 let mut w = Words::parse(tail, unit)?;
                 match cmd {
-                    "room" => {
+                    "room" | "tower" => {
                         let name = w.name()?;
                         if name == "entrance" {
                             return Err(error("a room cannot be called entrance"));
@@ -508,16 +537,39 @@ impl<'a> Plan<'a> {
                         if plan.find(name).is_some() {
                             return Err(error(format!("duplicate room {name}")));
                         }
-                        let size = w.point()?;
-                        let hall = hall(&mut w)?;
+                        let size = if cmd == "tower" {
+                            let size = w.next("a width and the height of a floor")?;
+                            let [x, z] = unit.list(size)?;
+                            [x, x, z]
+                        } else {
+                            w.point()?.to_array()
+                        };
+                        let own_roof = w.has_key("roof");
+                        let mut hall = hall(&mut w)?;
                         let along = option(&mut w, "along", &["y", "x"], "y")?;
+                        let round = Round::parse(&mut w, cmd == "tower", size, hall.style.name)?;
+                        let floors = match cmd {
+                            "tower" => w.whole("floors", 3, 12)?.max(1),
+                            _ => 1,
+                        };
+                        if let Some(r) = &round {
+                            hall.set.columns = Some(0);
+                            if !own_roof {
+                                hall.set.roof = r.ceiling(hall.set.roof);
+                            }
+                        }
                         let lamps = w.pop("lamps").map(|s| match s {
                             "0" => Ok(0),
                             _ => count(s, 4),
                         });
                         let lamps = lamps.transpose().map_err(|e| e.detail("option", "lamps"))?;
-                        let mut room =
-                            plan.room(name, line, hall, size.to_array(), along == "x")?;
+                        let turn = along == "x" && round.is_none();
+                        let mut room = plan.room(name, line, hall, size, turn)?;
+                        if round.is_some() {
+                            // Steps and edges need some depth.
+                            room.thick = room.thick.max(0.5);
+                        }
+                        room.round = round;
                         room.lamps = lamps;
                         room.furnish = w.pop("furnish");
 
@@ -550,13 +602,13 @@ impl<'a> Plan<'a> {
                                     room.name, plan.rooms[0].name
                                 )));
                             }
-                            plan.rooms.push(room);
+                            links.extend(plan.storeys(room, floors)?);
                             return Ok(());
                         };
                         let i = plan.find(name).ok_or_else(|| unknown(name))?;
                         plan.attach(&mut room, i, side, shift, gap, unit)?;
                         let j = plan.rooms.len();
-                        plan.rooms.push(room);
+                        let floors = plan.storeys(room, floors)?;
                         if gap > 0. && side < 4 && door != Door::None {
                             passages.push(([i, j], None, door, line));
                         } else if door != Door::None {
@@ -567,6 +619,7 @@ impl<'a> Plan<'a> {
                                 line,
                             });
                         }
+                        links.extend(floors);
                     }
                     "link" | "corridor" => {
                         let mut pair = [0; 2];
@@ -596,9 +649,22 @@ impl<'a> Plan<'a> {
                             let height =
                                 w.limited_len("height", (1.05 * width).max(3.).min(low), 2.4, low)?;
                             let own = w.pop("style");
+                            // What the line itself says counts in any style.
+                            let words = common.map(|(k, _)| (k, w.pop(k)));
+                            for (k, v) in words {
+                                if let Some(v) = v {
+                                    w.usual(k, v);
+                                }
+                            }
                             let mut hall = hall(&mut w)?;
                             let plain = |name| {
-                                Hall::named(name, &mut Words::default(), styles, hall.vaulted)
+                                let mut w = Words::default();
+                                for (k, v) in words {
+                                    if let Some(v) = v {
+                                        w.usual(k, v);
+                                    }
+                                }
+                                Hall::named(name, &mut w, styles, hall.vaulted)
                             };
                             // Both rooms in one style give it to their corridor.
                             let [a, b] = pair.map(|i| plan.rooms[i].look());
@@ -634,7 +700,7 @@ impl<'a> Plan<'a> {
                     }
                     _ => {
                         return Err(error(format!(
-                            "unknown line {cmd:.24} in a building, use room, link, corridor or entrance"
+                            "unknown line {cmd:.24} in a building, use room, tower, link, corridor or entrance"
                         )));
                     }
                 }
@@ -673,12 +739,48 @@ impl<'a> Plan<'a> {
             plan.rooms = rooms;
             plan.links.truncate(doors);
             plan.stairs.clear();
+            plan.spirals.clear();
             for l in steep {
                 plan.climb(&l, false).map_err(|e| at_line(e, l.line))?;
             }
         }
         plan.reach()?;
         Ok(plan)
+    }
+    /// A room and the floors of its tower above it, with stairs between them.
+    fn storeys(&mut self, room: Room<'a>, floors: usize) -> Result<Vec<Link>> {
+        let line = room.line;
+        let deck = room.round.as_ref().is_some_and(Round::walked);
+        let first = self.rooms.len();
+        for k in 0..floors + usize::from(deck && floors > 0) {
+            let mut r = room.clone();
+            r.at[2] += k as f64 * (room.size[2] + STOREY);
+            if k > 0 {
+                r.name = if k == floors {
+                    format!("{}_top", room.name)
+                } else {
+                    format!("{}_{}", room.name, k + 1)
+                };
+                if self.find(&r.name).is_some() {
+                    return Err(error(format!("duplicate room {}", r.name)));
+                }
+            }
+            if k + 1 < floors || deck {
+                r.roofed = false;
+                r.set.roof = "beams";
+            }
+            if k == floors {
+                r.crowned();
+            }
+            self.rooms.push(r);
+        }
+        let pairs = (first + 1..self.rooms.len()).map(|i| Link {
+            pair: [i - 1, i],
+            door: Door::Usual,
+            shift: None,
+            line,
+        });
+        Ok(pairs.collect())
     }
     fn find(&self, name: &str) -> Option<usize> {
         self.rooms.iter().position(|r| r.name == name)
@@ -726,6 +828,9 @@ impl<'a> Plan<'a> {
             covered: false,
             raised: false,
             roofed: hall.vaulted,
+            // A building of twenty rooms shares the boxes of a scene.
+            boxes: 240,
+            round: None,
         }
     }
 
@@ -850,7 +955,7 @@ impl<'a> Plan<'a> {
         (0..4).find_map(|s| {
             let (p, _) = a.outer().side(s);
             let (q, _) = b.outer().side((s + 2) % 4);
-            let ([c, d], [e, f]) = (a.inner().side(s).1, b.inner().side(s).1);
+            let ([c, d], [e, f]) = (a.reach(s), b.reach(s));
             let range = [c.max(e), d.min(f)];
             ((p - q).abs() < 1e-3 && range[1] - range[0] > 0.).then_some((s, range))
         })
@@ -872,7 +977,7 @@ impl<'a> Plan<'a> {
                     let space = (x - o.at).abs() - half - o.hole.half;
                     sum += (30. * (1.2 - space)).max(0.);
                 }
-                if r.local(side) % 2 == 1 {
+                if r.local(side) % 2 == 1 && r.round.is_none() {
                     let [_, bays] = r.style.grid(r.size, &r.set);
                     let bay = r.size[1] / bays as f64;
                     let axis = usize::from(!r.turn);
@@ -974,7 +1079,7 @@ impl<'a> Plan<'a> {
             .map(|&(i, side)| {
                 let r = &self.rooms[i];
                 // Side walls of a vault are lower than the room.
-                if r.local(side) % 2 == 1 {
+                if r.local(side) % 2 == 1 || r.round.is_some() {
                     r.size[2] - vault_rise(r.set.roof, r.size[0], r.size[2])
                 } else {
                     r.size[2]
@@ -1012,8 +1117,8 @@ impl<'a> Plan<'a> {
     /// Rooms that stand at a wall, nearer than `deep`: their ranges along it.
     pub fn neighbours(&self, i: usize, side: usize, deep: f64) -> Vec<(usize, [f64; 2])> {
         let r = &self.rooms[i];
-        let (wall, range) = r.outer().side(side);
-        let zone = ahead(side, wall, deep, range);
+        let (wall, _) = r.outer().side(side);
+        let zone = ahead(side, wall, deep, r.face(r.outer(), side));
         let [a, b] = r.levels();
         self.rooms
             .iter()
@@ -1022,7 +1127,7 @@ impl<'a> Plan<'a> {
                 let [c, d] = o.levels();
                 *j != i && o.outer().hits(zone) && b.min(d) - a.max(c) > STOREY
             })
-            .map(|(j, o)| (j, o.outer().side(side).1))
+            .map(|(j, o)| (j, o.face(o.outer(), side)))
             .collect()
     }
     /// Free ground before a part of a wall, at most `most`.
@@ -1060,11 +1165,16 @@ impl<'a> Plan<'a> {
         let sides = side.map_or(vec![0, 1, 3, 2], |s| vec![s]);
         // A place right before the wall of another room, where no way fits,
         // comes later, a narrow one beside it last.
-        let tries = [(1.8, 5.2), (1.8, 1.6), (1.4, 1.6)].into_iter();
+        let tries = [(1.8_f64, 5.2), (1.8, 1.6), (1.4, 1.6)].into_iter();
         for ((least, reach), s) in tries.flat_map(|w| sides.iter().map(move |s| (w, *s))) {
             let r = &self.rooms[i];
-            let range = r.inner().side(s).1;
+            let range = r.reach(s);
             let mid = 0.5 * (range[0] + range[1]);
+            // A small tower has narrow walls.
+            let least = match r.round {
+                Some(_) => least.min(range[1] - range[0]),
+                None => least,
+            };
             let near: Vec<_> = self
                 .neighbours(i, s, reach)
                 .into_iter()
@@ -1075,6 +1185,7 @@ impl<'a> Plan<'a> {
             let clear = |p: [f64; 2]| near.iter().all(|n| n[1] <= p[0] || p[1] <= n[0]);
             if door == Door::Usual
                 && shift.is_none()
+                && r.round.is_none()
                 && r.local(s) % 2 == 0
                 && r.caps[r.local(s) / 2]
                 && !r.openings.iter().any(|o| o.side == s)
@@ -1181,7 +1292,7 @@ impl<'a> Plan<'a> {
             let shared = (0..4).filter_map(|s| {
                 let (p, _) = a.outer().side(s);
                 let (q, _) = b.outer().side((s + 2) % 4);
-                let ([c, d], [e, f]) = (a.inner().side(s).1, b.inner().side(s).1);
+                let ([c, d], [e, f]) = (a.reach(s), b.reach(s));
                 (away(s) * (q - p) > 0.).then_some(d.min(f) - c.max(e))
             });
             let shared = shared.fold(0., f64::max);
@@ -1257,8 +1368,8 @@ impl<'a> Plan<'a> {
         for (i, (side, at)) in pair.into_iter().zip(at) {
             let r = &self.rooms[i];
             let leg = if i == pair[0] { first } else { first + n - 1 };
-            let range = r.inner().side(side).1;
-            let other = self.rooms[leg].inner().side(side).1;
+            let range = r.reach(side);
+            let other = self.rooms[leg].reach(side);
             let range = [range[0].max(other[0]), range[1].min(other[1])];
             let wide = Self::width(door, range[1] - range[0]);
             let most = 2. * (at - range[0]).min(range[1] - at) - 0.2;
@@ -1310,8 +1421,8 @@ impl<'a> Plan<'a> {
         line: usize,
     ) -> Option<(Legs<'a>, Ends)> {
         let [a, b] = pair.map(|i| &self.rooms[i]);
-        let (pa, ra) = (a.outer().side(sa).0, a.inner().side(sa).1);
-        let (pb, rb) = (b.outer().side(sb).0, b.inner().side(sb).1);
+        let (pa, ra) = (a.outer().side(sa).0, a.reach(sa));
+        let (pb, rb) = (b.outer().side(sb).0, b.reach(sb));
         let half = 0.5 * width;
         let t = Self::shell("", line, hall, [width, 3., height], false).thick;
         // A leg along one axis from `from` to `to`, closed at given ends.
@@ -1451,7 +1562,13 @@ impl<'a> Plan<'a> {
             Door::Wide(w) => w,
             _ => 1.2,
         };
-        let room = a.inner().meet(b.inner()).grow(-0.3);
+        if a.above_alike(b) {
+            let s = self.wind(lower, upper)?;
+            self.links.push([lower, upper]);
+            self.spirals.push(s);
+            return Ok(());
+        }
+        let room = a.clear().meet(b.clear()).grow(-0.3);
         // Zones that stay free: before doors, around columns and other stairs.
         let mut busy = vec![];
         for (r, holes) in [(a, &a.down), (b, &b.up)] {

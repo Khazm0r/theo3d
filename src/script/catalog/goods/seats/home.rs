@@ -3,6 +3,7 @@
 //! which knows how a style builds these, so that all pieces match its table.
 use super::*;
 pub(in super::super::super) mod bath;
+pub(in super::super) mod tombs;
 
 /// Materials of a style and the way it joins them.
 struct Set {

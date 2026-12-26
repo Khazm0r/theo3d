@@ -18,7 +18,7 @@ const STYLES: [&str; 11] = [
     "nordic",
     "underworld",
 ];
-const KINDS: [&str; 14] = [
+const KINDS: [&str; 17] = [
     "tavern",
     "kitchen",
     "bedroom",
@@ -32,6 +32,9 @@ const KINDS: [&str; 14] = [
     "guard",
     "workshop",
     "bath",
+    "crypt",
+    "shrine",
+    "cells",
     "empty",
 ];
 
@@ -113,6 +116,9 @@ fn every_kind_has_its_furniture() {
         "guard" => "rack",
         "workshop" => "workbench",
         "bath" => "washstand",
+        "crypt" => "sarcophagus",
+        "shrine" => "altar",
+        "cells" => "cage",
         _ => "",
     };
     std::thread::scope(|s| {

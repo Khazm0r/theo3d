@@ -23,7 +23,7 @@ const MOST_LAMPS: usize = 14;
 const WORK: usize = 4096;
 /// Free depth before a doorway.
 const DOOR: f64 = 1.4;
-pub(super) const KINDS: [&str; 17] = [
+pub(super) const KINDS: [&str; 20] = [
     "tavern",
     "kitchen",
     "bedroom",
@@ -33,6 +33,9 @@ pub(super) const KINDS: [&str; 17] = [
     "library",
     "store",
     "treasury",
+    "crypt",
+    "shrine",
+    "cells",
     "throne",
     "guard",
     "workshop",
@@ -78,6 +81,8 @@ pub(super) struct Floor {
     pub feet: Vec<[f64; 2]>,
     /// Straight walls all around.
     pub shut: bool,
+    /// More space between pieces.
+    pub apart: f64,
     /// The uneven floor of a cave.
     pub rough: bool,
     pub passage: bool,
@@ -291,6 +296,7 @@ impl Area {
                 name: w.name.clone(),
                 at: w.floor.at,
                 size: Vec3::from_array(w.floor.size),
+                sides: None,
                 yaw: w.floor.yaw,
                 line: w.line,
             };
@@ -714,7 +720,7 @@ fn turned(yaw: f64, [x, y]: [f64; 2]) -> [f64; 2] {
 }
 /// Things with a flame count as lamps.
 fn burns(item: &Item) -> bool {
-    item.form == 0 && matches!(item.thing, "candle" | "stove" | "campfire")
+    item.form == 0 && matches!(item.thing, "candle" | "stove" | "campfire" | "brazier")
 }
 fn quad(item: &Item) -> Quad {
     let [w, d, h] = item.shape().size;
@@ -905,7 +911,7 @@ impl<'a> Den<'a> {
                 })
         };
         // Boards of this style stick out a little.
-        let more = if self.base == "castle" { 0.01 } else { 0. };
+        let more = self.floor.apart + if self.base == "castle" { 0.01 } else { 0. };
         g.items.iter().filter(|i| i.base).all(|i| {
             let q = quad(i);
             let wide = Quad {
@@ -1074,7 +1080,15 @@ impl<'a> Den<'a> {
                 let at = self.at_wall(side, s, 0.5 * d - back);
                 let yaw = [180., -90., 0., 90.][side];
                 let q = Quad::new(at, [half, 0.5 * d], yaw, low + h);
-                let deep = Quad::new(at, [half + 0.05, 0.5 * d + 0.1], yaw, low + h);
+                let deep = Quad::new(
+                    at,
+                    [
+                        half + 0.05 + self.floor.apart,
+                        0.5 * d + 0.1 + self.floor.apart,
+                    ],
+                    yaw,
+                    low + h,
+                );
                 let shut = |p: &Pane| {
                     p.side == side
                         && p.sill < low + h
@@ -1105,12 +1119,17 @@ impl<'a> Den<'a> {
             }
         }
         list.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // Boards from before may hang around the corner.
+        let old = self.items.iter().filter(|i| i.thing == "hooks");
+        let old: Vec<_> = old
+            .map(|i| Quad::new([i.at[0], i.at[1]], [half, 0.5 * d], i.yaw, low + h))
+            .collect();
         let mut done: Vec<Quad> = vec![];
         for (_, at, yaw, q, board) in list {
             if done.len() == n {
                 break;
             }
-            if done.iter().all(|o| !o.hits(&q)) {
+            if done.iter().chain(&old).all(|o| !o.hits(&q)) {
                 done.push(q);
                 // Nothing tall stands before it later on.
                 self.panes.push(board);

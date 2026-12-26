@@ -21,8 +21,8 @@ const HEAD: f64 = 2.05;
 
 /// Finished models by their content. All buildings of a scene share them, so
 /// that a street of equal houses costs as much as one.
-struct Shelf {
-    name: String,
+pub(super) struct Shelf {
+    pub name: String,
     /// Own style of the current room. Its models have other materials.
     look: String,
     models: BTreeMap<String, String>,
@@ -89,13 +89,13 @@ fn spare(body: &str, p: &Placed, holes: &[Rect], floor: bool) -> Option<String> 
     Some(rest)
 }
 /// Where a hall stands in the world.
-struct Spot<'a> {
-    site: &'a Site,
-    at: [f64; 3],
-    yaw: f64,
+pub(super) struct Spot<'a> {
+    pub site: &'a Site,
+    pub at: [f64; 3],
+    pub yaw: f64,
 }
 impl Spot<'_> {
-    fn put(&self, name: &str, [x, y]: [f64; 2], z: f64, yaw: f64) -> String {
+    pub fn put(&self, name: &str, [x, y]: [f64; 2], z: f64, yaw: f64) -> String {
         let (s, c) = libm::sincos(self.yaw.to_radians());
         let [a, b] = [x * c - y * s, x * s + y * c].map(neat);
         let p = self
@@ -255,7 +255,7 @@ fn slabs(mat: &str, rects: &[Rect], z: [f64; 2]) -> String {
 
 impl Shelf {
     /// The name of a model with this content. New ones go to `text`.
-    fn share(&mut self, part: &str, options: &str, body: &str, text: &mut String) -> String {
+    pub fn share(&mut self, part: &str, options: &str, body: &str, text: &mut String) -> String {
         let key = format!("{} {options}\n{body}", self.look);
         if let Some(name) = self.models.get(&key) {
             return name.clone();
@@ -275,9 +275,9 @@ impl Shelf {
 }
 
 /// The drawings of one room.
-struct Sheet<'a> {
-    kit: Kit<'a>,
-    placed: Arc<Vec<Placed>>,
+pub(super) struct Sheet<'a> {
+    pub kit: Kit<'a>,
+    pub placed: Arc<Vec<Placed>>,
 }
 impl<'a> Sheet<'a> {
     fn new(
@@ -300,8 +300,7 @@ impl<'a> Sheet<'a> {
         kit.overhang = overhang;
         kit.large = large;
         kit.bowls = bowls;
-        // A building of twenty rooms shares the boxes of a scene.
-        kit.boxes = 240;
+        kit.boxes = room.boxes;
         kit.place = Place {
             covered: room.covered,
             raised: room.raised,
@@ -316,7 +315,7 @@ impl<'a> Sheet<'a> {
         Ok(Self { kit, placed })
     }
     /// The copies that a drawn hall consists of.
-    fn copies(kit: &Kit<'_>) -> Vec<Placed> {
+    pub fn copies(kit: &Kit<'_>) -> Vec<Placed> {
         let mut placed = vec![];
         for line in kit.text.lines() {
             let w: Vec<_> = line.split_ascii_whitespace().collect();
@@ -348,7 +347,7 @@ impl<'a> Sheet<'a> {
         placed
     }
     /// The bay of a part of a side wall: right is 1, left 3.
-    fn bay(&self, p: &Placed) -> Option<(usize, usize)> {
+    pub fn bay(&self, p: &Placed) -> Option<(usize, usize)> {
         let k = &self.kit;
         let near = |a: f64, b: f64| (a - b).abs() < 1e-4;
         let side = if near(p.at[0], k.half[0]) && near(p.yaw, 270.) {
@@ -533,6 +532,14 @@ impl Area {
                 r.set.windows = "none";
             }
         }
+        if self.sparse {
+            // Winding stairs need walls whose boxes stay close to them.
+            let winds = |i: usize| plan.spirals.iter().any(|s| i == s.lower || i == s.upper);
+            let round: Vec<_> = (0..plan.rooms.len()).map(winds).collect();
+            for (r, _) in plan.rooms.iter_mut().zip(round).filter(|(_, w)| !w) {
+                r.boxes = 60;
+            }
+        }
         self.frames
             .push([header, lines.last().map_or(header, |l| l.0)]);
         let mut shelf = Shelf {
@@ -548,7 +555,11 @@ impl Area {
             // Lamps of all rooms come before bowls in their corners.
             let later: usize = lights[i..].iter().map(|l| l[1]).sum();
             let bowls = lit[1] > 0 && self.left_lamps() >= later + CORNERS;
-            self.raise(&site, &plan, i, (*lit, bowls), &mut shelf)?;
+            if plan.rooms[i].round.is_some() {
+                self.raise_round(&site, &plan, i, lit[1], &mut shelf)?;
+            } else {
+                self.raise(&site, &plan, i, (*lit, bowls), &mut shelf)?;
+            }
         }
         for s in &plan.stairs {
             self.line = s.line;
@@ -584,6 +595,21 @@ impl Area {
         } else {
             [d - c, b - a]
         };
+        if r.round.is_some() {
+            // Stairs fill the way in, and a tower looks best from outside.
+            let tops = plan
+                .rooms
+                .iter()
+                .filter(|o| o.name.starts_with(r.name.as_str()));
+            let high = tops.fold(0., |h, o| f64::max(h, o.at[2] - r.at[2] + o.size[2])) + 0.3 * w;
+            let far = 0.5 * w + 1.25 * high;
+            return self.stand(
+                &view,
+                [0.45 * far, -far, 1.7],
+                [0., -0.4 * w, 0.52 * high],
+                58.,
+            );
+        }
         self.welcome(&view, [w, l, r.size[2]])
     }
 
@@ -1046,6 +1072,14 @@ impl Area {
                 outside: o.outside,
             }
         });
+        // A leg of a corridor is open where it meets a room or the next one.
+        let open = |k: &usize| self.sparse && r.passage && !r.caps[*k];
+        let ends = (0..2).filter(open).map(|k| Door {
+            side: 2 * k,
+            at: 0.,
+            half: 0.7,
+            outside: false,
+        });
         let rects = |list: &[Rect]| list.iter().map(|z| r.within_rect(*z).0).collect();
         let floor = Floor {
             at: place.at,
@@ -1053,13 +1087,14 @@ impl Area {
             size: r.size,
             style: r.look().to_owned(),
             house: shelf.name.clone(),
-            doors: doors.collect(),
+            doors: doors.chain(ends).collect(),
             panes,
             lanes: rects(&r.free),
             holes: rects(&r.down),
             feet: r.feet.iter().map(|p| r.within(*p)).collect(),
             shut: true,
             passage: r.passage,
+            apart: if self.sparse { 0.03 } else { 0. },
             ..Floor::default()
         };
         let key = [floor.house.clone(), r.name.clone()];
@@ -1072,7 +1107,7 @@ impl Area {
         Ok(())
     }
     /// Define the materials of a room, in its own style if it has one.
-    fn enter(&mut self, r: &Room<'_>, shelf: &mut Shelf) -> Result<()> {
+    pub(super) fn enter(&mut self, r: &Room<'_>, shelf: &mut Shelf) -> Result<()> {
         shelf.look.clear();
         if let Some((name, own)) = r.own {
             self.wear(name, Some(own.clone()), "hall")?;
@@ -1765,12 +1800,14 @@ impl Area {
             );
             self.line = r.line;
             self.emit(&format!(
-                "zone {} {} {} {} yaw={}\n",
+                "zone {} {} {} {} yaw={}{}\n",
                 site.id,
                 r.name,
                 site.point(x, y, r.at[2]),
                 show(size),
-                neat(site.yaw)
+                neat(site.yaw),
+                r.round
+                    .map_or(String::new(), |r| format!(" sides={}", r.sides))
             ))?;
         }
         self.line = header;

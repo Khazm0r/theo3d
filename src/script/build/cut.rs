@@ -2,7 +2,7 @@
 //! floor around a stair. The faces of the cut are closed.
 use super::*;
 use crate::model::{self, Program};
-use theo_geom::{BooleanOp, Primitive, Solid, Transform};
+use theo_geom::{BooleanOp, BooleanResult, Primitive, Solid, Transform};
 
 fn solid(value: &Value) -> Result<Solid> {
     let mut part = value.clone();
@@ -32,7 +32,7 @@ impl Body {
                 .map_err(Diagnostic::construction)
         };
         // Edges that nearly meet spoil a cut. One millimetre more helps.
-        let tools = [tool(0.)?, tool(0.001)?];
+        let tools = [tool(0.)?, tool(0.001)?, tool(0.004)?];
         let mut parts = Vec::with_capacity(self.parts.len());
         for piece in std::mem::take(&mut self.parts) {
             // Leaves and cloth are not solid enough for a clean cut.
@@ -48,10 +48,20 @@ impl Body {
                     piece.mat
                 ))
             };
-            let rest = tools
+            let mut list = tools
                 .iter()
-                .find_map(|t| body.boolean(BooleanOp::Difference, t).ok())
-                .ok_or_else(|| fail("move the cut a little"))?;
+                .filter_map(|t| body.boolean(BooleanOp::Difference, t).ok());
+            let first = list.next().ok_or_else(|| fail("move the cut a little"))?;
+            // A splinter cannot be saved, take the next box if there is one.
+            let sound = |s: &BooleanResult| {
+                let mut all = s.components().iter();
+                all.all(|c| theo_io::check_part_f32(c.outer().solid()).is_ok())
+            };
+            let rest = if sound(&first) {
+                first
+            } else {
+                list.find(sound).unwrap_or(first)
+            };
             for c in rest.components() {
                 if !c.cavities().is_empty() {
                     return Err(fail("the box lies inside it, let it reach the surface"));

@@ -152,6 +152,8 @@ impl Catalog {
             parts: 1,
             boxes: vec![],
             ramp: false,
+            wind: false,
+            hull: false,
             terrain: None,
             source: std::sync::Arc::new(source),
             hints: crate::hints::Memory::default(),

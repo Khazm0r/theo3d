@@ -110,6 +110,7 @@ mod tests {
             at: Vec3::new(x, 0., 0.),
             size: Vec3::new(10., 4., 3.),
             yaw,
+            sides: None,
             line: 0,
         };
         let zones = [zone(0., 90.), zone(20., 0.)];

@@ -62,6 +62,7 @@ mod castle;
 mod covers;
 mod desert;
 mod drafts;
+mod dungeon;
 mod dwarven;
 mod elven;
 mod flights;
@@ -76,6 +77,7 @@ mod outline;
 pub(in crate::script) mod own;
 mod rails;
 mod rooms;
+mod round;
 mod station;
 mod stone;
 mod temple;
@@ -115,6 +117,8 @@ const STYLES: [Style; 10] = [
     nordic::STYLE,
     underworld::STYLE,
 ];
+/// So few that a wall gets no more boxes than it needs.
+const SPARSE: usize = 60;
 /// Collision boxes for the side walls of a single hall.
 const BOXES: usize = 1200;
 const UNKNOWN: &str = "use style=stone, castle, temple, industrial, timber, elven, dwarven, desert, station, nordic or underworld";
@@ -745,6 +749,11 @@ impl Kit<'_> {
         // A building shares them between all its rooms.
         let shared = self.boxes < BOXES;
         let most = match part {
+            // Dozens of rooms share the boxes of one scene.
+            "Bay" if self.boxes <= SPARSE => 5,
+            "Pier" if self.boxes <= SPARSE => 3,
+            "Roof" if self.boxes <= SPARSE => 5,
+            "End" if self.boxes <= SPARSE => 16,
             "Bay" if shared => (self.boxes / self.bays.max(1)).clamp(10, 24),
             "End" if shared => 24,
             "Bay" => (self.boxes / self.bays.max(1)).clamp(16, 256),

@@ -227,6 +227,11 @@ pub(super) struct Plain {
     /// Height, length and depth of the joints of its stones or boards.
     courses: [f64; 3],
 }
+impl Plain {
+    pub fn courses(&self) -> [f64; 3] {
+        self.courses
+    }
+}
 
 impl Kit<'_> {
     pub(super) fn plain(&self) -> Plain {

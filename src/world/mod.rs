@@ -93,6 +93,8 @@ pub(crate) struct Zone {
     pub at: Vec3,
     pub size: Vec3,
     pub yaw: f64,
+    /// Walls of a round room, one of them on each side of the size.
+    pub sides: Option<usize>,
     pub line: usize,
 }
 

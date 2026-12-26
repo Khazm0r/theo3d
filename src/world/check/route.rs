@@ -84,6 +84,7 @@ pub(super) fn plan(scene: &Scene<'_>, rooms: &[Zone]) -> Value {
             name: format!("{} {name}", r.name),
             at: r.point(0., y * r.size.y, 0.),
             size: Vec3::new(0.8 * r.size.x, 0.25 * r.size.y, r.size.z),
+            sides: None,
             ..r.clone()
         });
         let goals = [goal(&front), goal(&back)];

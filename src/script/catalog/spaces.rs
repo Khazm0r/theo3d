@@ -213,6 +213,7 @@ impl Area {
             at: site.at,
             size: Vec3::from_array(size),
             yaw: site.yaw,
+            sides: None,
             line: self.line,
         };
         if !kind.is_empty() {

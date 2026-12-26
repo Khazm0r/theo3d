@@ -53,6 +53,12 @@ pub(crate) struct Prototype {
     /// Collide as one slope that rises along +Y.
     #[serde(default)]
     pub ramp: bool,
+    /// The slope winds around the origin and narrows towards it.
+    #[serde(default)]
+    pub wind: bool,
+    /// Collide with the convex hull of each group of parts, not its box.
+    #[serde(default)]
+    pub hull: bool,
     #[serde(default, deserialize_with = "crate::document::provided")]
     pub texture_size: Option<u32>,
     #[serde(default, deserialize_with = "crate::document::provided")]
@@ -100,6 +106,8 @@ pub(crate) struct Model {
     pub parts: usize,
     pub boxes: Vec<collision::BoxGroup>,
     pub ramp: bool,
+    pub wind: bool,
+    pub hull: bool,
     pub terrain: Option<collision::HeightField>,
     /// Separate solids at full detail, before they are joined by material.
     pub source: std::sync::Arc<theo_io::Scene>,
@@ -629,6 +637,8 @@ impl Catalog {
             parts: source.parts().len(),
             boxes,
             ramp: proto.ramp,
+            wind: proto.wind,
+            hull: proto.hull,
             terrain,
             source: std::sync::Arc::new(source),
             hints: crate::hints::Memory::default(),
