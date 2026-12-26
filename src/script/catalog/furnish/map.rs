@@ -128,8 +128,8 @@ impl Shape {
     }
 }
 impl World {
-    /// Build the script as it stands.
-    pub fn read(source: &Source<'_>) -> Result<Self> {
+    /// Build the script as it stands. Also returns its lowered models.
+    pub fn read(source: &Source<'_>) -> Result<(Self, compile::Templates)> {
         #[derive(serde::Deserialize)]
         struct Job<'a> {
             #[serde(default)]
@@ -137,7 +137,7 @@ impl World {
             #[serde(borrow, default)]
             prototypes: Vec<&'a serde_json::value::RawValue>,
         }
-        let built = compile::compile(source, false, None, true)?;
+        let built = compile::compile(source, true, None, true)?;
         let bad = |e: serde_json::Error| error(e.to_string());
         let job: Job<'_> = serde_json::from_str(&built.world).map_err(bad)?;
         let used: BTreeSet<_> = job.place.iter().map(|p| p.id.as_str()).collect();
@@ -163,10 +163,11 @@ impl World {
             },
         )?;
         let models = models.into_iter().collect();
-        Ok(Self {
+        let world = Self {
             place: job.place,
             models,
-        })
+        };
+        Ok((world, built.templates))
     }
     /// Whether a thing may reach into the plan of a floor.
     fn reaches(&self, floor: &Floor, p: &Placed, shape: &Shape) -> bool {

@@ -201,20 +201,25 @@ fn partition(
     // building are no part of a house. Equal houses share one simple model.
     let fence = |p: &Prototype| p.id.starts_with("ThBarrier");
     let mut loose: Vec<_> = job.prototypes.iter().map(fence).collect();
-    for p in &instances {
-        if !loose[p.model] {
-            let b = bounds(p)?;
-            loose[p.model] = buildings.around((b.min + b.max) * 0.5).is_none();
-        }
+    // Bounds, room and next building of each copy.
+    let look = |_, list: &[Instance]| {
+        let one = |p: &Instance| {
+            let bounds = bounds(p)?;
+            let center = (bounds.min + bounds.max) * 0.5;
+            Ok((bounds, rooms::room(zones, center), buildings.around(center)))
+        };
+        list.iter().map(one).collect::<Result<Vec<_>>>()
+    };
+    let work = 4 * instances.len();
+    let seen = theo_geom::try_parts(instances.chunks(512), work, |l| l.len(), look)?.concat();
+    for (p, (_, _, around)) in instances.iter().zip(&seen) {
+        loose[p.model] |= around.is_none();
     }
     let mut groups = BTreeMap::<Key, (Bounds, Vec<Instance>)>::new();
     let mut cells = BTreeSet::new();
-    for p in instances {
-        let bounds = bounds(&p)?;
+    for (p, (bounds, room, around)) in instances.into_iter().zip(seen) {
         let center = (bounds.min + bounds.max) * 0.5;
-        let room = rooms::room(zones, center);
-        let home = buildings
-            .around(center)
+        let home = around
             .filter(|(out, _)| {
                 let small = (bounds.max - bounds.min).length() < 3.;
                 *out == 0. || !loose[p.model] && !(small && *out > 0.5)
@@ -269,6 +274,15 @@ fn partition(
     Ok(result)
 }
 
+/// Models as the engine reads them, with those for the distance.
+#[derive(Default)]
+struct Packed<'a> {
+    far: far::Far,
+    distant: Option<afar::Afar>,
+    files: Option<Files<'a>>,
+    /// Models that belong to the ground and have a file of their own.
+    land: BTreeSet<usize>,
+}
 struct Files<'a> {
     dir: &'a Path,
     meshopt: bool,
@@ -656,7 +670,65 @@ pub(crate) fn execute(
         let tiled = args.tiles.is_some() && job.far > afar::AFAR;
         far::Far::new(&job, &scene, &batches, zones, bounds, tiled, old)
     };
-    let mut far = None;
+    // An engine that keeps the other models of an open scene.
+    let kept = prepared
+        .as_ref()
+        .is_some_and(|s| s.delta && last.is_some_and(|l| l.models.len() == models.len()))
+        && scene.reused == models.len();
+    // Meshes for the engine wait for no check. Whatever fails later leaves the
+    // stage unfinished and the last export as it was.
+    let dir = stage.as_ref().map(|s| s.dir().to_owned());
+    let pack = || -> Result<Packed<'_>> {
+        let mut far = simple();
+        if let Some(kept) = far.kept.take() {
+            let _ = scene.far.set(kept);
+        }
+        let Some(dir) = dir.as_deref() else {
+            return Ok(Packed {
+                far,
+                ..Packed::default()
+            });
+        };
+        let levels = models.iter().map(|m| m.levels.len()).sum();
+        let distant = (godot && args.tiles.is_some() && job.far > afar::AFAR)
+            .then(|| afar::Afar::new(&job, models, &batches, &catalog.library, &far));
+        if let Some((library, n)) = distant.as_ref().and_then(|d| d.library(&far)) {
+            let file = File::create(dir.join("far.glb"))?;
+            crate::meshopt::write(file, args.meshopt, |out| {
+                Ok(library.write_those(n, |_| true, out)?)
+            })?;
+        }
+        let joined = (!far.homes.is_empty()).then(|| far.join(&catalog.library, levels));
+        let files = Files {
+            far: joined,
+            dir,
+            meshopt: args.meshopt,
+            turf: turf.as_ref(),
+        };
+        let mut land = BTreeSet::new();
+        if let Some(s) = prepared.as_ref().filter(|s| s.only && !s.review) {
+            if args.tiles.is_some() && !s.staged && !s.delta {
+                land = godot::land(&job, models, &batches);
+            }
+            if !land.is_empty() {
+                // The ground changes with every house that moves. Apart from
+                // the other models an engine reads only that again.
+                let meshes = land.iter().flat_map(|i| &models[*i].levels);
+                let meshes: BTreeSet<_> = meshes.map(|l| l.mesh).collect();
+                files.those("land.glb", catalog, models, |i| meshes.contains(&i))?;
+                files.those("library.glb", catalog, models, |i| !meshes.contains(&i))?;
+            } else if !kept {
+                files.prototypes(catalog, models)?;
+            }
+        }
+        Ok(Packed {
+            far,
+            distant,
+            files: Some(files),
+            land,
+        })
+    };
+    let mut packed = None;
     let mut marks = None;
     if let Some(s) = &prepared {
         let begin = Instant::now();
@@ -677,11 +749,11 @@ pub(crate) fn execute(
             known: last.map_or(s.past.known.as_ref(), |l| l.known.get()),
             keep: s.cache,
         };
-        // The simple houses take as long as the check, and none needs the other.
+        // The files take as long as the check, and none needs the other.
         let checked = std::thread::scope(|t| {
-            let houses = t.spawn(simple);
+            let files = t.spawn(pack);
             let checked = check::inspect(&input);
-            far = Some(houses.join().expect("simple houses panicked"));
+            packed = Some(files.join().expect("writing models panicked"));
             checked
         });
         let (faults, route, found, known) = checked?;
@@ -726,30 +798,16 @@ pub(crate) fn execute(
     {
         summary["anima"] = binding.run(None, &nav, true, false)?;
     }
-    let Some(stage) = stage else {
+    let Packed {
+        far,
+        distant,
+        files,
+        land,
+    } = packed.unwrap_or_else(pack)?;
+    let (Some(stage), Some(files)) = (stage, files) else {
         return Ok((summary, scene));
     };
-    let dir = stage.dir();
-    let mut far = far.unwrap_or_else(simple);
-    if let Some(kept) = far.kept.take() {
-        let _ = scene.far.set(kept);
-    }
-    let levels = models.iter().map(|m| m.levels.len()).sum();
-    let distant = (godot && args.tiles.is_some() && job.far > afar::AFAR)
-        .then(|| afar::Afar::new(&job, models, &batches, &catalog.library, &far));
-    if let Some((library, n)) = distant.as_ref().and_then(|d| d.library(&far)) {
-        let file = File::create(dir.join("far.glb"))?;
-        crate::meshopt::write(file, args.meshopt, |out| {
-            Ok(library.write_those(n, |_| true, out)?)
-        })?;
-    }
-    let joined = (!far.homes.is_empty()).then(|| far.join(&catalog.library, levels));
-    let files = Files {
-        far: joined,
-        dir,
-        meshopt: args.meshopt,
-        turf: turf.as_ref(),
-    };
+    let dir = files.dir;
     if files.meshopt {
         summary["compression"] = json!("EXT_meshopt_compression");
     }
@@ -801,21 +859,7 @@ pub(crate) fn execute(
         }
         if s.only {
             let delta = s.delta && last.is_some();
-            let same = delta
-                && scene.reused == models.len()
-                && last.is_some_and(|l| l.models.len() == models.len());
             let side = args.tiles.filter(|_| !s.staged && !s.delta);
-            let land = side.map_or(BTreeSet::new(), |_| godot::land(&job, models, &batches));
-            if !land.is_empty() {
-                // The ground changes with every house that moves. Apart from
-                // the other models an engine reads only that again.
-                let meshes = land.iter().flat_map(|i| &models[*i].levels);
-                let meshes: BTreeSet<_> = meshes.map(|l| l.mesh).collect();
-                files.those("land.glb", catalog, models, |i| meshes.contains(&i))?;
-                files.those("library.glb", catalog, models, |i| !meshes.contains(&i))?;
-            } else if !same {
-                files.prototypes(catalog, models)?;
-            }
             let staging = plain
                 .as_ref()
                 .filter(|_| s.staged)
@@ -848,7 +892,7 @@ pub(crate) fn execute(
             if !delta {
                 names.push("world.gd");
             }
-            if !same {
+            if !kept {
                 names.push("library.glb");
             }
             if !land.is_empty() {

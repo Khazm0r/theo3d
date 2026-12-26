@@ -40,6 +40,8 @@ pub(super) struct Source<'a> {
     /// The script with its villages written out, if it has any, and what
     /// became of them.
     pub stage: Option<(String, serde_json::Value)>,
+    /// Models that were lowered while rooms were furnished.
+    pub made: super::compile::Templates,
 }
 
 impl Source<'_> {
@@ -165,6 +167,8 @@ struct Area {
     seen: plots::Seen,
     /// What equal rooms of all buildings need again.
     drafts: styles::Drafts,
+    /// Models of the text that were lowered already.
+    lowered: super::compile::Templates,
 }
 
 pub(super) fn head(raw: &str) -> (&str, &str) {
@@ -726,6 +730,7 @@ pub(super) fn expand_with<'a>(
             frames: vec![],
             known: Known::default(),
             stage: None,
+            made: Default::default(),
         });
     }
     let mut scene = Area {
@@ -906,6 +911,7 @@ pub(super) fn expand_with<'a>(
         frames: scene.frames,
         known: scene.known,
         stage: None,
+        made: scene.lowered,
     };
     lands::drain(&mut source)?;
     Ok(source)

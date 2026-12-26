@@ -305,6 +305,7 @@ fn plain(text: &str) -> super::super::catalog::Source<'_> {
         frames: vec![],
         known: Default::default(),
         stage: None,
+        made: Default::default(),
     }
 }
 /// Give a ground the paths and buildings of a text. Mistakes are reported

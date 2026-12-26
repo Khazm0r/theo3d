@@ -19,7 +19,7 @@ pub(crate) const MAX_INSTANCES: usize = 200_000;
 // A building of twenty rooms in one style has about 250 models.
 // A 256-part group can expand into several fragments. Keep the aggregate
 // triangle, placement, memory, source and work budgets independent of this cap.
-pub(crate) const MAX_PROTOTYPES: usize = 2048;
+pub(crate) const MAX_PROTOTYPES: usize = 4096;
 pub(super) const MAX_COLLIDERS: usize = 65_536;
 
 #[derive(Debug, Deserialize)]
@@ -528,17 +528,23 @@ impl Job {
             return Err(Diagnostic::limit("colliders", MAX_COLLIDERS));
         }
         let mut instances = Vec::with_capacity(n);
-        for p in &self.place {
-            self.add(
-                &mut instances,
-                Instance {
+        // Thousands of trees ask for the height of the ground below them.
+        let some = |_, places: &[Place]| {
+            let mut list = Vec::with_capacity(places.len());
+            for p in places {
+                let at = Instance {
                     model: lookup(&p.id)?,
                     at: p.at,
                     yaw: p.yaw,
                     scale: p.scale,
-                },
-                p.snap,
-            )?;
+                };
+                self.add(&mut list, at, p.snap)?;
+            }
+            Ok::<_, Diagnostic>(list)
+        };
+        let work = 8 * self.place.len();
+        for list in theo_geom::try_parts(self.place.chunks(512), work, |p| p.len(), some)? {
+            instances.extend(list);
         }
         for (i, s) in self.scatter.iter().enumerate() {
             let model = lookup(&s.id)?;

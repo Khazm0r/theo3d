@@ -15,6 +15,10 @@ const SCENE: usize = 40_000;
 pub(super) fn room(zones: &[Zone], p: Vec3) -> Option<usize> {
     zones.iter().position(|z| {
         let d = p - z.at;
+        // Most rooms are far away.
+        if d.x.abs().max(d.y.abs()) > 0.5 * (z.size.x + z.size.y) + 3. * EDGE {
+            return false;
+        }
         let (s, c) = libm::sincos(z.yaw.to_radians());
         let [x, y] = [c * d.x + s * d.y, c * d.y - s * d.x];
         // Doors have markers without a size.

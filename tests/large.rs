@@ -82,6 +82,47 @@ fn exported(text: &str) -> String {
 }
 
 #[test]
+fn a_furnished_village_beside_a_ruin_needs_no_certain_number_of_threads() {
+    // Furniture reads the finished world once before. What that has worked
+    // out is used again.
+    let text = "world A seed=3
+quality blockout
+landscape 300,300 relief=6
+village Weiler houses=5 at=40,40
+building Keep style=castle at=-90,-90 ruin=.4
+  room Hall 10,8,5 furnish=dining
+end
+marks start enemies=4 routes=2";
+    let [one, many] = ["1", "8"].map(|jobs| {
+        let root = tempfile::tempdir().unwrap();
+        let (file, dir) = (root.path().join("a.ths"), root.path().join("out"));
+        std::fs::write(&file, text).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_theo"))
+            .env("THEO_JOBS", jobs)
+            .env("THEO_CACHE", "off")
+            .arg("script")
+            .arg(&file)
+            .args(["--godot-only", "-o"])
+            .arg(&dir)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        let mut files: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.is_file())
+            .map(|p| (p.file_name().unwrap().to_owned(), std::fs::read(p).unwrap()))
+            .collect();
+        files.sort();
+        files
+    });
+    assert_eq!(one.len(), many.len());
+    for (a, b) in one.iter().zip(&many) {
+        assert!(a == b, "{:?} differs", a.0);
+    }
+}
+
+#[test]
 fn rooms_get_occluders_and_a_body_per_chunk() {
     let scene = exported(
         "world A\nquality blockout\nbuilding B style=castle

@@ -11,6 +11,7 @@ mod map;
 use super::spaces::{neat, show};
 use super::*;
 use crate::keep::Keep;
+use crate::script::compile::Templates;
 use map::{Map, Quad, World};
 use std::collections::HashMap;
 
@@ -311,7 +312,7 @@ impl Area {
             };
             self.known.rooms.push((zone, w.kind));
         }
-        let read = |text: Cow<'_, str>| {
+        let read = |text: Cow<'_, str>, made: Templates| {
             World::read(&link(Source {
                 text,
                 origins: self.origins.clone(),
@@ -322,17 +323,19 @@ impl Area {
                 frames: vec![],
                 known: Known::default(),
                 stage: None,
+                made,
             })?)
         };
-        let world = read(Cow::Borrowed(&self.text))?;
+        let (world, made) = read(Cow::Borrowed(&self.text), Templates::default())?;
         // Doors were made for the house as it was, not for its rubble.
         let whole = if self.gates.iter().any(|g| !g.ruin.is_empty()) {
             let lines = self.text.split_inclusive('\n');
             let lines = lines.map(|l| if head(l).0 == "crumble" { "#\n" } else { l });
-            Some(read(Cow::Owned(lines.collect()))?)
+            Some(read(Cow::Owned(lines.collect()), made.clone())?.0)
         } else {
             None
         };
+        self.lowered = made;
         self.hang(whole.as_ref().unwrap_or(&world), &mut wishes)?;
         for wish in &mut wishes {
             wish.floor.lids = self.uses("chest");
@@ -424,7 +427,7 @@ impl Area {
             bench.good(name, thing, Some(style), " at=0,0", 0)?;
             bench.skin = None;
         }
-        World::read(&Source {
+        let bench = Source {
             text: Cow::Owned(bench.text),
             origins: bench.origins,
             linked: false,
@@ -434,7 +437,9 @@ impl Area {
             frames: vec![],
             known: Known::default(),
             stage: None,
-        })
+            made: Templates::default(),
+        };
+        Ok(World::read(&bench)?.0)
     }
     fn deliver(&mut self, floor: &Floor, room: &Filled) -> Result<()> {
         let mut turn = BTreeMap::new();

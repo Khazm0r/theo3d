@@ -6,6 +6,7 @@ use super::flat;
 use crate::generate::basin::Waters;
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, BinaryHeap};
+use std::sync::{Mutex, OnceLock};
 
 /// Places of the open land.
 const PLACES: f64 = 200_000.;
@@ -247,6 +248,23 @@ impl<'a> Rooms<'a> {
 /// A place: number of its patch, the last one is open land, and of its node.
 pub(super) type Place = (usize, usize);
 
+/// Steps that somebody has looked at closely. Patrols ask again and again.
+struct Steps(Vec<Mutex<HashMap<[usize; 2], bool>>>);
+impl Steps {
+    fn new() -> Self {
+        Self((0..64).map(|_| Mutex::default()).collect())
+    }
+    fn free(&self, from: usize, to: usize, look: impl FnOnce() -> bool) -> bool {
+        let part = || self.0[from % self.0.len()].lock().expect("steps");
+        let known = part().get(&[from, to]).copied();
+        known.unwrap_or_else(|| {
+            let free = look();
+            part().insert([from, to], free);
+            free
+        })
+    }
+}
+
 /// Open land below the sky.
 struct Land {
     from: [f64; 2],
@@ -256,6 +274,7 @@ struct Land {
     /// Ways to the next place along X, along Y and to both corners.
     ways: Vec<[bool; 4]>,
     dist: Vec<f64>,
+    steps: Steps,
 }
 const TURNS: [[i32; 2]; 4] = [[1, 0], [0, 1], [1, 1], [-1, 1]];
 
@@ -273,6 +292,9 @@ struct Patch {
     room: Vec<u32>,
     /// Metres from the start to the first node.
     first: f64,
+    /// Nodes by their spot, for the searches.
+    spots: OnceLock<HashMap<[i32; 2], Vec<usize>>>,
+    known: Steps,
 }
 
 pub(super) struct Net<'a> {
@@ -661,8 +683,9 @@ impl<'a> Net<'a> {
             .map(|l| (l.0, l.2))
     }
 
-    /// A walkable line between two places, corner by corner.
-    pub fn line(&self, a: Place, b: Place) -> Option<Vec<Vec3>> {
+    /// A walkable line between two places, corner by corner. Whoever has no
+    /// use for a long one ends the search at `most` metres.
+    pub fn line(&self, a: Place, b: Place, most: f64) -> Option<Vec<Vec3>> {
         if a == b {
             return Some(vec![self.at(a)]);
         }
@@ -671,7 +694,7 @@ impl<'a> Net<'a> {
         }
         let all = match self.patches.get(a.0) {
             Some(p) => p.line(self.field, a.1, b.1),
-            None => self.land.as_ref()?.line(self.field, a.1, b.1)?,
+            None => self.land.as_ref()?.line(self.field, (a.1, b.1), most)?,
         };
         self.pull(&all)
     }
@@ -707,7 +730,7 @@ impl<'a> Net<'a> {
                     return None;
                 }
                 let mut all = p.line(self.field, inner.1, *i);
-                all.extend(l.line(self.field, *k, outer.1)?);
+                all.extend(l.line(self.field, (*k, outer.1), f64::INFINITY)?);
                 if turned {
                     all.reverse();
                 }
@@ -813,6 +836,8 @@ impl Patch {
             area,
             room: vec![],
             first: f64::INFINITY,
+            spots: OnceLock::new(),
+            known: Steps::new(),
             reach: Reach::default(),
         };
         patch.flood(field, rooms, from);
@@ -827,6 +852,7 @@ impl Patch {
     /// All places that somebody reaches from here.
     fn flood(&mut self, field: &Field<'_>, rooms: &Rooms<'_>, from: Vec3) {
         self.reach = (field.hall).stride(from, self.area, PERSON, self.steps());
+        (self.spots, self.known) = (OnceLock::new(), Steps::new());
         self.measure();
         let room = |n: &body::Node| {
             let own = rooms.at(n.at, 0.).filter(|i| self.own.contains(i));
@@ -858,10 +884,13 @@ impl Patch {
     }
     fn search(&self, field: &Field<'_>, a: usize, b: usize) -> Option<Vec<Vec3>> {
         let nodes = &self.reach.nodes;
-        let mut spots = HashMap::<[i32; 2], Vec<usize>>::new();
-        for (i, n) in nodes.iter().enumerate() {
-            spots.entry(n.spot).or_default().push(i);
-        }
+        let spots = self.spots.get_or_init(|| {
+            let mut spots = HashMap::<[i32; 2], Vec<usize>>::new();
+            for (i, n) in nodes.iter().enumerate() {
+                spots.entry(n.spot).or_default().push(i);
+            }
+            spots
+        });
         let goal = nodes[b].at;
         let whole = |d: f64| (d * 1000.).round() as u64;
         let mut seen = HashMap::from([(a, (0., a))]);
@@ -891,7 +920,8 @@ impl Patch {
                         continue;
                     }
                     let known = nodes[i].from == j || nodes[j].from == i;
-                    if known || field.walk(p, q).is_some_and(|e| (e.z - q.z).abs() < 0.2) {
+                    let walk = || field.walk(p, q).is_some_and(|e| (e.z - q.z).abs() < 0.2);
+                    if known || self.known.free(i, j, walk) {
                         seen.insert(j, (far, i));
                         queue.push(Reverse((whole(far + q.distance(goal)), j)));
                     }
@@ -963,6 +993,7 @@ impl Land {
             dist: vec![f64::INFINITY; at.len()],
             at,
             ways: vec![],
+            steps: Steps::new(),
         };
         let ways = theo_geom::try_parts(
             0..n[1],
@@ -1053,15 +1084,23 @@ impl Land {
             }
         }
     }
+    /// Whether a step between two neighbours is free.
+    fn passes(&self, field: &Field<'_>, i: usize, j: usize) -> bool {
+        let at = |i: usize| self.at[i].unwrap_or_default();
+        self.steps.free(i, j, || field.passes(at(i), at(j)))
+    }
     /// The shortest way past things that can only be seen.
-    fn line(&self, field: &Field<'_>, a: usize, b: usize) -> Option<Vec<Vec3>> {
+    fn line(&self, field: &Field<'_>, (a, b): (usize, usize), most: f64) -> Option<Vec<Vec3>> {
         let at = |i: usize| self.at[i].unwrap_or_default();
         let goal = at(b);
         let whole = |d: f64| (d * 1000.).round() as u64;
         let mut seen = HashMap::from([(a, (0., a))]);
         let mut queue = BinaryHeap::from([Reverse((whole(at(a).distance(goal)), a))]);
         let mut done = HashSet::new();
-        while let Some(Reverse((_, i))) = queue.pop() {
+        while let Some(Reverse((long, i))) = queue.pop() {
+            if long as f64 > 1000. * most {
+                return None;
+            }
             if i == b {
                 let mut way = vec![at(b)];
                 let mut i = b;
@@ -1085,7 +1124,7 @@ impl Land {
                 if done.contains(&j) || seen.get(&j).is_some_and(|s: &(f64, usize)| s.0 <= d) {
                     continue;
                 }
-                if field.passes(at(i), at(j)) {
+                if self.passes(field, i, j) {
                     seen.insert(j, (d, i));
                     queue.push(Reverse((whole(d + at(j).distance(goal)), j)));
                 }

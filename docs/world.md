@@ -133,7 +133,7 @@ For procedural detail, emission and transmission, use the [material settings](pr
 
 ## Limits
 
-Up to 2,048 prototypes including ground tiles, 200,000 placements, 4,096 occupied chunks, 65,536 batches and 65,536 requested collision shapes. The complete library holds at most 8,000,000 triangles, a single model 1,000,000, and 640 MiB of packed working payload. The total full-detail count including every placement is limited to 1,000,000,000 triangles. Preview textures are limited to 32 Mi texels for the selected mesh set. Counts, references and scatter constraints are checked before modeling. Bounds-dependent checks and exact geometry sizes follow as models become available.
+Up to 4,096 prototypes including ground tiles, 200,000 placements, 4,096 occupied chunks, 65,536 batches and 65,536 requested collision shapes. The complete library holds at most 8,000,000 triangles, a single model 1,000,000, and 640 MiB of packed working payload. The total full-detail count including every placement is limited to 1,000,000,000 triangles. Preview textures are limited to 32 Mi texels for the selected mesh set. Counts, references and scatter constraints are checked before modeling. Bounds-dependent checks and exact geometry sizes follow as models become available.
 
 ### Large worlds
 

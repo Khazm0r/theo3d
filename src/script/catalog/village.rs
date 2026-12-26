@@ -151,6 +151,7 @@ impl Stage {
             frames: s.frames,
             known: s.known,
             stage: Some((self.text.clone(), self.places.clone().into())),
+            made: s.made,
         }
     }
 }

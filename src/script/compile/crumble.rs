@@ -2,10 +2,14 @@
 //! becomes a ruin. Roofs fall first, then the upper parts of the walls. What
 //! is left keeps its shape and place, large parts get a ragged edge, and
 //! nothing stays in the air. A larger value takes more of the same ruin.
+mod past;
 use super::distribution::Placement;
 use super::*;
 use crate::script::build::{Origin, cut};
 use crate::script::words::seed as salted;
+pub(super) use past::Past;
+use std::cell::RefCell;
+use std::collections::HashMap;
 use theo_geom::{BooleanOp, Mesh, Solid};
 
 /// Between two samples of the broken edge.
@@ -165,7 +169,7 @@ impl Frame {
 /// Heights over a grid.
 struct Tops {
     cell: f64,
-    map: BTreeMap<(i64, i64), f64>,
+    map: HashMap<(i64, i64), f64>,
 }
 /// A wall seen from above: its extent, its length and the cells below it.
 struct Wall {
@@ -229,7 +233,7 @@ impl Tops {
     fn new(all: &[Bounds]) -> Self {
         let mut tops = Self {
             cell: 0.6,
-            map: BTreeMap::new(),
+            map: HashMap::new(),
         };
         for b in all {
             let (a, c) = (tops.key(b.lo.x, b.lo.y), tops.key(b.hi.x, b.hi.y));
@@ -251,11 +255,11 @@ struct Ruin<'a> {
     c: &'a Crumble,
     tops: Tops,
     /// Height below ceilings and roofs that have lost their walls.
-    caps: BTreeMap<(i64, i64), f64>,
+    caps: HashMap<(i64, i64), f64>,
     /// Height up to which walls stand without any help of a ceiling.
-    firm: BTreeMap<(i64, i64), f64>,
+    firm: HashMap<(i64, i64), f64>,
     /// Share of the height that is left at the corners of a grid.
-    shares: BTreeMap<(i64, i64), f64>,
+    shares: HashMap<(i64, i64), f64>,
 }
 impl Ruin<'_> {
     /// Take down what would stand as a spike beside a deeper gap.
@@ -313,17 +317,24 @@ impl Ruin<'_> {
             *sizes.entry(level).or_default() += w.long;
         }
         let levels = sizes.into_iter().filter(|l| l.0 > 6 && l.1 > 4.);
-        let mut caps = BTreeMap::new();
+        let (mut caps, mut firm) = (HashMap::new(), HashMap::new());
+        // The middle of a cell is looked at from many others. No caps yet.
+        let known = RefCell::new(HashMap::new());
+        let sky = |p: (i64, i64)| {
+            *known.borrow_mut().entry(p).or_insert_with(|| {
+                let [x, y] = [p.0, p.1].map(|v| (v as f64 + 0.5) * CAP);
+                self.edge(x, y)
+            })
+        };
         for level in levels.map(|l| l.0 as f64 * 0.3) {
             let mut strong = BTreeSet::new();
             let reach = |w: &&Wall| w.bounds.hi.z > level - 0.3 && w.bounds.lo.z < level - 0.6;
-            for (i, j) in walls.iter().filter(reach).flat_map(|w| &w.cells) {
-                let [x, y] = [*i, *j].map(|v| (v as f64 + 0.5) * CAP);
-                if self.sky(x, y) > level - 0.4 {
-                    strong.insert((*i, *j));
+            for p in walls.iter().filter(reach).flat_map(|w| &w.cells) {
+                if sky(*p) > level - 0.4 {
+                    strong.insert(*p);
                 }
             }
-            self.firm.extend(strong.iter().map(|p| (*p, level)));
+            firm.extend(strong.iter().map(|p| (*p, level)));
             let whole = Bounds::new(all.iter().flat_map(|b| [b.lo, b.hi]));
             let (a, c) = (whole.lo, whole.hi);
             let mut open = vec![];
@@ -341,8 +352,7 @@ impl Ruin<'_> {
                             if strong.contains(&p) {
                                 return Some(n as f64 * CAP);
                             }
-                            let [x, y] = [p.0, p.1].map(|v| (v as f64 + 0.5) * CAP);
-                            if self.sky(x, y) < level {
+                            if sky(p) < level {
                                 return None;
                             }
                         }
@@ -389,7 +399,7 @@ impl Ruin<'_> {
             // roof is a square of cells wide everywhere.
             let holds = |p: (i64, i64)| {
                 let [x, y] = [p.0, p.1].map(|v| (v as f64 + 0.5) * CAP);
-                let roof = || self.tops.at(x, y).is_some() && self.edge(x, y) > level - 0.4;
+                let roof = || self.tops.at(x, y).is_some() && sky(p) > level - 0.4;
                 strong.contains(&p) || !loose.contains(&p) && !caps.contains_key(&p) && roof()
             };
             let neck = |(i, j): (i64, i64)| {
@@ -404,7 +414,7 @@ impl Ruin<'_> {
                 .collect();
             caps.extend(here);
         }
-        self.caps = caps;
+        (self.caps, self.firm) = (caps, firm);
     }
     /// Height up to which everything stands.
     fn sky(&self, x: f64, y: f64) -> f64 {
@@ -616,7 +626,7 @@ fn skin(mesh: &Mesh, within: &Bounds, to: impl Fn(Vec3) -> Vec3) -> Vec<Vec3> {
 fn close(a: &[Vec3], b: &[Vec3]) -> bool {
     let far = 0.8 * SKIN;
     let key = |p: Vec3| (p / far).floor().to_array().map(|v| v as i64);
-    let mut map: BTreeMap<[i64; 3], Vec<Vec3>> = BTreeMap::new();
+    let mut map: HashMap<[i64; 3], Vec<Vec3>> = HashMap::new();
     for p in a {
         map.entry(key(*p)).or_default().push(*p);
     }
@@ -631,7 +641,7 @@ fn close(a: &[Vec3], b: &[Vec3]) -> bool {
 
 /// Marks what hangs together with the ground. The box of a broken part says
 /// little about its shape, `skin` gives the points of its surface.
-fn held(all: &[Rest], skin: impl Fn(&Rest, &Bounds) -> Vec<Vec3>) -> Vec<bool> {
+fn held(all: &[Rest], skin: impl Fn(&Rest, &Bounds) -> Vec<Vec3> + Sync) -> Vec<bool> {
     let joined = |a: &Rest, b: &Rest| {
         if a.mesh.is_none() && b.mesh.is_none() {
             return a.bounds.meets(&b.bounds, 0.5 * TOUCH);
@@ -657,17 +667,30 @@ fn held(all: &[Rest], skin: impl Fn(&Rest, &Bounds) -> Vec<Vec3>) -> Vec<bool> {
         }
     }
     let mut seen: Vec<bool> = all.iter().map(|r| r.bounds.lo.z <= FLOOR).collect();
-    let mut stack: Vec<usize> = (0..all.len()).filter(|i| seen[*i]).collect();
-    while let Some(n) = stack.pop() {
-        let b = all[n].bounds;
-        for k in range(&b) {
-            for &o in &map[&k] {
-                if !seen[o] && b.meets(&all[o].bounds, TOUCH) && joined(&all[n], &all[o]) {
-                    seen[o] = true;
-                    stack.push(o);
+    // From what is held to all that it touches, wave after wave.
+    let mut wave: Vec<usize> = (0..all.len()).filter(|i| seen[*i]).collect();
+    while !wave.is_empty() {
+        let mut next: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+        for &n in &wave {
+            for &o in range(&all[n].bounds).flat_map(|k| &map[&k]) {
+                if !seen[o] && all[n].bounds.meets(&all[o].bounds, TOUCH) {
+                    next.entry(o).or_default().insert(n);
                 }
             }
         }
+        let work = 400 * next.len();
+        let held = theo_geom::try_parts(
+            next.into_iter(),
+            work,
+            |_| 1,
+            |_, (o, near)| {
+                let held = near.into_iter().any(|n| joined(&all[n], &all[o]));
+                Ok::<_, std::convert::Infallible>(held.then_some(o))
+            },
+        );
+        let held = held.unwrap_or_else(|e| match e {});
+        wave = held.into_iter().flatten().collect();
+        wave.iter().for_each(|o| seen[*o] = true);
     }
     seen
 }
@@ -807,15 +830,26 @@ impl State {
         marks: &mut Vec<usize>,
     ) -> Result<Option<crate::world::check::Ruin>> {
         let frame = Frame::new(c.at, c.yaw, 1.);
-        let mut models: BTreeMap<String, Option<Model>> = BTreeMap::new();
+        let mut names = vec![];
+        let mut known = BTreeSet::new();
+        for i in (0..marks.len()).filter(|i| marks[*i] == number) {
+            let p = &self.layout.members[i];
+            let id = p.variant.as_ref().unwrap_or(&p.id);
+            if known.insert(id) {
+                names.push(id.clone());
+            }
+        }
+        let made = theo_geom::try_parts(
+            names.iter(),
+            2000 * names.len(),
+            |_| 1,
+            |_, id| self.model(id),
+        )?;
+        let models: BTreeMap<String, Option<Model>> = names.into_iter().zip(made).collect();
         let mut places = vec![];
         for i in (0..marks.len()).filter(|i| marks[*i] == number) {
             let p = &self.layout.members[i];
             let id = p.variant.as_ref().unwrap_or(&p.id).clone();
-            if !models.contains_key(&id) {
-                let model = self.model(&id)?;
-                models.insert(id.clone(), model);
-            }
             // The height above a terrain is not known here.
             if p.snap || models[&id].is_none() {
                 continue;
@@ -881,9 +915,9 @@ impl State {
         let mut ruin = Ruin {
             c,
             tops: Tops::new(&bounds),
-            caps: BTreeMap::new(),
-            firm: BTreeMap::new(),
-            shares: BTreeMap::new(),
+            caps: HashMap::new(),
+            firm: HashMap::new(),
+            shares: HashMap::new(),
         };
         ruin.slopes();
         let walls = rests.iter().filter_map(|r| {
@@ -894,6 +928,7 @@ impl State {
         let walls: Vec<_> = walls.collect();
         ruin.overhead(&bounds, &walls);
         let whole = Bounds::new(bounds.iter().flat_map(|b| [b.lo, b.hi]));
+        let past = self.previous.2.iter().find(|p| p.fits(c));
         // Parts that loose something, one after the other or side by side.
         let done = theo_geom::try_parts(
             rests.iter(),
@@ -912,20 +947,24 @@ impl State {
                     let mid = 0.5 * (r.bounds.lo + r.bounds.hi);
                     let edge = 0.4 * r.bounds.lo.z.max(0.) + 0.6 * r.bounds.hi.z;
                     let stands = ruin.sky(mid.x, mid.y) > edge;
-                    return Ok(if stands { None } else { Some(vec![]) });
+                    return Ok((None, if stands { None } else { Some(vec![]) }));
                 }
-                Ok::<_, std::convert::Infallible>(ruin.weather(
-                    &p.body,
-                    (local, *turn),
-                    soft,
-                    &r.bounds,
-                ))
+                let print = past::print(p.body.mesh(), local, *turn, soft);
+                let old = past.and_then(|p| p.find(print, &r.bounds, &ruin));
+                let left = old
+                    .cloned()
+                    .unwrap_or_else(|| ruin.weather(&p.body, (local, *turn), soft, &r.bounds));
+                Ok::<_, std::convert::Infallible>((Some(print), left))
             },
         )
         .unwrap_or_else(|e| match e {});
         let mut left = vec![];
         let mut lost: Vec<(usize, usize, Bounds)> = vec![];
-        for (r, done) in rests.into_iter().zip(done) {
+        let mut again = HashMap::new();
+        for (r, (print, done)) in rests.into_iter().zip(done) {
+            if let Some(print) = print.filter(|_| self.cache) {
+                again.insert(print, done.clone());
+            }
             let Some(meshes) = done else {
                 left.push(r);
                 continue;
@@ -1103,6 +1142,9 @@ impl State {
         )?;
         fresh.extend(heaps);
         fresh.extend(self.moss(c, line, &edges)?);
+        if self.cache {
+            self.templates.2.push(Arc::new(Past::new(ruin, again)));
+        }
         self.lights(&frame, &kept, &fires, &whole);
         // Untouched copies stay where they are.
         let mut gone: BTreeSet<usize> = BTreeSet::new();

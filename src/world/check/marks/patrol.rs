@@ -146,10 +146,12 @@ impl World<'_> {
         let mut at = vec![0];
         let next = stops.iter().skip(1).chain(closed.then(|| &stops[0]));
         for (a, b) in stops.iter().zip(next) {
-            let leg = self.net.line(*a, *b)?;
-            // A detour through half of the world is no round any more.
+            // A detour through half of the world is no round any more. Pulled
+            // tight a line gets shorter, by much less than half.
+            let most = 14. + 2.5 * self.net.at(*a).distance(self.net.at(*b));
+            let leg = self.net.line(*a, *b, 2. * most)?;
             let long: f64 = leg.windows(2).map(|p| p[0].distance(p[1])).sum();
-            if long > 14. + 2.5 * self.net.at(*a).distance(self.net.at(*b)) {
+            if long > most {
                 return None;
             }
             points.extend(&leg[1..]);
@@ -782,7 +784,8 @@ impl Search<'_> {
             let leg = if net.field.passes(p, q) {
                 vec![p, q]
             } else {
-                net.line(*a, *b).or_else(|| net.across(*a, *b))?
+                net.line(*a, *b, f64::INFINITY)
+                    .or_else(|| net.across(*a, *b))?
             };
             d.points.extend(&leg[1..]);
             d.stops.push(d.points.len() - 1);

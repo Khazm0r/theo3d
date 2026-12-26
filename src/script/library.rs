@@ -299,6 +299,7 @@ impl Library {
             frames: source.frames,
             known: source.known,
             stage: source.stage,
+            made: source.made,
         })
     }
 

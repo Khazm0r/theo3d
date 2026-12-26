@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use theo_geom::Vec3;
+mod ahead;
 mod crumble;
 mod distribution;
 pub(in crate::script) mod field;
@@ -45,7 +46,11 @@ pub(super) struct Compiled {
 // Cache the lowering separately from tessellation. Moving an object or
 // changing the camera does not require regenerating all procedural geometry.
 #[derive(Clone, Default)]
-pub(super) struct Templates(BTreeMap<String, Arc<Template>>, relation::Outlines);
+pub(super) struct Templates(
+    BTreeMap<String, Arc<Template>>,
+    relation::Outlines,
+    Vec<Arc<crumble::Past>>,
+);
 
 impl Templates {
     pub(super) fn palette(&self, id: &str, variants: usize) -> BTreeMap<String, Value> {
@@ -69,6 +74,14 @@ struct Template {
     fragments: Vec<Fragment>,
 }
 
+impl Template {
+    /// Whether the model would look the same with these lines and materials.
+    fn fits(&self, input: &GroupInput, materials: &BTreeMap<String, Value>) -> bool {
+        let same = |(m, value): (&String, &Value)| materials.get(m) == Some(value);
+        self.input == *input && self.materials.iter().all(same)
+    }
+}
+
 struct Fragment {
     name: String,
     data: Arc<RawValue>,
@@ -84,6 +97,7 @@ struct GroupInput {
     lines: Vec<(usize, String)>,
 }
 /// Where a compiled prototype comes from, in prototype order.
+#[derive(Clone)]
 pub(crate) struct Located {
     pub id: String,
     pub line: usize,
@@ -195,6 +209,8 @@ struct State {
     previous: Templates,
     templates: Templates,
     cache: bool,
+    /// Models are only collected.
+    queue: Option<ahead::Queue>,
     aliases: BTreeMap<String, Vec<String>>,
     families: BTreeMap<String, Vec<String>>,
     locations: Locations,
@@ -393,10 +409,9 @@ impl State {
         }
         Ok(())
     }
-    fn register(&mut self, mut proto: Value, from: Located) -> Result<()> {
-        proto["id"] = json!(from.id);
-        let data = to_raw_value(&proto).map_err(|e| error(e.to_string()))?;
-        self.push(Arc::from(data), from)
+    fn register(&mut self, proto: Value, from: Located) -> Result<()> {
+        let data = raw(proto, &from.id)?;
+        self.push(data, from)
     }
     fn push(&mut self, data: Arc<RawValue>, from: Located) -> Result<()> {
         if self.prototypes.len() >= crate::world::MAX_PROTOTYPES {
@@ -432,7 +447,14 @@ impl State {
         if let Some(body) = stand::Body::model(&input.lines, input.unit) {
             self.layout.bodies.insert(id.clone(), body);
         }
-        if variants == 1 {
+        if self.queue.is_some() {
+            let names = variant_names(&id, variants);
+            for (k, name) in names.into_iter().enumerate() {
+                let mut varying = input.clone();
+                varying.seed = variation(input.seed, k);
+                self.later(name, line, varying, outer.is_some());
+            }
+        } else if variants == 1 {
             self.lower(id, line, input)?;
         } else {
             let names = variant_names(&id, variants);
@@ -450,12 +472,8 @@ impl State {
         Ok(())
     }
     fn lower(&mut self, id: String, line: usize, input: GroupInput) -> Result<()> {
-        if let Some(template) = self.previous.0.remove(&id).filter(|t| {
-            t.input == input
-                && t.materials
-                    .iter()
-                    .all(|(m, value)| self.materials.get(m) == Some(value))
-        }) {
+        let old = self.previous.0.remove(&id);
+        if let Some(template) = old.filter(|t| t.fits(&input, &self.materials)) {
             let mut names = vec![];
             for f in &template.fragments {
                 let parts = f.offsets.iter().map(|o| Origin {
@@ -479,197 +497,17 @@ impl State {
             self.templates.0.insert(id, template);
             return Ok(());
         }
-        let mut body = Body::new(input.seed);
-        let mut glows = vec![];
-        let mut sections = usable::Sections::default();
-        for (offset, s) in &input.lines {
-            let (cmd, tail) = split(s);
-            if cmd == "usable" {
-                sections
-                    .line(&id, tail, input.unit, body.parts.len())
-                    .map_err(|e| e.detail("line", line + offset))?;
-                if !matches!(split(tail).0, "sit" | "lie") {
-                    body.from = body.parts.len();
-                }
-                continue;
-            }
-            if cmd == "glow" {
-                let light =
-                    glow::glow(tail, input.unit).map_err(|e| e.detail("line", line + offset))?;
-                if glows.len() == 8 {
-                    return Err(error("at most 8 glow lines per model, merge close ones")
-                        .detail("line", line + offset));
-                }
-                glows.push(light);
-                continue;
-            }
-            body.add(cmd, tail, line + offset, &self.materials, input.unit)
-                .map_err(|e| e.detail("line", line + offset))?;
-        }
-        let opt = &input.options;
-        let mut dependencies = BTreeMap::new();
-        // Keep the entire palette for future seeds, including choices that a
-        // small sample never picked. Only named dependencies travel with it.
-        if self.cache {
-            for (_, line) in &input.lines {
-                let (cmd, tail) = split(line);
-                if matches!(cmd, "glow" | "usable") {
-                    continue;
-                }
-                if cmd == "part" {
-                    // Its material is recorded from the built part below. JSON
-                    // strings are not palette references or parameter syntax.
-                    continue;
-                }
-                let mut args = Words::parse(tail, input.unit)?;
-                let primary = args.next("a material")?;
-                let extras = [
-                    "trim", "glass", "litter", "moss", "grain", "stem", "snow", "foam", "bank",
-                    "clapper", "filigree",
-                ];
-                let choices =
-                    std::iter::once(primary).chain(extras.into_iter().filter_map(|k| args.pop(k)));
-                for key in choices.flat_map(|palette| palette.split('/')) {
-                    if let Some(material) = self.materials.get(key) {
-                        dependencies
-                            .entry(key.to_owned())
-                            .or_insert_with(|| material.clone());
-                    }
-                }
-            }
-        }
-        let start = self.prototypes.len();
-        if body.parts.is_empty() {
-            return Err(error("model needs geometry"));
-        }
-        let mut fragments = vec![];
-        let auto = opt
-            .get("bake_normals")
-            .and_then(|b| b.get("surface"))
-            .and_then(Value::as_bool)
-            == Some(true);
-        let splittable = auto
-            && opt
-                .as_object()
-                .unwrap()
-                .keys()
-                .all(|k| matches!(k.as_str(), "atlas" | "bake_normals"));
-        let extra = std::mem::take(&mut body.extra);
-        let (sections, mut points) = sections.sort(body.parts)?;
-        if sections.iter().any(|s| s.parts.len() > theo_io::MAX_PARTS)
-            && !opt.as_object().unwrap().is_empty()
-            && !splittable
-        {
-            return Err(error(
-                "split models with per-model options into groups of at most 256 parts",
-            ));
-        }
-        // Boxes and coarser levels of a barrier belong to its fixed parts.
-        let mut more = extras(&extra, &self.materials)?;
-        let several = sections
-            .first()
-            .is_some_and(|s| s.parts.len() > theo_io::MAX_PARTS);
-        if several && !more.is_empty() {
-            return Err(error(
-                "a model with a barrier takes at most 256 parts, use one model for each",
-            ));
-        }
-        for section in sections {
-            let mut iter = section.parts.into_iter().peekable();
-            while iter.peek().is_some() {
-                let name = if fragments.is_empty() {
-                    id.clone()
-                } else {
-                    format!("{id}__{}", fragments.len() + 1)
-                };
-                let mut parts = vec![];
-                let mut lines = vec![];
-                let mut used: BTreeMap<String, Vec<Value>> = BTreeMap::new();
-                for part in iter.by_ref().take(theo_io::MAX_PARTS) {
-                    let mut item = part.value;
-                    item["id"] = json!(format!("{}-{}", part.mat, parts.len()));
-                    used.entry(part.mat).or_default().push(item["id"].clone());
-                    parts.push(item);
-                    lines.push(part.origin);
-                }
-                let mut materials = vec![];
-                for (m, selectors) in used {
-                    let mut value = self
-                        .materials
-                        .get(&m)
-                        .cloned()
-                        .ok_or_else(|| error(format!("unknown material {m}")))?;
-                    // Explicit part names prevent a selector for A also matching A-B.
-                    if self.cache {
-                        dependencies.entry(m).or_insert_with(|| value.clone());
-                    }
-                    value["parts"] = Value::Array(selectors);
-                    materials.push(value);
-                }
-                let mut proto = opt.clone();
-                if let Some(n) = section.colliders {
-                    // A ramp or the boxes of a frame are not those of a door.
-                    proto.as_object_mut().unwrap().remove("ramp");
-                    proto["colliders"] = json!(n);
-                } else if section.usage.is_some() {
-                    let settings = proto.as_object_mut().unwrap();
-                    settings.remove("ramp");
-                    settings.remove("colliders");
-                }
-                if !glows.is_empty() {
-                    proto["glow"] = Value::Array(std::mem::take(&mut glows));
-                }
-                for (key, value) in std::mem::take(&mut more) {
-                    proto[key] = value;
-                }
-                let mut usage = std::mem::take(&mut points);
-                usage.extend(section.usage.clone());
-                if !usage.is_empty() {
-                    proto["usable"] = json!(usage);
-                }
-                proto["model"] = json!({"v":1});
-                proto["model"]["parts"] = Value::Array(parts);
-                proto["look"] = json!({});
-                proto["look"]["materials"] = Value::Array(materials);
-                let from = Located {
-                    id: name.clone(),
-                    line,
-                    unit: input.unit.metres(),
-                    parts: lines,
-                    continued: !fragments.is_empty(),
-                    nature: Nature::Built,
-                };
-                self.register(proto, from)?;
-                fragments.push(name);
-            }
+        let made = draw(&id, line, &input, &self.materials, self.cache)?;
+        let mut names = vec![];
+        for (data, from) in &made.parts {
+            names.push(from.id.clone());
+            self.push(data.clone(), from.clone())?;
         }
         if self.cache {
-            let entries = self.prototypes[start..]
-                .iter()
-                .zip(&self.locations.models[start..])
-                .map(|(data, model)| Fragment {
-                    name: model.id.clone(),
-                    data: data.clone(),
-                    offsets: model
-                        .parts
-                        .iter()
-                        .map(|o| Origin {
-                            line: o.line - line,
-                            ..*o
-                        })
-                        .collect(),
-                })
-                .collect();
-            self.templates.0.insert(
-                id.clone(),
-                Arc::new(Template {
-                    input,
-                    materials: dependencies,
-                    fragments: entries,
-                }),
-            );
+            let template = made.template(line, input);
+            self.templates.0.insert(id.clone(), template);
         }
-        self.aliases.insert(id, fragments);
+        self.aliases.insert(id, names);
         Ok(())
     }
     fn instruction(&mut self, s: &str, line: usize) -> Result<()> {
@@ -1042,6 +880,212 @@ impl State {
     }
 }
 
+/// A lowered model that is not part of the scene yet.
+struct Drawn {
+    parts: Vec<(Arc<RawValue>, Located)>,
+    materials: BTreeMap<String, Value>,
+}
+impl Drawn {
+    fn template(self, line: usize, input: GroupInput) -> Arc<Template> {
+        let fragments = self.parts.into_iter().map(|(data, model)| Fragment {
+            name: model.id,
+            data,
+            offsets: model
+                .parts
+                .iter()
+                .map(|o| Origin {
+                    line: o.line - line,
+                    ..*o
+                })
+                .collect(),
+        });
+        Arc::new(Template {
+            input,
+            fragments: fragments.collect(),
+            materials: self.materials,
+        })
+    }
+}
+fn raw(mut proto: Value, id: &str) -> Result<Arc<RawValue>> {
+    proto["id"] = json!(id);
+    let data = to_raw_value(&proto).map_err(|e| error(e.to_string()))?;
+    Ok(Arc::from(data))
+}
+/// Lower the lines of a model. Its materials are only listed for a template.
+fn draw(
+    id: &str,
+    line: usize,
+    input: &GroupInput,
+    materials: &BTreeMap<String, Value>,
+    cache: bool,
+) -> Result<Drawn> {
+    let mut body = Body::new(input.seed);
+    let mut glows = vec![];
+    let mut sections = usable::Sections::default();
+    for (offset, s) in &input.lines {
+        let (cmd, tail) = split(s);
+        if cmd == "usable" {
+            sections
+                .line(id, tail, input.unit, body.parts.len())
+                .map_err(|e| e.detail("line", line + offset))?;
+            if !matches!(split(tail).0, "sit" | "lie") {
+                body.from = body.parts.len();
+            }
+            continue;
+        }
+        if cmd == "glow" {
+            let light =
+                glow::glow(tail, input.unit).map_err(|e| e.detail("line", line + offset))?;
+            if glows.len() == 8 {
+                return Err(error("at most 8 glow lines per model, merge close ones")
+                    .detail("line", line + offset));
+            }
+            glows.push(light);
+            continue;
+        }
+        body.add(cmd, tail, line + offset, materials, input.unit)
+            .map_err(|e| e.detail("line", line + offset))?;
+    }
+    let opt = &input.options;
+    let mut dependencies = BTreeMap::new();
+    // Keep the entire palette for future seeds, including choices that a
+    // small sample never picked. Only named dependencies travel with it.
+    if cache {
+        for (_, line) in &input.lines {
+            let (cmd, tail) = split(line);
+            if matches!(cmd, "glow" | "usable") {
+                continue;
+            }
+            if cmd == "part" {
+                // Its material is recorded from the built part below. JSON
+                // strings are not palette references or parameter syntax.
+                continue;
+            }
+            let mut args = Words::parse(tail, input.unit)?;
+            let primary = args.next("a material")?;
+            let extras = [
+                "trim", "glass", "litter", "moss", "grain", "stem", "snow", "foam", "bank",
+                "clapper", "filigree",
+            ];
+            let choices =
+                std::iter::once(primary).chain(extras.into_iter().filter_map(|k| args.pop(k)));
+            for key in choices.flat_map(|palette| palette.split('/')) {
+                if let Some(material) = materials.get(key) {
+                    dependencies
+                        .entry(key.to_owned())
+                        .or_insert_with(|| material.clone());
+                }
+            }
+        }
+    }
+    if body.parts.is_empty() {
+        return Err(error("model needs geometry"));
+    }
+    let mut made: Vec<(Arc<RawValue>, Located)> = vec![];
+    let auto = opt
+        .get("bake_normals")
+        .and_then(|b| b.get("surface"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    let splittable = auto
+        && opt
+            .as_object()
+            .unwrap()
+            .keys()
+            .all(|k| matches!(k.as_str(), "atlas" | "bake_normals"));
+    let extra = std::mem::take(&mut body.extra);
+    let (sections, mut points) = sections.sort(body.parts)?;
+    if sections.iter().any(|s| s.parts.len() > theo_io::MAX_PARTS)
+        && !opt.as_object().unwrap().is_empty()
+        && !splittable
+    {
+        return Err(error(
+            "split models with per-model options into groups of at most 256 parts",
+        ));
+    }
+    // Boxes and coarser levels of a barrier belong to its fixed parts.
+    let mut more = extras(&extra, materials)?;
+    let several = sections
+        .first()
+        .is_some_and(|s| s.parts.len() > theo_io::MAX_PARTS);
+    if several && !more.is_empty() {
+        return Err(error(
+            "a model with a barrier takes at most 256 parts, use one model for each",
+        ));
+    }
+    for section in sections {
+        let mut iter = section.parts.into_iter().peekable();
+        while iter.peek().is_some() {
+            let name = if made.is_empty() {
+                id.to_owned()
+            } else {
+                format!("{id}__{}", made.len() + 1)
+            };
+            let mut parts = vec![];
+            let mut lines = vec![];
+            let mut used: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+            for part in iter.by_ref().take(theo_io::MAX_PARTS) {
+                let mut item = part.value;
+                item["id"] = json!(format!("{}-{}", part.mat, parts.len()));
+                used.entry(part.mat).or_default().push(item["id"].clone());
+                parts.push(item);
+                lines.push(part.origin);
+            }
+            let mut look = vec![];
+            for (m, selectors) in used {
+                let mut value = materials
+                    .get(&m)
+                    .cloned()
+                    .ok_or_else(|| error(format!("unknown material {m}")))?;
+                // Explicit part names prevent a selector for A also matching A-B.
+                if cache {
+                    dependencies.entry(m).or_insert_with(|| value.clone());
+                }
+                value["parts"] = Value::Array(selectors);
+                look.push(value);
+            }
+            let mut proto = opt.clone();
+            if let Some(n) = section.colliders {
+                // A ramp or the boxes of a frame are not those of a door.
+                proto.as_object_mut().unwrap().remove("ramp");
+                proto["colliders"] = json!(n);
+            } else if section.usage.is_some() {
+                let settings = proto.as_object_mut().unwrap();
+                settings.remove("ramp");
+                settings.remove("colliders");
+            }
+            if !glows.is_empty() {
+                proto["glow"] = Value::Array(std::mem::take(&mut glows));
+            }
+            for (key, value) in std::mem::take(&mut more) {
+                proto[key] = value;
+            }
+            let mut usage = std::mem::take(&mut points);
+            usage.extend(section.usage.clone());
+            if !usage.is_empty() {
+                proto["usable"] = json!(usage);
+            }
+            proto["model"] = json!({"v":1});
+            proto["model"]["parts"] = Value::Array(parts);
+            proto["look"] = json!({});
+            proto["look"]["materials"] = Value::Array(look);
+            let from = Located {
+                id: name,
+                line,
+                unit: input.unit.metres(),
+                parts: lines,
+                continued: !made.is_empty(),
+                nature: Nature::Built,
+            };
+            made.push((raw(proto, &from.id)?, from));
+        }
+    }
+    Ok(Drawn {
+        parts: made,
+        materials: dependencies,
+    })
+}
+
 /// Collision boxes and coarser levels of a model, as fields of its prototype.
 fn extras(
     extra: &super::build::barrier::Extra,
@@ -1121,6 +1165,11 @@ pub(super) fn compile(
         known: source.known.clone(),
         ..State::default()
     };
+    // What this run has lowered before is closer than the last revision.
+    scene.previous.0.extend(source.made.0.clone());
+    scene.previous.1.extend(source.made.1.clone());
+    scene.previous.2.splice(0..0, source.made.2.iter().cloned());
+    scene.draw_ahead(source);
     scene.materials = default_materials();
     scene.layout.water = water::find(source)?;
     scene.layout.land = land::find(source);

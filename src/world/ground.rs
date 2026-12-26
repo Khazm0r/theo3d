@@ -273,19 +273,20 @@ impl Heights {
         let mut fine = std::collections::BTreeMap::new();
         if !t.plain() {
             let net = crate::generate::net::Net::new(t, first, side.map(|n| n - 1), true);
-            for k in 0..(side[0] - 1) * (side[1] - 1) {
-                let (i, j) = (k % (side[0] - 1), k / (side[0] - 1));
+            let cell = |i: usize, j: usize| {
                 let n = 1usize << net.split(i, j).0;
-                if n > 1 {
-                    let at =
-                        |a: usize, i: usize, o: i32| f64::from(o) + i as f64 + a as f64 / n as f64;
-                    let z = (0..(n + 1) * (n + 1)).map(|m| {
-                        let (x, y) = (at(m % (n + 1), i, first[0]), at(m / (n + 1), j, first[1]));
-                        t.height(site.seed, x, y, true) as f32
-                    });
-                    fine.insert(j * side[0] + i, (n, z.collect()));
-                }
-            }
+                let at = |a: usize, i: usize, o: i32| f64::from(o) + i as f64 + a as f64 / n as f64;
+                let z = (0..(n + 1) * (n + 1)).map(|m| {
+                    let (x, y) = (at(m % (n + 1), i, first[0]), at(m / (n + 1), j, first[1]));
+                    t.height(site.seed, x, y, true) as f32
+                });
+                (n > 1).then(|| (j * side[0] + i, (n, z.collect())))
+            };
+            let mut all = vec![vec![]; side[1] - 1];
+            rows(&mut all, 1, |j, row| {
+                row[0] = (0..side[0] - 1).filter_map(|i| cell(i, j)).collect();
+            });
+            fine.extend(all.into_iter().flatten());
         }
         Self {
             origin: first.map(|v| f64::from(v) * step),
@@ -604,6 +605,7 @@ impl Ground {
         let soils = dress.soils();
         // Distance to the edge of each kind of path, negative on it.
         let mut away = [vec![9f32; w * size[1]], vec![9f32; w * size[1]]];
+        let mut pieces = [vec![], vec![]];
         for (way, bed) in dress.paths.iter().zip(&site.terrain.shape.beds) {
             if way.kind == Kind::Stepping {
                 continue;
@@ -626,22 +628,29 @@ impl Ground {
                     let hi = (a[k].max(b[k]) + reach - origin[k]) / texel;
                     lo.clamp(0., size[k] as f64) as usize..hi.clamp(0., size[k] as f64) as usize
                 };
-                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-                for y in span(1) {
-                    for x in span(0) {
+                pieces[slot].push((way, half, (k == 0, k == last), [a, b], [span(0), span(1)]));
+            }
+        }
+        for (away, pieces) in away.iter_mut().zip(&pieces) {
+            rows(away, w, |y, row| {
+                for (way, half, (begins, ends), [a, b], [across, up]) in pieces {
+                    if !up.contains(&y) {
+                        continue;
+                    }
+                    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                    for x in across.clone() {
                         let (px, py) = (middle(x, 0) - a[0], middle(y, 1) - a[1]);
                         let along = (px * dx + py * dy) / (dx * dx + dy * dy);
                         let t = along.clamp(0., 1.);
                         let mut d = (px - dx * t).hypot(py - dy * t) - half;
                         // Stones end in a straight row.
-                        if way.kind.laid() && (k == 0 && along < 0. || k == last && along > 1.) {
+                        if way.kind.laid() && (*begins && along < 0. || *ends && along > 1.) {
                             d = d.max((along - t).abs() * dx.hypot(dy) + 0.24);
                         }
-                        let cell = &mut away[slot][y * w + x];
-                        *cell = cell.min(d as f32);
+                        row[x] = row[x].min(d as f32);
                     }
                 }
-            }
+            });
         }
         let trodden = paving::Trodden::new(dress, &site.terrain.shape.beds, &map);
         let laid = |k: usize| soils.get(k).is_some_and(|s| s.laid());

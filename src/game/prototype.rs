@@ -201,29 +201,39 @@ impl Catalog {
         if protos.len() < 2 {
             return None;
         }
+        // The documents alone, all at the same time.
+        let read = |_, p: &Prototype| {
+            let read = || {
+                if !Self::independent(p) {
+                    return None;
+                }
+                let text = p
+                    .program
+                    .as_deref()
+                    .or_else(|| p.model.as_deref().map(|m| m.get()))?;
+                let program = match crate::language::detect(text).ok()? {
+                    crate::language::Input::Document => crate::document::parse(text).ok()?,
+                    crate::language::Input::Compact(code) => crate::compact::parse(code).ok()?,
+                    _ => return None,
+                };
+                if program.combine.is_some() {
+                    return None;
+                }
+                let n = model::preflight(&program.parts, MAX_TRIANGLES).ok()?;
+                Some((program, n))
+            };
+            read().ok_or(())
+        };
+        let size = |p: &Prototype| p.model.as_deref().map_or(1, |m| m.get().len());
+        let work = protos.iter().map(size).sum();
+        let programs = theo_geom::try_parts(protos.iter(), work, |p| size(p), read).ok()?;
         let (mut tris, mut expanded) = (self.triangles, self.expanded);
         let mut batches = Vec::new();
         let mut jobs = Batch::new();
         let mut batch_tris = 0;
         let mut batch_texels = 0;
         let mut batch_atlas = 0;
-        for (p, &copies) in protos.iter().zip(counts) {
-            if !Self::independent(p) {
-                return None;
-            }
-            let text = p
-                .program
-                .as_deref()
-                .or_else(|| p.model.as_deref().map(|m| m.get()))?;
-            let program = match crate::language::detect(text).ok()? {
-                crate::language::Input::Document => crate::document::parse(text).ok()?,
-                crate::language::Input::Compact(code) => crate::compact::parse(code).ok()?,
-                _ => return None,
-            };
-            if program.combine.is_some() {
-                return None;
-            }
-            let n = model::preflight(&program.parts, MAX_TRIANGLES).ok()?;
+        for ((p, &copies), (program, n)) in protos.iter().zip(counts).zip(programs) {
             tris += n;
             expanded += (n as u64) * (copies as u64);
             let mut texels = 0u64;
@@ -302,7 +312,7 @@ impl Catalog {
         Ok(())
     }
 
-    /// Recipes, for example all tiles of a terrain, in waves of one per
+    /// Recipes, for example all tiles of a terrain, in waves of some per
     /// worker, so that memory and the first error stay as in a single row.
     fn recipes(
         &mut self,
@@ -313,7 +323,7 @@ impl Catalog {
     ) -> Result<()> {
         while models.len() < until {
             let from = models.len();
-            let to = until.min(from + theo_geom::worker_budget());
+            let to = until.min(from + 4 * theo_geom::worker_budget());
             let made = theo_geom::try_parts(
                 from..to,
                 usize::MAX,
