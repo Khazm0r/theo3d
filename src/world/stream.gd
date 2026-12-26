@@ -27,6 +27,9 @@ extends Node3D
 ## the thing and radius around all of them.
 @export var groups: Dictionary
 @export var places: PackedFloat32Array
+## Pretended rooms of the buildings in a tile, one list for each choice of
+## colours.
+@export var pretended: Dictionary
 signal loaded(tile: int)
 # Models of all tiles, in memory for as long as one of them is loaded.
 var _library: PackedScene
@@ -92,6 +95,12 @@ func prepare(gate: Semaphore = null) -> void:
                     while gate.try_wait():
                         pass
                     gate.wait()
+        if _settings.get("windows", false):
+            for list in pretended.get(i, []):
+                var node: MultiMeshInstance3D = get_parent().pretend(list)
+                node.visibility_range_end = _settings.get("cutoff", 1000.0) \
+                    + 0.5 * node.get_aabb().size.length()
+                group.add_child(node)
         add_child(group)
         _simple[i] = group
 

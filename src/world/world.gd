@@ -66,6 +66,8 @@ var _houses: Array[MeshInstance3D] = []
 var _own: Array = []
 # The pretended rooms of each building, or null.
 var _behind: Array[MultiMeshInstance3D] = []
+var _pretended: Array[MultiMeshInstance3D] = []
+var _box: ArrayMesh
 var _tints := {}
 var _lamps: Node
 var _lit := []
@@ -258,6 +260,52 @@ func _dress(shared: Mesh) -> Mesh:
 
 ## One box per room without floor and ceiling, seen through the windows.
 func _furnish() -> void:
+    var lists := []
+    for i in homes.size():
+        lists.append([])
+    for row: Array in rooms:
+        lists[int(row[0])].append(row)
+    for i in homes.size():
+        _behind.append(null)
+        if lists[i].is_empty():
+            continue
+        var node := pretend(lists[i])
+        node.name = "Rooms%d" % i
+        node.transform = _houses[i].transform
+        node.visible = false
+        add_child(node)
+        _behind[i] = node
+        _rest(1)
+
+## The boxes of these rooms, all in the colours of the first. `Tiles` shows
+## those of buildings that are not loaded.
+func pretend(list: Array) -> MultiMeshInstance3D:
+    if _box == null:
+        _box = _sides()
+    var boxes := MultiMesh.new()
+    boxes.transform_format = MultiMesh.TRANSFORM_3D
+    boxes.use_colors = true
+    boxes.use_custom_data = true
+    boxes.mesh = _box
+    boxes.instance_count = list.size()
+    for k in list.size():
+        var row: Array = list[k]
+        var turn := Basis(Vector3.UP, deg_to_rad(row[4])) * Basis.from_scale(Vector3(row[5], row[6], row[7]))
+        boxes.set_instance_transform(k, Transform3D(turn, Vector3(row[1], row[2], row[3])))
+        boxes.set_instance_color(k, Color(row[8], row[9], row[10], row[11]))
+        boxes.set_instance_custom_data(k, Color(row[12], row[13], row[14], row[16] + row[15]))
+    var node := MultiMeshInstance3D.new()
+    node.multimesh = boxes
+    node.material_override = _tint(list[0].slice(17))
+    node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+    # The holes in the walls are too small for the culling behind them.
+    node.ignore_occlusion_culling = true
+    node.set_meta("rooms", list)
+    _pretended.append(node)
+    return node
+
+func _sides() -> ArrayMesh:
     var points := PackedVector3Array()
     var normals := PackedVector3Array()
     for side: Vector3 in [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT]:
@@ -271,41 +319,7 @@ func _furnish() -> void:
     data[Mesh.ARRAY_NORMAL] = normals
     var walls := ArrayMesh.new()
     walls.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
-    var lists := []
-    for i in homes.size():
-        lists.append([])
-    for row: Array in rooms:
-        lists[int(row[0])].append(row)
-    for i in homes.size():
-        _behind.append(null)
-        if lists[i].is_empty():
-            continue
-        var boxes := MultiMesh.new()
-        boxes.transform_format = MultiMesh.TRANSFORM_3D
-        boxes.use_colors = true
-        boxes.use_custom_data = true
-        boxes.mesh = walls
-        boxes.instance_count = lists[i].size()
-        for k in lists[i].size():
-            var row: Array = lists[i][k]
-            var turn := Basis(Vector3.UP, deg_to_rad(row[4])) * Basis.from_scale(Vector3(row[5], row[6], row[7]))
-            boxes.set_instance_transform(k, Transform3D(turn, Vector3(row[1], row[2], row[3])))
-            boxes.set_instance_color(k, Color(row[8], row[9], row[10], row[11]))
-            boxes.set_instance_custom_data(k, Color(row[12], row[13], row[14], row[16] + row[15]))
-        var node := MultiMeshInstance3D.new()
-        node.name = "Rooms%d" % i
-        node.multimesh = boxes
-        node.transform = _houses[i].transform
-        node.material_override = _tint(lists[i][0].slice(17))
-        node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-        # The holes in the walls are too small for the culling behind them.
-        node.ignore_occlusion_culling = true
-        node.visible = false
-        node.set_meta("rooms", lists[i])
-        add_child(node)
-        _behind[i] = node
-        _rest(1)
+    return walls
 
 # Buildings of the same kind share a material.
 func _tint(colors: Array) -> ShaderMaterial:
@@ -336,20 +350,22 @@ func _shine() -> void:
             world = world.get_parent()
         _lamps = world.get_node("Lights") if world else self
     var own := _lamps != self
-    var now := [_lamps.energy if own and _lamps.enabled else 0.0, _lamps.changes if own else 0, _change()]
+    var now := [_lamps.energy if own and _lamps.enabled else 0.0, _lamps.changes if own else 0, _change(), windows]
     if now == _lit:
         return
     if _lit.is_empty() or now[1] != _lit[1]:
         _darken(_lamps.dark() if own else PackedVector3Array())
     _lit = now
+    if _behind.is_empty():
+        # They stand in for tiles that are not loaded.
+        for node in _pretended:
+            node.visible = windows
     for made: ShaderMaterial in _tints.values():
         made.set_shader_parameter("lamps", now[0])
         made.set_shader_parameter("reach", Vector2(0.8 * now[2], now[2]))
 
 func _darken(places: PackedVector3Array) -> void:
-    for node in _behind:
-        if node == null:
-            continue
+    for node in _pretended:
         var list: Array = node.get_meta("rooms")
         for k in list.size():
             var row: Array = list[k]
@@ -704,7 +720,7 @@ func _select(i: int, camera: Vector3) -> float:
     return slack
 
 func _process(_delta: float) -> void:
-    if not _behind.is_empty():
+    if not _pretended.is_empty():
         _shine()
     for i in range(_work.size() - 1, -1, -1):
         if WorkerThreadPool.is_task_completed(_work[i]):

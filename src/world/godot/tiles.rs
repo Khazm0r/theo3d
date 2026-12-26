@@ -201,7 +201,17 @@ pub(super) fn save(
             reach = need.ceil() as f32;
             let mut places = vec![];
             let list = simple(part, models, afar, &mut places);
-            away = Some((list, places));
+            // Rooms in the same colours share a material and a draw call.
+            let mut kinds = BTreeMap::<String, Vec<Value>>::new();
+            for row in super::windows::list(&part.far, lamps, true) {
+                let colors = row.as_array().expect("a row is a list")[17..].to_vec();
+                kinds
+                    .entry(json!(colors).to_string())
+                    .or_default()
+                    .push(row);
+            }
+            let kinds: Vec<_> = kinds.into_values().collect();
+            away = Some((list, places, kinds));
         }
         fs::write(dir.join(format!("{name}.tscn")), scene)?;
         rows.push(json!([format!("{name}.tscn"), x, z, side, reach]));
@@ -232,14 +242,18 @@ pub(super) fn save(
     let (mut names, mut rows) = (vec![], vec![]);
     let mut groups = vec![];
     let mut distant = vec![];
+    let mut rooms = vec![];
     for (files, tile, away) in made {
-        if let Some((mut list, places)) = away {
+        if let Some((mut list, places, kinds)) = away {
             // Counted through all tiles.
             for row in list.as_array_mut().into_iter().flatten() {
                 row[1] = json!(row[1].as_u64().unwrap_or(0) as usize + distant.len());
             }
             groups.push(format!("{}: {list}", rows.len()));
             distant.extend(places);
+            if !kinds.is_empty() {
+                rooms.push(format!("{}: {}", rows.len(), json!(kinds)));
+            }
         }
         names.extend(files);
         rows.extend(tile);
@@ -261,6 +275,9 @@ pub(super) fn save(
             numbers.join(",")
         )
         .unwrap();
+        if !rooms.is_empty() {
+            writeln!(node, "pretended = {{{}}}", rooms.join(", ")).unwrap();
+        }
     }
     Ok((names, node))
 }

@@ -3,7 +3,7 @@
 //! open windows would show dark holes. `room.gdshader` computes a wall, a
 //! floor and some furniture from the direction of the view instead, in the
 //! size, colours and light of the real room.
-use super::json;
+use super::{Value, json};
 use crate::world::{far::Far, lamps::Lamps};
 use std::fmt::Write as _;
 use theo_geom::Vec3;
@@ -30,6 +30,16 @@ pub(super) fn rows(scene: &mut String, far: &Far, lamps: &Lamps) {
     if !any(far) {
         return;
     }
+    writeln!(
+        scene,
+        "rooms = {}\nroom = SubResource(\"Room\")",
+        json!(list(far, lamps, false))
+    )
+    .unwrap();
+}
+
+/// These rows, with places from the building or, `free` of it, in the scene.
+pub(super) fn list(far: &Far, lamps: &Lamps, free: bool) -> Vec<Value> {
     let mut rows = vec![];
     for (i, home) in far.homes.iter().enumerate() {
         let (s, c) = libm::sincos(home.yaw.to_radians());
@@ -46,7 +56,12 @@ pub(super) fn rows(scene: &mut String, far: &Far, lamps: &Lamps) {
                 let q = local(p);
                 q.x.abs() < half.x && q.y.abs() < half.y && (0. ..room.size.z).contains(&q.z)
             });
-            let mut row = vec![room.at.x, room.at.z, -room.at.y, room.turn];
+            let (from, turn) = if free {
+                (at, home.yaw + room.turn)
+            } else {
+                (room.at, room.turn)
+            };
+            let mut row = vec![from.x, from.z, -from.y, turn];
             row.extend([room.size.x, room.size.z, room.size.y]);
             if let Some(l) = shine {
                 let p = local(l.at);
@@ -71,12 +86,7 @@ pub(super) fn rows(scene: &mut String, far: &Far, lamps: &Lamps) {
             ));
         }
     }
-    writeln!(
-        scene,
-        "rooms = {}\nroom = SubResource(\"Room\")",
-        json!(rows)
-    )
-    .unwrap();
+    rows
 }
 
 fn linear(v: f64) -> f64 {

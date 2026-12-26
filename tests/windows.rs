@@ -98,7 +98,9 @@ fn tiles_hold_the_same_rooms() {
         if path.extension().is_some_and(|e| e == "tscn") {
             let scene = fs::read_to_string(&path).unwrap();
             let rows = rooms(&scene);
-            assert_eq!(scene.contains("id=\"Room\""), !rows.is_empty());
+            // The main scene shows those of tiles that are not loaded.
+            let away = scene.contains("\npretended = ");
+            assert_eq!(scene.contains("id=\"Room\""), away || !rows.is_empty());
             all.extend(rows);
         }
     }

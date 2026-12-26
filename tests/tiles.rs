@@ -487,3 +487,26 @@ fn borders_need_cells_that_meet() {
     assert_eq!(odd["field"], "origin", "{odd}");
     assert!(odd["step"].is_number());
 }
+
+#[test]
+fn windows_stay_lit_while_a_tile_is_away() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("tiles");
+    let made = theo(VILLAGE, &out, &["--tiles", "100"]);
+    assert!(made["err"].is_null(), "{made}");
+    let scene = read(&out, "world.tscn");
+    assert!(scene.contains("\nroom = SubResource(\"Room\")"));
+    let line = scene.split("\npretended = {").nth(1).unwrap();
+    let line = line.lines().next().unwrap().trim_end_matches('}');
+    // Both houses, each at its place in the scene: X, height, -Y.
+    let mut found = 0;
+    for part in line.split("]]], ").chain([""]).filter(|p| !p.is_empty()) {
+        let row = part.split("[[[").nth(1).unwrap().split(']').next().unwrap();
+        let row: Vec<f64> = row.split(',').map(|v| v.trim().parse().unwrap()).collect();
+        assert_eq!(row.len(), 26);
+        let near = |x: f64, y: f64| (row[1] - x).hypot(-row[3] - y) < 12.;
+        assert!(near(-100., -90.) || near(96., -4.), "{row:?}");
+        found += 1;
+    }
+    assert_eq!(found, 2, "{line}");
+}

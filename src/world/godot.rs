@@ -357,9 +357,12 @@ pub(super) fn save(
     let water = staged.is_some() && studio::water(job);
     let live = water::Water::new(job);
     let details = surface::details(job, models);
+    let whole_far = windows::any(far);
+    let pretend = whole_far
+        || (parted.as_ref()).is_some_and(|(_, (_, p))| p.values().any(|p| windows::any(&p.far)));
     let extra = live.resource_count()
         + usize::from(details.is_some())
-        + usize::from(windows::any(far))
+        + usize::from(pretend)
         + usize::from(staged.is_some())
         + 2 * usize::from(water)
         + 2 * usize::from(actors.is_some())
@@ -402,7 +405,7 @@ pub(super) fn save(
     if let Some(v) = &details {
         surface::resource(&mut scene, v);
     }
-    if windows::any(far) {
+    if pretend {
         windows::resource(&mut scene);
     }
     if let Some((look, _)) = staged {
@@ -430,6 +433,9 @@ pub(super) fn save(
         fields.insert(i, shapes);
     }
     placed(&mut scene, job, models, batches, far, lamps);
+    if pretend && !whole_far {
+        scene.push_str("room = SubResource(\"Room\")\n");
+    }
     if let Some(at) = job.origin.filter(|at| *at != [0.; 2]) {
         writeln!(scene, "origin = {}", ground::shift(at)).unwrap();
     }
