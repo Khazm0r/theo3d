@@ -52,6 +52,9 @@ pub(crate) struct Basin {
     /// Largest squares of the terrain along the shore. 0 leaves them whole.
     #[serde(default, skip_serializing_if = "whole")]
     pub fine: f64,
+    /// Height of the ground at each point of a course that runs downhill.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub grade: Vec<f64>,
     /// Material of the surface.
     pub water: String,
 }
@@ -107,6 +110,21 @@ fn smooth(t: f64) -> f64 {
     let t = t.clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
+/// Places of the waves of a shore.
+fn phases(seed: u32) -> [f64; 6] {
+    std::array::from_fn(|i| {
+        f64::from(hash(seed ^ (i as u32 + 3).wrapping_mul(0x9e37_79b9))) / 4_294_967_296.
+            * std::f64::consts::TAU
+    })
+}
+/// The curve of a coast that is rough by the share `r`.
+pub(crate) fn coastline(x: f64, w: f64, r: f64, seed: u32) -> f64 {
+    curve(x, w, r, &phases(seed))
+}
+fn curve(x: f64, w: f64, r: f64, phases: &[f64; 6]) -> f64 {
+    let wave = |k: f64, i: usize| libm::sin(x / w * k + phases[i]);
+    r * w * (0.035 * wave(5., 0) + 0.018 * wave(11., 1) + 0.007 * wave(23., 2))
+}
 /// Smooth value noise in -1..1.
 pub(crate) fn noise(x: f64, y: f64, seed: u32) -> f64 {
     let (i, j) = (x.floor(), y.floor());
@@ -148,14 +166,20 @@ impl Basin {
             {
                 return bad("use a river width of 0.3 to 200 m within 4000 m");
             }
+            if !self.grade.is_empty()
+                && (self.grade.len() != self.course.len()
+                    || self.falls > 0
+                    || self.grade.iter().any(|z| z.abs() > 4000.))
+            {
+                return bad(
+                    "a course that runs downhill needs one height for each point and no falls",
+                );
+            }
         } else if self.size.iter().any(|v| !(0.5..=4000.).contains(v)) {
             return bad("use a size of 0.5 to 4000 m");
         }
         let (s, c) = libm::sincos(self.yaw.to_radians());
-        let phases = std::array::from_fn(|i| {
-            f64::from(hash(self.seed ^ (i as u32 + 3).wrapping_mul(0x9e37_79b9))) / 4_294_967_296.
-                * std::f64::consts::TAU
-        });
+        let phases = phases(self.seed);
         let mut plan = Plan {
             shore: vec![],
             stations: vec![],
@@ -226,6 +250,8 @@ impl Plan {
         let b = &self.basin;
         let at = |i: isize| b.course[i.clamp(0, b.course.len() as isize - 1) as usize];
         let mut points: Vec<[f64; 3]> = vec![];
+        let mut levels = vec![];
+        let grade = |i: usize| b.grade.get(i).copied().unwrap_or(0.);
         for i in 0..b.course.len() as isize - 1 {
             let [p, q, r, s] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
             let length = libm::hypot(r[0] - q[0], r[1] - q[1]);
@@ -239,6 +265,8 @@ impl Plan {
             let n = (length / step).ceil().min(400.) as usize;
             for j in 0..n {
                 let t = j as f64 / n as f64;
+                let i = i as usize;
+                levels.push(grade(i) + (grade(i + 1) - grade(i)) * t);
                 points.push(std::array::from_fn(|k| {
                     0.5 * (2. * q[k]
                         + (r[k] - p[k]) * t
@@ -248,6 +276,7 @@ impl Plan {
             }
         }
         points.push(at(b.course.len() as isize - 1));
+        levels.push(grade(b.course.len() - 1));
         if points.len() > 1200 {
             return Err(invalid("water", "the river is too long for its width"));
         }
@@ -285,8 +314,12 @@ impl Plan {
         self.lips = (0..b.falls)
             .map(|i| run * (i as f64 + 0.62) / (b.falls as f64 + 0.62))
             .collect();
-        for s in &mut stations {
-            s.level = Self::height(&self.lips, b.step, s.run);
+        for (s, level) in stations.iter_mut().zip(levels) {
+            s.level = if b.grade.is_empty() {
+                Self::height(&self.lips, b.step, s.run)
+            } else {
+                level
+            };
         }
         self.stations = stations;
         Ok(())
@@ -296,10 +329,31 @@ impl Plan {
         step * lips.iter().filter(|&&l| run < l).count() as f64
     }
 
+    /// The level of the ground at a place along the river.
+    pub fn level(&self, run: f64) -> f64 {
+        if self.basin.grade.is_empty() {
+            return Self::height(&self.lips, self.basin.step, run);
+        }
+        let all = &self.stations;
+        let i = all
+            .partition_point(|s| s.run <= run)
+            .clamp(1, all.len() - 1);
+        let (a, b) = (&all[i - 1], &all[i]);
+        let t = ((run - a.run) / (b.run - a.run).max(1e-9)).clamp(0., 1.);
+        a.level + (b.level - a.level) * t
+    }
+    /// Nobody can stand in it.
+    pub fn lava(&self) -> bool {
+        self.basin.water.ends_with("Lava")
+    }
+
     /// Level beside a river. A fall runs out into a slope that starts at its
     /// lip and gets longer away from the water.
     pub fn ramp(&self, run: f64, inside: f64) -> f64 {
         let b = &self.basin;
+        if !b.grade.is_empty() {
+            return self.level(run);
+        }
         let wide = 0.8 + 1.6 * (-inside - 0.5 * b.bank).max(0.);
         let part = |l: &f64| smooth(1. + (l - run) / wide);
         b.step * self.lips.iter().map(part).sum::<f64>()
@@ -356,8 +410,7 @@ impl Plan {
     fn coast(&self, x: f64) -> f64 {
         let r = self.basin.rough;
         let w = self.basin.size[0].min(240.).min(2. * self.basin.size[1]);
-        let wave = |k: f64, i: usize| libm::sin(x / w * k + self.phases[i]);
-        r * w * (0.035 * wave(5., 0) + 0.018 * wave(11., 1) + 0.007 * wave(23., 2))
+        curve(x, w, r, &self.phases)
     }
 
     pub fn local(&self, x: f64, y: f64) -> [f64; 2] {
@@ -441,7 +494,7 @@ impl Plan {
                     .unwrap_or(f64::INFINITY);
                 Spot {
                     inside,
-                    level: Self::height(&self.lips, b.step, run),
+                    level: self.level(run),
                     ramp: self.ramp(run, inside),
                     bank: {
                         let [x, y] = [p[0] - a.at[0], p[1] - a.at[1]];
@@ -634,6 +687,14 @@ impl Waters {
             let p = plan.local(x, y);
             plan.outside(p) <= plan.widest() + margin && plan.spot(p).inside > -margin
         })
+    }
+    /// Distance inside the next lava, negative beside it, within this reach.
+    pub fn lava(&self, x: f64, y: f64, reach: f64) -> f64 {
+        let near = self.0.iter().filter(|plan| plan.lava()).filter_map(|plan| {
+            let p = plan.local(x, y);
+            (plan.outside(p) <= reach).then(|| plan.spot(p).inside)
+        });
+        near.fold(f64::NEG_INFINITY, f64::max)
     }
     /// Whether any cell of a ground splits.
     pub fn split(&self, step: f64) -> bool {

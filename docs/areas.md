@@ -84,7 +84,7 @@ lighting golden_morning
 | `settlement gothic_ruins density=.7` | Also `village`. Density .1–1 selects the number of bays or houses and supporting structures. Includes repeated paving, lamps and a central walk. |
 | `river mountain width=4 waterfalls=3` | Also `stream`. Width 0.7–8 metres, 0–5 drops. Use `at=V` and `yaw=degrees` to change course. The intake lies along local +Y. Its short form builds the stepped stone weir, broken cascades, surface wakes, deposits and bank rocks. |
 | `decorate moss roots leaves debris` | Choose any nonempty subset, with optional `density=.1..2`. Reserves space from heavy central scatter. The layout assumes the default walk. Use `clear`, `trail` and `move` or edit the expanded form for other routes. |
-| `lighting golden_morning` | Also `overcast` or `blue_hour`. Optional `size=1280,720 samples=32 exposure=0 sun=2.5 mist=.006 shaft=true`. Add your own `camera EYE TARGET fov=42` for framing. These settings are native to Theo. |
+| `lighting golden_morning` | Also `overcast`, `blue_hour`, `desert_sun`, `swamp_mist`, `sea_breeze` or `ash_glow`. Optional `size=1280,720 samples=32 exposure=0 sun=2.5 mist=.006 shaft=true`. Add your own `camera EYE TARGET fov=42` for framing. These settings are native to Theo. |
 | `prefab Post lamp at=0,0,0` | Named model, same options as `model`, including `variants`, `seed`, `lod`, `colliders`, `atlas` and `bake`. Here the placement `scale` is a multiplier. Omit `at` to reuse with `put`, `row`, `grid`, `ring`, `trail` or `scatter`. |
 
 Use each environmental command at most once. `prefab`, `hall`, `cave`, `canyon` and named `landmark` are repeatable. Keep unrelated names outside the `Th` prefix. The default palette uses `ThStone`, `ThCut`, `ThSlate`, `ThPaver`, `ThTile`, `ThPatina`, `ThGilt`, `ThTimber`, `ThBark`, `ThRidge`, `ThFir`, `ThPine`, `ThSnow`, `ThMoss`, `ThGlass`, `ThEmber`, `ThDye`, `ThWater`, `ThLeaf`, `ThSun` and `ThRust`. Define a custom `mat` or `material` before the first geometry shorthand to replace a default. In the stage export `ThWater` with transmission opts into the current shader.
@@ -107,7 +107,7 @@ lighting golden_morning shaft=false
 | `hall W,D,H` | [`style=`](#one-word-for-the-character) for its character, eleven to choose from. Free size between the walls and up to the ceiling. `columns=8` in **each** of two rows. `windows=tall\|high\|none`, `arch=round\|pointed\|flat`, `roof=beams\|vault\|flat\|open`, `doors=0..2`, `glass=true`, `lamps=0..4`. With a vault, `H` is the crown. |
 | `cave W,D,H` | `rough=0..1`, `openings=0..4` (near, far, right, left), `mouth` and `clear` for their width and height, `passage` for their length, `pillars=0..8`, `drops=0..30` hanging stones, `stones=0..24` at the walls, `lamps=0..4`. |
 | `canyon W,D,H` | `W` is the way at the bottom. `bends=0..12`, `sway` for their width, `slope=0..1.5` how far the walls lean back, `ledges=0..12`, `rough=0..1`, `stones=0..48`. Both ends are open. |
-| `landscape W,D` | Ground with collision for open country. `relief` for hills, `edge=mountains\|hills\|open` with `height`, `cover=fir\|oak\|none`, `density=0..3`, `clearing` for a flat middle. A lane along Y stays free. Once per script, instead of `biome` or `ground`. |
+| `landscape W,D` | Ground with collision for open country. `relief` for hills, `edge=mountains\|hills\|open` with `height`, `cover=fir\|oak\|none`, `density=0..3`, `clearing` for a flat middle. A lane along Y stays free. Once per script, instead of `biome` or `ground`. [`kind=`](#desert-swamp-coast-and-volcano) makes a desert, swamp, coast or volcano of it. |
 
 The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon` accept `at=x,y,z yaw=degrees`, and `id=East` for a second one. [The canyon with a cave behind it](../examples/script/gorge.ths) joins two of them. All lengths follow `unit cm`. Without your own `camera` the first space puts one at its entrance at eye height. Several spaces share six lamps by default. `lamps=N` sets the number for one of them.
 
@@ -228,6 +228,28 @@ Leaves of gates never hide anything, because a game may open them. If you remove
 In such a scene `Collision` is a `Node3D` with one `StaticBody3D` per chunk below it, `Collision/Chunk_0_-1` for example. Set layers and masks on each of these bodies. Scenes without rooms keep one `StaticBody3D` named `Collision`.
 
 `python tools/engine/pace.py GODOT EXPORT` flies around the building and through all rooms and prints frame times and draw calls. With `compare=1` it looks for things that are hidden by mistake.
+
+### Desert, swamp, coast and volcano
+
+```text
+world Dunes seed=4
+landscape 400,400 kind=desert oasis=true
+```
+
+One line gives the shape of the land, its soils and grass, plants and rocks, light, sky and a camera at eye height. Your own `lighting` and `camera` win. Sizes from 60 to 2000 m work, small ones with fewer things.
+
+| Kind | What you get |
+| --- | --- |
+| `kind=desert` | Dunes with a long side towards the wind and a steep slip face, ripples, gravel flats with rock outcrops and scree, dry shrubs. `oasis=true` adds a pool with green shrubs and reeds beside the middle |
+| `kind=swamp` | Low islands and mud between standing dark water, cypresses with wide feet, dead trees, logs, sedge, lily pads, mist. A dry way winds along Y |
+| `kind=coast` | Sea with surf towards +Y, beach with driftwood, grass on low dunes and cliffs with real rock. `shore=mixed\|beach\|cliffs`, `beach=14` for its width |
+| `kind=volcano` | Cone with gullies, a crater with a lake of lava, streams with drifting crust down to the plain, ash, old lava, basalt columns, burnt trees, a column of smoke |
+
+* `height` sets the dunes, islands, cliffs or the cone, `clearing` the level middle, `density=0..3` the amount of plants and rocks, `seed` the variant. `ground`, `season`, `grass` and `flowers` work as before.
+* `edge=open` goes on to the horizon. `edge=mountains` or `hills` closes the area, except at a coast.
+* Buildings, `path`, `clear` and `lake` work as in every landscape. In a swamp houses and paths stand on dry ground above the water. The volcano itself lies towards +Y.
+* `scatter` finds fitting places: `scatter Crate 40 -90,-90,90,90 where=flat`. The words are `dry`, `flat`, `slope`, `shallow` (up to a knee deep), `water`, `shore`, `patch` (gravel, dune sand, mud or old lava), `main`, `strand` (where the sea leaves driftwood) and `any`.
+* `ground ... land=desert:400,400,5,24,7` is the bare shape: width, depth, height, clearing and seed. A coast adds the distance of the shore, the width of the beach and the share of cliffs.
 
 ### Buildings in a landscape
 
@@ -526,9 +548,15 @@ Each line lowers the ground, builds a bed that gets deeper, a bare wet bank and 
 | `canal W,L`, `basin W,D` | Straight walls with a coping, `wall=Material`, `rim`. In a `hall`, `cave` or `canyon` it stands on the floor with a rim of 0.45 m |
 | `river stream\|mountain course=x,y\|x,y\|...` | Runs from the first to the last point. A third number is the width there. `width=4`, `waterfalls=0..8`, `step=1.1` metres each, `speed`. The upper end lies higher by all falls |
 
-Common options are `at=x,y,z yaw id seed depth`, `bank` for the width of the shore, `water=clear|green|dark|turquoise|blue` or a hex colour, `shore=gravel|sand|mud|rock`, `stones=0..3` and `reeds=0..3`. The materials are named after the line, for example `LakeWater`, `LakeShore` and `LakeBed`. A `river` with neither `course` nor `depth` still builds the raised brook of earlier versions, with the same shapes and places. Add `depth=.6` to switch such a line to the new river.
+Common options are `at=x,y,z yaw id seed depth`, `bank` for the width of the shore, `water=clear|green|dark|turquoise|blue|lava` or a hex colour, `shore=gravel|sand|mud|rock|basalt|beach`, `stones=0..3` and `reeds=0..3`. The materials are named after the line, for example `LakeWater`, `LakeShore` and `LakeBed`. A `river` with neither `course` nor `depth` still builds the raised brook of earlier versions, with the same shapes and places. Add `depth=.6` to switch such a line to the new river.
 
 The ground gets finer along a shore by itself, so a river keeps narrow banks on a large landscape too, and the grass ends in a smooth line. The shore changes between narrow parts and broad bars, `rough=0` keeps it even. Beside a waterfall the banks slope down past the lip. All waters of a scene share a budget of fine squares: with many or very long ones the squares stay larger and the shore gets wider, at least 2.6 squares. `--unpack` shows both as `bank` and `fine` on the `dig` line.
+
+### Lava
+
+`lake 20,14 water=lava` or `river stream course=... water=lava` fills the bed with glowing rock below plates of drifting crust, between banks of basalt. `grade=12,7,3,0` gives a river the height at each point of its course, so it runs down a slope. Lava closes the ways: the check reports a `path` that leads through it, a bridge or planks above it are fine.
+
+In Godot the crust drifts and the cracks glow. Each body is an `Area3D` in the group `lava` with its data in the metadata `lava`, so `body_entered` can start your damage. It is not part of the group `water`.
 
 ### Water in Godot
 
@@ -592,6 +620,8 @@ lighting overcast
 ```
 
 Use `theo script FILE --unpack` to obtain editable TheoScript. Redirect stdout to a **new UTF-8 file** with a UTF-8 capable shell. `--expand` emits world JSON for compatibility. Avoid returning either large output to the agent. To keep token use small, extract a single model at a time and edit its profile, joins and material definitions. A full unpack locks in the generated dimensions and may report `quality=custom`. Check geometry, shading, placements and studio separately.
+
+For open country there are `strata Rock/Dark 4,3,1.6 beds=5 sides=20 lean=.4 dip=8` for layered outcrops, `columns Basalt 3,2,4 thick=.34` for basalt, `snag Wood 7 limbs=6 levels=3 thick=.2 roots=5 flare=1.6 beard=Moss` for a dead tree, `shrub Wood/Leaf 1.2 stems=14 leaves=4 spread=.9` and `driftwood Wood/Bark 3.4 thick=.17 limbs=4`.
 
 Inside `model … end` the shape `crown Leaf/Moss 0,0,4 1.6 twigs=9 leaves=8 stem=Bark length=.31` grows folded leaves from branch tips. `fir Moss 8 tiers=11 arms=7 pairs=2 stem=Bark snow=Snow` needs an existing snow material, or omit `snow`. `brook` accepts `minfoam` (0 to `foamwidth`, default 0) as a minimum scale for small wake droplets. The catalog uses it to protect the single-precision mesh on long runs. The [nature guide](nature.md) covers water, root contact and PBR controls.
 

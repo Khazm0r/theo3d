@@ -24,6 +24,9 @@ pub(super) fn natural(cmd: &str, tail: &str) -> bool {
         || cmd == "river" && (has("course=") || has("depth="))
 }
 
+/// `water=lava` makes a lake or river of molten rock.
+const LAVA: &str = "lava";
+
 /// Colour after `distance` metres of water and the light it scatters.
 fn tint(name: &str) -> Result<(String, f64, String)> {
     let known = match name {
@@ -32,12 +35,13 @@ fn tint(name: &str) -> Result<(String, f64, String)> {
         "dark" => ("66644e", 1., "1d2822"),
         "turquoise" => ("58cbc4", 2.6, "1f7f86"),
         "blue" => ("4585a8", 2.2, "163f5c"),
+        LAVA => ("ff7a2a", 0.2, "2a1008"),
         _ => {
             let hex = u32::from_str_radix(name, 16)
                 .ok()
                 .filter(|_| name.len() == 6)
                 .ok_or_else(|| {
-                    error("use water=clear, green, dark, turquoise, blue or a colour like 3f7f86")
+                    error("use water=clear, green, dark, turquoise, blue, lava or a colour like 3f7f86")
                         .detail("option", "water")
                 })?;
             let half = [16, 8, 0].map(|s| ((hex >> s) & 255) / 2);
@@ -49,14 +53,18 @@ fn tint(name: &str) -> Result<(String, f64, String)> {
 }
 /// Dry and wet colour of a shore, its grain and contrast.
 type Shore = (&'static str, &'static str, f64, f64);
+/// The dry part of a shore with the soil of a cover, like the ground beside it.
+const SOIL: &str = "ground=";
 fn ground(name: &str) -> Result<Shore> {
     Ok(match name {
         "gravel" => ("9b9078", "625a49", 5.2, 0.5),
         "sand" => ("d3bd91", "93805c", 2.4, 0.18),
         "mud" => ("6d5c40", "433824", 2.1, 0.4),
         "rock" => ("85807a", "504c47", 1.4, 0.5),
+        "beach" => ("ground=sand", "93805c", 2.4, 0.18),
+        "basalt" => ("3b3634", "1c1817", 1.7, 0.5),
         _ => {
-            let why = "use shore=gravel, sand, mud or rock";
+            let why = "use shore=gravel, sand, mud or rock, also basalt or beach";
             return Err(error(why).detail("option", "shore"));
         }
     })
@@ -69,6 +77,7 @@ struct Body {
     /// Words of the shape line, without the options that Basin repeats.
     words: String,
     tint: (String, f64, String),
+    lava: bool,
     shore: Option<Shore>,
     stones: f64,
     reeds: f64,
@@ -123,6 +132,7 @@ impl Area {
                 "ground" | "biome" => self.grounded = true,
                 "landscape" => (self.grounded, self.wide) = (true, true),
                 "building" | "tower" | "dungeon" => self.wide = true,
+                "studio" | "light" | "lighting" => self.lit = true,
                 _ if natural(cmd, tail) => self.lakes.push(Later {
                     line: i + 1,
                     cmd: cmd.to_owned(),
@@ -149,6 +159,17 @@ impl Area {
         };
         let rooms = self.houses.iter().flat_map(|h| &h.rooms);
         self.floors.iter().chain(rooms).any(inside)
+    }
+    /// A water that belongs to a landscape.
+    pub(super) fn own_water(&mut self, cmd: &str, tail: &str) -> Later {
+        let later = Later {
+            line: self.line,
+            cmd: cmd.to_owned(),
+            tail: tail.to_owned(),
+            unit: Unit::Metre,
+        };
+        self.waters.push(later.clone());
+        later
     }
     pub(super) fn later(&mut self, cmd: &str, tail: &str) {
         if !self.camera && !self.rooms {
@@ -217,8 +238,8 @@ impl Area {
                 body.id = format!("{base}{n}");
                 n += 1;
             }
-            body.basin.water = format!("{}Water", body.id);
-            self.unit = w.unit;
+            let kind = if body.lava { "Lava" } else { "Water" };
+            body.basin.water = format!("{}{kind}", body.id);
             let made = self.metric(|s| {
                 s.palette()?;
                 s.body(body)
@@ -423,12 +444,33 @@ impl Area {
             Kind::Canal if raised => "turquoise",
             _ => "clear",
         };
-        let tint = tint(w.pop("water").unwrap_or(colour))?;
+        let colour = w.pop("water").unwrap_or(colour);
+        let lava = colour == LAVA;
+        if lava && (raised || matches!(kind, Kind::Sea | Kind::Canal)) {
+            return Err(
+                error("water=lava works for lake, pond and river").detail("option", "water")
+            );
+        }
+        let tint = tint(colour)?;
+        // Heights of the ground below a stream that runs down a slope.
+        let mut grade: Vec<f64> = match w.pop("grade") {
+            Some(s) if kind == Kind::River => {
+                (s.split(',').map(|z| w.unit.len(z))).collect::<Result<_>>()?
+            }
+            Some(_) => return Err(error("grade= is for a river").detail("option", "grade")),
+            None => vec![],
+        };
+        if !grade.is_empty() && falls > 0 {
+            return Err(error("a river with grade= has no waterfalls").detail("option", "grade"));
+        }
+        grade.iter_mut().for_each(|z| *z = neat(*z));
         let shore = if kind == Kind::Canal {
             None
         } else {
             let usual = if kind == Kind::Sea {
                 "sand"
+            } else if lava {
+                "basalt"
             } else if pond {
                 "mud"
             } else {
@@ -439,12 +481,12 @@ impl Area {
         let [mut stones, mut reeds] = [0.; 2];
         if kind != Kind::Canal {
             stones = w.limited("stones", if kind == Kind::Sea { 0.3 } else { 1. }, 0., 3.)?;
-            let green = kind == Kind::Lake && !raised;
+            let green = kind == Kind::Lake && !raised && !lava;
             reeds = w.limited(
                 "reeds",
                 if green {
                     1.
-                } else if kind == Kind::River && !wild {
+                } else if kind == Kind::River && !wild && !lava {
                     0.4
                 } else {
                     0.
@@ -475,8 +517,14 @@ impl Area {
         let shape = match kind {
             Kind::River => {
                 let points: Vec<_> = course.iter().map(|p| show(*p)).collect();
+                let slope: Vec<_> = grade.iter().map(f64::to_string).collect();
+                let slope = if slope.is_empty() {
+                    String::new()
+                } else {
+                    format!(" grade={}", slope.join(","))
+                };
                 format!(
-                    "river {} falls={falls} step={}",
+                    "river {} falls={falls} step={}{slope}",
                     points.join(" "),
                     neat(step)
                 )
@@ -510,6 +558,7 @@ impl Area {
             basin,
             words,
             tint,
+            lava,
             shore,
             stones,
             reeds,
@@ -542,13 +591,20 @@ impl Area {
         let cells = q.pick(10, 18, 30);
         if let Some((dry, wet, grain, contrast)) = body.shore {
             // The line of a river changes with its falls.
-            let line = if b.falls == 0 {
+            let line = if b.falls == 0 && b.grade.is_empty() {
                 format!(" wet={},.14", neat(level + 0.04))
             } else {
                 String::new()
             };
+            let dry = if dry.starts_with(SOIL) {
+                dry.to_owned()
+            } else {
+                format!(
+                    "{dry} detail=stone frequency={grain} contrast={contrast} variation=.2 bump=.17 rough=.93 smooth=60{line}"
+                )
+            };
             self.emit(&format!(
-                "mat {id}Shore {dry} detail=stone frequency={grain} contrast={contrast} variation=.2 bump=.17 rough=.93 smooth=60{line}
+                "mat {id}Shore {dry}
 mat {id}Bed {wet} detail=stone frequency={grain} contrast={contrast} bump=.2 rough=.62 smooth=60
 model {id}Ground at={at} yaw={yaw}
   bed {id}Shore/{id}Bed {words} cells={cells}
@@ -558,8 +614,18 @@ end"
             self.walls(id, &plan, body.rim, body.wall.as_deref())?;
         }
         self.emit(&format!(
-            "model {id}Water at={at} yaw={yaw}\n  pool {id}Water {words} cells={cells}\nend"
+            "model {0} at={at} yaw={yaw}\n  pool {0} {words} cells={cells}\nend",
+            b.water
         ))?;
+        if body.lava {
+            self.emit(&format!(
+                "mat {id}Crust 2b2523 detail=stone frequency=2.3 contrast=.55 bump=.4 rough=.88 smooth=24
+model {id}Plates at={at} yaw={yaw}
+  crust {id}Crust {words} plates={}
+end",
+                q.pick(150, 450, 900)
+            ))?;
+        }
         let drops = q.pick(12, 60, 140);
         let sheet = format!("cascade {id}Fall {words} cells={cells} drops={drops} foam=Foam");
         let far = plan.frame().iter().flatten().any(|v| v.abs() > 90.);
@@ -587,6 +653,9 @@ end"
     /// The material of the surface and of its falls.
     fn look(&self, body: &Body, plan: &Plan) -> String {
         let b = &plan.basin;
+        if body.lava {
+            return self.molten(plan);
+        }
         let (colour, distance, scatter) = &body.tint;
         let (scale, bump) = match b.kind {
             Kind::Sea => (0.75, 0.075),
@@ -638,6 +707,16 @@ end"
             text += &format!("\nmaterial {}Fall {fall}", body.id);
         }
         text
+    }
+
+    /// Glowing rock below a dark skin that tears open and drifts.
+    fn molten(&self, plan: &Plan) -> String {
+        let b = &plan.basin;
+        let lava = json!({"color":"2a1a14","roughness":0.7,"smooth":70,"emission":[1.5,0.17,0.006],
+            "detail":{"pattern":"current","scale":neat((3.2 / plan.reach()).clamp(0.35, 1.5)),"bump":0.09,
+                "contrast":0.2,"variation":0.1,
+                "flow":{"velocity":[0.03,-0.05,0.],"foam":0.74,"color":"1d1412","streaks":0.,"shore":0.,"live":true}}});
+        format!("material {} {lava}", b.water)
     }
 
     /// Floor, walls and coping of a canal or basin.
@@ -784,7 +863,7 @@ end"
             put("ThReeds", p, z, &mut rng, scale);
             used[2] += 1;
         }
-        if b.raised == 0. && b.kind != Kind::Sea {
+        if b.raised == 0. && b.kind != Kind::Sea && !body.lava {
             for _ in 0..amount(0.55, 1., 420.) {
                 let t = rng.unit();
                 let bank = plan.spot(place(t, -b.bank)).bank;
@@ -848,6 +927,38 @@ end"
         }
         let sides = q.pick(7, 9, 13);
         let mut models = String::new();
+        if body.lava {
+            // Black stones of their own beside those of other waters.
+            s = s
+                .replace("put ThShoreStone ", "put ThClinker ")
+                .replace("put ThPebbles ", "put ThCinder ");
+            for (k, name, shape) in [
+                (
+                    0,
+                    "ThClinker",
+                    format!(
+                        "strata {0}Crust .5,.42,.36 beds=2 sides={1} rough=.9 lean=.4 dip=8",
+                        body.id,
+                        sides + 3
+                    ),
+                ),
+                (
+                    1,
+                    "ThCinder",
+                    format!(
+                        "spray {}Crust {} .62,.46,.012 .055,.044,.04 tilt=50 sides=6 at=0,0,.008",
+                        body.id,
+                        q.pick(8, 18, 26)
+                    ),
+                ),
+            ] {
+                if used[k] > 0 && self.named.insert(name.into()) {
+                    models +=
+                        &format!("model {name} variants={}\n  {shape}\nend\n", used[k].min(3));
+                }
+                used[k] = 0;
+            }
+        }
         let bake = if q == Quality::Blockout {
             ""
         } else {

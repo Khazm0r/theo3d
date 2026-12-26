@@ -37,10 +37,14 @@ pub enum Cover {
     Straw,
     Slabs,
     Cobbles,
+    Dunes,
+    Swamp,
+    Coast,
+    Ash,
 }
-pub const COVERS: [&str; 12] = [
+pub const COVERS: [&str; 16] = [
     "meadow", "forest", "earth", "gravel", "sand", "snow", "rock", "mud", "moor", "straw", "slabs",
-    "cobbles",
+    "cobbles", "dunes", "swamp", "coast", "ash",
 ];
 
 /// Share of blades per square metre, their height and the extras of a cover.
@@ -76,6 +80,12 @@ impl Cover {
             Self::Straw => [Straw, Earth, Earth],
             Self::Slabs => [Slabs, Earth, Slabs],
             Self::Cobbles => [Cobbles, Earth, Cobbles],
+            Self::Dunes => [Sand, Shingle, Slip],
+            Self::Swamp if winter => [Peat, Snow, Mud],
+            Self::Swamp => [Peat, Moss, Mud],
+            Self::Coast if winter => [Snow, Sand, Rock],
+            Self::Coast => [Turf, Sand, Rock],
+            Self::Ash => [Ash, Basalt, Scoria],
         }
     }
     pub fn growth(self, season: Season) -> Growth {
@@ -89,6 +99,10 @@ impl Cover {
             Self::Rock => (0.01, 0.18, 0.3, 0.16, 0., 0.16),
             Self::Mud => (0.02, 0.3, 0.36, 0.4, 0., 0.03),
             Self::Moor => (0.62, 0.46, 0.26, 0.12, 0.1, 0.02),
+            Self::Dunes => (0.006, 0.38, 0.2, 0.03, 0., 0.008),
+            Self::Swamp => (0.5, 0.5, 0.4, 0.3, 0.05, 0.004),
+            Self::Coast => (0.85, 0.4, 0.3, 0.05, 0.4, 0.014),
+            Self::Ash => (0., 0.24, 0.3, 0., 0., 0.12),
             Self::Straw | Self::Slabs | Self::Cobbles => (0., 0.12, 0.12, 0., 0., 0.),
         };
         let (dense, bloom) = match season {
@@ -510,8 +524,8 @@ pub(crate) fn shared(spec: &GroundSpec, path: &str) -> Result<Arc<Ground>> {
         return Err(Error::invalid(path, "the ground map does not fit its size"));
     }
     if spec.map.is_none() && spec.paths.is_empty() {
-        static PLAIN: [[OnceLock<Arc<Ground>>; 3]; 12] =
-            [const { [const { OnceLock::new() }; 3] }; 12];
+        static PLAIN: [[OnceLock<Arc<Ground>>; 3]; COVERS.len()] =
+            [const { [const { OnceLock::new() }; 3] }; COVERS.len()];
         let slot = &PLAIN[spec.cover as usize][spec.season as usize];
         return Ok(slot.get_or_init(|| Arc::new(Ground::new(spec))).clone());
     }

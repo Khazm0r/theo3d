@@ -70,7 +70,7 @@ fn surface(hit:Hit,ray:Ray)->Point{
     let key=(hit.inst<<10u)|u32(m.info.w);
     var glass=m.glass;
     glass.w*=1.-layer.foam;
-    return Point(p,ng,shading,n,layer.base,-ray.d,layer.rough,m.emission.w*layer.bare,key,m.emission.xyz,glass,m.info.x,m.coat.xy,m.sheen.xyz,m.scatter_color.xyz,m.tint.w==6.);
+    return Point(p,ng,shading,n,layer.base,-ray.d,layer.rough,m.emission.w*layer.bare,key,m.emission.xyz*(1.-layer.foam),glass,m.info.x,m.coat.xy,m.sheen.xyz,m.scatter_color.xyz,m.tint.w==6.);
 }
 // White water where a visible surface comes close to its bed or a stone.
 fn shore_foam(p:Point,hit:Hit)->Point{

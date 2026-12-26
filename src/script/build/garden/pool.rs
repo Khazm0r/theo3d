@@ -39,6 +39,10 @@ pub(in super::super::super) fn parse(w: &mut Words<'_>, seed: u32, water: &str) 
         raised: w.len("raised", 0.)?,
         seed,
         fine: 0.,
+        grade: match w.pop("grade") {
+            Some(s) => (s.split(',').map(|z| unit.len(z))).collect::<Result<_>>()?,
+            None => vec![],
+        },
         water: water.to_owned(),
     })
 }
@@ -80,8 +84,35 @@ pub(crate) fn station(plan: &Plan, run: f64) -> Station {
     let (a, b) = (&all[i - 1], &all[i]);
     let t = ((run - a.run) / (b.run - a.run).max(1e-9)).clamp(0., 1.);
     let mut s = between(a, b, t);
-    s.level = Plan::height(&plan.lips, plan.basin.step, run);
+    s.level = plan.level(run);
     s
+}
+/// An offset that stays before the centre of a bend.
+fn squeeze(o: f64, bend: [f64; 2]) -> f64 {
+    let radius = 1. / bend[usize::from(o < 0.)].max(1e-6);
+    let over = o.abs() - 0.7 * radius;
+    if over > 0. {
+        let more = 0.2 * over / (over + 0.2 * radius);
+        (radius * (0.7 + more)).copysign(o)
+    } else {
+        o
+    }
+}
+/// Sharpest turn to the left and to the right nearby.
+fn bends(plan: &Plan, s: &Station, over: f64) -> [f64; 2] {
+    let mut bend = [0_f64; 2];
+    for w in plan.stations.windows(2) {
+        if (w[0].run - s.run).abs() < 1.5 * s.half + over {
+            let turn = turn(w[0].dir, w[1].dir) / (w[1].run - w[0].run).max(1e-6);
+            bend[usize::from(turn < 0.)] = bend[usize::from(turn < 0.)].max(turn.abs());
+        }
+    }
+    bend
+}
+/// A place `o` metres beside the middle of a river.
+pub(super) fn beside(plan: &Plan, s: &Station, o: f64) -> [f64; 2] {
+    let o = squeeze(o + s.shift, bends(plan, s, 0.)) - s.shift;
+    [s.at[0] - s.dir[1] * o, s.at[1] + s.dir[0] * o]
 }
 fn row(plan: &Plan, s: &Station, bend: [f64; 2], offsets: &[f64]) -> Vec<([f64; 2], Spot)> {
     let fall = plan
@@ -106,16 +137,7 @@ fn row(plan: &Plan, s: &Station, bend: [f64; 2], offsets: &[f64]) -> Vec<([f64; 
             );
             let wide = bank / plan.basin.bank * (1. + 0.7 * plan.basin.rough * wave * (1. - t));
             let o = o + (over * (wide - 1.)).copysign(o);
-            let o = o + s.shift;
-            let radius = 1. / bend[usize::from(o < 0.)].max(1e-6);
-            let over = o.abs() - 0.7 * radius;
-            let o = if over > 0. {
-                let more = 0.2 * over / (over + 0.2 * radius);
-                (radius * (0.7 + more)).copysign(o)
-            } else {
-                o
-            };
-            let o = o - s.shift;
+            let o = squeeze(o + s.shift, bend) - s.shift;
             let p = [s.at[0] - s.dir[1] * o, s.at[1] + s.dir[0] * o];
             let spot = Spot {
                 inside: s.half - o.abs(),
@@ -171,14 +193,7 @@ fn reach(plan: &Plan, from: f64, to: f64, over: f64, n: usize, faces: bool) -> G
         .iter()
         .map(|&r| {
             let s = station(plan, r);
-            // Sharpest turn to the left and to the right nearby.
-            let mut bend = [0_f64; 2];
-            for w in plan.stations.windows(2) {
-                if (w[0].run - r).abs() < 1.5 * s.half + over {
-                    let turn = turn(w[0].dir, w[1].dir) / (w[1].run - w[0].run).max(1e-6);
-                    bend[usize::from(turn < 0.)] = bend[usize::from(turn < 0.)].max(turn.abs());
-                }
-            }
+            let bend = bends(plan, &s, over);
             row(plan, &s, bend, &across(s.half, over, n))
         })
         .collect()
@@ -187,7 +202,13 @@ fn reach(plan: &Plan, from: f64, to: f64, over: f64, n: usize, faces: bool) -> G
 impl Builder<'_> {
     /// A closed solid between a surface and points straight below it. The
     /// rows of a round one are rings, `cap` closes the innermost.
-    fn slab(&mut self, mat: &str, rows: &[Vec<[Vec3; 2]>], round: bool, cap: bool) -> Result<()> {
+    pub(super) fn slab(
+        &mut self,
+        mat: &str,
+        rows: &[Vec<[Vec3; 2]>],
+        round: bool,
+        cap: bool,
+    ) -> Result<()> {
         let (n, m) = (rows.len(), rows[0].len());
         let count = n * m;
         let mut points: Vec<[f64; 3]> = Vec::with_capacity(2 * count);
@@ -300,7 +321,8 @@ impl Builder<'_> {
         let end = plan.stations.last().map_or(0., |s| s.run);
         for (part, (grid, round)) in grids.into_iter().enumerate() {
             // The level belongs to the whole reach, also right at a lip.
-            let level = (plan.basin.kind == Kind::River).then(|| {
+            let stepped = plan.basin.kind == Kind::River && plan.basin.grade.is_empty();
+            let level = stepped.then(|| {
                 let from = part.checked_sub(1).map_or(0., |i| plan.lips[i]);
                 let to = plan.lips.get(part).copied().unwrap_or(end);
                 Plan::height(&plan.lips, plan.basin.step, 0.5 * (from + to))

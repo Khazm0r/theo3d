@@ -61,6 +61,8 @@ pub(super) struct Layout {
     counts: BTreeMap<String, u32>,
     /// Nothing is scattered into lakes and rivers.
     pub water: Waters,
+    /// A desert, swamp, coast or volcano below everything.
+    pub land: Option<super::land::Known>,
     /// Nor into buildings. Names that lost a copy to them.
     pub plots: Plots,
     pub skipped: BTreeSet<String>,
@@ -91,7 +93,18 @@ fn interval(s: &str, unit: Unit) -> Result<[f64; 2]> {
     }
     Ok([a, b])
 }
+/// So many copies `where=` finds at least.
+const SOME: usize = 4;
 impl Layout {
+    /// `where=dry` of a line that scatters over a landscape with a `kind`.
+    fn wanted(&self, w: &mut Words<'_>) -> Result<Option<super::land::On>> {
+        let word = w.pop("where");
+        if word.is_some() && self.land.is_none() {
+            let why = "where= needs a landscape with a kind, such as landscape 300,300 kind=desert";
+            return Err(error(why).detail("option", "where"));
+        }
+        word.map(super::land::On::read).transpose()
+    }
     pub fn spend(&mut self, n: usize) -> Result<()> {
         self.work += n;
         if self.work > 25_000_000 {
@@ -304,6 +317,13 @@ impl Layout {
         let spacing = w.limited_len("spacing", 0., 0., 65536.)?;
         let snap = w.flag("snap")?;
         let avoid = w.pop("exclude").map(|s| rect(s, unit)).transpose()?;
+        let wanted = self.wanted(w)?;
+        let (on, sought) = (wanted.unwrap_or(super::land::On::Dry), wanted.is_some());
+        // What the sea has left lies on the bare part of the beach.
+        let margin = match (&self.land, on) {
+            (Some(l), super::land::On::Strand) => -0.65 * l.land.shore[1],
+            _ => 0.4 * lo,
+        };
         let index = self.counts.entry(id.to_owned()).or_default();
         *index += 1;
         let mut rng = Rng(w
@@ -326,13 +346,18 @@ impl Layout {
         // Trunks may stand closer than the wide boulders of a landscape.
         let foot = hi * if id == "ThBoulder" { 1.2 } else { 0.4 };
         let mut accepted = 0;
-        'trial: for _ in 0..(32 * n + 16) {
+        'trial: for trial in 0..(32 * n + 16) {
             self.spend(1 + self.clear.len())?;
             let at = Vec3::new(rng.between(a, c), rng.between(b, d), rng.between(z0, z1));
             if self.clear.iter().any(|r| inside(*r, at)) || avoid.is_some_and(|r| inside(r, at)) {
                 continue;
             }
-            if self.water.wet(at.x, at.y, 0.4 * lo) {
+            if self.water.wet(at.x, at.y, margin) {
+                continue;
+            }
+            // Every variant needs a copy, if need be in some other place.
+            let any = sought && accepted < SOME.min(n) && trial > 24 * n;
+            if !any && self.land.as_ref().is_some_and(|l| !l.suits(on, at.x, at.y)) {
                 continue;
             }
             // Trees with a crown keep more distance than grass.
@@ -382,6 +407,10 @@ impl Layout {
             if accepted == n {
                 return Ok(());
             }
+        }
+        // A landscape has as many shores and slopes as it has.
+        if sought && accepted >= SOME.min(n) {
+            return Ok(());
         }
         Err(error(format!("insufficient clear space for {id}"))
             .detail("placed", accepted)

@@ -4,9 +4,13 @@ use theo_geom::Vec3;
 
 /// `ground=meadow` of an area as options of its ground line.
 pub(super) fn soils(w: &mut Words<'_>, season: &str) -> Result<String> {
+    soils_of(w, season, None)
+}
+/// The same for an area that has soils of its own.
+pub(super) fn soils_of(w: &mut Words<'_>, season: &str, usual: Option<&str>) -> Result<String> {
     use super::super::compile::ground::{SEASONS, one_of};
     let own = w.pop("season");
-    let Some(cover) = w.pop("ground") else {
+    let Some(cover) = w.pop("ground").or(usual) else {
         if own.is_some() {
             return Err(error("season= needs soils, add ground=meadow").detail("option", "season"));
         }
@@ -25,6 +29,57 @@ pub(super) fn soils(w: &mut Words<'_>, season: &str) -> Result<String> {
     }
     Ok(text)
 }
+
+/// Light of open landscapes: sky, horizon, sun and its angle and power, the
+/// direction to it, light from the sky, air and its density, and the density
+/// and height of the mist on the ground.
+type Climate = (
+    &'static str,
+    [&'static str; 3],
+    [f64; 2],
+    [f64; 3],
+    f64,
+    (&'static str, f64),
+    [f64; 2],
+);
+const CLIMATES: [Climate; 4] = [
+    (
+        "desert_sun",
+        ["5f97cf", "e9dcc4", "ffe2b8"],
+        [1., 3.7],
+        [-0.8, -0.28, 0.6],
+        0.62,
+        ("d9c8a8", 0.0008),
+        [0., 1.],
+    ),
+    (
+        "swamp_mist",
+        ["8a9a93", "c2c6b4", "f3e6c4"],
+        [9., 1.7],
+        [-0.55, 0.75, 0.62],
+        0.72,
+        ("aab09c", 0.011),
+        [0.8, 1.6],
+    ),
+    (
+        "sea_breeze",
+        ["4f92d6", "dbe8ee", "fff0d8"],
+        [1., 3.],
+        [-0.75, -0.35, 0.72],
+        0.75,
+        ("c3d5de", 0.0006),
+        [0., 1.],
+    ),
+    (
+        "ash_glow",
+        ["37363c", "8f6b5a", "ffd9b8"],
+        [3., 4.2],
+        [-0.7, -0.42, 0.42],
+        0.95,
+        ("6b544a", 0.0014),
+        [0., 1.],
+    ),
+];
 
 impl Area {
     /// `floor=straw` of a hall or cave, as a material of soils.
@@ -288,7 +343,12 @@ trail {id} {} 2.92,-14,0.06 3.36,-6,0.04 3.31,4,0.09 jitter=0.49 scale={scale} y
             "golden_morning" => ("87b4d7", "fff2df", "ffe0b5", 2.63, 7.8, 0.65, "a5afbc"),
             "overcast" => ("9bafbf", "d8e6e9", "e9f4ff", 1.14, 32., 0.93, "93a5b1"),
             "blue_hour" => ("303965", "da9d7e", "ffc299", 0.76, 9., 0.54, "8882af"),
-            _ => return Err(error("use lighting golden_morning, overcast or blue_hour")),
+            _ if CLIMATES.iter().any(|c| c.0 == kind) => return self.sky(kind, w),
+            _ => {
+                return Err(error(
+                    "use lighting golden_morning, overcast, blue_hour, desert_sun, swamp_mist, sea_breeze or ash_glow",
+                ));
+            }
         };
         let q = self.quality;
         let size = number_list::<2>(
@@ -340,5 +400,54 @@ light {direct}",
             self.emit("shaft 3.13,9.34,18.55 -0.43,2.13,0.14 3460 color=ffdeac cone=6,18 volume=2.49 range=35 breakup=0.86 seed=73 scale=2.7,0.67 rotate=31 cutoff=0.09")?;
         }
         Ok(())
+    }
+
+    /// A lighting without lamps and shafts, for a wide view.
+    fn sky(&mut self, kind: &str, w: &mut Words<'_>) -> Result<()> {
+        let all = CLIMATES.iter().find(|c| c.0 == kind);
+        let &(_, [zenith, horizon, color], [angle, power], from, fill, (air, thick), [mist, high]) =
+            all.ok_or_else(|| error("unknown lighting"))?;
+        let q = self.quality;
+        let usual = q.pick("480,270", "800,450", "1280,720");
+        let size = number_list::<2>(w.pop("size").unwrap_or(usual))?;
+        if size
+            .iter()
+            .any(|v| v.fract() != 0. || !(1.0..=8192.).contains(v))
+        {
+            return Err(error("use size=width,height with integers in 1..8192"));
+        }
+        let samples = w.n("samples", q.pick(2, 8, 32), 512)?;
+        let exposure = w.limited("exposure", 0.02, -8., 8.)?;
+        let sun = w.limited("sun", power, 0.01, 12.)?;
+        let fog = w.limited("mist", thick, 0., 0.25)?;
+        if w.flag("shaft")? {
+            let why = format!("lighting {kind} has no shaft, leave the option out");
+            return Err(error(why).detail("option", "shaft"));
+        }
+        if !self.camera {
+            self.emit("camera -.62,-16.77,3.69 .23,6.65,3.53 fov=60")?;
+        }
+        let mut studio = json!({"size":size.map(|v|v as usize),"samples":samples,"seed":142,
+            "sampling":"stratified","denoise":true,"time":1.28,
+            "sky":{"zenith":zenith,"horizon":horizon,"ground":"685649"},
+            "background":zenith,"environment":fill,"exposure":exposure,"contrast":1.1,
+            "film":{"toe":0.007,"shoulder":0.67,"saturation":1.04,"bleach":0.12},
+            "direct_limit":8.85,"indirect_limit":3.55,
+            "bloom":{"threshold":1.2,"strength":0.14,"radius":0.03}});
+        if fog > 0. {
+            studio["atmosphere"] = json!({"density":fog,"start":6,"distance":if mist > 0. {160} else {700},
+                "steps":q.pick(5,9,14),"color":air,"anisotropy":0.35});
+            if mist > 0. {
+                studio["atmosphere"]["mist"] = json!({"height":high,"falloff":0.7,"halo":0.2,"strength":mist,
+                    "scale":0.09,"drift":[0.15,0.07,0.02],"seed":11});
+            }
+        }
+        self.emit(&format!(
+            "studio {studio}
+bounce {} 1,4,14,5.6,0.37 1,-9,9,3.4,0.21 sky=true
+light {}",
+            q.pick(1, 2, 3),
+            json!({"from":from,"angle":angle,"power":sun,"color":color})
+        ))
     }
 }

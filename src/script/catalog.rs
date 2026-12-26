@@ -3,6 +3,7 @@
 mod furnish;
 pub(super) use furnish::Memory;
 mod goods;
+mod lands;
 mod pieces;
 mod places;
 mod plots;
@@ -132,6 +133,8 @@ struct Area {
     /// Houses or a landscape, anywhere around the origin.
     wide: bool,
     lakes: Vec<waters::Later>,
+    /// The script sets its own light.
+    lit: bool,
     floors: Vec<[[f64; 2]; 4]>,
     houses: Vec<plots::House>,
     /// A building follows, and the camera looks at it from outside.

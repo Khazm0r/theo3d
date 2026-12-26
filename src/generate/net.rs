@@ -533,6 +533,7 @@ mod tests {
     fn brook(cells: usize, fine: f64) -> Terrain {
         use super::super::basin::{Basin, Kind, Waters};
         let basin = Basin {
+            grade: vec![],
             kind: Kind::River,
             at: [16., 16., 0.],
             yaw: 0.,

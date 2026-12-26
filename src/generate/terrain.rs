@@ -190,6 +190,11 @@ impl Terrain {
     fn relief(&self, seed: u32, gx: f64, gy: f64) -> f64 {
         let x = gx / self.cells as f64;
         let y = gy / self.cells as f64;
+        if let Some(land) = &self.shape.land {
+            let [x, y] = [x, y].map(|v| v * self.size);
+            let h = land.height(x, y, self.size / self.cells as f64);
+            return self.shape.shape(h, x, y);
+        }
         let at = [x, y];
         let fade = if self.plaza > 0. {
             smooth(

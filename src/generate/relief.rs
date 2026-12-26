@@ -37,6 +37,9 @@ pub(crate) struct Relief {
     pub beds: Vec<Bed>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub dips: Vec<Dip>,
+    /// A whole landscape in place of the usual hills.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub land: Option<super::land::Land>,
 }
 
 pub(crate) fn smooth(lo: f64, hi: f64, x: f64) -> f64 {
@@ -105,7 +108,7 @@ impl Dip {
 }
 impl Relief {
     pub fn is_flat(&self) -> bool {
-        self.beds.is_empty() && self.dips.is_empty()
+        self.beds.is_empty() && self.dips.is_empty() && self.land.is_none()
     }
     /// The part that changes anything within a rectangle.
     pub fn within(&self, rect: [f64; 4]) -> Self {
@@ -148,6 +151,9 @@ impl Relief {
         span
     }
     pub fn check(&self) -> Result<()> {
+        if let Some(land) = &self.land {
+            land.check()?;
+        }
         for d in &self.dips {
             let far = d.outline.iter().flatten().any(|v| v.abs() > 1e6);
             if !(3..=512).contains(&d.outline.len())

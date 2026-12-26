@@ -81,7 +81,7 @@ pub(super) fn block(mat: &str, a: [f64; 3], b: [f64; 3]) -> String {
     let size = std::array::from_fn(|i| b[i] - a[i]);
     format!("  box {mat} {} {}\n", show(mid), show(size))
 }
-fn choice<'a>(w: &mut Words<'a>, key: &str, all: &[&'a str]) -> Result<&'a str> {
+pub(super) fn choice<'a>(w: &mut Words<'a>, key: &str, all: &[&'a str]) -> Result<&'a str> {
     let name = w.pop(key).unwrap_or(all[0]);
     if !all.contains(&name) {
         return Err(error(format!("use {key}={}", all.join(", "))).detail("option", key));
@@ -710,6 +710,9 @@ end",
         if [width, depth].iter().any(|v| !(40.0..=2000.).contains(v)) {
             return Err(error("use a width and depth of 40 to 2000 m"));
         }
+        if w.clone().pop("kind").is_some() {
+            return self.wilds(w, [width, depth]);
+        }
         let small = width.min(depth);
         let relief = w.limited_len("relief", (0.035 * small).min(14.), 0., 60.)?;
         let edge = choice(w, "edge", &["mountains", "hills", "open"])?;
@@ -725,34 +728,16 @@ end",
         let soil = super::places::soils(w, "summer")?;
         self.rocks()?;
         let q = self.quality;
-        // Even numbers of square tiles keep the middle at 0,0. They continue
-        // below the edge.
+        // The ground continues below the edge.
         let margin = if edge == "open" { 0. } else { 0.25 * tall };
         let [gx, gy] = [width, depth].map(|v| v + 2. * margin);
-        let [mut tile, mut nx, mut ny] = [f64::INFINITY; 3];
-        let mut spare = f64::INFINITY;
-        for n in 1..=3 {
-            let t = gx.min(gy) / (2 * n) as f64;
-            let [a, b] = [gx, gy].map(|v| (v / 2. / t - 1e-9).ceil().max(1.));
-            let waste = a * b * 4. * t * t / (gx * gy) + 0.02 * f64::from(n - 1);
-            if t <= 250. && a * b <= 16. && waste < spare {
-                [tile, nx, ny] = [t, a, b];
-                spare = waste;
-            }
-        }
-        if !tile.is_finite() {
-            // Long strips and very large areas.
-            tile = (gx.max(gy) / 16.).max(gx.min(gy) / 2.).min(250.);
-            [nx, ny] = [gx, gy].map(|v| (v / 2. / tile - 1e-9).ceil().max(1.));
-        }
-        let tiles = 4. * nx * ny;
-        // Share one budget of cells between the tiles.
-        let cells = ((q.pick(9000., 60_000., 150_000.) / 2. / tiles).sqrt() as usize).clamp(8, 96);
-        let relief = relief.min(tile);
-        self.emit(&format!(
-            "ground first={},{} grid={},{} size={} cells={cells} base=2 relief={} plaza={} collision=true{soil}",
-            -nx, -ny, 2. * nx, 2. * ny, neat(tile), neat(relief), neat(clearing)
-        ))?;
+        let grid = tiles([gx, gy], q);
+        let relief = relief.min(grid.tile);
+        self.emit(&grid.line(&format!(
+            "relief={} plaza={} collision=true{soil}",
+            neat(relief),
+            neat(clearing)
+        )))?;
         if edge != "open" {
             self.valley = Some([0.5 * width, 0.5 * depth]);
             let rough = if edge == "hills" { 0.25 } else { 0.6 };
@@ -822,6 +807,75 @@ end",
             [0., -0.24 * depth, eye + 0.01 * depth],
             60.,
         )
+    }
+}
+/// The tiles of a wide ground around 0,0.
+pub(super) struct Grid {
+    pub tile: f64,
+    nx: f64,
+    ny: f64,
+    cells: usize,
+}
+impl Grid {
+    pub fn cell(&self) -> f64 {
+        self.tile / self.cells as f64
+    }
+    /// Width and depth of all tiles.
+    pub fn extent(&self) -> [f64; 2] {
+        [2. * self.nx * self.tile, 2. * self.ny * self.tile]
+    }
+    pub fn line(&self, options: &str) -> String {
+        let Self { nx, ny, cells, .. } = self;
+        format!(
+            "ground first={},{} grid={},{} size={} cells={cells} base=2 {options}",
+            -nx,
+            -ny,
+            2. * nx,
+            2. * ny,
+            neat(self.tile)
+        )
+    }
+}
+impl Grid {
+    /// The same area with cells of half the size, for shores all over it.
+    pub(super) fn finer(mut self, q: Quality) -> Self {
+        let tiles = 16. * self.nx * self.ny;
+        if tiles <= 64. && self.cell() > 0.6 {
+            let cells = (q.pick(9000., 60_000., 150_000_f64) / tiles).sqrt() as usize;
+            self.cells = cells.clamp(self.cells.div_ceil(2), 96);
+            self.tile *= 0.5;
+            self.nx *= 2.;
+            self.ny *= 2.;
+        }
+        self
+    }
+}
+/// Even numbers of square tiles keep the middle at 0,0.
+pub(super) fn tiles([gx, gy]: [f64; 2], q: Quality) -> Grid {
+    let [mut tile, mut nx, mut ny] = [f64::INFINITY; 3];
+    let mut spare = f64::INFINITY;
+    for n in 1..=3 {
+        let t = gx.min(gy) / (2 * n) as f64;
+        let [a, b] = [gx, gy].map(|v| (v / 2. / t - 1e-9).ceil().max(1.));
+        let waste = a * b * 4. * t * t / (gx * gy) + 0.02 * f64::from(n - 1);
+        if t <= 250. && a * b <= 16. && waste < spare {
+            [tile, nx, ny] = [t, a, b];
+            spare = waste;
+        }
+    }
+    if !tile.is_finite() {
+        // Long strips and very large areas.
+        tile = (gx.max(gy) / 16.).max(gx.min(gy) / 2.).min(250.);
+        [nx, ny] = [gx, gy].map(|v| (v / 2. / tile - 1e-9).ceil().max(1.));
+    }
+    let tiles = 4. * nx * ny;
+    // Share one budget of cells between the tiles.
+    let cells = ((q.pick(9000., 60_000., 150_000.) / 2. / tiles).sqrt() as usize).clamp(8, 96);
+    Grid {
+        tile,
+        nx,
+        ny,
+        cells,
     }
 }
 /// Places for `n` lamps along the middle of a room. Beside stairs, given as

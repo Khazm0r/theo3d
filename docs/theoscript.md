@@ -125,7 +125,7 @@ Defaults are Stone, Bronze, Copper, Gold, Bark, Moss, Leaf, Iron, Water, Foam an
 | `repeat N by=V turn=0 about=0,0` ... `end` | Repeats the placements up to `end`. See [repeat a group](#repeat-a-group). |
 | `field V WIDTH,LENGTH crop=wheat yaw=0` | A ploughed field with rows of plants. See [plants and fields](areas.md#plants-and-fields). |
 | `trail ID N V V ... jitter=0` | N positions at equal arc lengths, endpoints included. A single copy sits at half length. Local X follows the path. Jitter is a lateral distance. |
-| `scatter ID N xmin,ymin,xmax,ymax` | Reproducible scatter. Optional `z=0`, `exclude=xmin,ymin,xmax,ymax` and `spacing=0`. |
+| `scatter ID N xmin,ymin,xmax,ymax` | Reproducible scatter. Optional `z=0`, `exclude=xmin,ymin,xmax,ymax` and `spacing=0`. On a [landscape with a `kind`](areas.md#desert-swamp-coast-and-volcano) `where=flat` and other words pick the place. |
 | `clear xmin,ymin,xmax,ymax` | Reserve a rectangle for all following scatter commands. Explicit rows, trails and individual placements can cross it. |
 | `site NAME KIND V W,D` · `fits ID PLACES` | What an open place is, and where a model belongs. See [places and what belongs there](#places-and-what-belongs-there). |
 | `marks start enemies=8 ...` · `mark NAME KIND V` | Places and patrols for a game. See [marks for the game](#marks-for-the-game). |

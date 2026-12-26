@@ -39,6 +39,10 @@ fn short(v: f64) -> f64 {
     (v * 1e4).round() / 1e4 + 0.
 }
 
+fn smokes(m: &MaterialSpec) -> bool {
+    m.name.as_deref().is_some_and(|n| n.ends_with("Smoke"))
+}
+
 impl<'a> Water<'a> {
     pub fn new(job: &'a Job) -> Self {
         let plans = job.water.0.as_slice();
@@ -49,7 +53,7 @@ impl<'a> Water<'a> {
             .filter_map(|p| p.look.as_ref())
             .flat_map(|l| &l.materials)
         {
-            let live = m.transmission.is_some()
+            let live = (m.transmission.is_some() || m.emission != [0.; 3])
                 && m.detail.as_ref().is_some_and(|d| {
                     d.pattern == FinishPattern::Current && d.flow.as_ref().is_some_and(|f| f.live)
                 });
@@ -86,13 +90,24 @@ impl<'a> Water<'a> {
     pub fn is_empty(&self) -> bool {
         self.surfaces.is_empty()
     }
+    /// Shaders for lava and smoke, where a scene has them.
+    fn others(&self) -> impl Iterator<Item = (&'static str, &'static str)> + '_ {
+        let has = |smoke| {
+            let mut dry = self.surfaces.iter().map(|s| s.material);
+            dry.any(|m| m.transmission.is_none() && smokes(m) == smoke)
+        };
+        let lava = ("LavaShader", include_str!("lava.gdshader"));
+        let smoke = ("SmokeShader", include_str!("smoke.gdshader"));
+        let list = [(false, lava), (true, smoke)];
+        list.into_iter().filter(move |l| has(l.0)).map(|l| l.1)
+    }
     pub fn resource_count(&self) -> usize {
         if self.is_empty() {
             return 0;
         }
         let maps = self.surfaces.iter().filter(|s| s.plan.is_some()).count();
         let shapes: usize = self.plans.iter().map(|p| volumes(p).len()).sum();
-        1 + self.surfaces.len() + 2 * maps + shapes
+        1 + self.others().count() + self.surfaces.len() + 2 * maps + shapes
     }
 
     pub fn resources(&self, scene: &mut String, staged: Option<&Look>) {
@@ -105,6 +120,14 @@ impl<'a> Water<'a> {
             json!(include_str!("water.gdshader"))
         )
         .unwrap();
+        for (id, code) in self.others() {
+            writeln!(
+                scene,
+                "\n[sub_resource type=\"Shader\" id=\"{id}\"]\ncode = {}",
+                json!(code)
+            )
+            .unwrap();
+        }
         for (i, s) in self.surfaces.iter().enumerate() {
             if let Some(plan) = s.plan {
                 let (side, data) = map(plan);
@@ -138,10 +161,12 @@ impl<'a> Water<'a> {
 
     fn material(&self, scene: &mut String, i: usize, s: &Surface<'_>, staged: Option<&Look>) {
         let m = s.material;
-        let (Some(t), Some(d)) = (&m.transmission, &m.detail) else {
+        let Some(d) = &m.detail else { return };
+        let Some(f) = &d.flow else { return };
+        let Some(t) = &m.transmission else {
+            self.lava(scene, i, s);
             return;
         };
-        let Some(f) = &d.flow else { return };
         let absorb = linear(&t.attenuation).map(|v| short(-libm::log(v.max(1e-6)) / t.distance));
         let mut speed = f.velocity;
         let mut out = format!(
@@ -207,6 +232,41 @@ impl<'a> Water<'a> {
         scene.push_str(&out);
     }
 
+    fn lava(&self, scene: &mut String, i: usize, s: &Surface<'_>) {
+        let m = s.material;
+        let grain = short(m.detail.as_ref().map_or(1., |d| d.scale));
+        if smokes(m) {
+            let tint = studio::color(&m.color);
+            writeln!(scene, "\n[sub_resource type=\"ShaderMaterial\" id=\"Water{i}\"]\nshader = SubResource(\"SmokeShader\")\nshader_parameter/tint = {tint}\nshader_parameter/grain = {grain}").unwrap();
+            return;
+        }
+        let mut out = format!(
+            "\n[sub_resource type=\"ShaderMaterial\" id=\"Water{i}\"]\nshader = SubResource(\"LavaShader\")\n"
+        );
+        let mut set = |k: &str, v: String| writeln!(out, "shader_parameter/{k} = {v}").unwrap();
+        if let Some(plan) = s.plan {
+            let [lo, size] = frame(plan);
+            set("map", format!("SubResource(\"WaterTexture{i}\")"));
+            set("mapped", "true".into());
+            set(
+                "frame",
+                format!(
+                    "Vector4({}, {}, {}, {})",
+                    short(lo[0]),
+                    short(-lo[1] - size[1]),
+                    short(size[0]),
+                    short(size[1])
+                ),
+            );
+            set("speed", short(0.12 * plan.basin.speed.max(0.1)).to_string());
+        }
+        let [r, g, b] = m.emission.map(short);
+        set("glow", format!("Vector3({r}, {g}, {b})"));
+        set("skin", studio::color(&m.color));
+        set("grain", grain.to_string());
+        scene.push_str(&out);
+    }
+
     /// Properties of the root node.
     pub fn properties(&self, scene: &mut String) {
         if self.is_empty() {
@@ -269,10 +329,11 @@ impl<'a> Water<'a> {
                 .iter()
                 .position(|s| s.material.name.as_deref() == Some(b.water.as_str()));
             let Some(k) = material else { continue };
+            let group = if plan.lava() { "lava" } else { "water" };
             let [lo, size] = frame(plan);
             writeln!(
                 scene,
-                "\n[node name={} type=\"Area3D\" parent=\".\" groups=[\"water\"]]\ninput_ray_pickable = false\nmetadata/water = {{\"kind\": {}, \"level\": {}, \"depth\": {}, \"speed\": {}, \"at\": Vector3({}, {}, {}), \"yaw\": {}, \"frame\": Rect2({}, {}, {}, {}), \"rise\": {}, \"far\": {}, \"map\": SubResource(\"WaterMap{k}\")}}",
+                "\n[node name={} type=\"Area3D\" parent=\".\" groups=[\"{group}\"]]\ninput_ray_pickable = false\nmetadata/{group} = {{\"kind\": {}, \"level\": {}, \"depth\": {}, \"speed\": {}, \"at\": Vector3({}, {}, {}), \"yaw\": {}, \"frame\": Rect2({}, {}, {}, {}), \"rise\": {}, \"far\": {}, \"map\": SubResource(\"WaterMap{k}\")}}",
                 json!(b.water),
                 json!(kind),
                 short(b.at[2] - b.drop),

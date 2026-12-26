@@ -255,6 +255,8 @@ impl Effects {
                     g.amount *= 1. - foam;
                     optics.glass = (g.amount > 0.).then_some(g);
                 }
+                // On lava the foam is a cold skin.
+                optics.emission *= 1. - foam;
             }
             let b = if opposite { n } else { b };
             // The rest keeps its highlights, so the colour makes up for it.

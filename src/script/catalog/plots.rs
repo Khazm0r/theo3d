@@ -3,6 +3,7 @@
 use super::spaces::{Site, neat};
 use super::*;
 use crate::generate::basin::Waters;
+use crate::generate::land::Land as Whole;
 use serde_json::Value;
 use std::collections::BinaryHeap;
 
@@ -64,6 +65,10 @@ fn holds(q: &[[f64; 2]; 4], c: [f64; 2]) -> bool {
 }
 
 impl Land {
+    fn floor(&self) -> Option<f64> {
+        let land = serde_json::from_value::<Whole>(self.ground["land"].clone());
+        land.ok()?.floor()
+    }
     pub fn heights(&self, points: &[[f64; 2]]) -> Result<Vec<f64>> {
         let points: Vec<_> = points
             .iter()
@@ -228,7 +233,11 @@ impl Area {
             ))
         })?;
         if !high {
-            let mean = heights.iter().sum::<f64>() / heights.len() as f64;
+            let mut mean = heights.iter().sum::<f64>() / heights.len() as f64;
+            // A house in a swamp stands on an island of its own.
+            if let Some(floor) = land.floor() {
+                mean = mean.max(floor);
+            }
             site.at.z = neat((mean * 100.).round() / 100. - ask.floor + ask.base);
         }
         let level = site.at.z + ask.floor - ask.base;

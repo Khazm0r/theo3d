@@ -28,12 +28,23 @@ pub enum Soil {
     Straw,
     /// Four fields of slow changes, not a soil.
     Broad,
+    // The number of a soil is its seed, so new ones go to the end.
+    /// Loose sand on the lee of a dune.
+    Slip,
+    /// Black wet earth of a swamp with rotting leaves.
+    Peat,
+    /// Fine dark cinders.
+    Ash,
+    /// Old lava, blocks and ropes.
+    Basalt,
+    /// Red and black slag.
+    Scoria,
 }
 use Soil::*;
 #[cfg(test)]
-pub(super) const ALL: [Soil; 17] = [
+pub(super) const ALL: [Soil; 22] = [
     Turf, Dry, Litter, Moss, Earth, Gravel, Shingle, Sand, Snow, Crust, Rock, Mud, Heath, Cobbles,
-    Slabs, Straw, Broad,
+    Slabs, Straw, Broad, Slip, Peat, Ash, Basalt, Scoria,
 ];
 
 fn hex(rgb: u32) -> Vec3 {
@@ -159,6 +170,41 @@ impl Soil {
                 [0.8, 0.84],
                 0.4,
             ),
+            Slip => (
+                [0xc09c66, 0xdfc08a, 0xb8925c, 0xd1a970],
+                3.7,
+                0.4,
+                [0.96, 0.95],
+                0.5,
+            ),
+            Peat => (
+                [0x15110b, 0x4a3d2a, 0x5c5a2c, 0x2e2b1b],
+                2.3,
+                0.9,
+                [0.72, 0.85],
+                0.5,
+            ),
+            Ash => (
+                [0x32302f, 0x86807b, 0x7d5746, 0x565250],
+                2.5,
+                0.7,
+                [0.95, 0.9],
+                0.5,
+            ),
+            Basalt => (
+                [0x171516, 0x625d5a, 0x656a54, 0x423d3d],
+                3.3,
+                1.,
+                [0.74, 0.92],
+                0.4,
+            ),
+            Scoria => (
+                [0x261e1c, 0x7d5a4c, 0x86452f, 0x4e3e39],
+                2.1,
+                1.,
+                [0.93, 0.9],
+                0.6,
+            ),
             Broad => ([0, 0xffffff, 0, 0], 1., 0., [1., 1.], 0.),
         };
         let [low, high, accent, drift] = c.map(hex);
@@ -184,7 +230,7 @@ impl Soil {
 }
 
 pub(super) fn tile(soil: Soil) -> &'static [[u8; 4]] {
-    static TILES: [OnceLock<Vec<[u8; 4]>>; 17] = [const { OnceLock::new() }; 17];
+    static TILES: [OnceLock<Vec<[u8; 4]>>; 22] = [const { OnceLock::new() }; 22];
     TILES[soil as usize].get_or_init(|| draw(soil))
 }
 
@@ -518,6 +564,76 @@ fn draw(soil: Soil) -> Vec<[u8; 4]> {
             if soil == Shingle {
                 c.stones(900, [0.012, 0.07], 1.);
             }
+            c
+        }
+        // Smooth, with the thin tongues of small slides.
+        Slip => canvas(&|u, v| {
+            let run = f(1, u, v, 4, 3, 0.45);
+            let tongue = f(2, u + 0.05 * run, v, 9, 2, 0.5);
+            let edge = smooth(0.035, 0., (tongue - 0.52).abs());
+            let grain = uniform(mix(((u * 512.) as u32) << 10 | (v * 512.) as u32));
+            Dot {
+                h: 0.03 * run + 0.012 * smooth(0.46, 0.56, tongue),
+                tone: 0.42 + 0.35 * (run - 0.5) + 0.12 * edge + 0.16 * (grain - 0.5),
+                second: 0.1 * grain,
+            }
+        }),
+        Peat => {
+            let mut c = canvas(&|u, v| {
+                let (h, tone, bed) = crumbs(u, v);
+                let damp = smooth(0.5, 0.36, bed);
+                Dot {
+                    h: h - 0.012,
+                    tone: tone * (0.75 - 0.35 * damp),
+                    second: smooth(0.55, 0.7, f(6, u, v, 7, 4, 0.6)) * 0.8,
+                }
+            });
+            c.leaves(900, 0.2);
+            c.stalks(900, [0.08, 0.3], [0.004, 0.01], 0.02, 0.35);
+            c
+        }
+        Ash => {
+            let mut c = canvas(&|u, v| {
+                let soft = f(1, u, v, 3, 5, 0.5);
+                let grit = f(2, u, v, 80, 2, 0.6);
+                Dot {
+                    h: 0.05 * soft + 0.006 * grit,
+                    tone: 0.12 + 0.55 * soft + 0.4 * (grit - 0.5),
+                    second: 0.,
+                }
+            });
+            c.stones(2_600, [0.006, 0.03], 0.25);
+            c
+        }
+        Basalt => canvas(&|u, v| {
+            let warp = 0.06 * (f(5, u, v, 4, 4, 0.55) - 0.5);
+            // Plates with deep joints, ropes of cooled lava across them.
+            let (a, b, id) = cells(seed, u + warp, v - warp, 6, 0.95);
+            let joint = smooth(0.07, 0.01, b - a);
+            let turn = TAU * uniform(id);
+            let along = libm::cos(turn).round() * u + libm::sin(turn).round() * v;
+            let bend = f(6, u, v, 5, 3, 0.5);
+            let rope = 0.5 + 0.5 * libm::sin(TAU * (22. * along + 4. * bend));
+            let ropy = f64::from(u8::from(uniform(id ^ 3) < 0.55));
+            let rough = f(1, u, v, 16, 5, 0.62);
+            let pit = smooth(0.34, 0.24, f(7, u, v, 70, 2, 0.6));
+            Dot {
+                h: 0.05 * uniform(id ^ 7) + 0.022 * rope * ropy + 0.045 * rough
+                    - 0.05 * joint
+                    - 0.006 * pit,
+                tone: 0.1 + 0.2 * uniform(id ^ 9) + 0.5 * rough + 0.16 * rope * ropy
+                    - 0.3 * joint
+                    - 0.2 * pit,
+                second: 0.6 * smooth(0.6, 0.75, f(3, u, v, 6, 5, 0.62)),
+            }
+        }),
+        Scoria => {
+            let mut c = canvas(&|u, v| Dot {
+                h: -0.006 + 0.02 * f(1, u, v, 6, 4, 0.5),
+                tone: 0.12 + 0.3 * f(2, u, v, 40, 3, 0.6),
+                second: smooth(0.45, 0.65, f(3, u, v, 4, 4, 0.55)) * 0.7,
+            });
+            c.stones(5_200, [0.01, 0.075], 0.42);
             c
         }
         Snow | Crust => {

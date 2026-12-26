@@ -369,6 +369,10 @@ impl Walk<'_> {
                 };
                 let mut f = match self.hall.touch(at, PERSON) {
                     Some((i, _)) => self.explain(Trouble::Blocked(at, i), ""),
+                    None if self.hall.burns(at) => {
+                        let fix = "lava closes the way, lead the path around it or over a bridge";
+                        Finding::new("blocked", at, w.line, fix)
+                    }
                     None => {
                         let fix = "the ground is too steep or broken here, move the path or lower relief=";
                         Finding::new("blocked", at, w.line, fix)

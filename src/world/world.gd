@@ -485,7 +485,7 @@ func _flow(mesh: Mesh, own: bool) -> Mesh:
             mesh = mesh.duplicate() as Mesh
             own = true
         mesh.set_meta("theo_water", true)
-        mesh.surface_set_material(k, water_material if water_material else waters[mat.resource_name])
+        mesh.surface_set_material(k, water_material if water_material and not (mat.resource_name.ends_with("Lava") or mat.resource_name.ends_with("Smoke")) else waters[mat.resource_name])
     return mesh
 
 ## Ripples, foam and spray. Only Forward+ reads the screen behind the water.

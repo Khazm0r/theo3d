@@ -116,6 +116,9 @@ pub(in crate::script) fn settings(w: &mut Words<'_>) -> Result<Value> {
         }
         _ => return Err(error("use collision=true or false").detail("option", "collision")),
     };
+    if let Some(land) = w.pop("land") {
+        ground["land"] = json!(super::land::read(land)?);
+    }
     if let Some(dress) = dress {
         ground["dress"] = dress;
     }

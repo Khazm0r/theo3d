@@ -1,6 +1,7 @@
 //! World-space sweeps, closed river ribbons and layered botanical forms.
 use super::*;
 mod growth;
+mod land;
 pub(crate) mod pool;
 mod water;
 fn vec_arg(value: &Value) -> Result<Vec3> {
@@ -57,6 +58,9 @@ impl Builder<'_> {
             "bed" => self.bed(mat, w),
             "cascade" => self.cascade(mat, w),
             "reeds" => self.reeds(mat, w),
+            "apron" | "strata" | "snag" | "shrub" | "driftwood" | "columns" | "crust" | "plume" => {
+                self.country(cmd, mat, w)
+            }
             _ => unreachable!(),
         }
     }

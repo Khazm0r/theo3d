@@ -5,6 +5,7 @@ mod craft;
 pub(crate) use craft::hash;
 pub(crate) mod basin;
 mod flora;
+pub(crate) mod land;
 pub(crate) mod net;
 pub(crate) mod paving;
 pub(crate) mod plants;

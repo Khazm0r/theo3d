@@ -132,9 +132,11 @@ impl Body {
         self.sequence += 1;
         self.unit += 1;
         self.nature = match cmd {
-            "boulder" | "spray" | "cavern" | "gorge" | "ridge" | "pool" | "bed" => Nature::Stone,
+            "boulder" | "spray" | "cavern" | "gorge" | "ridge" | "pool" | "bed" | "apron"
+            | "strata" | "columns" | "crust" | "plume" => Nature::Stone,
             "root" | "branch" | "fir" | "crown" | "fern" | "ivy" | "brook" | "fall" | "leaf"
-            | "cascade" | "reeds" | "rope" | "cloth" | "banner" | "robe" => Nature::Soft,
+            | "cascade" | "reeds" | "rope" | "cloth" | "banner" | "robe" | "snag" | "shrub"
+            | "driftwood" => Nature::Soft,
             _ => Nature::Built,
         };
         if cmd == "part" {
@@ -186,7 +188,10 @@ impl Body {
                     b.masonry(cmd, &mut args)?
                 }
                 "root" | "fir" | "crown" | "fern" | "branch" | "ivy" | "brook" | "fall"
-                | "boulder" | "pool" | "bed" | "cascade" | "reeds" => b.garden(cmd, &mut args)?,
+                | "boulder" | "pool" | "bed" | "cascade" | "reeds" | "apron" | "strata"
+                | "snag" | "shrub" | "driftwood" | "columns" | "crust" | "plume" => {
+                    b.garden(cmd, &mut args)?
+                }
                 "bell" | "rope" | "banner" | "lantern" | "leaf" | "spray" | "cloth" | "robe" => {
                     b.craft(cmd, &mut args)?
                 }

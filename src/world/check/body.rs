@@ -214,6 +214,8 @@ pub(super) struct Hall<'a> {
     fields: Vec<Field<'a>>,
     /// Things that somebody could move away.
     pub loose: Vec<bool>,
+    /// Lakes and streams of lava.
+    lava: Vec<&'a crate::generate::basin::Plan>,
 }
 fn cell(v: f64) -> i32 {
     (v / HASH).floor() as i32
@@ -232,6 +234,7 @@ impl<'a> Hall<'a> {
             cells: HashMap::new(),
             fields: vec![],
             loose,
+            lava: input.job.water.0.iter().filter(|p| p.lava()).collect(),
         };
         let items = input.batches.iter().flat_map(|b| &b.items);
         for (owner, item) in items.enumerate() {
@@ -324,7 +327,15 @@ impl<'a> Hall<'a> {
             .min_by(|a, b| a.1.total_cmp(&b.1))
     }
     pub fn fits(&self, foot: Vec3, g: Gait) -> bool {
-        self.touch(foot, g).is_none()
+        self.touch(foot, g).is_none() && !self.burns(foot)
+    }
+    /// Whether lava lies below these feet. A bridge leads over it.
+    pub fn burns(&self, foot: Vec3) -> bool {
+        self.lava.iter().any(|plan| {
+            let p = plan.local(foot.x, foot.y);
+            let s = plan.spot(p);
+            s.inside > -0.2 && foot.z < plan.basin.at[2] + s.level + 0.3
+        })
     }
     /// The next place to stand from here, at most a hand's breadth aside.
     pub fn step(&self, p: Vec3, x: f64, y: f64, g: Gait) -> Option<Vec3> {

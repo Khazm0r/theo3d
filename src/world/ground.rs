@@ -202,9 +202,12 @@ impl Dress {
                 let line = way(&w.points);
                 let z: Vec<_> = line.iter().map(|&p| height(p)).collect();
                 // Feet even out small bumps along the way.
+                let floor = bare.shape.land.as_ref().and_then(|l| l.floor());
                 let smoothed = |i: usize| {
                     let r = 3.min(i).min(z.len() - 1 - i);
-                    z[i - r..=i + r].iter().sum::<f64>() / (2 * r + 1) as f64
+                    let z = z[i - r..=i + r].iter().sum::<f64>() / (2 * r + 1) as f64;
+                    // A dam through standing water.
+                    floor.map_or(z, |f| z.max(f + w.depth()))
                 };
                 // Every cell that a stone touches is level from side to side.
                 let more = if w.built() { (1.42 * step).min(2.) } else { 0. };
@@ -422,7 +425,9 @@ fn prints(
             }
             let wet = look.is_some_and(|l| {
                 l.materials.iter().any(|m| {
-                    m.name.as_deref().is_some_and(|n| n.contains("Water"))
+                    m.name
+                        .as_deref()
+                        .is_some_and(|n| n.contains("Water") || n.ends_with("Lava"))
                         && m.parts.iter().flatten().any(|s| *s == part.id)
                 })
             });
@@ -682,7 +687,24 @@ impl Ground {
                     .max(smooth(0.04, 0.5, ring + 0.3 * (fine[3] - 0.5)) * 0.85)
                     .max(wet);
                 let on = path[0].max(path[1]);
+                let (patch, steep, lush) = match &site.terrain.shape.land {
+                    None => (patch, steep, 1.),
+                    Some(land) => {
+                        let p = land.place(x, y, heights.step, far[3], fine[3]);
+                        // The foot of things sinks into the main soil here.
+                        let ring = (steep * 0.7).max(wet) * f64::from(u8::from(land.trodden()));
+                        // Lava ran over its banks before, with a ragged edge.
+                        let ragged = 4. * (far[3] - 0.5) + 2.5 * (fine[2] - 0.5);
+                        let spill = smooth(-6., -3., site.terrain.water.lava(x, y, 9.) + ragged);
+                        (
+                            p.soils[0].max(spill),
+                            p.soils[1].max(ring) * (1. - spill),
+                            p.grass,
+                        )
+                    }
+                };
                 let mut grass = growth.grass * (1. - patch) + growth.patch_grass * patch;
+                grass *= lush;
                 // Thin grass stands in groups, a meadow has thin places.
                 grass *= if growth.grass > 0.3 {
                     0.6 + 0.6 * smooth(0.12, 0.6, 0.6 * far[3] + 0.4 * fine[2])
@@ -892,6 +914,10 @@ impl Ground {
         let color = match self.spec.cover {
             Cover::Sand => "a08a68",
             Cover::Forest | Cover::Moor | Cover::Mud => "6f6a5e",
+            Cover::Dunes => "a47c54",
+            Cover::Swamp => "4f493c",
+            Cover::Coast => "9a917f",
+            Cover::Ash => "3b3532",
             _ => "8b8578",
         };
         let area = self.map.size.map(|n| n as f64 * self.map.texel);
