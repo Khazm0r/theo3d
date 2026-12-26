@@ -43,6 +43,7 @@ pub(super) struct Seen {
     inside: bool,
     /// The last ground outside of models, as in `head`.
     ground: Option<(String, Unit)>,
+    hills: Vec<crate::generate::hills::Hill>,
     /// Metres between two samples of the last one.
     grain: Option<f64>,
 }
@@ -67,7 +68,20 @@ fn holds(q: &[[f64; 2]; 4], c: [f64; 2]) -> bool {
 }
 
 impl Land {
-    fn whole(&self) -> Option<Whole> {
+    /// xmin, ymin, xmax, ymax of its tiles.
+    pub fn extent(&self) -> Option<[f64; 4]> {
+        let size = self.ground["size"].as_f64()?;
+        let end = |k: usize, more: bool| {
+            let first = self.ground["first"][k].as_f64()?;
+            let n = self.ground["grid"][k].as_f64().filter(|_| more);
+            Some((first + n.unwrap_or(0.)) * size + if more { -0.01 } else { 0.01 })
+        };
+        Some([end(0, false)?, end(1, false)?, end(0, true)?, end(1, true)?])
+    }
+    pub fn waters(&self) -> &[crate::generate::basin::Plan] {
+        &self.waters.0
+    }
+    pub fn whole(&self) -> Option<Whole> {
         serde_json::from_value(self.ground["land"].clone()).ok()
     }
     pub(super) fn floor(&self) -> Option<f64> {
@@ -156,6 +170,10 @@ impl Area {
                 "model" => seen.inside = true,
                 "end" => seen.inside = false,
                 "unit" if !seen.inside => seen.unit = Unit::parse(tail).unwrap_or(seen.unit),
+                "hill" if !seen.inside => {
+                    let hill = super::super::compile::hill::read(tail, seen.unit);
+                    seen.hills.extend(hill);
+                }
                 "ground" if !seen.inside => seen.ground = Some((tail.to_owned(), seen.unit)),
                 _ => {}
             }
@@ -163,12 +181,15 @@ impl Area {
         seen.to = self.text.len();
         let (tail, unit) = self.seen.ground.as_ref()?;
         let (tail, unit) = (tail.as_str(), *unit);
-        let ground = if tail.starts_with('{') {
+        let mut ground = if tail.starts_with('{') {
             serde_json::from_str(tail).ok()?
         } else {
             let mut w = Words::parse(tail, unit).ok()?;
             super::super::compile::ground::settings(&mut w).ok()?
         };
+        if !self.seen.hills.is_empty() {
+            ground["hills"] = serde_json::json!(self.seen.hills);
+        }
         let world = self.text.lines().map(head).find(|l| l.0 == "world")?.1;
         let words = world.split_ascii_whitespace();
         let seed = words

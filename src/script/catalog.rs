@@ -4,6 +4,7 @@ mod barriers;
 mod furnish;
 pub(super) use furnish::Memory;
 mod goods;
+mod hills;
 mod lands;
 mod pieces;
 mod places;
@@ -156,6 +157,9 @@ struct Area {
     raised: bool,
     /// Middle and reach of all ruins of the script.
     decay: Vec<([f64; 2], f64)>,
+    /// Hills so far, and whether the script has any.
+    hills: usize,
+    hilly: bool,
     /// A building follows, and the camera looks at it from outside.
     overview: bool,
     /// Half the size of a landscape with an edge.
@@ -208,6 +212,7 @@ fn shorthand(c: &str) -> bool {
             | "canal"
             | "basin"
             | "barrier"
+            | "hill"
     )
 }
 
@@ -539,6 +544,11 @@ impl Area {
         }
         if let Some(name) = mood(cmd, tail, &self.styles) {
             self.mood = name.into();
+        }
+        if cmd == "hill" {
+            let mut w = Words::parse(tail, self.unit)?;
+            self.hill(&mut w)?;
+            return w.finish();
         }
         if waters::natural(cmd, tail) {
             self.later(cmd, tail);

@@ -15,6 +15,7 @@ mod distribution;
 pub(in crate::script) mod field;
 mod glow;
 pub(in crate::script) mod ground;
+pub(super) mod hill;
 pub(super) mod land;
 mod lighting;
 mod marks;
@@ -219,6 +220,8 @@ struct State {
     materials: BTreeMap<String, Value>,
     custom_materials: BTreeSet<String>,
     layout: Layout,
+    /// Hills of the ground with their lines.
+    hills: Vec<(usize, crate::generate::hills::Hill)>,
     current: Option<Group>,
     repeats: Vec<relation::Repeat>,
     beds: Vec<field::Bed>,
@@ -584,6 +587,7 @@ impl State {
                     | "bounce"
                     | "ground"
                     | "path"
+                    | "hill"
                     | "clear"
                     | "plan"
                     | "gauge"
@@ -605,7 +609,7 @@ impl State {
         }
         match cmd {
             // Read before all placements, see water::find.
-            "dig" | "plot" => return Ok(()),
+            "dig" | "plot" | "hill" => return Ok(()),
             "crumble" => return self.crumble(tail),
             "avoid" => {
                 let mut w = Words::parse(tail, self.unit)?;
@@ -1173,6 +1177,11 @@ pub(super) fn compile(
     scene.materials = default_materials();
     scene.layout.water = water::find(source)?;
     scene.layout.land = land::find(source);
+    scene.hills = hill::find(source)?;
+    if let Some(land) = &mut scene.layout.land {
+        land.hills = scene.hills.iter().map(|h| h.1.clone()).collect();
+    }
+    scene.known.steep = hill::steep(&scene.hills);
     scene.layout.ways = ground::ways(source);
     scene.layout.plots = plot::find(source)?;
     scene.layout.fields = field::find(source);

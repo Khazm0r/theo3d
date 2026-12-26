@@ -926,8 +926,8 @@ end",
             at: Vec3::ZERO,
             yaw: 0.,
         };
-        if self.overview {
-            // A building shows itself from outside.
+        if self.overview || self.hilly {
+            // A building shows itself from outside, a hill too.
             return Ok(());
         }
         let eye = 0.5 * relief + 3.;

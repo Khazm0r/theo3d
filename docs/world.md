@@ -101,7 +101,7 @@ Grass leaves out paths, water, steep rock and the inside of models. Native pictu
 
 The Godot export adds `ground.gdshader`, textures with their `.import` files and the node `Grass`. Keep all files together. `Grass` has `enabled`, `density`, `reach`, `wind`, `shadows` (off, the grass then casts none) and `benders`, up to four nodes that press the blades down. Blades become fewer and wider with the distance, take on the colour of the ground and end at `reach`. Where a blade is as thin as a pixel, its own light and shade fade, so a meadow stays calm while the camera moves. MSAA 4x suits it best. TAA is calm too, but softens near blades. The engine knows how the wind moves the blades, but not how `benders` do. All parts work in Forward+, Mobile and Compatibility. A world may be moved, but not turned or scaled, because soils and grass count in metres of the world.
 
-In a world job the same settings are `ground.dress` with `cover`, `season`, `grass`, `flowers` and `paths` (`points`, `width`, `kind`, `kerb`, `ruts`, `wear`, `detail`). `ground.dips` lowers any terrain below water: `outline` of the shore, `level`, `depth` and the width of the `bank`.
+In a world job the same settings are `ground.dress` with `cover`, `season`, `grass`, `flowers` and `paths` (`points`, `width`, `kind`, `kerb`, `ruts`, `wear`, `detail`). `ground.dips` lowers any terrain below water: `outline` of the shore, `level`, `depth` and the width of the `bank`. `ground.hills` raises it: `at`, `yaw`, `top` as width and depth, `level` and `slope`.
 
 ## Files and measurements
 

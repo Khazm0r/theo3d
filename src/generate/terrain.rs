@@ -48,7 +48,7 @@ fn central(origin: &[i32; 2]) -> bool {
 fn smooth(t: f64) -> f64 {
     t * t * (3. - 2. * t)
 }
-fn noise(x: f64, y: f64, seed: u32) -> f64 {
+pub(super) fn noise(x: f64, y: f64, seed: u32) -> f64 {
     let i = x.floor() as i32;
     let j = y.floor() as i32;
     let f = |i: i32, j: i32| {
@@ -106,7 +106,12 @@ impl Terrain {
                 "tile", "cells", "size", "relief", "base", "plaza", "origin", "plots", "shape",
             ],
         );
-        if plain && known(serde_json::to_value(&*self.shape), &["beds", "dips"]) {
+        if plain
+            && known(
+                serde_json::to_value(&*self.shape),
+                &["hills", "beds", "dips"],
+            )
+        {
             let span = self.shape.span(0.5 * self.relief);
             near.plots = self.plots.within(rect, step, span);
             near.shape = Arc::new(self.shape.within(rect));
@@ -284,7 +289,9 @@ impl Terrain {
             let b = &w.basin;
             1.6 * b.depth + b.drop + (-b.at[2]).max(0.) + 1.
         });
-        let bottom = -self.base - 0.5 * self.relief - deep.fold(0., f64::max);
+        let sunk = self.shape.hills.iter().map(|h| -h.level);
+        let bottom =
+            -self.base - 0.5 * self.relief - deep.fold(0., f64::max) - sunk.fold(0., f64::max);
         let center = (count + perimeter.len()) as u32;
         for (i, &a) in perimeter.iter().enumerate() {
             let j = (i + 1) % perimeter.len();

@@ -127,6 +127,7 @@ end
     let village = VILLAGE.replacen('\n', "\nquality blockout\n", 1);
     std::fs::write(&file, &village).unwrap();
     let path = format!("{LAND}path -160,-60 -100,-70 -60,-20 width=2.4\n");
+    let hill = format!("{LAND}hill 90,90 height=5 top=30,24\n");
     let slab = "model Foot at=-60,40,0
  box Wall 0,0,2 1,1,12
 end
@@ -169,6 +170,9 @@ end
             "fits Bed anywhere\ndungeon Crypt rooms=5 seed=2 at=120,-60 gate=arch\n",
         ),
         ("gate=arch", "gate=tomb"),
+        // The ground rises under trees that already stand.
+        (LAND, &hill),
+        ("height=5", "height=-4"),
     ];
     let mut session = Command::new(env!("CARGO_BIN_EXE_theo"))
         .arg("script")

@@ -5,6 +5,7 @@ use crate::generate::{
     Make, Recipe,
     basin::Waters,
     hash,
+    hills::Hill,
     land::Land,
     plots::Plots,
     relief::{Dip, Relief},
@@ -131,6 +132,12 @@ struct Ground {
         deserialize_with = "crate::document::value::bounded::<_,_,64>"
     )]
     dips: Vec<Dip>,
+    /// Hills that the script raised.
+    #[serde(
+        default,
+        deserialize_with = "crate::document::value::bounded::<_,_,64>"
+    )]
+    hills: Vec<Hill>,
     /// A desert, swamp, coast or volcano.
     #[serde(default, deserialize_with = "crate::document::value::optional_object")]
     land: Option<Land>,
@@ -150,6 +157,7 @@ impl Ground {
                     .iter()
                     .flat_map(|d| d.beds(&bare, seed))
                     .collect(),
+                hills: self.hills.clone(),
                 dips: self.dips.clone(),
                 land: self.land.clone(),
             })
@@ -163,6 +171,7 @@ impl Ground {
     fn bare(&self, tile: [i32; 2]) -> Terrain {
         Terrain {
             shape: Arc::new(Relief {
+                hills: self.hills.clone(),
                 land: self.land.clone(),
                 ..Default::default()
             }),
@@ -198,6 +207,7 @@ impl Ground {
             ));
         }
         Relief {
+            hills: self.hills.clone(),
             dips: self.dips.clone(),
             ..Default::default()
         }

@@ -6,6 +6,7 @@ pub(crate) mod downs;
 pub(crate) use craft::hash;
 pub(crate) mod basin;
 mod flora;
+pub(crate) mod hills;
 pub(crate) mod land;
 pub(crate) mod net;
 pub(crate) mod paving;

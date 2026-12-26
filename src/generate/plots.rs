@@ -64,6 +64,12 @@ impl Plot {
         let side = ((x - a) * v - (y - b) * u).abs() / long;
         t > -gap && t < long && side < gap + 0.35 * t.max(4.)
     }
+    /// Rooms with ground above them.
+    pub fn below(&self) -> Vec<[f64; 4]> {
+        let mut all = self.cover_rects();
+        all.extend(&self.cellars);
+        all
+    }
     fn cover_rects(&self) -> Vec<[f64; 4]> {
         let all = self.cover.iter();
         all.map(|r| [r[0], r[1], r[2], r[3]]).collect()
@@ -244,6 +250,9 @@ impl Plots {
     }
     pub fn is_empty(&self) -> bool {
         self.0.list.is_empty()
+    }
+    pub fn list(&self) -> &[Plot] {
+        &self.0.list
     }
     /// Lowest and highest level of the ground below the houses.
     pub fn levels(&self) -> [f64; 2] {

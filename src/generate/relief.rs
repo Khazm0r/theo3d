@@ -1,7 +1,7 @@
 //! Changes to the generated terrain: paths worn into it and hollows for
 //! water. Heights depend on the position alone, so neighbouring tiles and
 //! the collision shape keep fitting together.
-use super::{Result, invalid};
+use super::{Result, hills::Hill, invalid};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
@@ -48,6 +48,9 @@ fn bank() -> f64 {
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Relief {
+    /// Hills and hollows, before anything else changes the ground.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hills: Vec<Hill>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub beds: Vec<Bed>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -177,7 +180,7 @@ impl Dip {
 }
 impl Relief {
     pub fn is_flat(&self) -> bool {
-        self.beds.is_empty() && self.dips.is_empty() && self.land.is_none()
+        self.hills.is_empty() && self.beds.is_empty() && self.dips.is_empty() && self.land.is_none()
     }
     /// The part that changes anything within a rectangle.
     pub fn within(&self, rect: [f64; 4]) -> Self {
@@ -211,6 +214,9 @@ impl Relief {
     pub fn span(&self, high: f64) -> [f64; 2] {
         let mut span = [-high, high];
         let mut add = |lo: f64, hi: f64| span = [span[0].min(lo), span[1].max(hi)];
+        for h in &self.hills {
+            add(h.level, h.level);
+        }
         for b in &self.beds {
             b.line.iter().for_each(|p| add(p[2] - b.depth, p[2]));
         }
@@ -223,6 +229,7 @@ impl Relief {
         if let Some(land) = &self.land {
             land.check()?;
         }
+        self.hills.iter().try_for_each(Hill::check)?;
         for d in &self.dips {
             let far = d.outline.iter().flatten().any(|v| v.abs() > 1e6);
             if !(3..=512).contains(&d.outline.len())
@@ -241,6 +248,7 @@ impl Relief {
     }
     /// Height of the shaped terrain at a point.
     pub fn shape(&self, h: f64, x: f64, y: f64) -> f64 {
+        let h = self.hills.iter().fold(h, |h, i| i.shape(h, x, y));
         let h = self.beds.iter().fold(h, |h, b| b.shape(h, x, y));
         self.dips.iter().fold(h, |h, d| d.shape(h, x, y))
     }

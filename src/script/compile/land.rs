@@ -1,5 +1,6 @@
 //! `land=` of a ground line and `where=` of scattered things.
 use super::*;
+use crate::generate::hills::Hill;
 use crate::generate::land::{KINDS, Land};
 
 /// One word: the kind, then its numbers in metres.
@@ -87,18 +88,23 @@ impl On {
 pub(in crate::script) struct Known {
     pub land: Land,
     pub cell: f64,
+    pub hills: Vec<Hill>,
 }
 impl Known {
+    fn height(&self, x: f64, y: f64) -> f64 {
+        let h = self.land.height(x, y, self.cell);
+        self.hills.iter().fold(h, |h, i| i.shape(h, x, y))
+    }
     pub fn suits(&self, on: On, x: f64, y: f64) -> bool {
         if on == On::Any {
             return true;
         }
         // Of a coast the sea itself keeps things away from its water.
-        let h = self.land.height(x, y, self.cell);
+        let h = self.height(x, y);
         let above = self.land.level().map_or(9., |z| h - z);
         let steep = || {
             let d = 0.5 * self.cell.max(1.);
-            let h = |x, y| self.land.height(x, y, self.cell);
+            let h = |x, y| self.height(x, y);
             let [a, b] = [h(x + d, y) - h(x - d, y), h(x, y + d) - h(x, y - d)];
             a.hypot(b) / (2. * d)
         };
@@ -145,6 +151,7 @@ pub(super) fn find(source: &super::super::catalog::Source<'_>) -> Option<Known> 
                 return Some(Known {
                     land: serde_json::from_value(ground["land"].clone()).ok()?,
                     cell: ground["size"].as_f64()? / ground["cells"].as_f64()?,
+                    hills: vec![],
                 });
             }
             _ => {}

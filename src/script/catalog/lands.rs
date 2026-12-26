@@ -732,7 +732,7 @@ end",
 
     /// The camera at eye height on the lane.
     fn outlook(&mut self, land: &Land, cell: f64) -> Result<()> {
-        if self.overview {
+        if self.overview || self.hilly {
             return Ok(());
         }
         let [width, depth] = land.size;

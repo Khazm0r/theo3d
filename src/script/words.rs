@@ -119,7 +119,7 @@ impl Unit {
             _ => value.to_owned(),
         })
     }
-    fn show(self, x: f64) -> f64 {
+    pub fn show(self, x: f64) -> f64 {
         match self {
             Self::Metre => x,
             Self::Centimetre => (x * 1e8).round() / 1e6,

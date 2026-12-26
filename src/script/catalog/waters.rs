@@ -132,6 +132,7 @@ impl Area {
             match cmd {
                 "unit" => unit = Unit::parse(tail).unwrap_or(unit),
                 "ground" | "biome" => self.grounded = true,
+                "hill" => self.hilly = true,
                 "landscape" => (self.grounded, self.wide) = (true, true),
                 "building" | "tower" | "dungeon" => self.wide = true,
                 "studio" | "light" | "lighting" => self.lit = true,

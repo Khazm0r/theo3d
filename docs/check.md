@@ -22,6 +22,7 @@ Theo looks at an area the way a player would and says what is wrong, where, and 
 | `buried` | A plant or stone lies below the ground, or a tree stands in it by more than half. Most often `snap=true` is missing. A tree in the air is `floating`. |
 | `flicker` | Two materials share one plane. |
 | `flooded` | Water or lava of a lake, stream, sea or swamp stands in a room. `size` is how far it reaches above the floor. |
+| `steep` | The sides of a [`hill`](areas.md#hills) are too steep to walk up. |
 | `door` | A door, gate or lid hits something before it is open, or blocks the way when it is open. |
 | `heavy` | More than 6 million triangles in one view or 6,000 collision boxes. |
 

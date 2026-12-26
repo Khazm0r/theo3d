@@ -702,7 +702,16 @@ impl Ground {
                 let (patch, steep, lush) = match &site.terrain.shape.land {
                     None => (patch, steep, 1.),
                     Some(land) => {
-                        let p = land.place(x, y, heights.step, far[3], fine[3]);
+                        let mut p = land.place(x, y, heights.step, far[3], fine[3]);
+                        let hills = &site.terrain.shape.hills;
+                        if land.trodden() && !hills.is_empty() {
+                            // No mud lies on a hill in a swamp.
+                            let low = land.height(x, y, heights.step);
+                            let high = hills.iter().fold(low, |h, i| i.shape(h, x, y));
+                            let dry = smooth(0.1, 0.9, high - low + 0.5 * (fine[3] - 0.5));
+                            p.soils[1] *= 1. - dry;
+                            p.grass += (1. - p.grass) * dry;
+                        }
                         // The foot of things sinks into the main soil here.
                         let ring = (steep * 0.7).max(wet) * f64::from(u8::from(land.trodden()));
                         // Lava ran over its banks before, with a ragged edge.

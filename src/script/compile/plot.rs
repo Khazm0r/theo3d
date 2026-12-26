@@ -62,6 +62,10 @@ impl State {
         if let Some(at) = self.job.get("origin").cloned() {
             self.job["ground"]["origin"] = at;
         }
+        if !self.hills.is_empty() {
+            let all: Vec<_> = self.hills.iter().map(|h| &h.1).collect();
+            self.job["ground"]["hills"] = json!(all);
+        }
         if !self.layout.plots.is_empty() {
             self.job["ground"]["plots"] = json!(self.layout.plots);
         }

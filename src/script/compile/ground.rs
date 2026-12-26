@@ -308,6 +308,10 @@ fn plain(text: &str) -> super::super::catalog::Source<'_> {
         made: Default::default(),
     }
 }
+/// The buildings of a text without any catalog lines.
+pub(in crate::script) fn built(text: &str) -> crate::generate::plots::Plots {
+    super::plot::find(&plain(text)).unwrap_or_default()
+}
 /// Give a ground the paths and buildings of a text. Mistakes are reported
 /// later, together with their line.
 pub(in crate::script) fn finished(text: &str, ground: &mut Value) {

@@ -256,6 +256,37 @@ One line gives the shape of the land, its soils and grass, plants and rocks, lig
 * `scatter` finds fitting places: `scatter Crate 40 -90,-90,90,90 where=flat`. The words are `dry`, `flat`, `slope`, `shallow` (up to a knee deep), `water`, `shore`, `patch` (gravel, dune sand, mud or old lava), `main`, `strand` (where the sea leaves driftwood), `thicket` (gentle ground, in groups with open land between them), `lee` (the same, on a coast only behind the dunes and cliffs) and `any`. With `where=` things stand on the ground, `snap=true` is not needed. Trees keep a distance that suits their crowns, also from the trees, boulders and fences of other lines, and `places` in the answer tells how many copies found room if it is not all of them.
 * `ground ... land=desert:400,400,5,24,7` is the bare shape: width, depth, height, clearing and seed. A coast adds the distance of the shore, the width of the beach and the share of cliffs.
 
+### Hills
+
+`hill` raises the ground of a `landscape`, `ground` or `biome`. Everything written below it stands on the hill without a height of its own: buildings, towers, dungeons, walls, paths and scattered things.
+
+```text
+world Hold seed=4
+landscape 300,300 relief=6 ground=meadow
+hill 0,20 height=14 top=80,70 slope=.35
+building Keep style=castle at=0,30
+  room Hall 14,18,8
+end
+barrier -31,-6 31,-6 31,47 -31,47 close=true kind=town style=castle gate=0,-6
+dungeon Crypt rooms=7 at=20,14
+path 10,-100 0,-8 to=Keep
+camera 70,-90,36 0,12,14
+```
+
+| Setting | Effect |
+| --- | --- |
+| `X,Y` | Middle of the top. |
+| `height=10` | Top above the mean ground there, from -60 to 300 m. A height below zero sinks a hollow. |
+| `level=` | Height of the top in the world, instead of `height=`. |
+| `top=40,40` | Width and depth of the level top. Its corners are round. |
+| `slope=.35` | Steepest rise of the sides, .05 to 3. They run out unevenly into the ground. A person climbs up to .8, a steeper hill gives the hint `steep`. |
+| `yaw=0` | Turns the top. |
+
+* A later hill counts from the ground that the earlier ones left. A small one on a large one makes a terrace, a negative one a pit. The sides of the later one also cut into higher ground beside it.
+* The sides have to end on the ground. The error names the metres they need.
+* A hill or hollow that reaches a lake, a stream or the sea is an error, and so is one that moves the ground of a building further up in the script. Only a pond that lies wholly on the top is fine, with its height in `at=x,y,z`. In a swamp the top has to lie above the water.
+* Things with a height in `put` stay where they are, `snap=true` puts them on the hill.
+
 ### Buildings in a landscape
 
 A building below a `ground`, `biome` or `landscape` line stands on the terrain. Nothing has to be measured.

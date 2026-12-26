@@ -299,6 +299,9 @@ impl Zone {
     }
 }
 
+/// Nobody walks up a steeper hill, whose ground is uneven as well.
+pub(crate) const STEEP: f64 = 0.8;
+
 /// A short number for a sentence.
 fn say(x: f64) -> f64 {
     (x * 100.).round() / 100. + 0.
@@ -337,6 +340,12 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
         list.extend(done(twins));
         list
     });
+    for (line, at, slope) in &input.facts.known.steep {
+        let fix = format!(
+            "a person climbs a slope of up to {STEEP}, this hill has {slope}, use slope={STEEP} or less"
+        );
+        list.push(Finding::new("steep", *at, *line, fix));
+    }
     list.extend(fit::inspect(&scene, &rooms));
     // Without a floor nobody gets there, one of the two is enough.
     let holes: Vec<_> = (list.iter().filter(|f| f.why == "hole"))
