@@ -52,6 +52,22 @@ pub(crate) struct Facts {
     pub shores: Vec<route::Shore>,
     pub known: fit::Known,
     pub marks: super::marks::Order,
+    pub ruins: Vec<Ruin>,
+}
+/// Box around a ruin, turned around Z. Its rooms are open on purpose.
+pub(crate) struct Ruin {
+    pub at: Vec3,
+    pub yaw: f64,
+    pub lo: Vec3,
+    pub hi: Vec3,
+}
+impl Ruin {
+    fn holds(&self, p: Vec3) -> bool {
+        let (s, c) = libm::sincos(self.yaw.to_radians());
+        let d = p - self.at;
+        let p = Vec3::new(c * d.x + s * d.y, c * d.y - s * d.x, d.z);
+        p.cmpge(self.lo).all() && p.cmple(self.hi).all()
+    }
 }
 type Place = (usize, [u32; 5]);
 pub(super) type Lines = HashMap<Place, Vec<usize>>;
@@ -316,6 +332,17 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
         .map(|f| f.room.clone())
         .collect();
     list.retain(|f| f.why != "unreachable" || !holes.contains(&f.room));
+    // Upper floors and stairs of a ruin fall on purpose. Ways on its ground
+    // floor are still looked at.
+    let ruins = &input.facts.ruins;
+    let fallen = |r: &&Zone| {
+        let floor = r.point(0., 0., 0.1);
+        let mut upper = ruins.iter().filter(|a| (r.at.z - a.at.z).abs() > 1.);
+        upper.any(|a| a.holds(floor))
+    };
+    let fallen: Vec<_> = rooms.iter().filter(fallen).map(|r| &r.name).collect();
+    let ways = ["unreachable", "blocked", "step", "narrow", "low"];
+    list.retain(|f| !ways.contains(&f.why) || !fallen.contains(&&f.room));
     let route = input.facts.route.then(|| route::plan(&scene, &rooms));
     let marks = (!input.facts.marks.is_empty()).then(|| marks::find(&scene, &rooms, &mut list));
     let known = memory.map(|m| m.end(&scene, things, places));

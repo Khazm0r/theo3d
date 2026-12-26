@@ -35,6 +35,20 @@ impl Placement {
             line: 0,
         })
     }
+    /// A copy that something else than a line of the script places.
+    pub fn fixed(id: &str, at: Vec3, yaw: f64, line: usize) -> Self {
+        Self {
+            id: id.to_owned(),
+            at,
+            yaw,
+            scale: 1.,
+            snap: false,
+            spacing: 0.,
+            variant: None,
+            relation: None,
+            line,
+        }
+    }
     pub fn check(&self) -> Result<()> {
         if self.at.abs().max_element() > 1_000_000.
             || self.yaw.abs() > 360_000.
@@ -440,6 +454,10 @@ impl Layout {
                 p.variant = Some(family[*last].clone());
             }
         }
+        self.assigned = self.members.len();
+    }
+    /// Every copy has its model, none is left to draw.
+    pub fn settled(&mut self) {
         self.assigned = self.members.len();
     }
     /// All placements and the line of each.

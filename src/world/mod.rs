@@ -364,7 +364,11 @@ fn describe(m: &Model, id: &str, count: usize) -> Value {
         .iter()
         .map(|b| {
             let (c, s) = b.shape();
-            json!({"center":c.to_array(),"size":s.to_array()})
+            let mut v = json!({"center":c.to_array(),"size":s.to_array()});
+            if b.slope != 0. {
+                v["slope"] = json!(b.slope);
+            }
+            v
         })
         .collect();
     let terrain=m.terrain.as_ref().map(|h|json!({"width":h.side,"center":h.center.to_array(),"step":h.step,"heights":h.heights,"rows":"Godot +Z, columns +X"}));

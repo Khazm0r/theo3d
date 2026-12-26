@@ -87,6 +87,8 @@ pub(super) struct Floor {
     pub rough: bool,
     pub passage: bool,
     pub snap: bool,
+    /// The line of the ruin around it, or nothing.
+    pub ruin: String,
 }
 impl Floor {
     /// A point `deep` metres inside a doorway.
@@ -365,8 +367,15 @@ impl Area {
                     room = kept(wish, &world, &tops, sd, left, memory);
                 }
                 self.lamps += room.used;
+                let ruin = &wish.floor.ruin;
+                if !ruin.is_empty() {
+                    self.emit(ruin)?;
+                }
                 self.deliver(&wish.floor, &room)
                     .map_err(|e| told(e, wish.line))?;
+                if !ruin.is_empty() {
+                    self.emit("crumble off")?;
+                }
             }
         }
         self.line = line;

@@ -1,5 +1,6 @@
 //! Area shorthand lowers to ordinary TheoScript, before the existing checked
 //! compiler. No imports, script-side paths, network or platform detection.
+mod barriers;
 mod furnish;
 pub(super) use furnish::Memory;
 mod goods;
@@ -93,6 +94,7 @@ struct Area {
     inside: bool,
     named: BTreeSet<String>,
     waters: Vec<waters::Later>,
+    barriers: Vec<barriers::Barrier>,
     /// The first water gets the camera of a scene without one.
     overlook: bool,
     /// A hall, cave or canyon has a floor instead of open ground.
@@ -119,6 +121,8 @@ struct Area {
     /// The same for buildings, which may name their rooms alike.
     dwellings: BTreeMap<[String; 2], furnish::Floor>,
     wishes: Vec<furnish::Wish>,
+    /// The `crumble` line of the building at hand.
+    falling: String,
     /// Rooms with `furnish=none`, by building and name.
     bare: BTreeSet<[String; 2]>,
     /// Number of materials, counted while rooms are furnished.
@@ -185,6 +189,7 @@ fn shorthand(c: &str) -> bool {
             | "sea"
             | "canal"
             | "basin"
+            | "barrier"
     )
 }
 
@@ -495,7 +500,12 @@ impl Area {
         } else {
             (raw, tail)
         };
-        if !shorthand(cmd) {
+        if cmd == "barrier" && !self.inside {
+            self.fence(tail);
+            return Ok(());
+        }
+        // The shape of the same name inside a model.
+        if !shorthand(cmd) || cmd == "barrier" {
             if matches!(cmd, "mat" | "material") {
                 self.overrides.insert(head(tail).0.into());
             }
@@ -791,7 +801,7 @@ pub(super) fn expand_with<'a>(
                 })?;
             continue;
         }
-        if scene.inside && shorthand(cmd) {
+        if scene.inside && shorthand(cmd) && cmd != "barrier" {
             return Err(error("area commands belong outside model blocks").detail("line", i + 1));
         }
         if depth > 0 && shorthand(cmd) && cmd != "prefab" {
@@ -855,6 +865,7 @@ pub(super) fn expand_with<'a>(
         return Err(error("missing end for building").detail("line", start));
     }
     scene.waters()?;
+    scene.barriers()?;
     scene.fulfil(link, memory)?;
 
     Ok(Source {

@@ -26,6 +26,8 @@ struct Block {
     ramp: bool,
     /// Where the origin of a winding step lies beside its middle.
     wind: Option<f64>,
+    /// Rise of its upper and lower side along X.
+    slope: f64,
     /// Placement it belongs to.
     owner: usize,
 }
@@ -51,12 +53,14 @@ impl Block {
             } else {
                 1.
             };
-            self.mid.z + self.half.z * share
+            self.mid.z + self.half.z * share + self.slope * u
         })
     }
     /// Distance to an upright line from `low` to `high`.
     fn distance(&self, x: f64, y: f64, low: f64, high: f64) -> f64 {
         let [u, v] = self.local(x, y);
+        let rise = self.slope * u.clamp(-self.half.x, self.half.x);
+        let (low, high) = (low - rise, high - rise);
         let side = |d: f64, h: f64| (d.abs() - h).max(0.);
         let flat = side(u, self.half.x).hypot(side(v, self.half.y));
         let top = if self.ramp {
@@ -252,6 +256,7 @@ impl<'a> Hall<'a> {
                     turn: libm::sincos(f64::from(item.yaw).to_radians()),
                     ramp: model.ramp,
                     wind: model.wind.then_some(-mid.x * scale),
+                    slope: b.slope,
                     owner,
                 };
                 hall.add(block);

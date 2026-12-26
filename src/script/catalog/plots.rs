@@ -69,6 +69,10 @@ impl Land {
         let land = serde_json::from_value::<Whole>(self.ground["land"].clone());
         land.ok()?.floor()
     }
+    /// Add what later lines did to the ground: places of buildings, paths.
+    pub fn finish(&mut self, text: &str) {
+        super::super::compile::ground::finished(text, &mut self.ground);
+    }
     pub fn heights(&self, points: &[[f64; 2]]) -> Result<Vec<f64>> {
         let points: Vec<_> = points
             .iter()
@@ -122,7 +126,7 @@ impl Area {
     }
 
     /// The ground above this line. A wrong one is reported later.
-    fn land(&mut self, own: &dyn Fn([f64; 2]) -> bool) -> Option<Land> {
+    pub(super) fn land(&mut self, own: &dyn Fn([f64; 2]) -> bool) -> Option<Land> {
         let seen = &mut self.seen;
         for line in self.text[seen.to..].lines() {
             if let Some(tail) = line.strip_prefix("ground ") {

@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use theo_geom::Vec3;
+mod crumble;
 mod distribution;
 pub(in crate::script) mod field;
 mod glow;
@@ -202,6 +203,7 @@ struct State {
     beds: Vec<field::Bed>,
     /// Names of plants with real leaves.
     grown: Vec<String>,
+    crumbles: Vec<crumble::Crumble>,
     prototype_bytes: usize,
     shape_bytes: usize,
 }
@@ -542,6 +544,14 @@ impl State {
                 "split models with per-model options into groups of at most 256 parts",
             ));
         }
+        let extra = std::mem::take(&mut body.extra);
+        let several = body.parts.len() > theo_io::MAX_PARTS;
+        if several && !(extra.hulls.is_empty() && extra.far.is_empty()) {
+            return Err(error(
+                "a model with a barrier takes at most 256 parts, use one model for each",
+            ));
+        }
+        let mut more = extras(&extra, &self.materials)?;
         let mut iter = body.parts.into_iter().peekable();
         while iter.peek().is_some() {
             let name = if fragments.is_empty() {
@@ -576,6 +586,9 @@ impl State {
             let mut proto = opt.clone();
             if !glows.is_empty() {
                 proto["glow"] = Value::Array(std::mem::take(&mut glows));
+            }
+            for (key, value) in std::mem::take(&mut more) {
+                proto[key] = value;
             }
             proto["model"] = json!({"v":1});
             proto["model"]["parts"] = Value::Array(parts);
@@ -717,6 +730,12 @@ impl State {
         match cmd {
             // Read before all placements, see water::find.
             "dig" | "plot" => return Ok(()),
+            "crumble" => return self.crumble(tail),
+            "avoid" => {
+                let mut w = Words::parse(tail, self.unit)?;
+                ground::strip(&mut w)?;
+                return w.finish();
+            }
             // Applies to the lines below. Generated blocks switch to metres
             // and back, so an unpacked script remains complete on its own.
             "unit" => {
@@ -981,6 +1000,51 @@ impl State {
     }
 }
 
+/// Collision boxes and coarser levels of a model, as fields of its prototype.
+fn extras(
+    extra: &super::build::barrier::Extra,
+    materials: &BTreeMap<String, Value>,
+) -> Result<Vec<(&'static str, Value)>> {
+    let mut all = vec![];
+    if !extra.hulls.is_empty() {
+        let boxes = extra.hulls.iter().map(|h| {
+            let mut v = json!({"lo":point(h.lo),"hi":point(h.hi)});
+            if h.slope != 0. {
+                v["slope"] = json!(h.slope);
+            }
+            v
+        });
+        all.push(("boxes", boxes.collect()));
+    }
+    let mut far = vec![];
+    for (distance, parts) in &extra.far {
+        let mut list = vec![];
+        let mut used: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
+        for (i, part) in parts.iter().enumerate() {
+            let mut item = part.value.clone();
+            item["id"] = json!(format!("{}-{i}", part.mat));
+            used.entry(&part.mat).or_default().push(item["id"].clone());
+            list.push(item);
+        }
+        let mut look = vec![];
+        for (m, parts) in used {
+            let known = materials.get(m).cloned();
+            let mut value = known.ok_or_else(|| error(format!("unknown material {m}")))?;
+            value["parts"] = Value::Array(parts);
+            look.push(value);
+        }
+        if !list.is_empty() {
+            far.push(
+                json!({"distance":distance,"model":{"v":1,"parts":list},"look":{"materials":look}}),
+            );
+        }
+    }
+    if !far.is_empty() {
+        all.push(("far", Value::Array(far)));
+    }
+    Ok(all)
+}
+
 fn default_materials() -> BTreeMap<String, Value> {
     let mut defaults = BTreeMap::new();
     for (name, color) in [
@@ -1063,12 +1127,13 @@ pub(super) fn compile(
     if !scene.layout.water.is_empty() {
         scene.job["water"] = json!(scene.layout.water);
     }
-    if !scene.glows.is_empty() {
-        scene.job["glow"] = Value::Array(std::mem::take(&mut scene.glows));
-    }
     scene.plough()?;
     scene.thin();
     scene.prune();
+    let ruins = scene.decay()?;
+    if !scene.glows.is_empty() {
+        scene.job["glow"] = Value::Array(std::mem::take(&mut scene.glows));
+    }
     let studio = (!scene.studio.as_object().unwrap().is_empty()).then(|| scene.studio.to_string());
     let keys = if cache {
         scene
@@ -1082,7 +1147,8 @@ pub(super) fn compile(
     let digs = scene.layout.water.0.iter().zip(water::lines(source));
     let shores = digs.map(|(w, line)| crate::world::check::route::Shore::new(line, w));
     let shores = shores.collect();
-    let ways = scene.layout.ways.iter().map(ground::Way::course).collect();
+    let ways = scene.layout.ways.iter().filter(|w| w.path);
+    let ways = ways.map(ground::Way::course).collect();
     let (place, lines) = scene
         .layout
         .expand(&scene.aliases, &scene.families, scene.seed)?;
@@ -1131,6 +1197,7 @@ pub(super) fn compile(
             shores,
             known: scene.known,
             marks: scene.marks,
+            ruins,
         },
     })
 }

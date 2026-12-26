@@ -130,6 +130,8 @@ Defaults are Stone, Bronze, Copper, Gold, Bark, Moss, Leaf, Iron, Water, Foam an
 | `site NAME KIND V W,D` · `fits ID PLACES` | What an open place is, and where a model belongs. See [places and what belongs there](#places-and-what-belongs-there). |
 | `marks start enemies=8 ...` · `mark NAME KIND V` | Places and patrols for a game. See [marks for the game](#marks-for-the-game). |
 | `plan room W,D,H` · `gauge ID door` | Planned size of the space and of known things, measured in every receipt. See [plan the space first](areas.md#plan-the-space-first). |
+| `avoid x,y x,y ... width=2` | Keep all scatter and the grass of the ground off a line. |
+| `crumble 0..1 seed=1 at=V yaw=0` ... `crumble off` | Everything placed between both lines becomes a ruin. `at` is its floor. From .3 on its flames are out, `lit=true` keeps them. The same line again goes on with the same ruin. [`ruin=`](areas.md#ruins) of a hall or building writes these lines. |
 | `move ID INDEX V turn=0 factor=1` | Shift a previous placement by V. Index counts copies of ID from 1, before chunk sorting. Optionally add yaw and multiply scale. |
 
 Trail and scatter accept `seed`, `snap`, `spacing`, and single values or increasing ranges for `scale` and `yaw`. Scatter also accepts a range for `z`. With `snap=true` Z is the offset above terrain. A positive spacing reserves the centre for subsequent scatter, with the larger of the two radii used as minimum XY distance. This is a centre test. Check the actual footprint and collisions after manual placements and moves.
@@ -242,6 +244,7 @@ All shape commands except `part` accept `scale=1 rot=0,0,0 at=0,0,0` in that ord
 | `root A P P ...` · `branch A P P ...` | First material for the core. Options `ribs grain fibres moss twist sides steps flute forks floor flatten reach around`. Branches omit additional ribs by default. |
 | `fern A HEIGHT` · `ivy A P P ...` | Options `stem fronds pairs` for fern, `stem leaves size` for ivy. |
 | `cavern A W,D,H` · `gorge A W,D,H` · `ridge A W,D,H` | Rock around a free space, with materials `shell/floor/stones`. The settings are those of [`cave` and `canyon`](areas.md#large-spaces-in-one-line). `ridge` is a ring of mountains with `band` for its width, `sink` below the ground and `rough`. `cells=1..16` faces per panel edge. |
+| `barrier PART KIND A L,T,H` | One piece of [a wall or fence](areas.md#walls-and-fences-in-one-line) along +X: `run`, `corner`, `end`, `pier`, `post`, `leaf`, `drum` or `heap`. The scene line `barrier x,y x,y ...` places them, `--unpack` shows them. |
 | `leaf M START END WIDTH normal=0,0,1` · `boulder A RADII` | Folded leaf or rock. Rock accepts `wear sides layers`. |
 | `brook M P P ...` · `fall M P P ...` | Fourth component is **full width**. Brook runs along the ground. Fall spans X. Options `steps across depth waves foamlines foamwidth foam flecks broken`. Add `bank edge stones radius rocks impact` on brooks or `streams splash` on falls. Use water materials explicitly for refraction. |
 | `bell M R H` | Hollow bell with mouth at Z=0, crown above. Options `sides trim thickness motifs clapper crack waist filigree`. Crack is a seam angle in degrees. Try `waist=.15 filigree=Bronze` for curvature and leaf veins. |

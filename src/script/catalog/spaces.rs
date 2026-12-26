@@ -189,6 +189,12 @@ impl Wall<'_> {
     }
 }
 
+/// The line that opens a ruin.
+pub(super) fn crumble(ruin: f64, seed: u32, lit: bool, site: &Site) -> String {
+    let (at, yaw) = (show(site.at.to_array()), neat(site.yaw));
+    let lit = if lit { " lit=true" } else { "" };
+    format!("crumble {} seed={seed} at={at} yaw={yaw}{lit}", neat(ruin))
+}
 impl Area {
     pub(super) fn rocks(&mut self) -> Result<()> {
         if self.made.insert("rock materials".into()) {
@@ -299,7 +305,34 @@ impl Area {
         Ok(())
     }
 
+    /// `ruin=.5` lets everything fall that `make` places. Without it nothing
+    /// changes.
+    pub(super) fn ruined(
+        &mut self,
+        w: &mut Words<'_>,
+        site: &Site,
+        make: impl FnOnce(&mut Self, &mut Words<'_>) -> Result<()>,
+    ) -> Result<()> {
+        let ruin = w.limited("ruin", 0., 0., 1.)?;
+        if ruin <= 0. {
+            return make(self, w);
+        }
+        let seed = w
+            .pop("seed")
+            .map_or(Ok(self.world_seed), crate::script::compile::to_seed)?;
+        let line = crumble(ruin, seed, w.flag("lit")?, site);
+        self.emit(&line)?;
+        make(self, w)?;
+        if let Some(inside) = self.insides.get_mut(&site.id) {
+            inside.ruin = line;
+        }
+        self.emit("crumble off")
+    }
     pub(super) fn hall(&mut self, w: &mut Words<'_>) -> Result<()> {
+        let site = Site::parse(&mut w.clone(), "ThHall")?;
+        self.ruined(w, &site, Self::whole_hall)
+    }
+    fn whole_hall(&mut self, w: &mut Words<'_>) -> Result<()> {
         let size = w.point()?;
         let all = within(size, [3., 3., 2.4], [200., 600., 100.])?;
         let [width, depth, height] = all;

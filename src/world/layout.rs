@@ -445,7 +445,7 @@ impl Job {
             if cnt == 0 {
                 return Err(fail("prototypes", "unused prototype").detail("id", p.id.clone()));
             }
-            shapes += cnt * p.colliders;
+            shapes += cnt * (p.colliders + p.boxes.len());
         }
         if shapes > MAX_COLLIDERS {
             return Err(Diagnostic::limit("colliders", MAX_COLLIDERS));

@@ -530,6 +530,64 @@ put willow -9,3 snap=true
 
 Nothing is planted into water, buildings and paths, and `scatter` keeps out of fields. A side is 1 to 250 metres long. Large wheat fields need many copies: 100 by 100 metres are about 23,000.
 
+## Walls and fences in one line
+
+`barrier` builds along points. The line follows the finished ground, joins its corners at any angle, works its ends and leaves a gate where a `path` crosses it.
+
+```text
+world Farm seed=3
+ground cover=meadow size=60 relief=1
+path 4,-26 4,0 8,22 kind=gravel
+barrier -12,0 12,0 14,10 -10,12 close=true kind=fieldstone height=1.2 style=timber
+barrier -20,-8 -4,-10 kind=rails gap=-12,-9,3
+```
+
+| `kind=` | What it is | Height, thickness |
+| --- | --- | --- |
+| `fieldstone` | Dry stone wall with cope stones and piers at its gates | 1.1, 0.5 |
+| `ashlar` · `brick` | Dressed stone or brick with a coping | 1.8, 0.45 · 1.8, 0.36 |
+| `plaster` | Garden wall with a small tiled roof | 2, 0.36 |
+| `town` | Town wall with battlements, a walk on top, arched gates and towers | 6, 2.6 |
+| `palisade` | Pointed logs | 2.8, 0.2 |
+| `planks` · `wattle` · `rails` | Board fence, woven fence, posts and rails | 1.6 · 1.2 · 1.2 |
+| `iron` | Railing with spear points on a low plinth | 1.7, 0.34 |
+| `hedge` | Clipped hedge | 1.5, 0.8 |
+
+| Option | Effect |
+| --- | --- |
+| `height= thickness=` | Other sizes than those of the kind. |
+| `close=true` | Joins the last point to the first one. A line that ends where it starts closes by itself. |
+| `gate=x,y` · `gate=x,y,3\|x,y` | A gate at the nearest place of the line, optionally with its width, several with `\|`. `gap=` leaves the place open without a gate. |
+| `crossing=gate\|gap\|none` | What a crossing with a `path` becomes. |
+| `towers=corners\|N\|x,y\|...` | Towers of a town wall at its corners, N along the line, or at the named places. The walk leads through them. |
+| `side=right\|left` | Outer side of an open line, seen along it. Battlements look that way. A closed line looks outwards. |
+| `style=` | Colours of one of the eleven styles or of [your own](#your-own-style). |
+| `ruin=0..1` | [A ruin](#ruins) of the same wall. |
+| `z=` | A fixed height, for example on a floor. |
+| `id= seed=` | Name of its models, another set of stones. |
+
+A side is straight between two points, up to 256 points make a curve. Pieces repeat as instances with variants and carry simpler shapes for a distance, so a long fence stays affordable. Scattered plants, grass and stones keep off the line. Collision is one closed row of boxes that follows a slope, a player walks on the walk of a town wall and through its gates and gaps.
+
+### Ruins
+
+`ruin=0..1` works on `barrier`, `hall`, `building` and `tower`.
+
+```text
+world Abbey seed=4
+ground cover=meadow size=80 relief=1
+building Abbey style=castle ruin=.6
+room Nave 9,20,9
+room Cell 6,7,4 right=Nave
+end
+barrier -16,-14 16,-14 16,16 -16,16 close=true kind=ashlar ruin=.5 gap=0,-14,3
+```
+
+* A larger value takes more away from the same ruin, the same `seed` gives the same one, and 0 changes nothing. `seed=` on the line picks another ruin.
+* The roof goes first, then the upper parts of the walls. Whatever has lost its hold falls as well, so nothing hangs in the air. A ceiling or roof stays only a good metre out from a standing wall, or between two if it is as wide there as it is long, and a lamp goes with its ceiling. Broken edges run through stones and timber, rubble of the lost walls and beams lie below the place they fell from, and moss grows on the breaks.
+* Floors stay. The rubble of halls and buildings is low and has no collision. Furniture you place yourself is not touched, that of `furnish=` belongs to the building.
+* From `ruin=.3` on all flames, lamps and glowing panes of the building are out, `lit=true` keeps them. A room whose ceiling still stands is dark then. Below that, only those go out that nothing carries any more. Open roofs and broken walls of a ruin count as intended, `hole` and `dark` do not report them.
+* A broken copy needs its own shape. A ruined building therefore has more models and triangles than a whole one.
+
 ## Water in one line
 
 ```text

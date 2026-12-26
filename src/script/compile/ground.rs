@@ -207,12 +207,19 @@ fn path(w: &mut Words<'_>) -> Result<Path> {
     })
 }
 
+/// `avoid`: read before all placements, here only its mistakes count.
+pub(super) fn strip(w: &mut Words<'_>) -> Result<()> {
+    path(w).map(|_| ())
+}
+
 /// Middle and half width of a path that scattered copies avoid.
 pub(super) struct Way {
     line: Vec<[f64; 2]>,
     half: f64,
     bounds: [f64; 4],
     source: usize,
+    /// Otherwise a strip that only keeps copies away.
+    pub path: bool,
 }
 impl Way {
     /// For the check: its line in the script, middle and width.
@@ -252,11 +259,15 @@ pub(super) fn ways(source: &super::super::catalog::Source<'_>) -> Vec<Way> {
         let (cmd, tail) = split(line.trim());
         if cmd == "unit" {
             unit = Unit::parse(tail).unwrap_or(unit);
-        } else if cmd == "path" {
+        } else if matches!(cmd, "path" | "avoid") {
             let Ok(p) = Words::parse(tail, unit).and_then(|mut w| path(&mut w)) else {
                 continue;
             };
-            let line = crate::world::ground::way(&p.points);
+            let line = if cmd == "path" {
+                crate::world::ground::way(&p.points)
+            } else {
+                p.points
+            };
             let ends = |k: usize, f: fn(f64, f64) -> f64| {
                 line.iter().map(|p| p[k]).reduce(f).unwrap_or(0.)
             };
@@ -270,10 +281,49 @@ pub(super) fn ways(source: &super::super::catalog::Source<'_>) -> Vec<Way> {
                 half: 0.5 * p.width,
                 line,
                 source: source.line(index),
+                path: cmd == "path",
             });
         }
     }
     list
+}
+
+/// Middles and widths of the paths in a text without any catalog lines.
+pub(in crate::script) fn courses(text: &str) -> Vec<(Vec<[f64; 2]>, f64)> {
+    let all = ways(&plain(text)).into_iter().filter(|w| w.path);
+    all.map(|w| (w.line, 2. * w.half)).collect()
+}
+fn plain(text: &str) -> super::super::catalog::Source<'_> {
+    super::super::catalog::Source {
+        text: text.into(),
+        origins: vec![],
+        linked: false,
+        quality: "",
+        styles: Default::default(),
+        spaces: vec![],
+        frames: vec![],
+        known: Default::default(),
+    }
+}
+/// Give a ground the paths and buildings of a text. Mistakes are reported
+/// later, together with their line.
+pub(in crate::script) fn finished(text: &str, ground: &mut Value) {
+    let mut job = json!({"ground":ground.take()});
+    let mut unit = Unit::default();
+    for (cmd, tail) in text.lines().map(|l| split(l.trim())) {
+        if cmd == "unit" {
+            unit = Unit::parse(tail).unwrap_or(unit);
+        } else if cmd == "path" {
+            let _ = Words::parse(tail, unit).and_then(|mut w| wear(&mut job, &mut w));
+        }
+    }
+    if let Some(plots) = super::plot::find(&plain(text))
+        .ok()
+        .filter(|p| !p.is_empty())
+    {
+        job["ground"]["plots"] = json!(plots);
+    }
+    *ground = job["ground"].take();
 }
 
 /// Add a `path` line to the ground above it.

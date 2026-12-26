@@ -59,6 +59,15 @@ pub(crate) struct Prototype {
     /// Collide with the convex hull of each group of parts, not its box.
     #[serde(default)]
     pub hull: bool,
+    /// Collision boxes with their own places, instead of `colliders`.
+    #[serde(
+        default,
+        deserialize_with = "crate::document::value::bounded::<_,_,64>"
+    )]
+    pub boxes: Vec<Hull>,
+    /// Levels with a geometry of their own, instead of `lod`.
+    #[serde(default, deserialize_with = "crate::document::value::bounded::<_,_,3>")]
+    pub far: Vec<Coarse>,
     #[serde(default, deserialize_with = "crate::document::provided")]
     pub texture_size: Option<u32>,
     #[serde(default, deserialize_with = "crate::document::provided")]
@@ -91,6 +100,22 @@ pub(crate) struct Prototype {
     /// Nothing is drawn beyond this distance.
     #[serde(skip)]
     pub until: Option<f32>,
+}
+/// A collision box that may rise along X.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Hull {
+    lo: [f64; 3],
+    hi: [f64; 3],
+    #[serde(default)]
+    slope: f64,
+}
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Coarse {
+    distance: f64,
+    model: Box<serde_json::value::RawValue>,
+    look: Look,
 }
 #[derive(Clone)]
 pub(crate) struct Level {
@@ -622,8 +647,10 @@ impl Catalog {
                 collision::HeightField::from_terrain(&source, cells)
                     .on(generated.as_ref().and_then(|g| g.floor.as_ref()))
             });
+        let far = list.last().map_or(0., |l| f64::from(l.distance));
+        self.coarse(proto, index, far, &mut list)?;
         let trunk = generated.as_ref().and_then(|g| g.trunk);
-        let boxes = match trunk.filter(|_| args.colliders > 0) {
+        let mut boxes = match trunk.filter(|_| args.colliders > 0) {
             Some(trunk) => collision::trunk(trunk),
             None => collision::groups(
                 &source,
@@ -631,6 +658,15 @@ impl Catalog {
                 generated.as_ref().and_then(|g| g.opening()),
             )?,
         };
+        for h in &proto.boxes {
+            let [lo, hi] = [h.lo, h.hi].map(theo_geom::Vec3::from_array);
+            if !(lo.cmplt(hi).all() && lo.abs().max(hi.abs()).max_element() <= 1e6)
+                || h.slope.abs() > 10.
+            {
+                return Err(super::invalid("boxes", "expected lo below hi and a slope"));
+            }
+            boxes.push(collision::BoxGroup::slanted(lo, hi, h.slope));
+        }
         Ok(Model {
             levels: list,
             bounds,
@@ -643,6 +679,46 @@ impl Catalog {
             source: std::sync::Arc::new(source),
             hints: crate::hints::Memory::default(),
         })
+    }
+    /// Levels that a model draws itself.
+    fn coarse(
+        &mut self,
+        proto: &Prototype,
+        index: usize,
+        mut last: f64,
+        list: &mut Vec<Level>,
+    ) -> Result<()> {
+        for far in &proto.far {
+            if !(far.distance > last && far.distance <= 1e6) {
+                return Err(super::invalid("far", "expected increasing distances"));
+            }
+            last = far.distance;
+            let built = crate::build_with_limit(far.model.get(), Some(MAX_TRIANGLES), None)?.0;
+            let scene = built.scene.ok_or(theo_io::ExportError::EmptyResult)?;
+            let triangles = scene.size().triangles;
+            let materials = GameMaterials::new(&scene, &far.look, None, None)?;
+            let mesh = materials.join(&scene)?;
+            self.triangles += triangles;
+            self.bytes += mesh.payload();
+            if self.triangles > STORED {
+                return Err(Diagnostic::limit("world_triangles", STORED));
+            }
+            if self.bytes > PAYLOAD {
+                return Err(Diagnostic::limit("world_mesh_bytes", PAYLOAD));
+            }
+            let name = format!("P{index:03}L{}", list.len());
+            let mut report = mesh.report();
+            report["name"] = json!(name);
+            report["distance"] = json!(far.distance as f32);
+            report["own_form"] = json!(true);
+            list.push(Level {
+                mesh: self.library.insert(name, mesh),
+                distance: far.distance as f32,
+                triangles,
+                report,
+            });
+        }
+        Ok(())
     }
 }
 

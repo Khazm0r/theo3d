@@ -4,7 +4,7 @@ use super::*;
 use crate::model::{self, Program};
 use theo_geom::{BooleanOp, BooleanResult, Primitive, Solid, Transform};
 
-fn solid(value: &Value) -> Result<Solid> {
+pub(in crate::script) fn solid(value: &Value) -> Result<Solid> {
     let mut part = value.clone();
     part["id"] = json!("cut");
     let program: Program = crate::document::parse(&json!({"v":1,"parts":[part]}).to_string())?;

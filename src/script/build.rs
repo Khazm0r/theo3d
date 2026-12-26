@@ -1,7 +1,8 @@
 //! Parametric parts are ordinary, inspectable v1 commands. The existing
 //! geometry engine still checks each part and enforces the triangle budget.
+pub(in crate::script) mod barrier;
 mod craft;
-mod cut;
+pub(in crate::script) mod cut;
 mod forms;
 pub(crate) mod garden;
 mod masonry;
@@ -71,6 +72,8 @@ pub(super) struct Body {
     // Centre and approximate horizontal/vertical radii in model coordinates.
     rocks: Vec<(Vec3, f64, f64)>,
     falls: Vec<(Vec3, f64, f64)>,
+    /// Coarser levels and collision boxes that shapes bring along.
+    pub extra: barrier::Extra,
 }
 struct Builder<'a> {
     body: &'a mut Body,
@@ -115,6 +118,7 @@ impl Body {
             parts: Vec::new(),
             rocks: vec![],
             falls: vec![],
+            extra: barrier::Extra::default(),
         }
     }
     pub fn add(
@@ -196,6 +200,7 @@ impl Body {
                     b.craft(cmd, &mut args)?
                 }
                 "cavern" | "gorge" | "ridge" => b.rock(cmd, &mut args)?,
+                "barrier" => b.barrier(&mut args)?,
                 _ => b.form(cmd, &mut args)?,
             }
             args.finish()?;

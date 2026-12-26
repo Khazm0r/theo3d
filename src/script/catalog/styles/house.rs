@@ -509,6 +509,10 @@ impl Area {
             None => 0.,
         };
         let usual = w.pop("furnish");
+        let ruin = w.limited("ruin", 0., 0., 1.)?;
+        let decay = if ruin > 0. { w.pop("seed") } else { None };
+        let lit = ruin > 0. && w.flag("lit")?;
+        let decay = decay.map_or(Ok(self.world_seed), crate::script::compile::to_seed)?;
         let styles = self.styles.clone();
         let mut plan = Plan::parse(&mut w, lines, &styles)?;
         w.finish()?;
@@ -549,6 +553,10 @@ impl Area {
             taken: BTreeMap::new(),
             old: self.drafts.clone(),
         };
+        if ruin > 0. {
+            self.falling = super::super::spaces::crumble(ruin, decay, lit, &site);
+            self.emit(&self.falling.clone())?;
+        }
         let lights = self.share_lamps(&plan);
         for (i, lit) in lights.iter().enumerate() {
             self.line = plan.rooms[i].line;
@@ -566,6 +574,10 @@ impl Area {
             self.stairs(&site, &plan, s, &mut shelf)?;
         }
         self.parts = shelf.models;
+        if ruin > 0. {
+            self.falling.clear();
+            self.emit("crumble off")?;
+        }
         for r in &plan.rooms {
             if let Some(kind) = r.furnish.or(usual) {
                 self.wish(r.line, &r.name, kind)
@@ -1095,6 +1107,7 @@ impl Area {
             shut: true,
             passage: r.passage,
             apart: if self.sparse { 0.03 } else { 0. },
+            ruin: self.falling.clone(),
             ..Floor::default()
         };
         let key = [floor.house.clone(), r.name.clone()];

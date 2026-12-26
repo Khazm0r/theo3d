@@ -242,6 +242,10 @@ fn boxes(scene: &mut String, models: &[Model], used: impl Fn(usize) -> bool) {
                 writeln!(scene, "\n{shape}").unwrap();
                 continue;
             }
+            if b.slope != 0. {
+                writeln!(scene, "\n{}", b.sheared(&format!("B{i}_{j}"))).unwrap();
+                continue;
+            }
             writeln!(
                 scene,
                 "\n[sub_resource type=\"BoxShape3D\" id=\"B{i}_{j}\"]\nsize = {}",

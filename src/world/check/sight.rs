@@ -22,6 +22,11 @@ pub(super) fn inspect(
         200_000,
         |r| (r.size.x * r.size.y) as usize + 1,
         |_, r| {
+            // The rooms of a ruin are open on purpose.
+            let middle = r.point(0., 0., 0.4 * r.size.z);
+            if scene.input.facts.ruins.iter().any(|a| a.holds(middle)) {
+                return Ok((vec![], None));
+            }
             let key = memory.map_or(0, |_| scene.around(r, rooms));
             if let Some(track) = memory.and_then(|m| m.room(key)) {
                 return Ok((vec![], Some((key, track))));

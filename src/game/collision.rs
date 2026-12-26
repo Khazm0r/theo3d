@@ -13,12 +13,40 @@ use theo_io::{Format, Part, Scene};
 pub(crate) struct BoxGroup {
     pub bounds: Bounds,
     members: Vec<usize>,
+    /// Rise along X around the middle.
+    pub slope: f64,
 }
 fn volume(b: Bounds) -> f64 {
     let s = b.max - b.min;
     s.x * s.y * s.z
 }
 impl BoxGroup {
+    /// A box whose upper and lower side rise along X from height 0 at X = 0.
+    pub fn slanted(lo: Vec3, hi: Vec3, slope: f64) -> Self {
+        let up = Vec3::Z * (slope * 0.5 * (lo.x + hi.x));
+        Self {
+            bounds: Bounds {
+                min: lo + up,
+                max: hi + up,
+            },
+            members: vec![],
+            slope,
+        }
+    }
+    /// The eight corners of a slanted box around the centre of `shape`.
+    pub fn sheared(&self, id: &str) -> String {
+        let h = self.shape().1 * 0.5;
+        let list: Vec<_> = [-1., 1.]
+            .into_iter()
+            .flat_map(|x| [[x, -1., -1.], [x, 1., -1.], [x, 1., 1.], [x, -1., 1.]])
+            .flat_map(|[x, y, z]| [x * h.x, z * h.z + self.slope * x * h.x, -y * h.y])
+            .map(|v| v.to_string())
+            .collect();
+        format!(
+            "[sub_resource type=\"ConvexPolygonShape3D\" id=\"{id}\"]\npoints = PackedVector3Array({})",
+            list.join(", ")
+        )
+    }
     pub fn shape(&self) -> (Vec3, Vec3) {
         let b = self.bounds;
         let c = ((b.min + b.max) * 0.5).as_vec3().as_dvec3();
@@ -110,6 +138,7 @@ pub(crate) fn trunk([radius, height]: [f64; 2]) -> Vec<BoxGroup> {
             max: Vec3::new(r, r, height),
         },
         members: vec![0],
+        slope: 0.,
     }]
 }
 pub(crate) fn groups(
@@ -127,6 +156,7 @@ pub(crate) fn groups(
         .map(|(i, p)| BoxGroup {
             bounds: p.solid.metrics().bounds,
             members: vec![i],
+            slope: 0.,
         })
         .collect::<Vec<_>>();
     while groups.len() > count {
