@@ -38,7 +38,6 @@ uniform vec4 age = vec4(0.0);
 uniform vec2 age_more = vec2(0.0);
 // 0 no texture and no marks, 1 texture, 2 marks, 3 both.
 uniform int channels = 0;
-
 #ifdef SWAY
 group_uniforms wind;
 // 1 for plants that move, 0 for all that stands still.
@@ -238,7 +237,6 @@ vec3 bent(vec3 root, vec3 p, float high) {
     return move;
 }
 #endif
-
 void vertex() {
     float size = length(MODEL_MATRIX[1].xyz);
     place = vec3(VERTEX.x, -VERTEX.z, VERTEX.y) * size;

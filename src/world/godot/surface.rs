@@ -57,9 +57,16 @@ fn shader(details: &Value) -> String {
     }
     let layers = (0..9).rfind(|i| craft.contains(&format!("(i == {i})")));
     let craft = craft.replace("i < 9;", &format!("i < {};", layers.unwrap_or(0) + 1));
+    let mut text = include_str!("surface.gdshader").to_string();
+    if !parts.contains("SWAY") {
+        // Scenes without plants keep the shader they always had.
+        while let Some(start) = text.find("#ifdef SWAY\n") {
+            let end = start + text[start..].find("#endif\n").unwrap() + 7;
+            text.replace_range(start..end, "");
+        }
+    }
     let parts: String = parts.iter().map(|p| format!("#define {p}\n")).collect();
-    include_str!("surface.gdshader")
-        .replace("//PARTS\n", &parts)
+    text.replace("//PARTS\n", &parts)
         .replace("//CRAFT\n", &craft)
 }
 fn linear(c: &Color) -> Option<[f64; 3]> {

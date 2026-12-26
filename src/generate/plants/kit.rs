@@ -280,6 +280,12 @@ impl<'a> Kit<'a> {
         ];
         self.shell(mat, &points, &sides);
     }
+    /// The same in four triangles, for leaflets that stand straight out: `a`
+    /// and `b` lie no further ahead than the foot is wide.
+    pub fn wings(&mut self, mat: Paint, foot: Vec3, [a, b]: [Vec3; 2], along: Vec3) {
+        let points = [a, b, foot - along * 0.5, foot + along * 0.5];
+        self.shell(mat, &points, &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]);
+    }
     /// A broad leaf with five lobes on a stalk at `at`, that points to `way`.
     pub fn lobed(&mut self, mat: Paint, at: Vec3, way: Vec3, normal: Vec3, r: f64) {
         let side = unit(normal.cross(way));

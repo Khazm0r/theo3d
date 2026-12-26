@@ -3,7 +3,8 @@ use super::Season;
 use super::kit::*;
 use theo_geom::Vec3;
 
-/// Lobes of a crown. Leaves cover them, their dark inside keeps the light out.
+/// Lobes of a crown. Twigs grow out of them, their dark inside keeps the light
+/// out.
 struct Lobes(Vec<(Vec3, Vec3)>);
 impl Lobes {
     /// Place `n` on the hull with the direction outwards, not inside of
@@ -29,21 +30,23 @@ impl Lobes {
 
 struct Shrub {
     wide: f64,
-    leaves: [usize; 3],
+    /// Leafy twigs on the hull.
+    twigs: [usize; 3],
     /// Length of a leaf and its width as a share of that.
     leaf: [f64; 2],
 }
 
-fn shrub(k: &mut Kit<'_>, h: f64, s: &Shrub, tones: [Paint; 3], stem: Paint) -> Lobes {
+/// A crown of leafy twigs. Gives the ends of the twigs with their directions.
+fn shrub(k: &mut Kit<'_>, h: f64, s: &Shrub, tones: [Paint; 3], stem: Paint) -> Vec<[Vec3; 2]> {
     k.stream(1);
     let w = h * s.wide;
     let n = 6;
     let turn = k.r(0., TAU2);
-    let mut lobes = vec![(v(0., 0., 0.6 * h), v(0.62 * w, 0.62 * w, 0.4 * h))];
+    let mut lobes = vec![(v(0., 0., 0.56 * h), v(0.56 * w, 0.56 * w, 0.34 * h))];
     for i in 0..n {
         let a = turn + i as f64 * TAU2 / n as f64 + k.r(-0.3, 0.3);
-        let r = v(1., 1., 0.) * w * k.r(0.42, 0.54) + UP * h * k.r(0.25, 0.34);
-        let far = w * k.r(0.4, 0.54);
+        let r = v(1., 1., 0.) * w * k.r(0.34, 0.54) + UP * h * k.r(0.2, 0.33);
+        let far = w * k.r(0.36, 0.58);
         lobes.push((around(a) * far + UP * h * k.r(0.32, 0.62), r));
     }
     let lobes = Lobes(lobes);
@@ -56,54 +59,73 @@ fn shrub(k: &mut Kit<'_>, h: f64, s: &Shrub, tones: [Paint; 3], stem: Paint) -> 
         let r = h * k.r(0.012, 0.02);
         k.tube(stem, &[(foot, r), (mid, r * 0.8), (to, r * 0.5)], 4);
     }
-    if k.season() == Season::Winter {
-        return lobes;
-    }
     k.stream(3);
     // Only a shade behind the leaves, never a surface of its own.
-    let dark = k.season().pick("24361a", "432a14", "24361a");
+    let dark = k.season().pick("1f3016", "3a2411", "1f3016");
     let dark = k.paint(Skin::Leaf, dark);
     if k.level == 0 {
-        let r = v(0.44 * w, 0.44 * w, 0.2 * h);
-        k.ball(dark, UP * 0.52 * h, r, 7, 0.3);
-        // Large leaves in the shade fill the gaps between those outside.
-        let n = k.few([134, 0, 0]);
+        let r = v(0.36 * w, 0.36 * w, 0.17 * h);
+        k.ball(dark, UP * 0.5 * h, r, 7, 0.3);
+        // Large leaves deep in the shade close the gaps between the twigs.
+        let n = k.few([100, 0, 0]);
         for i in 0..n {
             let (p, out) = lobes.hull(k, i, n);
             let side = unit(out.cross(v(k.r(-1., 1.), k.r(-1., 1.), k.r(-0.4, 1.))));
-            let len = 2. * s.leaf[0] * k.r(0.8, 1.2);
-            let from = p - out * len * k.r(0.3, 0.6) - side * len * 0.45;
-            let mat = if i % 2 == 0 { tones[0] } else { dark };
-            k.leaf(mat, from, from + side * len, 0.62 * len, out, -0.12);
+            let len = 0.17 * h.sqrt() * k.r(0.8, 1.2);
+            let from = p - out * h * k.r(0.12, 0.22) - side * len * 0.45;
+            k.leaf(dark, from, from + side * len, 0.62 * len, out, -0.12);
         }
     } else {
-        let core = k.at([0.7, 0.78, 0.88]);
+        let core = k.at([0.7, 0.6, 0.74]);
         for &(c, r) in &lobes.0 {
-            k.ball(tones[0], c, r * core, k.at([7, 6, 5]), 0.2);
+            k.ball(tones[0], c, r * core, k.at([7, 6, 5]), 0.25);
         }
     }
     k.stream(4);
-    let n = k.few(s.leaves);
-    let size = k.at([1., 1.55, 2.6]);
+    let n = k.few(s.twigs);
+    let each = k.at([8, 3, 1]);
+    let size = s.leaf[0] * k.at([1., 2., 4.]);
+    let mut ends = vec![];
     for i in 0..n {
         let (p, out) = lobes.hull(k, i, n);
-        let side = unit(out.cross(v(k.r(-1., 1.), k.r(-1., 1.), k.r(-0.4, 1.))));
-        let way = unit(side + out * k.r(0.08, 0.62) - UP * k.r(0., 0.35));
-        let len = s.leaf[0] * size * k.r(0.72, 1.25);
-        let from = p + out * len * k.r(-0.6, 0.28) - way * len * 0.4;
-        let high = p.z / h + k.r(-0.25, 0.25);
-        let tone = if high < 0.38 || k.r(0., 1.) < 0.12 {
-            0
-        } else if high > 0.72 {
-            2
-        } else {
-            1
-        };
-        let face = unit(out + UP * 0.35);
-        let wide = len * s.leaf[1];
-        k.leaf(tones[tone], from, from + way * len, wide, face, 0.2);
+        let stray = v(k.r(-1., 1.), k.r(-1., 1.), k.r(-0.5, 0.9));
+        let way = unit(out + stray * 0.45 + UP * 0.25);
+        // Some twigs stand out, others leave a gap.
+        let len = h.sqrt() * k.r(0.2, 0.32);
+        let tip = p + way * h * k.r(-0.07, 0.085);
+        let foot = tip - way * len;
+        if k.level == 0 {
+            k.tube(stem, &[(foot, 0.0045 * h), (tip, 0.)], 3);
+        }
+        let x = unit(way.cross(out + stray));
+        let y = way.cross(x);
+        let turn = k.r(0., TAU2);
+        for j in 0..each {
+            // From the shaded foot to the young leaves at the tip.
+            let t = (j as f64 + 1.) / each as f64;
+            let (sin, cos) = libm::sincos(turn + j as f64 * GOLDEN);
+            let open = x * cos + y * sin;
+            let last = j + 1 == each;
+            let to = way * if last { 1. } else { 0.55 } + open * if last { 0.35 } else { 1. };
+            let to = unit(to - UP * 0.12);
+            let len = size * (1.15 - 0.4 * t) * k.r(0.8, 1.2);
+            let back = if k.level == 2 { 0.5 } else { 0. };
+            let from = foot.lerp(tip, 0.3 + 0.7 * t) - to * len * back;
+            let light = t + 0.7 * (p.z / h - 0.6) + k.r(-0.2, 0.2);
+            let tone = usize::from(light > 0.42) + usize::from(light > 0.9);
+            let face = unit(out * 0.6 + UP * 0.7 + stray * 0.2);
+            k.leaf(
+                tones[tone],
+                from,
+                from + to * len,
+                len * s.leaf[1],
+                face,
+                0.2,
+            );
+        }
+        ends.push([tip, way]);
     }
-    lobes
+    ends
 }
 const TAU2: f64 = std::f64::consts::TAU;
 
@@ -132,6 +154,12 @@ fn bare(k: &mut Kit<'_>, h: f64, wide: f64, stem: Paint) -> Vec<[Vec3; 2]> {
     ends
 }
 
+/// `n` of these, evenly taken from all.
+fn spread(ends: &[[Vec3; 2]], n: usize) -> Vec<[Vec3; 2]> {
+    let n = n.min(ends.len());
+    (0..n).map(|i| ends[i * ends.len() / n]).collect()
+}
+
 fn tones(k: &mut Kit<'_>, summer: [&str; 3], autumn: [&str; 3]) -> [Paint; 3] {
     let all = k.season().pick(summer, autumn, summer);
     k.greens(all)
@@ -150,8 +178,8 @@ pub(super) fn bush(k: &mut Kit<'_>, h: f64) {
     );
     let s = Shrub {
         wide: 0.54,
-        leaves: [540, 210, 60],
-        leaf: [0.142 * h.sqrt(), 0.54],
+        twigs: [94, 90, 66],
+        leaf: [0.102 * h.sqrt(), 0.54],
     };
     shrub(k, h, &s, tones, stem);
 }
@@ -162,8 +190,8 @@ pub(super) fn berries(k: &mut Kit<'_>, h: f64) {
     let fruit = k.paint(Skin::Fruit, &color);
     let s = Shrub {
         wide: 0.56,
-        leaves: [410, 180, 54],
-        leaf: [0.145 * h.sqrt(), 0.52],
+        twigs: [78, 78, 58],
+        leaf: [0.106 * h.sqrt(), 0.52],
     };
     let r = 0.0135 * h.sqrt();
     let winter = k.season() == Season::Winter;
@@ -175,10 +203,8 @@ pub(super) fn berries(k: &mut Kit<'_>, h: f64) {
             ["27432a", "3f6a35", "6a8f45"],
             ["5a2f1e", "9a4a28", "c08436"],
         );
-        let lobes = shrub(k, h, &s, tones, stem);
-        k.stream(6);
-        let n = k.few([19, 18, 12]);
-        (0..n).map(|i| lobes.hull(k, i, n).into()).collect()
+        let ends = shrub(k, h, &s, tones, stem);
+        spread(&ends, k.few([18, 18, 12]))
     };
     k.stream(7);
     let each = if winter { 1 } else { k.at([4, 1, 1]) };
@@ -209,19 +235,18 @@ pub(super) fn flowers(k: &mut Kit<'_>, h: f64) {
     );
     let s = Shrub {
         wide: 0.54,
-        leaves: [324, 150, 50],
-        leaf: [0.155 * h.sqrt(), 0.54],
+        twigs: [68, 68, 54],
+        leaf: [0.11 * h.sqrt(), 0.54],
     };
-    let lobes = shrub(k, h, &s, tones, stem);
+    let ends = shrub(k, h, &s, tones, stem);
     k.stream(6);
     let n = k.few([30, 30, 18]);
     let r = k.at([1., 1.15, 1.9]) * 0.052 * h.sqrt();
     // Blossoms of autumn are few.
     let n = k.season().pick(n, n / 3, 0);
-    for i in 0..n {
-        let (p, out) = lobes.hull(k, i, n);
+    for [p, out] in spread(&ends, n) {
         let axis = unit(out + UP * 0.35 + v(k.r(-0.3, 0.3), k.r(-0.3, 0.3), 0.));
-        let at = p - out * r * 0.1;
+        let at = p + out * r * 0.25;
         let r = r * k.r(0.78, 1.2);
         if k.level < 2 {
             let petals = k.at([6, 4, 3]);

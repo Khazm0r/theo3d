@@ -41,18 +41,19 @@ pub(super) fn fern(k: &mut Kit<'_>, h: f64) {
         let spine = [line(0.), line(0.38), line(0.72), line(1.)];
         k.blade(tone, &spine, &[0.022 * h, 0.014 * h], UP, 0.8);
         // Leaflets grow longer up to a third of the frond, then shorter.
-        let pairs = k.few([11, 6, 0]);
+        let pairs = k.few([17, 10, 0]);
         for j in 0..pairs {
             let t = 0.17 + 0.8 * (j as f64 + 0.3) / pairs as f64;
             let p = line(t);
             let ahead = unit(line((t + 0.05).min(1.)) - p);
             let len = h * size * 0.34 * libm::sin(PI * (0.2 + 0.78 * t).powf(1.1)).max(0.12);
             let gap = 0.86 * (far + 0.5 * high) / pairs as f64;
+            let wide = ahead * gap * k.at([0.8, 0.9, 1.]);
             let tips = [-1., 1.].map(|s| {
-                let way = unit(side * s + ahead * 0.35 - UP * 0.2);
-                p + way * len * k.r(0.88, 1.1)
+                let way = unit(side * s - UP * 0.2);
+                p + way * len * k.r(0.88, 1.1) + wide * 0.45
             });
-            k.pair(tone, p, tips, ahead * gap * k.at([0.78, 0.9, 1.]));
+            k.wings(tone, p, tips, wide);
         }
     }
 }

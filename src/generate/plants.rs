@@ -78,9 +78,9 @@ macro_rules! kinds {
 }
 pub(crate) const SPECIES: &[Species] = kinds! {
     // Name, height, forms, variants, reach, wind, trunk.
-    "bush" 1.3 [], 4 [13., 38.], true false shrubs::bush;
-    "berry_bush" 1.2 [], 4 [13., 38.], true false shrubs::berries;
-    "flower_bush" 1.2 [], 4 [13., 38.], true false shrubs::flowers;
+    "bush" 1.3 [], 4 [11., 32.], true false shrubs::bush;
+    "berry_bush" 1.2 [], 4 [11., 32.], true false shrubs::berries;
+    "flower_bush" 1.2 [], 4 [11., 32.], true false shrubs::flowers;
     "dry_shrub" 0.8 [], 4 [11., 32.], true false shrubs::dry;
     "fern" 0.7 [], 4 [8., 24.], true false herbs::fern;
     "flower" 0.45 ["tulip", "daisy", "poppy", "bellflower", "sunflower"], 6 [7., 20.], true false herbs::flower;
@@ -191,7 +191,8 @@ mod tests {
         let mut wrong = vec![];
         for s in SPECIES {
             let limit = match s.name {
-                "bush" | "berry_bush" | "flower_bush" | "dry_shrub" | "cactus" | "stump" => 3000,
+                "bush" | "berry_bush" | "flower_bush" => 4000,
+                "dry_shrub" | "cactus" | "stump" => 3000,
                 "ivy" | "flower_bed" | "vine" => 4600,
                 "palm" | "date_palm" | "birch" | "willow" => 26_000,
                 "dead_tree" => 9000,
