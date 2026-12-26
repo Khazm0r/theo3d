@@ -1,7 +1,7 @@
 //! Look for loose parts, ivy beside its wall and roots through stones in
 //! script models. A rope of one model may well end at the post of another
 //! one, so look at the placed neighbours before reporting anything.
-use super::{Batch, Instance, Model};
+use super::{Batch, Instance, Job, Model, Prototype};
 use crate::hints::{self, Local, Loose, Report};
 use crate::script::{
     build::{Nature, Origin, Vine},
@@ -29,6 +29,8 @@ struct Scene<'a> {
     origins: &'a [Located],
     models: &'a [Model],
     batches: &'a [Batch],
+    /// Models that move by themselves, such as the leaf of a door.
+    moving: Vec<bool>,
 }
 /// Part of another placement in the coordinates of the examined model.
 struct Neighbour {
@@ -49,7 +51,11 @@ fn groups<'a>(scene: &Scene<'a>) -> Vec<Group<'a>> {
     let mut first = 0;
     while first < scene.origins.len() {
         let more = scene.origins[first + 1..].iter();
-        let range = first..first + 1 + more.take_while(|o| o.continued).count();
+        // A leaf hangs in its frame with a gap all around.
+        let still = |i: usize| !scene.moving.get(i).is_some_and(|m| *m);
+        let more = more.zip(first + 1..);
+        let more = more.take_while(|(o, i)| o.continued && still(*i));
+        let range = first..first + 1 + more.count();
         first = range.end;
         let mut group = Group {
             range: range.clone(),
@@ -331,8 +337,15 @@ fn centres(mesh: &Mesh, sides: usize) -> Vec<(Vec3, f64)> {
         .collect()
 }
 
-pub(super) fn inspect(origins: &[Located], models: &[Model], batches: &[Batch]) -> Report {
+pub(super) fn inspect(
+    origins: &[Located],
+    job: &Job,
+    models: &[Model],
+    batches: &[Batch],
+) -> Report {
+    let moves = |p: &Prototype| p.usable.iter().any(|u| u.way.moves());
     let scene = Scene {
+        moving: job.prototypes.iter().map(moves).collect(),
         origins,
         models,
         batches,

@@ -15,6 +15,7 @@ pub(crate) mod plan;
 mod reuse;
 mod review;
 mod rooms;
+pub(crate) mod usable;
 use crate::{
     Diagnostic, Result,
     game::prototype::{Catalog, Model, Prototype},
@@ -627,7 +628,7 @@ pub(crate) fn execute(
     let mut marks = None;
     if let Some(s) = &prepared {
         let begin = Instant::now();
-        let mut report = hints::inspect(s.origins, models, &batches);
+        let mut report = hints::inspect(s.origins, &job, models, &batches);
         let input = check::Input {
             job: &job,
             scene: &scene,

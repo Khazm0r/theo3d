@@ -285,7 +285,13 @@ impl<'a> Sheet<'a> {
         room: &Room<'a>,
         quality: Quality,
         windows: &'a str,
-        (own, lamps, bowls, overhang, large): ([bool; 2], usize, bool, f64, f64),
+        (own, lamps, [bowls, hinged, dim], overhang, large): (
+            [bool; 2],
+            usize,
+            [bool; 3],
+            f64,
+            f64,
+        ),
         old: &Drafts,
     ) -> Result<Self> {
         let set = Setup {
@@ -300,6 +306,8 @@ impl<'a> Sheet<'a> {
         kit.overhang = overhang;
         kit.large = large;
         kit.bowls = bowls;
+        kit.hinged = hinged;
+        kit.dim = dim;
         kit.boxes = room.boxes;
         kit.place = Place {
             covered: room.covered,
@@ -513,6 +521,7 @@ impl Area {
         let decay = if ruin > 0. { w.pop("seed") } else { None };
         let lit = ruin > 0. && w.flag("lit")?;
         let decay = decay.map_or(Ok(self.world_seed), crate::script::compile::to_seed)?;
+        let hinged = w.flag("doors")?;
         let styles = self.styles.clone();
         let mut plan = Plan::parse(&mut w, lines, &styles)?;
         w.finish()?;
@@ -564,9 +573,9 @@ impl Area {
             let later: usize = lights[i..].iter().map(|l| l[1]).sum();
             let bowls = lit[1] > 0 && self.left_lamps() >= later + CORNERS;
             if plan.rooms[i].round.is_some() {
-                self.raise_round(&site, &plan, i, lit[1], &mut shelf)?;
+                self.raise_round(&site, &plan, i, (lit[1], hinged), &mut shelf)?;
             } else {
-                self.raise(&site, &plan, i, (*lit, bowls), &mut shelf)?;
+                self.raise(&site, &plan, i, (*lit, bowls, hinged), &mut shelf)?;
             }
         }
         for s in &plan.stairs {
@@ -681,7 +690,7 @@ impl Area {
         site: &Site,
         plan: &Plan<'_>,
         index: usize,
-        ([hung, lit], bowls): ([usize; 2], bool),
+        ([hung, lit], bowls, hinged): ([usize; 2], bool, bool),
         shelf: &mut Shelf,
     ) -> Result<()> {
         let r = &plan.rooms[index];
@@ -713,7 +722,8 @@ impl Area {
         // Twenty rooms have to fit into one world, a cottage may be finer.
         let ground: f64 = plan.rooms.iter().map(|r| r.size[0] * r.size[1]).sum();
         let large = (ground / 350.).sqrt().clamp(1., 1.7);
-        let opts = (own, hung, bowls, overhang, large);
+        let dim = self.uses("lamp");
+        let opts = (own, hung, [bowls, hinged, dim], overhang, large);
         let main = Sheet::new(&blank, r, self.quality, r.set.windows, opts, &shelf.old)?;
         let closed = (r.set.windows != "none" && beside.iter().any(|b| !b.is_empty()))
             .then(|| Sheet::new(&blank, r, self.quality, "none", opts, &shelf.old))
@@ -1092,6 +1102,23 @@ impl Area {
             half: 0.7,
             outside: false,
         });
+        for o in r.openings.iter().filter(|o| hinged && !o.open) {
+            let l = r.local(o.side);
+            let p = if o.side % 2 == 0 {
+                [o.at, r.at[1]]
+            } else {
+                [r.at[0], o.at]
+            };
+            let (at, yaw) = on_wall(&kit, l, along(&kit, l, r.within(p)), 0.);
+            let hole = kit.gate.get().filter(|_| o.own).unwrap_or(o.hole);
+            let mut gate = kit.passage(&place, (at, yaw), &hole);
+            r.look().clone_into(&mut gate.style);
+            gate.outside = o.outside;
+            gate.room = [shelf.name.clone(), r.name.clone()];
+            gate.line = self.line;
+            gate.ruin.clone_from(&self.falling);
+            self.gates.push(gate);
+        }
         let rects = |list: &[Rect]| list.iter().map(|z| r.within_rect(*z).0).collect();
         let floor = Floor {
             at: place.at,

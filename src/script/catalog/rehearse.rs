@@ -45,6 +45,7 @@ impl Area {
             camera: true,
             palette: true,
             drafts: self.drafts.clone(),
+            usable: self.usable.clone(),
             lamps,
             ..Self::default()
         }

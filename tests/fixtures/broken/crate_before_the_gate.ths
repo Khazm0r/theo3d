@@ -1,0 +1,21 @@
+world GateHitsCrate
+# expect door 20
+model Ground colliders=1
+  box Stone 0,0,-.1 12,12,.2
+end
+model Gate colliders=3
+  box Bark -1.1,0,1.25 .2,.3,2.5
+  box Bark 1.1,0,1.25 .2,.3,2.5
+  box Bark 0,0,2.6 2.4,.3,.2
+  usable turn at=-.98,-.1,0 angle=-90 as=gate
+  box Bark -.495,-.05,1.24 .97,.1,2.46
+  usable turn at=.98,-.1,0 angle=90
+  box Bark .495,-.05,1.24 .97,.1,2.46
+end
+model Crate colliders=1
+  box Moss 0,0,.3 .6,.6,.6
+end
+put Ground 0,0
+put Crate -3,2
+put Gate 0,0
+put Crate -.8,-.85

@@ -208,7 +208,7 @@ dungeon Depths style=stone rooms=12 seed=3
 | `seed=` | Another plan, by default the seed of the world. |
 | `goal=` | `throne`, `treasury`, `crypt` or `shrine` at the end of the main way. |
 | `deep=STYLE` | Another style for the lowest floor. |
-| `at= yaw= base= furnish= arch= roof= columns= windows= glass=` | As for `building`. Cellars have no windows. |
+| `at= yaw= base= furnish= doors= arch= roof= columns= windows= glass=` | As for `building`. Cellars have no windows. |
 
 Every room can be reached, at least one loop lies beside the main way if the plan has room for it, and each room and corridor is a zone. The rooms are named by what they are for, such as `Guardroom`, `Cells`, `Crypt`, `Shrine` or `Hoard`. Large dungeons repeat sizes and are drawn like `quality standard`, so that they fit into one scene. `--unpack` prints the lines of the `building` as a comment above the models. Copy them without the `#` to move rooms, add doors or change furniture. Below a `landscape` line the entrance stands on the terrain and everything else lies in the ground.
 
@@ -323,6 +323,33 @@ Single pieces work like all catalog models, for example `put wardrobe 2,3 in=Att
 | Working and heating | `stove workbench anvil campfire` |
 | On the floor and on tables | `rug runner plate cup bowl book jug candle` |
 | Outside | `tent fence` |
+
+### Doors and things to use
+
+```text
+interactive
+building Inn style=timber furnish=auto doors=true
+  room Hall 9,11,5 furnish=tavern
+  room Kitchen 7,7,3.4 right=Hall
+end
+prefab Gate door style=castle
+put Gate 0,-20,0
+```
+
+`doors=true` on a `building`, `tower` or `dungeon` hangs a door into every doorway of a person, in the construction of its style: boards on ledges with strap hinges, panels with bronze, steel with a window, leaves that slide into the wall in a `station`. Openings from 1.45 m on get two leaves. On a `hall` the same option takes the number of its doorways along: `doors=2,true`. Without the word everything stays as it was.
+
+* Theo measures each finished opening, so a door fits an arch as well as a straight lintel. It tries both sides of the wall, both hinges and three angles, and takes a door that hits neither wall nor furniture nor another door and does not rest before a stair. If none fits, the opening stays free. `furnish=` keeps the swing free.
+* `put door` is one door with its casing, 1.05 by 2.15 m, for a wall of your own. Its front faces -Y and it opens that way.
+
+`interactive`, one line before the things it is for, makes catalog pieces usable. Give words to choose: `interactive chests,lamps,fires,seats,beds`.
+
+| Word | Effect |
+| --- | --- |
+| `chests` | The chest has a lid with hinges at the back and an inside with cloth and boards |
+| `lamps` `fires` | The hanging lamps of rooms and styled halls, `lamp`, `candle`, `campfire`, `stove` and `brazier` can be put out: light, flame and glowing parts |
+| `seats` `beds` | `chair`, `stool`, `bench`, `throne` and `bed` have points where a person sits or lies |
+
+Own models do the same with [`usable` lines](theoscript.md#parts-that-move-and-burn). How a game opens them: [things to use in Godot](world.md#things-to-use). The [check](check.md) reports a door or lid that hits something as `door`.
 
 ### Factories and stations
 
@@ -587,6 +614,7 @@ barrier -16,-14 16,-14 16,16 -16,16 close=true kind=ashlar ruin=.5 gap=0,-14,3
 * A larger value takes more away from the same ruin, the same `seed` gives the same one, and 0 changes nothing. `seed=` on the line picks another ruin.
 * The roof goes first, then the upper parts of the walls. Whatever has lost its hold falls as well, so nothing hangs in the air. A ceiling or roof stays only a good metre out from a standing wall, or between two if it is as wide there as it is long, and a lamp goes with its ceiling. Broken edges run through stones and timber, rubble of the lost walls and beams lie below the place they fell from, and moss grows on the breaks.
 * Floors stay. The rubble of halls and buildings is low and has no collision. Furniture you place yourself is not touched, that of `furnish=` belongs to the building.
+* A door goes when the wall around it has a hole. From `ruin=.3` on many others are missing as well, and some leaves lie on the floor. The doors that are left still open.
 * From `ruin=.3` on all flames, lamps and glowing panes of the building are out, `lit=true` keeps them. A room whose ceiling still stands is dark then. Below that, only those go out that nothing carries any more. Open roofs and broken walls of a ruin count as intended, `hole` and `dark` do not report them.
 * A broken copy needs its own shape. A ruined building therefore has more models and triangles than a whole one.
 

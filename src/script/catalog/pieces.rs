@@ -277,8 +277,9 @@ impl Area {
             "bridge"=>self.emit(&format!("  bridge ThStone/ThSlate 2 3.15 .68 depth=2.69 pier=.52 rise=1.12 rim=.164 rail=true trim=ThCut stones={arc} at=-3.15,0,-.35"))?,
             "lamp"=>self.emit(&format!("  lathe ThSlate 0,0,0 .02,-.05 .31,-.05 .31,.18 .19,.27 .11,.32 .09,2.1 .18,2.14 .18,2.24 .02,2.24 sides={round}
   hoop ThGilt 0,0,.26 .2 .029
-  hoop ThGilt 0,0,2.11 .16 .021
+  hoop ThGilt 0,0,2.11 .16 .021{}
   lantern ThEmber .88 at=0,0,2.19 ribs=7 trim=Bronze{}",
+                if self.uses("lamp"){"\n  usable lamp"}else{""},
                 if lit {"\n  glow 0,0,2.6 power=6 range=11 color=ffbe78 radius=.29 flicker=.06"}else{""}))?,
             _=>return Err(error(format!("unknown prefab {kind}, use theo spec areas"))),
         }

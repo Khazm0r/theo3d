@@ -435,7 +435,7 @@ impl Kit<'_> {
         );
         // Both leaves stand open.
         let arch = o.curve(12, 0.);
-        for k in [-1., 1.] {
+        for k in [-1., 1.].into_iter().filter(|_| !self.hinged) {
             let x = o.mid + k * (o.half + 0.05);
             let mut line = vec![[-0.13, 0.03]];
             for p in arch.iter().filter(|p| k * (p[0] - o.mid) >= -1e-6) {

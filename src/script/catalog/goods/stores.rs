@@ -8,16 +8,16 @@ type Point = [f64; 3];
 type Flat = [f64; 2];
 
 // Ways for the heads of nails, which look upwards otherwise.
-const FRONT: &str = "90,0,0";
+pub(super) const FRONT: &str = "90,0,0";
 const RIGHT: &str = "0,90,0";
 const LEFT: &str = "0,-90,0";
 const UP: &str = "0,0,0";
 
-fn mats<const N: usize>(g: &Good, roles: [&str; N]) -> [String; N] {
+pub(super) fn mats<const N: usize>(g: &Good, roles: [&str; N]) -> [String; N] {
     roles.map(|r| g.mat(r))
 }
 /// `base` of this style in another brightness, with its grain along an axis.
-fn tone(g: &mut Good, role: &str, base: &str, k: f64, axis: usize) -> String {
+pub(super) fn tone(g: &mut Good, role: &str, base: &str, k: f64, axis: usize) -> String {
     let look = LOOKS.iter().find(|l| l.style == g.style);
     let all = look.map_or(&LOOKS[0].materials, |l| &l.materials);
     let settings = all.iter().find(|(r, _)| *r == base).map_or("", |(_, s)| s);
@@ -62,7 +62,7 @@ fn around(front: &str, swap: &[[&str; 2]]) -> String {
         .collect()
 }
 /// Equal rings of points. Small things need more decimals than a wall.
-fn loft(mat: &str, rings: &[Vec<Point>]) -> String {
+pub(super) fn loft(mat: &str, rings: &[Vec<Point>]) -> String {
     let fine = |x: f64| ((x * 1e5).round() / 1e5 + 0.).to_string();
     let line: Vec<_> = rings
         .iter()
@@ -74,14 +74,14 @@ fn loft(mat: &str, rings: &[Vec<Point>]) -> String {
     format!("  loft {mat} {}\n", line.join(" "))
 }
 /// The same without ends: the last ring leads to the first one.
-fn wreath(mat: &str, rings: &[Vec<Point>]) -> String {
+pub(super) fn wreath(mat: &str, rings: &[Vec<Point>]) -> String {
     loft(mat, rings).replace('\n', " caps=closed\n")
 }
 fn longest(a: Point, b: Point) -> usize {
     (0..3).fold(0, |k, i| if b[i] - a[i] > b[k] - a[k] { i } else { k })
 }
 /// A bar between two corners. Its long edges are cut.
-fn bar(mat: &str, a: Point, b: Point, cut: f64) -> String {
+pub(super) fn bar(mat: &str, a: Point, b: Point, cut: f64) -> String {
     worn(mat, a, b, cut, &[[0.; 3]; 2])
 }
 /// The same with more sections, each shifted and with another width.
@@ -144,7 +144,7 @@ fn plank(g: &mut Good, mat: &str, a: Point, b: Point, cut: f64) -> String {
     }
 }
 /// A block with a chamfer on every edge.
-fn hewn(mat: &str, a: Point, b: Point, cut: f64) -> String {
+pub(super) fn hewn(mat: &str, a: Point, b: Point, cut: f64) -> String {
     let least = (0..3).map(|i| b[i] - a[i]).fold(f64::MAX, f64::min);
     let c = cut.min(0.3 * least);
     if c < 0.0012 {
@@ -208,7 +208,7 @@ fn tower(mat: &str, cut: f64, levels: &[Flat]) -> String {
     super::loft(mat, &rings)
 }
 /// An outline moved inwards by `d`. It has to turn left, and be convex.
-fn inset(line: &[Flat], d: f64) -> Vec<Flat> {
+pub(super) fn inset(line: &[Flat], d: f64) -> Vec<Flat> {
     let n = line.len();
     let side = |i: usize| {
         let ([a, b], [c, e]) = (line[i % n], line[(i + 1) % n]);
@@ -224,7 +224,7 @@ fn inset(line: &[Flat], d: f64) -> Vec<Flat> {
         .collect()
 }
 /// A convex plate in X and Z with a bevelled front, towards -Y.
-fn panel(mat: &str, line: &[Flat], [front, back]: Flat, cut: f64) -> String {
+pub(super) fn panel(mat: &str, line: &[Flat], [front, back]: Flat, cut: f64) -> String {
     if cut <= 0. {
         return plate(mat, line, [front, back]);
     }
@@ -237,7 +237,7 @@ fn panel(mat: &str, line: &[Flat], [front, back]: Flat, cut: f64) -> String {
     loft(mat, &rings)
 }
 /// A rectangle in X and Z whose corners are cut.
-fn tile([a, b]: Flat, [c, d]: Flat, k: f64) -> Vec<Flat> {
+pub(super) fn tile([a, b]: Flat, [c, d]: Flat, k: f64) -> Vec<Flat> {
     if k <= 0. {
         return vec![[a, c], [b, c], [b, d], [a, d]];
     }
@@ -252,12 +252,12 @@ fn tile([a, b]: Flat, [c, d]: Flat, k: f64) -> Vec<Flat> {
         [a, c + k],
     ]
 }
-fn lozenge([x, z]: Flat, [a, h]: Flat) -> [Flat; 4] {
+pub(super) fn lozenge([x, z]: Flat, [a, h]: Flat) -> [Flat; 4] {
     [[x, z - h], [x + a, z], [x, z + h], [x - a, z]]
 }
 /// A strip along a line on some surface. `place` takes the way along it, the
 /// height and the distance outwards.
-fn ribbon(
+pub(super) fn ribbon(
     mat: &str,
     line: &[Flat],
     width: f64,
@@ -302,7 +302,7 @@ fn wall(y: f64) -> impl Fn(f64, f64, f64) -> Point {
 }
 /// Ribbons that pass over and under each other, `half` to both sides of `z`.
 /// With whole waves they can lead around a body.
-fn braid(
+pub(super) fn braid(
     mat: &str,
     [length, z, half]: Point,
     waves: f64,
@@ -338,7 +338,7 @@ fn braid(
         .collect()
 }
 /// A round bar through points with their radius.
-fn tube(mat: &str, line: &[[f64; 4]], sides: usize) -> String {
+pub(super) fn tube(mat: &str, line: &[[f64; 4]], sides: usize) -> String {
     let line: Vec<_> = line
         .iter()
         .map(|p| p.map(|v| neat(v).to_string()).join(","))
@@ -346,7 +346,7 @@ fn tube(mat: &str, line: &[[f64; 4]], sides: usize) -> String {
     format!("  tube {mat} {} steps=1 sides={sides}\n", line.join(" "))
 }
 /// Rounded corners through every point of a coarse line.
-fn smooth(line: &[[f64; 4]], n: usize) -> Vec<[f64; 4]> {
+pub(super) fn smooth(line: &[[f64; 4]], n: usize) -> Vec<[f64; 4]> {
     let last = line.len() - 1;
     let mut out = vec![];
     for i in 0..last {
@@ -371,7 +371,7 @@ fn smooth(line: &[[f64; 4]], n: usize) -> Vec<[f64; 4]> {
     out
 }
 /// The head of a nail or a rivet, sunk into its ground by a third.
-fn stud(mat: &str, p: Point, way: &str, r: f64, h: f64, sides: usize) -> String {
+pub(super) fn stud(mat: &str, p: Point, way: &str, r: f64, h: f64, sides: usize) -> String {
     let mut p = p;
     let k = h / 6.;
     match way {

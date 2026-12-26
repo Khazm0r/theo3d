@@ -20,6 +20,7 @@ Theo looks at an area the way a player would and says what is wrong, where, and 
 | `odd` | A thing that does not belong where it stands, see [things in odd places](#things-in-odd-places). |
 | `mark` | A [mark](theoscript.md#marks-for-the-game) of the script stands in something, in water or out of reach, or fewer were found than `marks` asks for. |
 | `flicker` | Two materials share one plane. |
+| `door` | A door, gate or lid hits something before it is open, or blocks the way when it is open. |
 | `heavy` | More than 6 million triangles in one view or 6,000 collision boxes. |
 
 * `at` is the place in the unit of the scene, `size` the free width, height or gap there, `line` the line to change, `near` the other thing. Equal findings are one entry with a `count`.

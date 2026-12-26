@@ -71,6 +71,8 @@ var _box: ArrayMesh
 var _tints := {}
 var _lamps: Node
 var _lit := []
+## Doors and other things to use of each building.
+var _things := {}
 ## The step each batch waits for, one list entry per batch.
 var _wait := PackedInt32Array()
 var active := PackedInt32Array()
@@ -117,6 +119,13 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
     var used := {}
     for batch in batches:
         used[int(batch[0])] = true
+    var things: Array[Node] = []
+    if has_node("Use"):
+        things = get_node("Use").get_children()
+    for thing in things:
+        for part in thing.get_children():
+            for i in part.get_meta("theo_models", []):
+                used[i] = true
     for i in levels.size():
         var meshes: Array[Mesh] = []
         if not used.has(i):
@@ -214,9 +223,48 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
         if batch.size() > 7 and not homes.is_empty():
             _own[int(batch[7])].append(draws.size() - 1)
         _rest(1)
+    for thing in things:
+        for part in thing.get_children():
+            if part.has_meta("theo_models"):
+                _equip(part)
+        # A game may have put its own script there.
+        var home := int(thing.get("home")) if thing.get("home") != null else -1
+        if home >= 0 and not homes.is_empty():
+            if not _things.has(home):
+                _things[home] = []
+            _things[home].append(thing)
+        _rest(1)
     if hide_rooms and not occluders.is_empty() and not OS.has_feature("web"):
         _hide()
     select_local(camera)
+
+# The leaf of a door or a flame, drawn like a batch with a single copy.
+func _equip(part: Node3D) -> void:
+    var place: Array = part.get_meta("theo_place")
+    for i in part.get_meta("theo_models"):
+        for j in _models[i].size():
+            var instances := MultiMesh.new()
+            instances.transform_format = MultiMesh.TRANSFORM_3D
+            instances.use_custom_data = not details.is_empty()
+            instances.mesh = _models[i][j]
+            instances.instance_count = 1
+            instances.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * float(place[1])), place[0]))
+            if instances.use_custom_data:
+                instances.set_instance_custom_data(0, Color(place[2], place[3], place[4], place[5]))
+            var draw := MultiMeshInstance3D.new()
+            draw.multimesh = instances
+            var end := cutoff
+            if small > 0.0:
+                end = minf(end, small * instances.mesh.get_aabb().size.length() * float(place[1]))
+            if full_detail:
+                draw.lod_bias = 128.0
+                draw.visible = j == 0
+            else:
+                draw.visibility_range_begin = float(levels[i][j])
+                draw.visibility_range_end = minf(end, float(levels[i][j + 1])) if j + 1 < levels[i].size() else end
+            if i in bearers:
+                _bear(draw)
+            part.add_child(draw)
 
 # What a thread hands to the renderer is done at the start of the next frame.
 # Small portions keep that frame short: the gate opens once per frame.
@@ -679,6 +727,9 @@ func _house(i: int, camera: Vector3, list: Array[int], fresh: bool) -> float:
             _wait[j] = -1
     elif was and not fresh:
         list.append_array(_own[i])
+    if fresh or far != was:
+        for thing in _things.get(i, []):
+            thing.visible = not far
     _houses[i].set_meta("far", far)
     _houses[i].visible = far and distance < cutoff
     var slack := minf(absf(distance - reach), absf(distance - cutoff))

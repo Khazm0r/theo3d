@@ -478,7 +478,7 @@ impl Area {
             }
         }
         for key in [
-            "yaw", "furnish", "windows", "arch", "roof", "glass", "columns",
+            "yaw", "furnish", "doors", "windows", "arch", "roof", "glass", "columns",
         ] {
             if let Some(v) = w.pop(key) {
                 head += &format!(" {key}={v}");
@@ -501,7 +501,7 @@ impl Area {
         let bare = head.split(' ').skip(1);
         let bare: Vec<_> = bare
             .filter(|s| {
-                !["at=", "base=", "yaw=", "furnish="]
+                !["at=", "base=", "yaw=", "furnish=", "doors="]
                     .iter()
                     .any(|k| s.starts_with(k))
             })

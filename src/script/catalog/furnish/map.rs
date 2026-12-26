@@ -175,6 +175,64 @@ impl World {
         let far = libm::hypot(p.at[0] - floor.at.x, p.at[1] - floor.at.y);
         far <= libm::hypot(w, d) + shape.reach * p.scale
     }
+    /// Triangles within a distance of a place, in the world.
+    pub fn nearby(&self, at: Vec3, reach: f64, each: &mut dyn FnMut([Vec3; 3])) {
+        for p in self.place.iter().filter(|p| !p.snap) {
+            let Some(shape) = self.models.get(&p.id) else {
+                continue;
+            };
+            let away = [at.x - p.at[0], at.y - p.at[1]];
+            if libm::hypot(away[0], away[1]) > shape.reach * p.scale + reach {
+                continue;
+            }
+            let (s, c) = libm::sincos(p.yaw.to_radians());
+            let world = |v: Vec3| {
+                let v = v * p.scale;
+                Vec3::new(
+                    p.at[0] + v.x * c - v.y * s,
+                    p.at[1] + v.x * s + v.y * c,
+                    p.at[2] + v.z,
+                )
+            };
+            for (few, (mid, r)) in shape.mesh.chunks(FEW).zip(&shape.balls) {
+                let mid = world(*mid);
+                if libm::hypot(mid.x - at.x, mid.y - at.y) <= reach + r * p.scale {
+                    few.iter().for_each(|t| each(t.map(world)));
+                }
+            }
+        }
+    }
+    /// Collision boxes near a place, with their lower edges.
+    pub fn solids(&self, at: Vec3, reach: f64) -> Vec<(Quad, f64)> {
+        let mut list = vec![];
+        for p in self.place.iter().filter(|p| !p.snap) {
+            let Some(shape) = self.models.get(&p.id) else {
+                continue;
+            };
+            let away = libm::hypot(at.x - p.at[0], at.y - p.at[1]);
+            if away > shape.reach * p.scale + reach {
+                continue;
+            }
+            let (s, c) = libm::sincos(p.yaw.to_radians());
+            for [lo, hi] in &shape.boxes {
+                let mid = (*lo + *hi) * (0.5 * p.scale);
+                let half = (*hi - *lo) * (0.5 * p.scale);
+                let q = Quad::new(
+                    [
+                        p.at[0] + mid.x * c - mid.y * s,
+                        p.at[1] + mid.x * s + mid.y * c,
+                    ],
+                    [half.x, half.y],
+                    p.yaw,
+                    p.at[2] + mid.z + half.z,
+                );
+                if q.distance([at.x, at.y]) <= reach {
+                    list.push((q, p.at[2] + mid.z - half.z));
+                }
+            }
+        }
+        list
+    }
     /// Describe everything that the plan of a floor depends on.
     pub fn around(&self, floor: &Floor, key: &mut String) {
         for p in &self.place {
@@ -959,7 +1017,10 @@ impl Map {
             self.each(q, f64::from(FAR), |i, d| near.push((i, d as f32)));
             for (i, d) in near {
                 self.clear[i] = self.clear[i].min(d);
-                self.lane[i] &= d >= WAY;
+                // Without gates there are no lanes yet.
+                if let Some(lane) = self.lane.get_mut(i) {
+                    *lane &= d >= WAY;
+                }
             }
         }
         self.marks.extend_from_slice(marks);

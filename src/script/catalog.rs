@@ -123,6 +123,11 @@ struct Area {
     wishes: Vec<furnish::Wish>,
     /// The `crumble` line of the building at hand.
     falling: String,
+    /// Openings that get a door, and the models of doors so far.
+    gates: Vec<furnish::hang::Gate>,
+    hung: BTreeMap<String, String>,
+    /// Kinds of things that open, burn or offer a seat.
+    usable: BTreeSet<&'static str>,
     /// Rooms with `furnish=none`, by building and name.
     bare: BTreeSet<[String; 2]>,
     /// Number of materials, counted while rooms are furnished.
@@ -174,6 +179,7 @@ fn shorthand(c: &str) -> bool {
             | "settlement"
             | "river"
             | "decorate"
+            | "interactive"
             | "lighting"
             | "hall"
             | "building"
@@ -549,6 +555,10 @@ impl Area {
             self.furnish(&mut w)?;
             return w.finish();
         }
+        if cmd == "interactive" {
+            self.interactive(&mut w)?;
+            return w.finish();
+        }
         if cmd == "lighting" {
             self.metric(|s| s.lighting(&mut w))?;
             return w.finish();
@@ -637,6 +647,7 @@ impl Area {
                 match goods::find(kind) {
                     Some(thing) => {
                         self.meet(name, kind);
+                        self.made.insert("prefab good".into());
                         self.good(name, thing, style, &options, 0)?
                     }
                     None if style.is_some() => {

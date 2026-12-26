@@ -97,6 +97,8 @@ struct Model {
     /// Whether it had collision boxes, or one slope.
     solid: bool,
     ramp: bool,
+    /// The parts of its first leaf if it is a door.
+    leaf: Option<std::ops::Range<usize>>,
 }
 /// A box in the axes of the ruin.
 #[derive(Clone, Copy)]
@@ -650,6 +652,7 @@ impl State {
             parts: vec![],
             solid: false,
             ramp: false,
+            leaf: None,
         };
         for name in self.aliases.get(id).into_iter().flatten() {
             let at = self.locations.models.iter().position(|m| m.id == *name);
@@ -662,6 +665,16 @@ impl State {
             model.solid |= data["colliders"].as_u64().is_some_and(|n| n > 0);
             model.solid |= data["boxes"].is_array();
             model.ramp |= data["ramp"] == json!(true);
+            let usage = data["usable"].as_array();
+            if model.leaf.is_none()
+                && usage.is_some_and(|u| {
+                    u.iter()
+                        .any(|u| matches!(u["kind"].as_str(), Some("door" | "gate")))
+                })
+            {
+                let from = model.parts.len();
+                model.leaf = Some(from..from + parts.len());
+            }
             for (part, origin) in parts.iter().zip(&self.locations.models[at].parts) {
                 let id = part["id"].as_str().unwrap_or_default();
                 let mat = id.rsplit_once('-').map_or(id, |s| s.0).to_owned();
@@ -722,6 +735,10 @@ impl State {
         let mut fires = vec![];
         for (owner, (_, id, local, _)) in places.iter().enumerate() {
             let model = models[id].as_ref().expect("a known model");
+            // Doors stand or fall with the wall around them.
+            if model.leaf.is_some() {
+                continue;
+            }
             for (part, p) in model.parts.iter().enumerate() {
                 let points = p.body.mesh().vertices.iter().map(|v| local.to(*v));
                 let bounds = Bounds::new(points);
@@ -918,6 +935,29 @@ impl State {
             .filter(|r| r.bounds.hi.z > 0.45 && r.bounds.lo.z < 1.4)
             .map(|r| r.bounds)
             .collect();
+        for (owner, (_, id, local, _)) in places.iter().enumerate() {
+            let model = models[id].as_ref().expect("a known model");
+            let Some(leaf) = &model.leaf else { continue };
+            let glows = |p: &Part| {
+                let m = self.materials.get(&p.mat);
+                m.is_some_and(|m| m.get("emission").is_some())
+            };
+            let hash = |s: u32| {
+                let [x, y] = [local.at.x, local.at.y].map(|v| (v * 100.).round() as i64);
+                c.hash(s, x, y)
+            };
+            let old = c.ruin >= COLD && hash(51) < 0.45;
+            let dead = cold && model.parts.iter().any(glows);
+            if !old && !dead && hangs(model, local, &ruin, &kept) {
+                continue;
+            }
+            changed[owner] = true;
+            if hash(52) < 0.6 {
+                let parts = model.parts[leaf.clone()].iter();
+                let parts = parts.filter(|p| !(cold && glows(p))).collect::<Vec<_>>();
+                lay(&parts, local, hash(53) - 0.5, &standing, &mut pools);
+            }
+        }
         // Slabs and paving. Outside, rubble lies on the terrain.
         let floors: Vec<Bounds> = kept
             .iter()
@@ -1299,6 +1339,67 @@ impl State {
         self.prototypes.retain(|_| k.next() == Some(&true));
         let mut k = keep.iter();
         self.locations.models.retain(|_| k.next() == Some(&true));
+    }
+}
+/// Whether the wall still stands on both sides of a door and above it.
+fn hangs(door: &Model, local: &Frame, ruin: &Ruin<'_>, kept: &[Rest]) -> bool {
+    let corners = door.parts.iter().flat_map(|p| &p.body.mesh().vertices);
+    let b = Bounds::new(corners.copied());
+    let y = 0.5 * (b.lo.y + b.hi.y);
+    let there = |p: Vec3| {
+        let point = Bounds { lo: p, hi: p };
+        kept.iter().any(|r| r.bounds.meets(&point, 0.1))
+    };
+    let side = [b.lo.x - 0.1, b.hi.x + 0.1];
+    let walls = side.iter().all(|x| {
+        let high = [0.3, 0.6, 0.95].map(|k| local.to(Vec3::new(*x, y, k * b.hi.z)));
+        high.into_iter().all(there)
+    });
+    let mid = 0.5 * (b.lo.x + b.hi.x);
+    // Steps between both ends show a hole in the lintel.
+    let lintel = (0..=8).all(|i| {
+        let x = side[0] + (side[1] - side[0]) * f64::from(i) / 8.;
+        let p = local.to(Vec3::new(x, y, b.hi.z));
+        ruin.sky(p.x, p.y) > p.z + 0.15
+    });
+    let floor = local.at.z <= FLOOR || there(local.to(Vec3::new(mid, y, -0.1)));
+    walls && lintel && floor && there(local.to(Vec3::new(mid, y, b.hi.z + 0.1)))
+}
+/// A leaf that has come off lies on the floor before its doorway.
+fn lay(
+    parts: &[&Part],
+    local: &Frame,
+    turn: f64,
+    standing: &[Bounds],
+    pools: &mut BTreeMap<Key, Vec<Piece>>,
+) {
+    if local.at.z > FLOOR {
+        return;
+    }
+    let all = parts.iter().flat_map(|p| &p.body.mesh().vertices);
+    let b = Bounds::new(all.copied());
+    let down = Frame::new(Vec3::new(0.4 * turn, -0.35, 0.012 - b.lo.y), 50. * turn, 1.);
+    let to = |v: Vec3| local.to(down.to(Vec3::new(v.x, -v.z, v.y)));
+    let points = parts.iter().flat_map(|p| &p.body.mesh().vertices);
+    let place = Bounds::new(points.map(|v| to(*v)));
+    if parts.is_empty() || standing.iter().any(|o| place.meets(o, 0.)) {
+        return;
+    }
+    let key = key(0., &place);
+    let axes = shared(key);
+    for p in parts {
+        let mesh = p.body.mesh();
+        let points: Vec<_> = mesh
+            .vertices
+            .iter()
+            .map(|v| point(axes.back(to(*v))))
+            .collect();
+        pools.entry(key).or_default().push(Piece {
+            mat: p.mat.clone(),
+            value: json!({"shape":{"mesh":{"vertices":points,"triangles":mesh.triangles}}}),
+            origin: broken(p.origin),
+            boxes: vec![],
+        });
     }
 }
 /// Middle and size of the flat faces along a broken edge.

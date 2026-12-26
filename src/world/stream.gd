@@ -268,7 +268,7 @@ func _take(parent: Node, parts: Array) -> void:
         child.owner = null
         parts.append([parent, child])
         # Bodies stay whole. Adding shapes one by one builds them each time.
-        if child.name == &"Collision" and not child is CollisionObject3D:
+        if child.name in [&"Collision", &"Use"] and not child is CollisionObject3D:
             _take(child, parts)
 
 func _attach(until: int) -> void:

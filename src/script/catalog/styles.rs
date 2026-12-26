@@ -83,7 +83,8 @@ mod stone;
 mod temple;
 mod timber;
 mod underworld;
-use super::furnish::{Door, Floor};
+use super::furnish::{Door, Floor, hang::Gate};
+use super::goods::doors::Arch;
 use openings::{Hooks, Span};
 
 /// What a style chooses unless the script says otherwise.
@@ -191,6 +192,28 @@ mat ThAbyssStone 8a3a30 detail=oxide frequency=1.1 contrast=1 bump=.34 rough=.5 
     },
 ];
 
+/// `doors=` of a hall: the number of its doorways, and whether doors hang in
+/// them: `doors=true`, or `doors=2,true` for both ends.
+pub(super) fn doorways(w: &mut Words<'_>) -> Result<(usize, bool)> {
+    let Some(value) = w.pop("doors") else {
+        return Ok((1, false));
+    };
+    let (n, hinged) = value.split_once(',').unwrap_or(match value {
+        "true" => ("1", "true"),
+        "false" => ("1", "false"),
+        n => (n, "false"),
+    });
+    match (n, hinged) {
+        ("0" | "1" | "2", "true" | "false") => {
+            Ok((usize::from(n.as_bytes()[0] - b'0'), hinged == "true"))
+        }
+        _ => Err(
+            error("use doors=0, 1 or 2, or doors=true and doors=2,true for doors that open")
+                .detail("option", "doors"),
+        ),
+    }
+}
+
 fn option<'a>(w: &mut Words<'a>, key: &str, all: &[&str], usual: &'a str) -> Result<&'a str> {
     let name = w.pop(key).unwrap_or(usual);
     if !all.contains(&name) {
@@ -252,7 +275,7 @@ impl Area {
         };
         let mut set = Setup::parse(w, style)?;
         set.fit = self.fit(style);
-        let doors = w.whole("doors", 1, 2)?;
+        let (doors, hinged) = doorways(w)?;
         let spare = if set.roof == "open" {
             0
         } else {
@@ -265,6 +288,8 @@ impl Area {
         if set.roof != "open" {
             kit.hang(lamps, &[]);
         }
+        kit.hinged = hinged;
+        kit.dim = self.uses("lamp");
         kit.bowls = lamps > 0 && self.left_lamps() >= lamps + CORNERS;
         kit.draw();
         let mut floor = Floor {
@@ -283,6 +308,15 @@ impl Area {
                     half: hole.half,
                     outside: true,
                 });
+                if hinged {
+                    let y = (side as f64 - 1.) * kit.half[1];
+                    let yaw = if side == 0 { 180. } else { 0. };
+                    let mut gate = kit.passage(site, ([0., y], yaw), &hole);
+                    gate.style.clone_from(&floor.style);
+                    gate.line = self.line;
+                    gate.ruin.clone_from(&self.falling);
+                    self.gates.push(gate);
+                }
             }
         }
         if let Some(h) = kit.light {
@@ -517,6 +551,11 @@ struct Kit<'a> {
     hang: Vec<[f64; 2]>,
     /// Whether bowls of embers in the corners give light.
     bowls: bool,
+    /// Whether doors hang in the doorways, in the place of open leaves that
+    /// belong to the wall.
+    hinged: bool,
+    /// Whether the lamps can be put out.
+    dim: bool,
     rng: Rng,
     /// Finished models by name, then the lines that place them.
     models: Vec<(String, String)>,
@@ -697,6 +736,8 @@ impl<'a> Kit<'a> {
             ceiling: height,
             hang: vec![],
             bowls: false,
+            hinged: false,
+            dim: false,
             rng: Rng(seed(&site.id, 0x51e5)),
             models: vec![],
             text: String::new(),
@@ -806,6 +847,27 @@ impl Kit<'_> {
         } else {
             self.site.put(part, -x, y, 0.)
         };
+    }
+    /// An opening at a place on a wall, for a door that fits into it.
+    fn passage(&self, site: &Site, ([x, y], yaw): ([f64; 2], f64), hole: &Hole) -> Gate {
+        let [x, y] = site.turn(x, y);
+        Gate {
+            at: site.at + Vec3::new(x, y, 0.),
+            yaw: site.yaw + yaw,
+            arch: Arch {
+                half: hole.half,
+                spring: hole.spring,
+                rise: hole.rise,
+                point: hole.point,
+            },
+            deep: self.thick,
+            style: String::new(),
+            outside: true,
+            room: [String::new(), site.id.clone()],
+            line: 0,
+            ruin: String::new(),
+            area: self.size[0] * self.size[1],
+        }
     }
     /// Which end walls have a door: near, then far.
     fn gates(&self) -> [bool; 2] {
@@ -1205,7 +1267,12 @@ impl Kit<'_> {
         if self.hang.is_empty() {
             return;
         }
-        self.model("Lamp", false, body);
+        if self.dim {
+            let body = super::goods::uses::hanging(body, self.style.materials);
+            self.model("Lamp", false, &body);
+        } else {
+            self.model("Lamp", false, body);
+        }
         for [x, y] in std::mem::take(&mut self.hang) {
             self.text += &self.site.put("Lamp", x, y, 0.);
         }

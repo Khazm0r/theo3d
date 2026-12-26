@@ -1102,7 +1102,9 @@ impl Kit<'_> {
         let side = self.thick - h.recess + under;
         let room = p.mid - p.half - self.thick + h.recess - 3. * h.rib;
         let slide = if open { room.min(0.85 * p.half) } else { 0. };
-        s += &self.station_leaves(p, &line, [rim, out, slide], goal, h);
+        if !(open && self.hinged) {
+            s += &self.station_leaves(p, &line, [rim, out, slide], goal, h);
+        }
         let u = [p.mid - p.half - rim, p.mid + p.half + rim];
         // Larger plates around a control wall, which has enough small parts.
         let k = if goal { 1.3 } else { 1. };

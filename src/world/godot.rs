@@ -256,6 +256,9 @@ fn boxes(scene: &mut String, models: &[Model], used: impl Fn(usize) -> bool) {
     }
 }
 
+/// The script of doors, lamps and other things to use.
+const USE: &str = "[ext_resource type=\"Script\" path=\"use.gd\" id=\"8_use\"]\n";
+
 /// Collision heights of a model: resource, middle and scale.
 type Fields = std::collections::BTreeMap<usize, Vec<(String, Vec3, f64)>>;
 
@@ -337,12 +340,27 @@ pub(super) fn save(
     staged: Option<(&theo_render::Look, Bounds)>,
     (actors, dressed, zones, lamps, far, tiles, marks): Extras<'_>,
 ) -> Result<Vec<String>> {
+    // Doors, lids and flames get nodes of their own.
+    let used = super::usable::apart(job, batches, far, lamps);
+    let (batches, far, things) = used
+        .as_ref()
+        .map_or((batches, far, &[][..]), |(b, f, t)| (&b[..], f, &t[..]));
     let apart = tiles.is_some_and(|_| !land(job, models, batches).is_empty());
-    let parted = tiles.map(|(side, _)| (side, tiles::split(job, models, batches, far, side)));
+    let parted = tiles.map(|(side, _)| {
+        let parts = tiles::split(job, models, batches, far, things, side);
+        (side, parts)
+    });
     let whole = batches;
     let (batches, far) = parted.as_ref().map_or((batches, far), |(_, (rest, _))| {
         (&rest.batches[..], &rest.far)
     });
+    if !things.is_empty() {
+        fs::write(dir.join("use.gd"), include_str!("godot/use.gd"))?;
+    }
+    let mut files: Vec<_> = (things.iter().take(1))
+        .map(|_| "use.gd".to_owned())
+        .collect();
+    let things = if tiles.is_some() { &[][..] } else { things };
     let streamed = parted
         .as_ref()
         .map(|(side, (_, parts))| {
@@ -387,6 +405,7 @@ pub(super) fn save(
         + usize::from(streamed.is_some())
         + 2 * usize::from(distant)
         + marks.map_or(0, marks::count)
+        + usize::from(!things.is_empty())
         + soils.as_ref().map_or(0, |s| s.steps());
     writeln!(
         scene,
@@ -409,6 +428,9 @@ pub(super) fn save(
     }
     if streamed.is_some() {
         scene.push_str("[ext_resource type=\"Script\" path=\"stream.gd\" id=\"6_stream\"]\n");
+    }
+    if !things.is_empty() {
+        scene.push_str(USE);
     }
     if distant {
         scene.push_str(
@@ -505,6 +527,9 @@ pub(super) fn save(
             Some("Collision"),
         );
     }
+    if !things.is_empty() {
+        super::usable::nodes(&mut scene, job, models, things);
+    }
     live.nodes(&mut scene);
     if !lamps.is_empty() {
         lamps.nodes(&mut scene, job, models);
@@ -523,7 +548,7 @@ pub(super) fn save(
     if write_script {
         fs::write(dir.join("world.gd"), include_str!("world.gd"))?;
     }
-    let mut files = streamed.map_or(vec![], |(names, _)| names);
+    files.extend(streamed.map_or(vec![], |(names, _)| names));
     files.extend(soils.iter().flat_map(|s| s.files()).map(str::to_owned));
     Ok(files)
 }

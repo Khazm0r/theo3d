@@ -1,7 +1,7 @@
 //! Where a person can stand and go. The same rules as `tools/engine/walk.gd`
 //! on the same boxes, slopes and height fields that a game gets, so a script
 //! can be checked without an engine.
-use super::{HeightField, Input, Vec3};
+use super::{HeightField, Input, Instance, Vec3};
 use std::collections::{HashMap, HashSet};
 
 /// Half the width and the height of a person, in metres.
@@ -19,9 +19,10 @@ const CRACK: f64 = 0.002;
 const HASH: f64 = 1.;
 
 /// A collision box, turned around Z. A ramp fills its lower half along +Y.
-struct Block {
-    mid: Vec3,
-    half: Vec3,
+#[derive(Clone)]
+pub(super) struct Block {
+    pub mid: Vec3,
+    pub half: Vec3,
     turn: (f64, f64),
     ramp: bool,
     /// Where the origin of a winding step lies beside its middle.
@@ -29,9 +30,26 @@ struct Block {
     /// Rise of its upper and lower side along X.
     slope: f64,
     /// Placement it belongs to.
-    owner: usize,
+    pub owner: usize,
 }
 impl Block {
+    /// A box of a model, by its middle and size, at a placement.
+    pub fn new(item: &Instance, (mid, size): (Vec3, Vec3), ramp: bool, owner: usize) -> Self {
+        Self {
+            mid: item.transform(mid),
+            half: size * (0.5 * f64::from(item.scale)),
+            turn: libm::sincos(f64::from(item.yaw).to_radians()),
+            ramp,
+            wind: None,
+            slope: 0.,
+            owner,
+        }
+    }
+    /// Where its X and Y point.
+    pub fn axes(&self) -> [Vec3; 2] {
+        let (s, c) = self.turn;
+        [Vec3::new(c, s, 0.), Vec3::new(-s, c, 0.)]
+    }
     fn local(&self, x: f64, y: f64) -> [f64; 2] {
         let (s, c) = self.turn;
         let [x, y] = [x - self.mid.x, y - self.mid.y];
@@ -248,18 +266,17 @@ impl<'a> Hall<'a> {
                 let mid = item.transform(h.center);
                 hall.fields.push(Field::new(h, mid, h.step * scale));
             }
+            // People open doors on their way.
+            let usable = &input.job.prototypes[item.model].usable;
+            let open = usable.iter().find_map(|u| u.way.pose(item, 1.));
+            let item = open.as_ref().unwrap_or(item);
             for b in &model.boxes {
                 let (mid, size) = b.shape();
-                let block = Block {
-                    mid: item.transform(mid),
-                    half: size * (0.5 * scale),
-                    turn: libm::sincos(f64::from(item.yaw).to_radians()),
-                    ramp: model.ramp,
+                hall.add(Block {
                     wind: model.wind.then_some(-mid.x * scale),
                     slope: b.slope,
-                    owner,
-                };
-                hall.add(block);
+                    ..Block::new(item, (mid, size), model.ramp, owner)
+                });
             }
         }
         hall
@@ -277,6 +294,18 @@ impl<'a> Hall<'a> {
             }
         }
         self.blocks.push(b);
+    }
+    /// Boxes around a place, each of them once.
+    pub fn within(&self, p: Vec3, reach: f64) -> Vec<&Block> {
+        let mut list: Vec<_> = (cell(p.x - reach)..=cell(p.x + reach))
+            .flat_map(|i| (cell(p.y - reach)..=cell(p.y + reach)).map(move |j| (i, j)))
+            .filter_map(|c| self.cells.get(&c))
+            .flatten()
+            .copied()
+            .collect();
+        list.sort_unstable();
+        list.dedup();
+        list.into_iter().map(|i| &self.blocks[i as usize]).collect()
     }
     pub fn is_empty(&self) -> bool {
         self.blocks.is_empty() && self.fields.is_empty()

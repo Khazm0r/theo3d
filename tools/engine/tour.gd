@@ -101,6 +101,7 @@ func tour(route: Dictionary) -> void:
     space = root.world_3d.direct_space_state
     capsule.radius = radius + 0.01
     capsule.height = HEIGHT
+    find_doors()
     meshes()
     body = CharacterBody3D.new()
     var hull := CollisionShape3D.new()
@@ -131,7 +132,7 @@ func tour(route: Dictionary) -> void:
     var speed := await measure(vector(route.view))
     await worst(speed)
     sheet()
-    print("THEO_TOUR ", JSON.stringify({"goals": goals, "reached": reached,
+    print("THEO_TOUR ", JSON.stringify({"goals": goals, "reached": reached, "doors": opened,
         "metres": snappedf(metres, 0.1), "frames": speed, "shots": shots, "issues": issues,
         "adapter": RenderingServer.get_video_adapter_name(), "audio": AudioServer.get_driver_name()}))
     quit(0)
@@ -152,13 +153,14 @@ func meshes() -> void:
 func rooms(leg: Dictionary) -> int:
     var start := vector(leg.start)
     await around(start, wide())
+    await open_at(start)
     var begin = ground(start + Vector3.UP * 0.5, 2.0)
     if begin == null or not fits(begin):
         issue("start", start, "nobody can stand at the start, move the things away", leg)
         return 0
     origin = begin
     blocked = {}
-    flood(begin, Vector2i.ZERO)
+    await search(begin, Vector2i.ZERO)
     body.position = begin + Vector3.UP * 0.05
     body.velocity = Vector3.ZERO
     await physics_frame
@@ -189,7 +191,7 @@ func rooms(leg: Dictionary) -> int:
                 if i != missed and nodes[i].distance_squared_to(body.position) < nodes[last].distance_squared_to(body.position):
                     last = i
             await around(nodes[last], wide())
-            flood(nodes[last], spots[last])
+            await search(nodes[last], spots[last])
             at = 0
         if done:
             reached += 1

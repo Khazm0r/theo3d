@@ -38,6 +38,9 @@ var origin := Vector3.ZERO
 # Places where the body got stuck. Another way may lead around them.
 var blocked := {}
 var metres := 0.0
+# Doors and gates with the reach of their leaves, and how many were opened.
+var doors := []
+var opened := 0
 var missed := 0
 # The node `Tiles` of the area, if it has one.
 var stream: Node
@@ -69,6 +72,7 @@ func run(area: Node) -> void:
     for i in 3:
         await physics_frame
     space = root.world_3d.direct_space_state
+    find_doors()
     var start = null
     # Name, middle of the floor and half the size of each goal.
     var goals := []
@@ -117,6 +121,7 @@ func run(area: Node) -> void:
     if start == null:
         start = goals[0][1]
     await around(start, wide())
+    await open_at(start)
     var begin = ground(start + Vector3.UP * 1.0, 3.0)
     if begin == null or not fits(begin):
         # Beside furniture or a column, for example.
@@ -132,7 +137,7 @@ func run(area: Node) -> void:
         finish(["no room to stand at the start"], 0)
         return
     origin = begin
-    flood(begin, Vector2i.ZERO)
+    await search(begin, Vector2i.ZERO)
     var failed := []
     body = CharacterBody3D.new()
     var hull := CollisionShape3D.new()
@@ -167,7 +172,7 @@ func run(area: Node) -> void:
                     last = i
             var from := nodes[last]
             await around(from, wide())
-            flood(from, spots[last])
+            await search(from, spots[last])
             at = 0
         if done:
             reached += 1
@@ -202,6 +207,7 @@ func around(at: Vector3, far: float) -> void:
     # New shapes count from the next step of the physics on.
     await physics_frame
     await physics_frame
+    find_doors()
 
 # A way along the grid comes first. A body walks it best and it is found fast.
 func nearest(goal: Array) -> int:
@@ -227,7 +233,7 @@ func closest(goal: Array) -> int:
 
 func finish(failed: Array, reached: int) -> void:
     print("THEO_WALK ", JSON.stringify({"failed": failed, "reached": reached,
-        "cells": nodes.size(), "goals": kinds, "metres": snappedf(metres, 0.1)}))
+        "cells": nodes.size(), "goals": kinds, "doors": opened, "metres": snappedf(metres, 0.1)}))
     quit(1 if failed else 0)
 
 # The height of the terrain, below all that stands on it.
@@ -264,6 +270,61 @@ func fits(foot: Vector3) -> bool:
     # On a slope a round foot floats a little above the ground below it.
     query.transform.origin = foot + Vector3.UP * (HEIGHT * 0.5 + 0.12)
     return space.intersect_shape(query, 1).is_empty()
+
+# Whatever swings or slides beside the way. A lid does not.
+func find_doors() -> void:
+    # Tiles bring doors along and take them away again.
+    doors = doors.filter(func(d): return is_instance_valid(d[0]) and d[0].is_inside_tree())
+    var known := doors.map(func(d): return d[0])
+    for thing in get_nodes_in_group("theo_use"):
+        if thing in known or not thing.has_method("set_open"):
+            continue
+        var far := 0.0
+        for move in thing.moves:
+            if move[1] == "slide":
+                far = maxf(far, 0.8)
+            elif absf(move[2].y) > 0.99:
+                for hull in thing.get_node(NodePath(move[0])).find_children("*", "CollisionShape3D", false, false):
+                    far = maxf(far, Vector2(hull.position.x, hull.position.z).length() + 0.5 * hull.shape.size.x)
+        if far > 0.0:
+            doors.append([thing, far])
+
+# A person knows that doors open, so the search sees all of them open.
+func search(begin: Vector3, spot: Vector2i) -> void:
+    if doors.is_empty():
+        flood(begin, spot)
+        return
+    var shut := doors.filter(func(d): return not d[0].is_open)
+    for d in shut:
+        d[0].set_open(true)
+    for i in 2:
+        await physics_frame
+    flood(begin, spot)
+    for d in shut:
+        d[0].set_open(false)
+    for i in 2:
+        await physics_frame
+
+# The way often begins in a doorway, where the closed leaves are.
+func open_at(start: Vector3) -> void:
+    var near := doors.filter(func(d): return not d[0].is_open and d[0].global_position.distance_to(start) < d[1] + radius)
+    for d in near:
+        d[0].set_open(true)
+        opened += 1
+    if near:
+        for i in 2:
+            await physics_frame
+
+# Open the doors ahead from where their leaves pass in front of the body.
+func open_doors() -> void:
+    for d in doors:
+        var thing: Node3D = d[0]
+        if thing.is_open or thing.global_position.distance_to(body.position) > d[1] + radius + 0.6:
+            continue
+        thing.open()
+        opened += 1
+        if thing.is_open:
+            await thing.moved
 
 func key(x: int, y: float, z: int) -> Vector3i:
     return Vector3i(x, roundi(y / 0.8), z)
@@ -334,6 +395,7 @@ func walk(way: Array[int]):
         var target := nodes[i]
         await around(body.position, 20.0)
         var tries := 0
+        await open_doors()
         while true:
             var gap := target - body.position
             var high := gap.y

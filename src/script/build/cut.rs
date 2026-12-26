@@ -20,6 +20,8 @@ impl Body {
         let angle = w.vector("angle", O)?;
         w.finish()?;
         positive(size.min_element())?;
+        // A lid is cut without its chest.
+        let still: Vec<_> = self.parts.drain(..self.from).collect();
         if self.parts.is_empty() {
             return Err(error("put cut after the shapes it cuts"));
         }
@@ -100,7 +102,8 @@ impl Body {
         if parts.len() > theo_io::MAX_PARTS * 64 {
             return Err(Diagnostic::limit("parts", theo_io::MAX_PARTS * 64));
         }
-        self.parts = parts;
+        self.parts = still;
+        self.parts.append(&mut parts);
         Ok(())
     }
 }

@@ -6,6 +6,7 @@
 //! A finding that is wrong costs more trust than one that is missing. In
 //! doubt a check stays silent.
 mod body;
+mod doors;
 pub(crate) mod fit;
 mod marks;
 mod memo;

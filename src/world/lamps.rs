@@ -29,6 +29,12 @@ pub(crate) struct Glow {
     flicker: f64,
 }
 
+impl Glow {
+    pub fn place(&self) -> Vec3 {
+        Vec3::from_array(self.at)
+    }
+}
+
 /// What a `light` line says about the game. The renderer ignores it.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Tag {
@@ -174,6 +180,14 @@ impl Lamps {
             ..b
         })
     }
+
+    /// Where every lamp is, those of `light` lines too.
+    pub fn spots(&self) -> impl Iterator<Item = Vec3> {
+        let lights = self.lights.iter().filter_map(|(l, _)| l.at);
+        let flames = self.flames.iter().map(|f| f.at);
+        flames.chain(lights.map(Vec3::from_array))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.flames.is_empty() && self.lights.is_empty()
     }

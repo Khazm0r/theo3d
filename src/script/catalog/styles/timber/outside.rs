@@ -479,7 +479,7 @@ impl Kit<'_> {
         // The leaves stand open, flat on the wall.
         let wide = (o.half - 0.02).min(o.mid - a + 0.4);
         let tall = o.spring - 0.03;
-        for d in [-1., 1.] {
+        for d in [-1., 1.].into_iter().filter(|_| !self.hinged) {
             let at = |t: f64| o.mid + d * (o.half + 0.03 + wide * t);
             let face = y + 0.055;
             let n = (wide / 0.19).round().clamp(2., 8.) as usize;

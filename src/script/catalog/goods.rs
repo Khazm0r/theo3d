@@ -4,9 +4,11 @@ use super::spaces::{block, neat, show};
 use super::styles::own::Group;
 use super::styles::{beam, cylinder, lathe, loft, plate};
 use super::*;
+pub(super) mod doors;
 mod outside;
 mod seats;
 mod stores;
+pub(super) mod uses;
 mod worked;
 pub(super) use seats::{decks, home::bath};
 pub(super) use stores::Hold;
@@ -38,7 +40,7 @@ pub(super) fn variants(name: &str) -> usize {
         _ => 1,
     }
 }
-pub(super) const THINGS: [Thing; 37] = [
+pub(super) const THINGS: [Thing; 38] = [
     Thing {
         name: "table",
         size: [1.8, 0.9, 0.75],
@@ -260,6 +262,12 @@ pub(super) const THINGS: [Thing; 37] = [
         size: [2.3, 2., 2.25],
         boxes: 6,
         make: seats::home::tombs::cage,
+    },
+    Thing {
+        name: "door",
+        size: [1.05, 0.12, 2.15],
+        boxes: 0,
+        make: doors::door,
     },
 ];
 pub(super) fn find(kind: &str) -> Option<&'static Thing> {
@@ -615,7 +623,7 @@ const GREEN: &str = "33483d detail=stone frequency=9 contrast=.3 bump=.04 rough=
 const BREAD: &str = "b77a3c detail=stone frequency=16 contrast=.35 bump=.08 rough=.86 smooth=60";
 
 /// A thing under construction. The makers append lines of TheoScript.
-struct Good {
+pub(super) struct Good {
     /// Name of the style, `stone` for plain country furniture.
     style: &'static str,
     prefix: &'static str,
@@ -694,6 +702,30 @@ fn slim(text: &str, materials: &[(String, String)]) -> String {
 }
 
 impl Area {
+    /// `interactive`, or `interactive chests,seats` for only some things.
+    pub(super) fn interactive(&mut self, w: &mut Words<'_>) -> Result<()> {
+        if !self.wares.is_empty() || self.made.contains("prefab good") {
+            return Err(error("put interactive before the first thing it is for"));
+        }
+        let names = uses::WORDS.map(|(n, _)| n);
+        if !w.has() {
+            self.usable.extend(names);
+            return Ok(());
+        }
+        for name in w.next("things to use")?.split(',') {
+            let Some(known) = names.iter().find(|n| **n == name) else {
+                let why = format!("use interactive {}", names.join(","));
+                return Err(error(why));
+            };
+            self.usable.insert(known);
+        }
+        Ok(())
+    }
+    /// Whether things of a kind can be used in this scene.
+    pub(super) fn uses(&self, thing: &str) -> bool {
+        let mut all = uses::WORDS.iter();
+        all.any(|(word, list)| list.contains(&thing) && self.usable.contains(word))
+    }
     /// Define `kind` as model `name`. Without `style` it follows the hall.
     pub(super) fn good(
         &mut self,
@@ -702,6 +734,18 @@ impl Area {
         style: Option<&str>,
         options: &str,
         variant: usize,
+    ) -> Result<()> {
+        self.formed(name, thing, style, options, variant, &|g| thing.build(g))
+    }
+    /// The same with a drawing of its own, such as a door for one opening.
+    pub(super) fn formed(
+        &mut self,
+        name: &str,
+        thing: &'static Thing,
+        style: Option<&str>,
+        options: &str,
+        variant: usize,
+        make: &dyn Fn(&mut Good),
     ) -> Result<()> {
         ident(name)?;
         let style = style.unwrap_or(if self.mood.is_empty() {
@@ -716,7 +760,10 @@ impl Area {
         };
         self.known.things.insert(name.to_owned(), thing.name);
         let mut g = Good::new(look, thing, self.quality, variant);
-        thing.build(&mut g);
+        make(&mut g);
+        if self.uses(thing.name) {
+            uses::fit(&mut g, thing.name);
+        }
         let mut all: Vec<_> = look
             .materials
             .iter()

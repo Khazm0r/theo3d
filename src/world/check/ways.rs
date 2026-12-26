@@ -67,10 +67,10 @@ impl Item<'_> {
 
 pub(super) fn inspect(scene: &Scene<'_>, rooms: &[Zone]) -> Vec<Finding> {
     let hall = Hall::new(scene.input, loose(scene, rooms));
-    let mut list = vec![];
     if hall.is_empty() {
-        return list;
+        return vec![];
     }
+    let mut list = super::doors::inspect(scene, &hall);
     let walk = Walk { scene, hall };
     list.extend(walk.houses());
     for r in rooms.iter().filter(|r| r.group.is_empty()) {
@@ -189,6 +189,17 @@ impl Walk<'_> {
             (item, self.scene.name(item))
         };
         let mut f = match t {
+            // The hall knows doors only as they stand open.
+            Trouble::Blocked(at, i) | Trouble::Narrow(at, _, i) if self.moves(i) => {
+                let (item, model) = name(i);
+                let fix = format!(
+                    "{model} blocks the way when it is open, let it open to the other side or farther"
+                );
+                Finding {
+                    model,
+                    ..Finding::new("door", at, item.line, fix)
+                }
+            }
             Trouble::Blocked(at, i) => {
                 let (item, model) = name(i);
                 let fix = if self.hall.loose[i] {
@@ -233,6 +244,12 @@ impl Walk<'_> {
         };
         room.clone_into(&mut f.room);
         f
+    }
+
+    fn moves(&self, i: usize) -> bool {
+        let model = self.scene.items[i].place.model;
+        let usable = &self.scene.input.job.prototypes[model].usable;
+        usable.iter().any(|u| u.way.stands())
     }
 
     /// Whether a place is the top of a bed or a chest, or belongs to the pool

@@ -100,6 +100,12 @@ pub(crate) struct Prototype {
     /// Nothing is drawn beyond this distance.
     #[serde(skip)]
     pub until: Option<f32>,
+    /// What moves, burns or carries somebody at every placed copy.
+    #[serde(
+        default,
+        deserialize_with = "crate::document::value::bounded::<_, _, 17>"
+    )]
+    pub usable: Vec<crate::world::usable::Usage>,
 }
 /// A collision box that may rise along X.
 #[derive(Clone, Copy, Debug, Deserialize)]

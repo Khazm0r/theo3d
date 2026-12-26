@@ -136,6 +136,32 @@ Defaults are Stone, Bronze, Copper, Gold, Bark, Moss, Leaf, Iron, Water, Foam an
 
 Trail and scatter accept `seed`, `snap`, `spacing`, and single values or increasing ranges for `scale` and `yaw`. Scatter also accepts a range for `z`. With `snap=true` Z is the offset above terrain. A positive spacing reserves the centre for subsequent scatter, with the larger of the two radii used as minimum XY distance. This is a centre test. Check the actual footprint and collisions after manual placements and moves.
 
+### Parts that move and burn
+
+A line `usable` in a model says what a player can do with it. The shapes below a `turn`, `slide`, `lamp` or `flame` line belong to it, up to the next one.
+
+```text
+mat Wood 7a5636 detail=wood
+model Trunk colliders=1
+ box Wood 0,0,.2 .8,.5,.4
+ cut 0,0,.26 .7,.4,.3
+ usable turn at=0,.25,.4 axis=1,0,0 angle=-100 as=chest
+ box Wood 0,0,.45 .8,.5,.1
+end
+put Trunk 0,0,0
+```
+
+| Line | Meaning |
+| --- | --- |
+| `usable turn at=V` | Turns around a line through that point. `axis=0,0,1`, `angle=90` in degrees, counter-clockwise around the axis, `time=.8` seconds |
+| `usable slide by=V` | Moves this far, `time=.8` |
+| `usable lamp` | Glowing parts that turn dark when the lamp is off. The `glow` lines of the model go with it |
+| `usable flame` | Parts that disappear when the fire is out |
+| `usable fixed` | The following shapes stand still again |
+| `usable sit at=V yaw=0` `usable lie at=V yaw=0` | A place for a person, who looks along -Y. Lying, the feet point there |
+
+Draw the model closed. `as=NAME` tells the game what it is, `colliders=1` is the number of boxes that move along. A `cut` only reaches shapes since the last of these lines, so a lid is hollowed without its chest. A model takes 16 such lines. The [check](check.md) opens every part and reports `door` if it hits something or closes the way.
+
 ### Beside another copy
 
 Theo measures both models, so no position has to be calculated.

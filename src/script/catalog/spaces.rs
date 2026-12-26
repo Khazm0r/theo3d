@@ -1,6 +1,7 @@
 //! Large spaces with a given free size: hall, cave, canyon and landscape.
 //! Dimensions are in metres, the entrance lies towards -Y.
-use super::furnish::{Door, Floor};
+use super::furnish::{Door, Floor, hang::Gate};
+use super::goods::doors::Arch;
 use super::*;
 use theo_geom::Vec3;
 
@@ -178,6 +179,29 @@ impl Wall<'_> {
         );
         [s, arch]
     }
+    /// What the stones around a doorway leave free.
+    fn outline(&self, g: &Gap) -> Arch {
+        let half = 0.5 * g.width;
+        if self.arch == "flat" {
+            return Arch {
+                half,
+                spring: g.top,
+                rise: 0.,
+                point: 0.,
+            };
+        }
+        let rim = 0.078 * g.width;
+        let (rise, point) = match self.arch {
+            "round" => (half - rim, 0.),
+            _ => (0.8 * g.width, 0.65),
+        };
+        Arch {
+            half: half - rim,
+            spring: g.top - rise - 1.5 * rim,
+            rise,
+            point,
+        }
+    }
     /// The arch needs this height above the lower edge.
     fn needs(&self, width: f64) -> f64 {
         width
@@ -322,7 +346,9 @@ impl Area {
             .map_or(Ok(self.world_seed), crate::script::compile::to_seed)?;
         let line = crumble(ruin, seed, w.flag("lit")?, site);
         self.emit(&line)?;
+        self.falling.clone_from(&line);
         make(self, w)?;
+        self.falling.clear();
         if let Some(inside) = self.insides.get_mut(&site.id) {
             inside.ruin = line;
         }
@@ -353,7 +379,7 @@ impl Area {
         let windows = choice(w, "windows", &["tall", "high", "none"])?;
         let arch = choice(w, "arch", &["round", "pointed", "flat"])?;
         let roof = choice(w, "roof", &["beams", "vault", "flat", "open"])?;
-        let doors = w.whole("doors", 1, 2)?;
+        let (doors, hinged) = super::styles::doorways(w)?;
         let lamps = w.whole(
             "lamps",
             if roof == "open" {
@@ -498,6 +524,22 @@ impl Area {
             half: half_door,
             outside: false,
         }));
+        for i in 0..if hinged { doors } else { 0 } {
+            let side = 2. * i as f64 - 1.;
+            let [x, y] = site.turn(0., side * half[1]);
+            self.gates.push(Gate {
+                at: site.at + Vec3::new(x, y, 0.),
+                yaw: site.yaw + if i == 0 { 180. } else { 0. },
+                arch: wall.outline(&door),
+                deep: thick,
+                style: inside.style.clone(),
+                outside: true,
+                room: [String::new(), site.id.clone()],
+                line: self.line,
+                ruin: self.falling.clone(),
+                area: width * depth,
+            });
+        }
         if let Some(g) = gap {
             inside.windows(bays, bay, 0.5 * g.width, g.sill);
         }

@@ -89,6 +89,8 @@ impl Drawing {
             arch: _,
             roof: _,
             place: _,
+            hinged: _,
+            dim: _,
             q,
             half,
             bays,
@@ -170,7 +172,7 @@ impl Kit<'_> {
             self.entries,
             self.overhang,
             self.large,
-            self.bowls,
+            [self.bowls, self.hinged, self.dim],
             self.hang,
             self.place,
             self.boxes

@@ -5,6 +5,7 @@
 //! placements.
 mod bath;
 mod deck;
+pub(super) mod hang;
 mod kinds;
 mod map;
 use super::spaces::{neat, show};
@@ -89,6 +90,12 @@ pub(super) struct Floor {
     pub snap: bool,
     /// The line of the ruin around it, or nothing.
     pub ruin: String,
+    /// Where the leaves of doors pass: x0, x1, y0, y1.
+    pub swings: Vec<[f64; 4]>,
+    /// Open leaves from the hinge to the free edge. People walk around them.
+    pub leaves: Vec<[[f64; 2]; 2]>,
+    /// Chests open here.
+    pub lids: bool,
 }
 impl Floor {
     /// A point `deep` metres inside a doorway.
@@ -275,7 +282,7 @@ impl Area {
     /// Fill all rooms at the end of the script.
     pub(super) fn fulfil(&mut self, link: Link<'_>, memory: Option<&Memory>) -> Result<()> {
         let mut wishes = std::mem::take(&mut self.wishes);
-        if wishes.is_empty() {
+        if wishes.is_empty() && self.gates.is_empty() {
             return Ok(());
         }
         let line = self.line;
@@ -304,16 +311,31 @@ impl Area {
             };
             self.known.rooms.push((zone, w.kind));
         }
-        let world = World::read(&link(Source {
-            text: Cow::Borrowed(&self.text),
-            origins: self.origins.clone(),
-            linked: false,
-            quality: "",
-            styles: Styles::new(),
-            spaces: vec![],
-            frames: vec![],
-            known: Known::default(),
-        })?)?;
+        let read = |text: Cow<'_, str>| {
+            World::read(&link(Source {
+                text,
+                origins: self.origins.clone(),
+                linked: false,
+                quality: "",
+                styles: Styles::new(),
+                spaces: vec![],
+                frames: vec![],
+                known: Known::default(),
+            })?)
+        };
+        let world = read(Cow::Borrowed(&self.text))?;
+        // Doors were made for the house as it was, not for its rubble.
+        let whole = if self.gates.iter().any(|g| !g.ruin.is_empty()) {
+            let lines = self.text.split_inclusive('\n');
+            let lines = lines.map(|l| if head(l).0 == "crumble" { "#\n" } else { l });
+            Some(read(Cow::Owned(lines.collect()))?)
+        } else {
+            None
+        };
+        self.hang(whole.as_ref().unwrap_or(&world), &mut wishes)?;
+        for wish in &mut wishes {
+            wish.floor.lids = self.uses("chest");
+        }
         let mats = |l: &&str| matches!(head(l).0, "mat" | "material");
         self.paints = Some(self.text.lines().filter(mats).count());
         let sd = self.world_seed;
@@ -451,7 +473,13 @@ impl Area {
                 _ => *next % all,
             };
             let model = self.ware(thing, &floor.style, which)?;
-            let [x, y] = place([item.at[0], item.at[1]]);
+            let mut p = [item.at[0], item.at[1]];
+            if item.thing == "chest" && floor.lids {
+                // Its lid needs room behind the hinge.
+                let off = turned(item.yaw, [0., -LID]);
+                p = [p[0] + off[0], p[1] + off[1]];
+            }
+            let [x, y] = place(p);
             let at = show([x, y, floor.at.z + item.at[2]]);
             let yaw = neat((item.yaw + floor.yaw).rem_euclid(360.));
             let snap = if floor.snap { " snap=true" } else { "" };
@@ -731,6 +759,8 @@ fn turned(yaw: f64, [x, y]: [f64; 2]) -> [f64; 2] {
 fn burns(item: &Item) -> bool {
     item.form == 0 && matches!(item.thing, "candle" | "stove" | "campfire" | "brazier")
 }
+/// How far a chest with a lid stands before its place, for the hinge.
+const LID: f64 = goods::uses::BEHIND + 0.02;
 fn quad(item: &Item) -> Quad {
     let [w, d, h] = item.shape().size;
     Quad::new(
@@ -742,6 +772,15 @@ fn quad(item: &Item) -> Quad {
 }
 
 impl<'a> Den<'a> {
+    fn quad(&self, item: &Item) -> Quad {
+        let mut q = quad(item);
+        if item.thing == "chest" && self.floor.lids {
+            q.at = q.point([0., -0.5 * LID]);
+            // Its bands pass close to whatever stands beside it.
+            q.half = [q.half[0] + 0.05, q.half[1] + 0.5 * LID];
+        }
+        q
+    }
     fn new(floor: &'a Floor, base: &'a str, world: &World, tops: &'a World, rng: Rng) -> Self {
         let mut map = Map::new(world, floor);
         let mut half = [0, 1].map(|i| 0.5 * floor.size[i]);
@@ -782,7 +821,7 @@ impl<'a> Den<'a> {
             map: Map::new(&World::none(), &Floor::default()),
         };
         let mut gates: Vec<_> = doors.iter().map(|d| den.before(d, 0.6)).collect();
-        for [a, b, c, d] in &floor.lanes {
+        for [a, b, c, d] in floor.lanes.iter().chain(&floor.swings) {
             let mid = [0.5 * (a + b), 0.5 * (c + d)];
             let half = [0.5 * (b - a), 0.5 * (d - c)];
             den.keep.push(Quad::new(mid, half, 0., 0.));
@@ -799,6 +838,13 @@ impl<'a> Den<'a> {
         if gates.is_empty() {
             gates.extend([[0., -0.42 * floor.size[1]], [0., 0.]]);
         }
+        let open = floor.leaves.iter().map(|[p, q]| {
+            let [x, y] = [q[0] - p[0], q[1] - p[1]];
+            let mid = [0.5 * (p[0] + q[0]), 0.5 * (p[1] + q[1])];
+            let half = [0.5 * libm::hypot(x, y), 0.03];
+            Quad::new(mid, half, libm::atan2(y, x).to_degrees(), 2.)
+        });
+        map.add(&open.collect::<Vec<_>>(), &[]);
         map.enter(&gates);
         for d in &doors {
             let deep = DOOR.min(0.4 * floor.size[1 - d.side % 2]);
@@ -922,7 +968,7 @@ impl<'a> Den<'a> {
         // Boards of this style stick out a little.
         let more = self.floor.apart + if self.base == "castle" { 0.01 } else { 0. };
         g.items.iter().filter(|i| i.base).all(|i| {
-            let q = quad(i);
+            let q = self.quad(i);
             let wide = Quad {
                 half: q.half.map(|h| h + more),
                 ..q
@@ -942,7 +988,7 @@ impl<'a> Den<'a> {
         let deep = 0.5 * off.min(0.45);
         off > 0.
             && g.items.iter().filter(|i| i.base).any(|i| {
-                let q = quad(i);
+                let q = self.quad(i);
                 let back = Quad {
                     at: q.point([0., q.half[1] + deep]),
                     half: [q.half[0], deep],
@@ -958,7 +1004,8 @@ impl<'a> Den<'a> {
     }
     /// Place a group if all ways stay open.
     fn settle(&mut self, g: Group) -> bool {
-        let quads: Vec<_> = g.items.iter().filter(|i| i.base).map(quad).collect();
+        let base = g.items.iter().filter(|i| i.base);
+        let quads: Vec<_> = base.map(|i| self.quad(i)).collect();
         if !self.map.passes(&quads, &g.marks) {
             return false;
         }
@@ -1232,7 +1279,9 @@ impl<'a> Den<'a> {
     }
     /// Stand something on piece `i` of a group, at a point of its own frame.
     fn top(&mut self, g: &mut Group, i: usize, thing: &'static str, at: [f64; 2], yaw: f64) {
-        if self.floor.snap && at != [0.; 2] {
+        // Nothing lies on a lid that opens.
+        let lid = self.floor.lids && g.items[i].thing == "chest";
+        if self.floor.snap && at != [0.; 2] || lid {
             return;
         }
         let lit = g.items.iter().filter(|i| burns(i)).count();

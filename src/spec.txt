@@ -122,6 +122,7 @@ script Anima 0.16: actor Mage at=0,6,0 clip=Journey material=auto / walk Mage to
 script Duel: actor Ice at=-8,1.7,0 / actor Fire at=8,-1.7,0 / cast Ice frost / cast Fire glut / duel Ice Fire range=6.6 axis=1,0 clearance=.62 seconds=4.8 avoid=Relic clip=Duell. Repeat --actor. Omit avoid for automatic obstacles. Use terrain=1 with terrain collision heightfields.
 script Bind with --actor Mage=mage.glb. Full export world.glb includes the animated actor, view and previews show the environment. --godot-only and --godot-stage add actors.glb and actors.gd, --meshopt cannot hold figures. Native anima JSON jobs require --anima-jobs.
 script use ID [as=NAME] [at=V] with --library FILE.thlib. See theo spec library review.
+script Inside a model, usable turn at=V axis=V angle=90 | slide by=V | lamp | flame | fixed: the shapes below it move, glow or burn. usable sit|lie at=V yaw=0 is a place for a person.
 library library save AREA.ths -o NEW.thlib [--only Post,Roof] [--base OLD.thlib [--replace]] [--library PACK]. New file only. The base is retained.
 library library split AREA.ths -o NEW_DIR [--library PACK] writes models.thlib and a verified scene.ths. Share models.thlib alone for models.
 library library list FILE.thlib [--find TEXT] [--details] [--offset N --limit N] / library check FILE.thlib / library merge A.thlib B.thlib -o NEW.thlib [--only ID,ID]
@@ -159,6 +160,7 @@ areas building ID [style=S at=V yaw=0] / room A 14,24,9 / room B 8,8,4 right|lef
 areas Round: room R 8,8,5 sides=8|12|16|round. tower T 8,4 floors=3 [sides=round stairs=wall|newel top=battlements|spire|dome|flat] in a building or alone with at= style=
 areas dungeon Depths style=stone rooms=12 seed=3 [levels=2 goal=throne|treasury|crypt|shrine deep=STYLE at=V yaw=0]: gate, connected rooms and ways below the ground, furnished
 areas furnish ROOM [tavern|kitchen|bedroom|dormitory|dining|study|library|store|treasury|throne|guard|workshop|bath|crypt|shrine|cells|camp|passage|empty] [density=1 seed=0 style=S] / furnish 0,0,0 camp size=9,9. Or furnish=auto on building, room, hall, cave. Pieces: put stove|wardrobe|counter|desk|stool|rug|rack|hooks|lectern|sack .. 1,2 in=Kitchen. put chair front=table faces it.
+areas Doors that open: doors=true on building, tower, dungeon, doors=2,true on hall, or put door V. interactive [chests,lamps,fires,seats,beds], before the things it is for, makes them usable. Godot: use(), open(), close() of each part in group theo_use.
 areas building style=castle|stone is finished outside too: roofs, towers where a room is 3 m higher, porch.
 areas Godot export with rooms: hidden rooms are not drawn (hide_rooms), Collision is a Node3D with one StaticBody3D per chunk, Rooms/ID/NAME are markers.
 areas building style=dwarven|underworld is finished outside too: roofs, spires or chimneys, entrance. windows=tall for real windows.

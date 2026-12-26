@@ -476,7 +476,7 @@ impl Area {
         site: &Site,
         plan: &Plan<'_>,
         index: usize,
-        lit: usize,
+        (lit, hinged): (usize, bool),
         shelf: &mut Shelf,
     ) -> Result<()> {
         let r = &plan.rooms[index];
@@ -752,6 +752,26 @@ impl Area {
             half: o.hole.half,
             outside: o.outside,
         });
+        for o in r.openings.iter().filter(|o| hinged && !o.open) {
+            let (s, c) = libm::sincos((90. * o.side as f64 - 90.).to_radians());
+            let out = [c, s].map(|v| v.round() * half);
+            let mut at = out;
+            at[o.side % 2] = o.at - r.at[o.side % 2];
+            let room = Site {
+                id: String::new(),
+                at: middle,
+                yaw: site.yaw,
+            };
+            let yaw = (180. + 90. * o.side as f64) % 360.;
+            let mut gate = main.kit.passage(&room, (at, yaw), &o.hole);
+            r.look().clone_into(&mut gate.style);
+            gate.outside = o.outside;
+            gate.room = [work.shelf.name.clone(), r.name.clone()];
+            gate.line = self.line;
+            gate.ruin.clone_from(&self.falling);
+            gate.area = r.size[0] * r.size[1];
+            self.gates.push(gate);
+        }
         let mut floor = Floor {
             at: middle,
             yaw: site.yaw,
@@ -807,6 +827,7 @@ impl Area {
         kit.doors = 2;
         kit.entries = Some([false; 2]);
         kit.overhang = 0.;
+        kit.dim = self.uses("lamp");
         kit.place = Place {
             covered: r.covered,
             raised: r.raised,

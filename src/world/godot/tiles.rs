@@ -2,7 +2,7 @@
 //! built and checked as a whole first, so nothing changes at their edges. The
 //! ground, water, lamps and rooms stay in `world.tscn`.
 use super::super::afar::{AFAR, Afar, seen};
-use super::super::{far::Far, lamps::Lamps};
+use super::super::{far::Far, lamps::Lamps, usable::Thing};
 use super::{Batch, Job, Model, Path, Result, Value, Zone, fs, json, surface};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -21,6 +21,7 @@ type Cell = [i32; 2];
 pub(super) struct Part {
     pub batches: Vec<Batch>,
     pub far: Far,
+    pub things: Vec<Thing>,
 }
 impl Part {
     fn add(&mut self, batch: &Batch, home: Option<usize>) {
@@ -63,23 +64,28 @@ pub(super) fn split(
     models: &[Model],
     batches: &[Batch],
     far: &Far,
+    things: &[Thing],
     side: f64,
 ) -> (Part, BTreeMap<Cell, Part>) {
     let cell = |x: f64, y: f64| [x, -y].map(|v| (v / side).floor() as i32);
     let mut rest = Part::default();
     let mut tiles = BTreeMap::<Cell, Part>::new();
     let mut moved = BTreeMap::new();
+    let place = |home: Option<usize>, at: [f64; 2]| {
+        let [x, y] = home.map_or(at, |h| {
+            let m = far.homes[h].middle;
+            [m.x, m.y]
+        });
+        cell(x, y)
+    };
     for (i, b) in batches.iter().enumerate() {
         if stays(job, models, b.model) {
             rest.add(b, None);
             continue;
         }
         let home = far.of.get(i).copied().flatten();
-        let at = home.map_or([b.center[0], b.center[1]].map(f64::from), |h| {
-            let m = far.homes[h].middle;
-            [m.x, m.y]
-        });
-        let tile = tiles.entry(cell(at[0], at[1])).or_default();
+        let at = [b.center[0], b.center[1]].map(f64::from);
+        let tile = tiles.entry(place(home, at)).or_default();
         let home = home.map(|h| {
             *moved.entry(h).or_insert_with(|| {
                 tile.far.homes.push(far.homes[h].clone());
@@ -87,6 +93,13 @@ pub(super) fn split(
             })
         });
         tile.add(b, home);
+    }
+    for t in things {
+        let at = t.at();
+        let tile = tiles.entry(place(t.home, [at.x, at.y])).or_default();
+        let mut t = t.clone();
+        t.home = t.home.and_then(|h| moved.get(&h).copied());
+        tile.things.push(t);
     }
     (rest, tiles)
 }
@@ -176,6 +189,9 @@ pub(super) fn save(
              [ext_resource type=\"Script\" path=\"world.gd\" id=\"1_script\"]\n\
              [ext_resource type=\"PackedScene\" path=\"library.glb\" id=\"2_mesh\"]\n",
         );
+        if !part.things.is_empty() {
+            scene.push_str(super::USE);
+        }
         if afar.is_some() {
             scene.push_str("[ext_resource type=\"PackedScene\" path=\"far.glb\" id=\"8_far\"]\n");
         }
@@ -185,6 +201,9 @@ pub(super) fn save(
         if super::windows::any(&part.far) {
             super::windows::resource(&mut scene);
         }
+        // Doors move, so their bodies come with what they show.
+        let moving: BTreeSet<_> = part.things.iter().flat_map(Thing::models).collect();
+        super::boxes(&mut scene, models, |i| moving.contains(&i));
         super::placed(&mut scene, job, models, &part.batches, &part.far, lamps);
         super::looks(&mut scene, job, models, &part.batches, zones);
         if let Some(v) = &details {
@@ -192,6 +211,9 @@ pub(super) fn save(
         }
         if !lamps.is_empty() {
             writeln!(scene, "bearers = PackedInt32Array({})", list(&glow)).unwrap();
+        }
+        if !part.things.is_empty() {
+            super::super::usable::nodes(&mut scene, job, models, &part.things);
         }
         // As far as anything of it is drawn, or differs from the simple forms.
         let mut reach = job.far;

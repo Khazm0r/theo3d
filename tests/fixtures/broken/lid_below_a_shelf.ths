@@ -1,0 +1,18 @@
+world LidHitsShelf
+# expect door 16
+model Ground colliders=1
+  box Stone 0,0,-.1 12,12,.2
+end
+model Chest colliders=1
+  box Bark 0,0,.2 .8,.5,.4
+  usable turn at=0,.25,.4 axis=1,0,0 angle=-100 as=chest
+  box Bark 0,0,.45 .8,.5,.1
+end
+model Shelf colliders=3
+  box Moss -.55,0,.5 .1,.4,1
+  box Moss .55,0,.5 .1,.4,1
+  box Moss 0,0,.8 1,.4,.04
+end
+put Chest 0,0
+put Ground 0,0
+put Shelf 0,-.05

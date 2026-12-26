@@ -182,6 +182,27 @@ The front of a mark is +Z, as for the models of Theo. The curve of a route lies 
 
 Theo writes no navigation region. For enemies that leave their route, bake one in Godot from the collision of the scene, so that it fits the size of your figures. In a scene with tiles only the walls near the camera are solid.
 
+### Things to use
+
+A scene with doors or [`usable` models](theoscript.md#parts-that-move-and-burn) also gets `use.gd` and a node `Use`. It holds one node per door, chest, lamp, fire, seat or bed, all in the group `theo_use`. Each moving part is an `AnimatableBody3D` at its hinge, whose collision moves along. Theo adds no key and no player.
+
+```gdscript
+var hit := ray.get_collider() as Node
+if hit and hit.get_parent().is_in_group("theo_use"):
+    hit.get_parent().use()
+```
+
+| Member | Meaning |
+| --- | --- |
+| `use()` | Opens or closes, lights or puts out |
+| `open()` `close()` `set_open(true)` | Softly, or at once after loading a game |
+| `switch(false)` | Puts out light, glow and flames |
+| `is_open` `lit` `locked` `kind` | State. A `locked` door does not move |
+| `moved(open)` `switched(on)` | Signals. `moved` comes when the leaf stands still |
+| `places()` | `Marker3D` nodes to sit or lie. Their -Z is where the person looks |
+
+A game may put its own script in the place of `use.gd`, with the same exported values. Far away, houses show closed doors. With `--tiles`, a tile that was unloaded comes back with closed doors, so keep the state in your game if it matters.
+
 ### Tiles for a large area
 
 ```sh

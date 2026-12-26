@@ -69,6 +69,8 @@ pub(super) struct Body {
     unit: usize,
     nature: Nature,
     pub parts: Vec<Piece>,
+    /// First part of the latest section. A `cut` leaves those before it whole.
+    pub from: usize,
     // Centre and approximate horizontal/vertical radii in model coordinates.
     rocks: Vec<(Vec3, f64, f64)>,
     falls: Vec<(Vec3, f64, f64)>,
@@ -119,6 +121,7 @@ impl Body {
             rocks: vec![],
             falls: vec![],
             extra: barrier::Extra::default(),
+            from: 0,
         }
     }
     pub fn add(

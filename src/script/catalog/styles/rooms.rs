@@ -82,6 +82,8 @@ pub(super) struct Opening {
     pub outside: bool,
     /// The end wall of the style with its own door.
     pub own: bool,
+    /// As wide as the wall allows, without a door.
+    pub open: bool,
 }
 /// An own style by its name in the script.
 pub(super) type Look<'a> = Option<(&'a str, &'a Arc<Own>)>;
@@ -1109,6 +1111,7 @@ impl<'a> Plan<'a> {
                 hole,
                 outside: walls.len() == 1,
                 own: false,
+                open,
             });
         }
         Ok(())
@@ -1197,6 +1200,7 @@ impl<'a> Plan<'a> {
                     hole: Hole::new("flat", 0., 2. * third - 1.2, 0., 2.2),
                     outside: true,
                     own: true,
+                    open: false,
                 };
                 self.rooms[i].openings.push(o);
                 self.entrance = Some((i, o));
