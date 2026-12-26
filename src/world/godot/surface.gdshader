@@ -42,6 +42,8 @@ uniform int channels = 0;
 group_uniforms wind;
 // 1 for plants that move, 0 for all that stands still.
 uniform float sway = 0.0;
+// Share of the light that shines through leaves.
+uniform float through = 0.0;
 // Direction and strength over the ground, as the grass has it.
 uniform vec2 wind = vec2(0.6, -0.25);
 #endif
@@ -409,5 +411,8 @@ void fragment() {
     METALLIC = metal;
     ROUGHNESS = rough;
     EMISSION = encoded ? to_srgb(emission) : emission;
+#ifdef SWAY
+    BACKLIGHT = ALBEDO * through;
+#endif
     NORMAL = normalize(view_x * n.x + view_y * n.y + view_z * n.z);
 }

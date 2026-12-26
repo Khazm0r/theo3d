@@ -98,6 +98,10 @@ pub(super) fn details(job: &Job, models: &[Model]) -> Option<Value> {
             }
             if grown.is_some() && name.starts_with("Sway") {
                 set("sway", json!(1));
+                if name.contains("Leaf") || name.contains("Petal") {
+                    let needle = name.contains("Needle");
+                    set("through", json!(if needle { 0.4 } else { 0.6 }));
+                }
             }
             if d.seed != 0 {
                 set("number", json!(d.seed as i32));

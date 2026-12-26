@@ -15,7 +15,7 @@ mod waters;
 pub(super) use styles::own::{Own, Styles, builtin, scan};
 
 use super::{Diagnostic, Result, compile::ASSETS, error, words::*};
-use crate::generate::plants::species;
+use crate::generate::plants::{Species, species};
 use crate::world::check::fit::Known;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -281,21 +281,25 @@ impl Area {
                 s.palette()?;
                 s.piece(name, name, "")
             } else if let Some(kind) = species(name) {
-                let mut text = format!("asset {name} {name} variants={}", kind.variants);
-                if !s.climate.is_empty() && s.climate != "summer" {
-                    text += &format!(" season={}", s.climate);
-                }
-                if s.quality != Quality::Hero {
-                    text += s.quality.pick(" detail=0.4", " detail=0.7", "");
-                }
-                if kind.trunk {
-                    text += " colliders=1";
-                }
-                s.emit(&text)
+                s.plant(name, kind)
             } else {
                 s.emit(&format!("asset {name} {name}"))
             }
         })
+    }
+    /// A plant in its variants, as the season and the quality want it.
+    fn plant(&mut self, name: &str, kind: &Species) -> Result<()> {
+        let mut text = format!("asset {name} {} variants={}", kind.name, kind.variants);
+        if !self.climate.is_empty() && self.climate != "summer" {
+            text += &format!(" season={}", self.climate);
+        }
+        if self.quality != Quality::Hero {
+            text += self.quality.pick(" detail=0.4", " detail=0.7", "");
+        }
+        if kind.trunk {
+            text += " colliders=1";
+        }
+        self.emit(&text)
     }
     /// Furniture takes the style of its room, and its copies differ a little.
     /// Returns the models to draw where the plain name does not fit.

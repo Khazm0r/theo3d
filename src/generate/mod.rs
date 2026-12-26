@@ -159,10 +159,10 @@ impl Recipe {
             _ => None,
         }
     }
-    fn distances(&self) -> Option<[f64; 2]> {
+    fn distances(&self) -> Option<Vec<f64>> {
         match &self.make {
             Make::Plant(p) => Some(p.distances()),
-            Make::Furrows(f) => Some(f.distances()),
+            Make::Furrows(f) => Some(f.distances().to_vec()),
             _ => None,
         }
     }

@@ -33,6 +33,7 @@ pub(super) const GOLDEN: f64 = 2.399_963_229_728_653;
 #[derive(Clone, Copy)]
 pub(super) enum Skin {
     Leaf,
+    Needle,
     Bark,
     Petal,
     Fruit,
@@ -93,7 +94,7 @@ impl<'a> Kit<'a> {
     }
     /// How many of these to draw at each level.
     pub fn few(&self, counts: [usize; 3]) -> usize {
-        let n = counts[self.level];
+        let n = counts[self.level.min(2)];
         if n < 4 {
             return n;
         }
@@ -106,7 +107,18 @@ impl<'a> Kit<'a> {
         ((n as f64 * share).round() as usize).max(3)
     }
     pub fn at<T: Copy>(&self, values: [T; 3]) -> T {
+        values[self.level.min(2)]
+    }
+    /// The same for kinds with a fourth form for the far distance.
+    pub fn by<T: Copy>(&self, values: [T; 4]) -> T {
         values[self.level]
+    }
+    pub fn few4(&self, counts: [usize; 4]) -> usize {
+        if self.level == 3 {
+            counts[3]
+        } else {
+            self.few([counts[0], counts[1], counts[2]])
+        }
     }
     /// Sides of a round body.
     pub fn sides(&self, n: usize) -> usize {
@@ -126,6 +138,13 @@ impl<'a> Kit<'a> {
                 0.62,
                 50.,
                 json!({"pattern":"foliage","scale":9,"bump":0.06,"contrast":0.3,"variation":0.12}),
+            ),
+            // Counts as a leaf everywhere, only its pattern is finer.
+            Skin::Needle => (
+                "LeafNeedle",
+                0.7,
+                50.,
+                json!({"pattern":"foliage","scale":26,"bump":0.16,"contrast":0.55,"variation":0.14}),
             ),
             Skin::Bark => (
                 "Bark",

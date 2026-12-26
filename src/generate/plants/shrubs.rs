@@ -5,11 +5,11 @@ use theo_geom::Vec3;
 
 /// Lobes of a crown. Twigs grow out of them, their dark inside keeps the light
 /// out.
-struct Lobes(Vec<(Vec3, Vec3)>);
+pub(super) struct Lobes(pub Vec<(Vec3, Vec3)>);
 impl Lobes {
     /// Place `n` on the hull with the direction outwards, not inside of
     /// another lobe.
-    fn hull(&self, k: &mut Kit<'_>, i: usize, n: usize) -> (Vec3, Vec3) {
+    pub fn hull(&self, k: &mut Kit<'_>, i: usize, n: usize) -> (Vec3, Vec3) {
         let mut best = (O, UP);
         for t in 0..6 {
             let (c, r) = self.0[(i + t) % self.0.len()];

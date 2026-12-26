@@ -107,7 +107,7 @@ lighting golden_morning shaft=false
 | `hall W,D,H` | [`style=`](#one-word-for-the-character) for its character, eleven to choose from. Free size between the walls and up to the ceiling. `columns=8` in **each** of two rows. `windows=tall\|high\|none`, `arch=round\|pointed\|flat`, `roof=beams\|vault\|flat\|open`, `doors=0..2`, `glass=true`, `lamps=0..4`. With a vault, `H` is the crown. |
 | `cave W,D,H` | `rough=0..1`, `openings=0..4` (near, far, right, left), `mouth` and `clear` for their width and height, `passage` for their length, `pillars=0..8`, `drops=0..30` hanging stones, `stones=0..24` at the walls, `lamps=0..4`. |
 | `canyon W,D,H` | `W` is the way at the bottom. `bends=0..12`, `sway` for their width, `slope=0..1.5` how far the walls lean back, `ledges=0..12`, `rough=0..1`, `stones=0..48`. Both ends are open. |
-| `landscape W,D` | Ground with collision for open country. `relief` for hills, `edge=mountains\|hills\|open` with `height`, `cover=fir\|oak\|none`, `density=0..3`, `clearing` for a flat middle. A lane along Y stays free. Once per script, instead of `biome` or `ground`. [`kind=`](#desert-swamp-coast-and-volcano) makes a desert, swamp, coast or volcano of it. |
+| `landscape W,D` | Ground with collision for open country. `relief` for hills, `edge=mountains\|hills\|open` with `height`, `cover=fir\|oak\|none` or a forest of modelled trees with `cover=spruce\|pines\|leafy\|mixed`, `density=0..3`, `clearing` for a flat middle. A lane along Y stays free. Once per script, instead of `biome` or `ground`. [`kind=`](#desert-swamp-coast-and-volcano) makes a desert, swamp, coast or volcano of it. |
 
 The entrance lies towards -Y, the floor at height 0. `hall`, `cave` and `canyon` accept `at=x,y,z yaw=degrees`, and `id=East` for a second one. [The canyon with a cave behind it](../examples/script/gorge.ths) joins two of them. All lengths follow `unit cm`. Without your own `camera` the first space puts one at its entrance at eye height. Several spaces share six lamps by default. `lamps=N` sets the number for one of them.
 
@@ -509,12 +509,13 @@ put willow -9,3 snap=true
 | --- | --- |
 | Shrubs | `bush`, `berry_bush`, `flower_bush`, `dry_shrub`, `cactus` |
 | Herbs | `fern`, `flower`, `flower_bed`, `mushroom`, `reeds`, `cattail`, `ivy` |
-| Trees | `palm` (coconut), `date_palm`, `birch`, `willow`, `dead_tree`, `stump` |
+| Trees | `palm` (coconut), `date_palm`, `birch`, `willow`, `spruce`, `scots_pine`, `oak_tree`, `beech`, `linden`, `dead_tree`, `stump` |
 | Crops | `cabbage`, `pumpkin`, `carrot`, `tomato`, `corn`, `wheat`, `vine` |
 
-* The season follows `biome`, or `season=` of `ground` and `landscape`. In winter shrubs, birch and willow are bare. `quality standard` and `blockout` draw fewer leaves.
+* The season follows `biome`, or `season=` of `ground` and `landscape`. In winter shrubs and leafy trees are bare, spruce and pine carry snow. `quality standard` and `blockout` draw fewer leaves.
 * For other settings define the plant yourself: `asset Rose flower_bush height=1.5 color=c02040 variants=3 season=autumn detail=.6`. `form=` chooses a kind of `flower` (`tulip`, `daisy`, `poppy`, `bellflower`, `sunflower`), `mushroom` (`brown`, `red`) or `cactus` (`column`, `barrel`, `paddles`). `color` is that of blossoms, berries or fruit. Your own model of the same name always wins.
-* Every plant has two simpler forms of its own for the distance, so leave `lod` out. Leaves, grasses and thin trees move in the wind of Godot. The `wind` value of the materials has the direction and strength.
+* Every plant has two simpler forms of its own for the distance, the trees of a forest three, so leave `lod` out. Leaves, grasses and thin trees move in the wind of Godot. The `wind` value of the materials has the direction and strength.
+* `spruce`, `scots_pine`, `oak_tree`, `beech` and `linden` are made for forests of thousands: `scatter spruce 800 -100,-100,100,100 snap=true yaw=0,360 scale=.7,1.25 spacing=3`. `fir` and `oak` stay the plain trees of older areas.
 * Only trunks and cacti stop a player. Everything else has no collision.
 * `ivy` climbs the wall behind it. Put it in front of the wall, its leaves look to -Y.
 

@@ -152,6 +152,11 @@ end
         ("site Yard farm -60,40 18,12", "fits Bed anywhere"),
         (B, ""),
         ("relief=4", "relief=3"),
+        // Trees with several forms of their own.
+        (
+            "fits Bed anywhere",
+            "fits Bed anywhere\nput spruce -90,60 snap=true\nput beech 70,80 snap=true",
+        ),
     ];
     let mut session = Command::new(env!("CARGO_BIN_EXE_theo"))
         .arg("script")

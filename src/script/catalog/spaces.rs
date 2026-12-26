@@ -81,6 +81,26 @@ pub(super) fn block(mat: &str, a: [f64; 3], b: [f64; 3]) -> String {
     let size = std::array::from_fn(|i| b[i] - a[i]);
     format!("  box {mat} {} {}\n", show(mid), show(size))
 }
+/// Trees of a landscape. The first two are the plain ones of the catalog.
+const COVERS: [&str; 7] = ["fir", "oak", "none", "spruce", "pines", "leafy", "mixed"];
+/// Model, kind and share of each tree in a forest.
+fn forest(cover: &str) -> &'static [(&'static str, &'static str, f64)] {
+    match cover {
+        "spruce" => &[("ThSpruce", "spruce", 1.)],
+        "pines" => &[("ThScots", "scots_pine", 1.)],
+        "leafy" => &[
+            ("ThBeech", "beech", 0.45),
+            ("ThOakTree", "oak_tree", 0.3),
+            ("ThLinden", "linden", 0.25),
+        ],
+        "mixed" => &[
+            ("ThSpruce", "spruce", 0.5),
+            ("ThBeech", "beech", 0.3),
+            ("ThScots", "scots_pine", 0.2),
+        ],
+        _ => &[],
+    }
+}
 pub(super) fn choice<'a>(w: &mut Words<'a>, key: &str, all: &[&'a str]) -> Result<&'a str> {
     let name = w.pop(key).unwrap_or(all[0]);
     if !all.contains(&name) {
@@ -722,7 +742,7 @@ end",
             1.,
             800.,
         )?;
-        let cover = choice(w, "cover", &["fir", "oak", "none"])?;
+        let cover = choice(w, "cover", &COVERS)?;
         let density = w.limited("density", 1., 0., 3.)?;
         let clearing = w.limited_len("clearing", (0.12 * small).min(24.), 0., 0.5 * small)?;
         let soil = super::places::soils(w, "summer")?;
@@ -778,7 +798,17 @@ end",
         if fine == Quality::Hero {
             self.quality = Quality::Standard;
         }
-        if cover != "none" && trees > 1 {
+        for (name, kind, share) in forest(cover) {
+            let Some(kind) = species(kind) else { continue };
+            let n = (amount(150., 15_000.) as f64 * share).round();
+            if n >= 1. {
+                self.plant(name, kind)?;
+                self.emit(&format!(
+                    "scatter {name} {n} {zone} scale=.7,1.25 spacing=3.4"
+                ))?;
+            }
+        }
+        if matches!(cover, "fir" | "oak") && trees > 1 {
             self.piece("ThTree", cover, " variants=2")?;
             self.emit(&format!(
                 "scatter ThTree {trees} {zone} scale=.6,1.35 spacing={}",

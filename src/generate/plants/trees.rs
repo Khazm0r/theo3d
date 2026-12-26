@@ -61,7 +61,7 @@ fn frond(k: &mut Kit<'_>, at: Vec3, f: &Frond, green: Paint, rib: Paint) {
 }
 
 /// A line of points with a radius for a trunk.
-fn bole(from: Vec3, to: Vec3, sag: Vec3, r: [f64; 2], n: usize) -> Vec<(Vec3, f64)> {
+pub(super) fn bole(from: Vec3, to: Vec3, sag: Vec3, r: [f64; 2], n: usize) -> Vec<(Vec3, f64)> {
     let at = |i: usize| {
         let t = i as f64 / n as f64;
         let p = from.lerp(to, t) + sag * libm::sin(t * PI);
@@ -429,7 +429,7 @@ pub(super) fn willow(k: &mut Kit<'_>, h: f64) {
 }
 
 /// Roots that leave the foot of a trunk and dive into the soil.
-fn feet(k: &mut Kit<'_>, mat: Paint, n: usize, r: f64, sides: usize) {
+pub(super) fn feet(k: &mut Kit<'_>, mat: Paint, n: usize, r: f64, sides: usize) {
     let turn = k.r(0., TAU);
     for i in 0..n {
         let out = around(turn + i as f64 * TAU / n as f64 + k.r(-0.3, 0.3));

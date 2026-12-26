@@ -150,3 +150,29 @@ fn crops_and_mistakes() {
     let bad = theo(&["--check"], far, 2);
     assert!(bad.contains("line\":3"), "{bad}");
 }
+
+#[test]
+fn forests_of_modelled_trees() {
+    for tree in ["spruce", "scots_pine", "oak_tree", "beech", "linden"] {
+        let text = format!("world A\nput {tree} 0,0\n");
+        let world = json(&["--expand"], &text);
+        assert_eq!(places(&world, tree).count(), 1, "{tree}");
+    }
+    let forest = |cover: &str| {
+        let text = format!("world A seed=5\nlandscape 120,120 cover={cover}\n");
+        assert!(json(&["--check"], &text).get("hints").is_none(), "{cover}");
+        json(&["--expand"], &text)
+    };
+    let mixed = forest("mixed");
+    for tree in ["ThSpruce", "ThBeech"] {
+        assert!(places(&mixed, tree).count() > 5, "{tree}");
+    }
+    assert_eq!(places(&mixed, "ThTree").count(), 0);
+    let dark = forest("spruce");
+    assert!(places(&dark, "ThSpruce").count() > 20);
+    assert_eq!(places(&dark, "ThBeech").count(), 0);
+    forest("pines");
+    forest("leafy");
+    let bad = theo(&["--check"], "world A\nlandscape 90,90 cover=jungle\n", 2);
+    assert!(bad.contains("mixed"), "{bad}");
+}

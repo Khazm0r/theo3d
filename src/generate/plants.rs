@@ -5,6 +5,7 @@
 //!
 //! A new kind needs a line in `SPECIES` and a function that grows it.
 mod crops;
+mod forest;
 mod herbs;
 mod kit;
 mod shrubs;
@@ -64,7 +65,7 @@ pub(crate) struct Species {
     /// Models that a scattered group is made of.
     pub variants: usize,
     /// Metres from which on the simpler forms are drawn.
-    pub reach: [f64; 2],
+    pub reach: &'static [f64],
     /// Moves in the wind.
     sway: bool,
     /// Has a trunk to walk into.
@@ -73,7 +74,7 @@ pub(crate) struct Species {
 }
 macro_rules! kinds {
     ($($name:literal $height:literal $forms:expr, $variants:literal $reach:expr, $sway:literal $trunk:literal $grow:path;)*) => {
-        &[$(Species{name:$name,height:$height,forms:&$forms,variants:$variants,reach:$reach,sway:$sway,trunk:$trunk,grow:$grow}),*]
+        &[$(Species{name:$name,height:$height,forms:&$forms,variants:$variants,reach:&$reach,sway:$sway,trunk:$trunk,grow:$grow}),*]
     };
 }
 pub(crate) const SPECIES: &[Species] = kinds! {
@@ -94,6 +95,11 @@ pub(crate) const SPECIES: &[Species] = kinds! {
     "date_palm" 8.0 [], 3 [32., 130.], true true trees::date_palm;
     "birch" 9.0 [], 3 [32., 130.], true true trees::birch;
     "willow" 8.0 [], 3 [32., 130.], true true trees::willow;
+    "spruce" 14.0 [], 4 [30., 110., 260.], true true forest::spruce;
+    "scots_pine" 13.0 [], 4 [30., 110., 260.], true true forest::pine;
+    "oak_tree" 11.0 [], 4 [30., 110., 260.], true true forest::oak;
+    "beech" 13.0 [], 4 [30., 110., 260.], true true forest::beech;
+    "linden" 12.0 [], 3 [30., 110., 260.], true true forest::linden;
     "dead_tree" 6.5 [], 3 [28., 75.], false true trees::dead;
     "stump" 0.55 [], 3 [12., 35.], false true trees::stump;
     "cabbage" 0.32 [], 4 [7., 20.], false false crops::cabbage;
@@ -139,7 +145,7 @@ impl Plant {
         }
         Ok(s)
     }
-    /// The plant itself at level 0, simpler forms of it at 1 and 2.
+    /// The plant itself at level 0, simpler forms of it from 1 on.
     pub(super) fn grow(&self, seed: u32, level: usize) -> Result<Grown> {
         let s = self.check()?;
         let mut kit = Kit::new(self, seed, level, s.sway);
@@ -153,12 +159,15 @@ impl Plant {
         }
         info
     }
-    pub(crate) fn distances(&self) -> [f64; 2] {
+    pub(crate) fn distances(&self) -> Vec<f64> {
         // A tall one stays large on the screen for longer.
         let s = species(&self.kind);
-        s.map_or([20., 60.], |s| {
+        s.map_or(vec![20., 60.], |s| {
             let k = (self.height / s.height).max(0.5);
-            s.reach.map(|d| (d * k * 10.).round() / 10.)
+            s.reach
+                .iter()
+                .map(|d| (d * k * 10.).round() / 10.)
+                .collect()
         })
     }
 }
@@ -195,6 +204,7 @@ mod tests {
                 "dry_shrub" | "cactus" | "stump" => 3000,
                 "ivy" | "flower_bed" | "vine" => 4600,
                 "palm" | "date_palm" | "birch" | "willow" => 26_000,
+                "spruce" | "scots_pine" | "oak_tree" | "beech" | "linden" => 15_600,
                 "dead_tree" => 9000,
                 _ => 600,
             };
@@ -205,19 +215,23 @@ mod tests {
                 (4, Season::Winter),
             ] {
                 let r = recipe(s, seed, season);
-                let n = [0, 1, 2].map(|i| triangles(&r.grow(i).unwrap().unwrap()));
+                let levels = 0..=s.reach.len();
+                let n = levels.map(|i| triangles(&r.grow(i).unwrap().unwrap()));
+                let n: Vec<_> = n.collect();
                 let what = format!("{} {seed} {n:?}", s.name);
                 println!("{what}");
                 if n[0] > limit
-                    || n[1] >= n[0]
-                    || n[2] >= n[1]
-                    || n[2] == 0
+                    || n.windows(2).any(|w| w[1] >= w[0])
+                    || n.contains(&0)
                     || n[2] > 460.max(n[0] / 4)
+                    // Forests of thousands.
+                    || n.len() == 4 && (n[1] > 3300 || n[2] > 640 || n[3] > 150)
                 {
                     wrong.push(what);
                 }
                 let far = r.far().unwrap();
-                assert!(far.len() == 2 && far[0].distance < far[1].distance);
+                assert_eq!(far.len(), s.reach.len());
+                assert!(far.windows(2).all(|w| w[0].distance < w[1].distance));
             }
         }
         assert!(wrong.is_empty(), "{wrong:#?}");
