@@ -229,19 +229,21 @@ impl HeightField {
         };
         let mut list = vec![];
         let n = self.side - 1;
-        for (k, [x, y, w, h]) in p.maps.iter().copied().enumerate() {
+        for (k, map) in p.solid.maps.iter().enumerate() {
             let name = format!("{id}_{k}");
-            let rows = (n - y - h..=n - y).flat_map(|r| (x..=x + w).map(move |c| (r, c)));
-            let data: Vec<_> = rows
-                .map(|(r, c)| short(self.heights[r * self.side + c] / self.step))
-                .collect();
-            writeln!(s,"\n[sub_resource type=\"HeightMapShape3D\" id=\"{name}\"]\nmap_width = {}\nmap_depth = {}\nmap_data = PackedFloat32Array({})",w+1,h+1,data.join(", ")).unwrap();
-            let off = |a: usize, b: usize| (a as f64 + 0.5 * b as f64 - 0.5 * n as f64) * self.step;
-            let at = self.center + Vec3::new(off(x, w), off(y, h), 0.);
-            list.push((name, at, self.step));
+            let step = map.step(self.step);
+            let [wide, deep] = map.size();
+            let data: Vec<_> = map.heights.iter().map(|h| short(h / step)).collect();
+            writeln!(s,"\n[sub_resource type=\"HeightMapShape3D\" id=\"{name}\"]\nmap_width = {wide}\nmap_depth = {deep}\nmap_data = PackedFloat32Array({})",data.join(", ")).unwrap();
+            let [x, y] = map.middle().map(|v| (v - 0.5 * n as f64) * self.step);
+            list.push((name, self.center + Vec3::new(x, y, 0.), step));
+        }
+        if p.solid.faces.is_empty() {
+            return list;
         }
         let name = format!("{id}_open");
         let data: Vec<_> = p
+            .solid
             .faces
             .chunks(3)
             // Fronts are clockwise in Godot.
@@ -257,7 +259,7 @@ impl HeightField {
     }
     /// Number of shapes in an exported world.
     pub fn count(&self) -> usize {
-        self.patches.as_ref().map_or(1, |p| p.maps.len() + 1)
+        self.patches.as_ref().map_or(1, |p| p.solid.count())
     }
     pub(crate) fn resource(&self, s: &mut String, id: &str) {
         let data = self

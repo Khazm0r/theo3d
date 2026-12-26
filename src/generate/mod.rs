@@ -10,6 +10,7 @@ pub(crate) mod paving;
 pub(crate) mod plants;
 pub(crate) mod plots;
 pub(crate) mod relief;
+mod solid;
 pub(crate) mod terrain;
 pub(crate) mod turf;
 

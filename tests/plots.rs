@@ -154,7 +154,35 @@ fn stairs_open_the_ground_and_nothing_grows_inside() {
             faces += 1;
         }
     }
-    assert!(faces > 100);
+    assert!(faces > 10);
+    // All other ground consists of height maps, none over the stairs.
+    let mut heights = 0;
+    for (i, _) in scene.match_indices("[sub_resource type=\"HeightMapShape3D\"") {
+        let mut rest = scene[i..].lines();
+        let id = rest.next().unwrap().split('"').nth(3).unwrap();
+        let mut size = || -> usize {
+            let l = rest.next().unwrap();
+            l.split(" = ").nth(1).unwrap().parse().unwrap()
+        };
+        let (wide, deep) = (size(), size());
+        let data = list(rest.next().unwrap());
+        let end = scene.find(&format!("shape = SubResource(\"{id}\")"));
+        let node = &scene[scene[..end.unwrap()].rfind("[node").unwrap()..];
+        let (at, step) = (
+            list(line(node, "position = ")),
+            list(line(node, "scale = "))[0],
+        );
+        for (k, h) in data.iter().enumerate() {
+            let off = |k: usize, n: usize| (k as f64 - 0.5 * (n - 1) as f64) * step;
+            let (x, y) = (at[0] + off(k % wide, wide), -at[2] - off(k / wide, deep));
+            assert!(!inside(&hole, x, y), "ground over the stairs at {x},{y}");
+            if inside(&option(plot, "rooms=")[..4], x, y) {
+                low = low.min(h * step + at[1]);
+            }
+            heights += 1;
+        }
+    }
+    assert!(heights > 1000);
     // Below the floor, but not deep enough to fall over.
     assert!((level - low - 0.04).abs() < 1e-4, "{level} {low}");
     // Every bush of the export stands outside.

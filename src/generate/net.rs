@@ -2,6 +2,7 @@
 //! A cell splits into 2, 4, 8 or 16 along each side. Its coarser neighbours
 //! take over the points on the common edge, so no gap opens between them.
 use super::plots::{Plots, area, within};
+use super::solid::Solid;
 use super::terrain::Terrain;
 use std::collections::{BTreeMap, BTreeSet};
 use theo_geom::{Mesh, Vec3};
@@ -373,6 +374,8 @@ pub(crate) struct Patches {
     pub maps: Vec<[usize; 4]>,
     /// Corners of triangles that look up, in metres of the world.
     pub faces: Vec<Vec3>,
+    /// The same in fewer numbers, for game engines.
+    pub solid: Solid,
 }
 impl Patches {
     pub fn new(t: &Terrain, seed: u32) -> Option<Self> {
@@ -408,6 +411,7 @@ impl Patches {
         Some(Self {
             maps,
             faces: faces.collect(),
+            solid: Solid::new(&s, n, t.size / n as f64, t.tile.map(|i| i * n as i32)),
         })
     }
 }
