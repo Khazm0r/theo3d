@@ -15,6 +15,8 @@ pub(super) struct Later {
     cmd: String,
     tail: String,
     unit: Unit,
+    /// Part of a landscape, always on open ground.
+    own: bool,
 }
 
 /// Lines for this file. A `river` without a bed stays as it was.
@@ -138,6 +140,7 @@ impl Area {
                     cmd: cmd.to_owned(),
                     tail: tail.to_owned(),
                     unit,
+                    own: false,
                 }),
                 _ => {}
             }
@@ -167,6 +170,7 @@ impl Area {
             cmd: cmd.to_owned(),
             tail: tail.to_owned(),
             unit: Unit::Metre,
+            own: true,
         };
         self.waters.push(later.clone());
         later
@@ -181,6 +185,7 @@ impl Area {
             cmd: cmd.to_owned(),
             tail: tail.to_owned(),
             unit: self.unit,
+            own: false,
         });
     }
 
@@ -340,8 +345,10 @@ impl Area {
         at = w.position("at", at)?;
         yaw = w.opt("yaw", yaw)?;
         // Beside open ground only waters within the walls stand on a floor.
-        let rooms = self.rooms && (!self.grounded || self.indoor(at.x, at.y));
-        let raised = rooms && !matches!(kind, Kind::Sea | Kind::River);
+        // The course of a river and the beach of a sea say more than `at`.
+        let open = later.own || matches!(kind, Kind::Sea | Kind::River);
+        let rooms = self.rooms && (!self.grounded || !open && self.indoor(at.x, at.y));
+        let raised = rooms && !open;
         if rooms && !raised {
             return Err(error(format!(
                 "{cmd} needs open ground, use pond, basin or canal beside hall, cave and canyon"

@@ -11,6 +11,16 @@ struct Wood<'a> {
     crooked: f64,
 }
 
+/// Whether a cell between two rows of a skin turns over, seen from above.
+fn folded(a: &[([f64; 2], f64)], b: &[([f64; 2], f64)]) -> bool {
+    let over = |p: [f64; 2], q: [f64; 2], r: [f64; 2]| {
+        let [u, w] = [q, r].map(|o| [o[0] - p[0], o[1] - p[1]]);
+        u[0] * w[1] - u[1] * w[0] <= 0.02 * u[0].hypot(u[1]) * w[0].hypot(w[1])
+    };
+    a.windows(2)
+        .zip(b.windows(2))
+        .any(|(a, b)| over(a[0].0, b[0].0, b[1].0) || over(a[0].0, b[1].0, a[1].0))
+}
 impl Builder<'_> {
     pub(super) fn country(&mut self, cmd: &str, mat: &str, w: &mut Words<'_>) -> Result<()> {
         match cmd {
@@ -85,7 +95,9 @@ impl Builder<'_> {
                 (a, 1. + bay)
             })
             .collect();
-        let slope = radial(self.rng.between(0., TAU)) * dip.tan();
+        // A flat rock leans less, its beds must not meet at the low side.
+        let steep = dip.tan().abs().min(size.z / size.x.max(size.y));
+        let slope = radial(self.rng.between(0., TAU)) * steep.copysign(dip);
         let mut levels = vec![0.];
         for _ in 0..beds {
             let last = levels[levels.len() - 1];
@@ -105,6 +117,11 @@ impl Builder<'_> {
                 self.rng.between(-0.04, 0.04),
                 0.,
             );
+            // Gullies fade towards the foot and cut the top.
+            let bay = |r: f64| 1. + (r - 1.) * (0.7 + 0.6 * mid);
+            // The round rings of both ends stay within the deepest gully, or
+            // the ends would fold over the sides.
+            let core = sides.iter().map(|s| bay(s.1)).fold(1., f64::min);
             let ring = |t: f64, k2: f64, fine: f64| -> Vec<Vec3> {
                 let z = z0 + (z1 - z0) * t;
                 sides
@@ -113,15 +130,12 @@ impl Builder<'_> {
                     .map(|(j, &(a, r))| {
                         let (s, c) = libm::sincos(a);
                         let chip = noise(j as f64 * 0.83, k as f64 * 2.7 + 1.3 * t, salt ^ 0x71);
-                        // Gullies fade towards the foot and cut the top.
-                        let bay = if k2 < 0.5 { 0. } else { 0.7 + 0.6 * mid };
-                        let r = 1. + (r - 1.) * bay;
+                        let r = if k2 < 0.5 { core } else { bay(r) };
                         let r = r * wide * k2 * (1. + fine * 0.13 * rough * chip) * 0.5;
                         let p = v(size.x * (c * r + shift.x), size.y * (s * r + shift.y), 0.);
-                        // The same for all rings, so that none cuts another.
-                        let bump = 0.02 * size.z * rough * noise(3. * c, 3. * s, salt ^ 0x73);
-                        p + Z
-                            * (z * (size.z + slope.dot(v(size.x * c, size.y * s, 0.)) * 0.5) + bump)
+                        // Every ring lies in a plane of its own, so that no
+                        // face can reach through another ring.
+                        p + Z * (z * (size.z + slope.dot(p)))
                     })
                     .collect()
             };
@@ -659,25 +673,49 @@ impl Builder<'_> {
             let up = smooth(0., 0.13 * step, edge - gap);
             sink + (high.max(0.02 * thick) - sink) * up
         };
-        let mut rows = Vec::with_capacity(n + 1);
-        for i in 0..=n {
-            let s = i as f64 / n as f64;
-            let st = river.then(|| pool::station(&plan, s * end));
-            let mut row = Vec::with_capacity(m + 1);
-            for j in 0..=m {
-                let t = j as f64 / m as f64;
-                let (p, inside, level) = if let Some(st) = &st {
-                    let o = (2. * t - 1.) * 1.1 * st.half;
-                    (pool::beside(&plan, st, o), st.half - o.abs(), st.level)
-                } else {
-                    let p = [lo[0] + s * size[0], lo[1] + t * size[1]];
-                    (p, plan.spot(p).inside, 0.)
-                };
-                let z = level - b.drop;
-                let top = z + plate(p, inside);
-                row.push([v(p[0], p[1], top), v(p[0], p[1], z - 0.5 * step.min(1.2))]);
+        // The places of all rows, each across its station.
+        let lane = |i: usize, share: f64| -> Vec<([f64; 2], f64)> {
+            let st = pool::station(&plan, i as f64 / n as f64 * end);
+            let across = (0..=m).map(|j| (2. * j as f64 / m as f64 - 1.) * 1.1 * share * st.half);
+            let one = |o: f64| (pool::beside(&plan, &st, o), st.half - o.abs());
+            across.map(one).collect()
+        };
+        let places: Vec<Vec<([f64; 2], f64)>> = if river {
+            let mut share = vec![1.; n + 1];
+            let mut all: Vec<_> = (0..=n).map(|i| lane(i, 1.)).collect();
+            // A wide fan that ends in a bend would fold there. Its rows get
+            // narrower until none crosses the next, at worst down to a line.
+            for _ in 0..60 {
+                let folds = (0..n).filter(|&i| folded(&all[i], &all[i + 1]));
+                let rows: std::collections::BTreeSet<_> = folds.flat_map(|i| [i, i + 1]).collect();
+                if rows.is_empty() {
+                    break;
+                }
+                for i in rows {
+                    share[i] *= 0.85;
+                    all[i] = lane(i, share[i]);
+                }
             }
-            rows.push(row);
+            all
+        } else {
+            let at = |k: usize, i: usize, n: usize| lo[k] + i as f64 / n as f64 * size[k];
+            let row = |i| (0..=m).map(move |j| [at(0, i, n), at(1, j, m)]);
+            let deep = |p| (p, plan.spot(p).inside);
+            (0..=n).map(|i| row(i).map(deep).collect()).collect()
+        };
+        let mut rows = Vec::with_capacity(n + 1);
+        for (i, places) in places.iter().enumerate() {
+            let level = if river {
+                pool::station(&plan, i as f64 / n as f64 * end).level
+            } else {
+                0.
+            };
+            let z = level - b.drop;
+            let row = places.iter().map(|&(p, inside)| {
+                let top = z + plate(p, inside);
+                [v(p[0], p[1], top), v(p[0], p[1], z - 0.5 * step.min(1.2))]
+            });
+            rows.push(row.collect::<Vec<_>>());
         }
         self.slab(mat, &rows, false, false)
     }

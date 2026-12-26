@@ -1,5 +1,6 @@
 //! Moving water of an engine scene: one material and map for each surface,
 //! areas that tell a game where the water is, and spray below falls.
+use super::super::layout::Marsh;
 use super::{Job, studio};
 use crate::generate::basin::{Kind, Plan};
 use serde_json::json;
@@ -8,6 +9,8 @@ use theo_render::{Color, FinishPattern, Look, MaterialSpec};
 
 /// Distance to the shore in the map: metres per unit and offset.
 const SPREAD: [f64; 2] = [64., 4.];
+/// No swamp is deeper.
+const BOG: f64 = 1.5;
 
 struct Surface<'a> {
     material: &'a MaterialSpec,
@@ -17,6 +20,7 @@ struct Surface<'a> {
 pub(super) struct Water<'a> {
     surfaces: Vec<Surface<'a>>,
     plans: &'a [Plan],
+    marsh: Option<Marsh>,
 }
 
 fn linear(c: &Color) -> [f64; 3] {
@@ -85,7 +89,14 @@ impl<'a> Water<'a> {
                 falling: velocity[2] < -0.5 * libm::hypot(velocity[0], velocity[1]).max(0.2),
             });
         }
-        Self { surfaces, plans }
+        // No `lake` line describes the water of a swamp, its depth comes from
+        // the ground. A wrong ground was reported long before.
+        let marsh = (!surfaces.is_empty()).then(|| job.marsh().ok().flatten());
+        Self {
+            surfaces,
+            plans,
+            marsh: marsh.flatten(),
+        }
     }
     pub fn is_empty(&self) -> bool {
         self.surfaces.is_empty()
@@ -107,7 +118,11 @@ impl<'a> Water<'a> {
         }
         let maps = self.surfaces.iter().filter(|s| s.plan.is_some()).count();
         let shapes: usize = self.plans.iter().map(|p| volumes(p).len()).sum();
-        1 + self.others().count() + self.surfaces.len() + 2 * maps + shapes
+        1 + self.others().count()
+            + self.surfaces.len()
+            + 2 * maps
+            + shapes
+            + 2 * usize::from(self.marsh.is_some())
     }
 
     pub fn resources(&self, scene: &mut String, staged: Option<&Look>) {
@@ -157,6 +172,29 @@ impl<'a> Water<'a> {
                 .unwrap();
             }
         }
+        self.swamp(scene);
+    }
+
+    /// Depth and box of the water of a swamp.
+    fn swamp(&self, scene: &mut String) {
+        let Some(m) = &self.marsh else { return };
+        let [w, h] = m.side;
+        // Rows run along Godot +Z. Red is the root of the depth, no flow.
+        let rows = m.depth.chunks(w).rev().flatten();
+        let data: Vec<_> = rows
+            .map(|d| {
+                let root = (d / BOG).clamp(0., 1.).sqrt();
+                format!("{},0,128,128", (root * 255.).round() as u8)
+            })
+            .collect();
+        writeln!(
+            scene,
+            "\n[sub_resource type=\"Image\" id=\"MarshMap\"]\ndata = {{\"data\": PackedByteArray({}), \"format\": \"RGBA8\", \"height\": {h}, \"mipmaps\": false, \"width\": {w}}}\n\n[sub_resource type=\"BoxShape3D\" id=\"MarshShape\"]\nsize = Vector3({}, {BOG}, {})",
+            data.join(","),
+            short(m.frame[1][0]),
+            short(m.frame[1][1])
+        )
+        .unwrap();
     }
 
     fn material(&self, scene: &mut String, i: usize, s: &Surface<'_>, staged: Option<&Look>) {
@@ -359,6 +397,25 @@ impl<'a> Water<'a> {
                 )
                 .unwrap();
             }
+        }
+        // After the lakes, which may lie in a swamp.
+        if let Some(m) = &self.marsh {
+            let [lo, size] = m.frame;
+            let mid = [0, 1].map(|k| lo[k] + 0.5 * size[k]);
+            writeln!(
+                scene,
+                "\n[node name=\"Marsh\" type=\"Area3D\" parent=\".\" groups=[\"water\"]]\ninput_ray_pickable = false\nmetadata/water = {{\"kind\": \"swamp\", \"level\": {}, \"depth\": {BOG}, \"speed\": 0.0, \"at\": Vector3(0, {}, 0), \"yaw\": 0.0, \"frame\": Rect2({}, {}, {}, {}), \"rise\": 0.0, \"far\": 0.0, \"map\": SubResource(\"MarshMap\")}}\n\n[node name=\"Shape0\" type=\"CollisionShape3D\" parent=\"Marsh\"]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {}, {}, {})\nshape = SubResource(\"MarshShape\")",
+                short(m.level),
+                short(m.level),
+                short(lo[0]),
+                short(-lo[1] - size[1]),
+                short(size[0]),
+                short(size[1]),
+                short(mid[0]),
+                short(m.level - 0.5 * BOG),
+                short(-mid[1])
+            )
+            .unwrap();
         }
     }
 }

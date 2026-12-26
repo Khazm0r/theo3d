@@ -143,3 +143,90 @@ pub(super) fn find(source: &super::super::catalog::Source<'_>) -> Option<Known> 
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::generate::basin::Kind;
+
+    /// Water or lava below the ground cannot be seen.
+    #[test]
+    fn no_ground_covers_the_middle_of_a_water() {
+        let mut bad = vec![];
+        for size in [60, 90, 150, 200, 300, 400, 1000, 2000] {
+            for seed in 1..=6 {
+                for kind in KINDS.iter().flat_map(|k| match *k {
+                    "desert" => vec!["desert oasis=true"],
+                    "coast" => vec!["coast", "coast shore=cliffs", "coast shore=beach"],
+                    k => vec![k],
+                }) {
+                    look(size, seed, kind, &mut bad);
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{} {}", bad.len(), bad.join("\n"));
+    }
+    fn look(size: i32, seed: i32, kind: &str, bad: &mut Vec<String>) {
+        let name = format!("{kind} {size} seed {seed}");
+        // The cells of a draft are wider than a stream there.
+        let quality = if size > 1000 { "standard" } else { "blockout" };
+        let text = format!(
+            "world T seed={seed}\nquality {quality}\nlandscape {size},{size} kind={kind}\n"
+        );
+        let source = super::super::super::catalog::expand(&text, &Default::default()).unwrap();
+        let waters = super::super::water::find(&source).unwrap();
+        let line = source.text.lines().find_map(|l| l.strip_prefix("ground "));
+        let mut words = Words::parse(line.unwrap(), Unit::Metre).unwrap();
+        let ground = ground::settings(&mut words).unwrap();
+        let heights = |points: &[[f64; 2]]| {
+            let half = 0.5 * f64::from(size) - 0.5;
+            let on = points.iter().filter(|p| p.iter().all(|v| v.abs() < half));
+            let list: Vec<_> = on.map(|p| [p[0] as f32, p[1] as f32, 0.]).collect();
+            crate::world::heights(&ground, &waters, seed as u32, &list).unwrap()
+        };
+        if kind == "swamp" {
+            // Islands stand out of it, but not everywhere.
+            let step = f64::from(size) / 40.;
+            let grid: Vec<_> = (0..1600)
+                .map(|i| [i % 40 - 20, i / 40 - 20].map(|v| (f64::from(v) + 0.5) * step))
+                .collect();
+            let level = read(word_of(line.unwrap())).unwrap().level().unwrap();
+            let wet = heights(&grid).iter().filter(|h| **h < level).count();
+            assert!(wet > 160, "{name}: {wet}");
+            return;
+        }
+        assert!(!waters.0.is_empty(), "{name}");
+        for plan in waters.0.iter() {
+            let b = &plan.basin;
+            let top = b.at[2] - b.drop;
+            let places: Vec<([f64; 2], f64)> = match b.kind {
+                Kind::River => {
+                    // Its spring joins the lake, its end runs out.
+                    let all = &plan.stations;
+                    let n = all.len();
+                    let inner = all[n / 12..n - n / 12].iter();
+                    inner.map(|s| (s.at, s.level)).collect()
+                }
+                Kind::Sea => (4..9)
+                    .map(|y| (plan.beach(0., 0.02 * f64::from(size * y) / 4.), 0.))
+                    .collect(),
+                _ => vec![([0.; 2], 0.)],
+            };
+            for (p, level) in places {
+                for h in heights(&[plan.world(p)]) {
+                    if h >= top + level {
+                        bad.push(format!(
+                            "{name}: {} {p:.1?} ground {h:.2} surface {:.2}",
+                            b.water,
+                            top + level
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    fn word_of(line: &str) -> &str {
+        let word = line.split(' ').find_map(|w| w.strip_prefix("land="));
+        word.unwrap()
+    }
+}

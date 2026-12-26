@@ -125,6 +125,8 @@ fn curve(x: f64, w: f64, r: f64, phases: &[f64; 6]) -> f64 {
     let wave = |k: f64, i: usize| libm::sin(x / w * k + phases[i]);
     r * w * (0.035 * wave(5., 0) + 0.018 * wave(11., 1) + 0.007 * wave(23., 2))
 }
+/// Waters whose levels differ by more do not flow into each other.
+const APART: f64 = 0.3;
 /// Smooth value noise in -1..1.
 pub(crate) fn noise(x: f64, y: f64, seed: u32) -> f64 {
     let (i, j) = (x.floor(), y.floor());
@@ -612,6 +614,8 @@ impl Waters {
     /// Level the terrain around each water and lower it below. `cell` is the
     /// distance of its samples. `walk` asks for the ground to stand on.
     pub fn shape(&self, mut h: f64, at: [f64; 2], cell: f64, relief: f64, walk: bool) -> f64 {
+        // Level of the water whose bed is already here.
+        let mut bed: Option<f64> = None;
         for plan in self.0.iter() {
             let b = &plan.basin;
             if b.raised > 0. {
@@ -625,6 +629,10 @@ impl Waters {
             let s = plan.spot(p);
             let out = -s.inside;
             let ground = b.at[2] + s.ramp;
+            // The slope beside a water at another height would bury this one.
+            if out >= 0. && bed.is_some_and(|z| (z - ground).abs() > APART) {
+                continue;
+            }
             // Samples right behind the edge stay level, so that a smooth line
             // of the shore and not the grid ends the grass.
             let fine = plan.grain(cell);
@@ -633,6 +641,7 @@ impl Waters {
                 h = ground + (h - ground) * smooth((out - s.bank).max(0.) / fade);
                 continue;
             }
+            bed = Some(ground);
             if walk && b.kind != Kind::Canal {
                 h = b.at[2] + plan.bed(p, s);
                 continue;

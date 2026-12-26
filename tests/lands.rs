@@ -111,7 +111,7 @@ fn no_mark_and_no_route_touches_lava() {
                 lava.push(vec![[at[0], at[1], 0.4 * size[0]]; 2]);
             } else {
                 let points = words.map(numbers).take_while(|p| p.len() == 3);
-                lava.push(points.map(|p| [p[0], p[1], p[2]]).collect());
+                lava.push(points.map(|p| [p[0], p[1], 0.5 * p[2]]).collect());
             }
         }
         assert!(lava.len() > 1 && lava.iter().all(|l| l.len() > 1));
@@ -149,4 +149,99 @@ river stream course=-34,0|0,0|34,0 width=5 water=lava depth=.6 stones=0
     };
     let closed = check(&text("path 0,-25 0,25"), true);
     assert!(closed["hints"].to_string().contains("lava"), "{closed}");
+}
+/// Every kind and shore with what a game puts on it, in both orders.
+#[test]
+fn landscapes_carry_buildings_dungeons_ways_and_marks() {
+    let kinds = [
+        "coast shore=mixed",
+        "coast shore=beach",
+        "coast shore=cliffs",
+        "volcano",
+        "swamp",
+        "desert",
+    ];
+    let house = "building House style=timber\nroom Hall 8,6,3\nend";
+    let things = [
+        house,
+        "hall 9,12,4 style=stone",
+        "tower Keep 9,4 floors=3",
+        "building Old style=castle ruin=.5\nroom Hall 9,7,4\nend",
+        "barrier -9,-8 9,-8 9,8 -9,8 close=true kind=fieldstone gap=0,-8,3",
+        "dungeon Depths style=stone rooms=5 seed=3",
+        "path 0,-25 0,0 6,12",
+        "marks start enemies=2 treasures=1",
+        "cave 14,12,5",
+    ];
+    let one = &|i: usize, kind: &str| {
+        // Every second pair, neighbours take turns.
+        for (j, thing) in things.iter().enumerate().skip(i % 2).step_by(2) {
+            // Forty metres of rooms go inland, not below the sea.
+            let inland = kind.starts_with("coast") && thing.starts_with("dungeon");
+            let thing = format!("{thing}{}", if inland { " at=0,-32" } else { "" });
+            let size = [200, 240, 300][(i + j) % 3];
+            // Its own test has all that grows there.
+
+            let land = format!("landscape {size},{size} kind={kind} density=.2");
+            // Paths and buildings ask for the ground above them.
+            let free = ["hall", "barrier", "marks", "cave"];
+            let first = (i + j) % 4 == 0 && free.iter().any(|f| thing.starts_with(f));
+            let text = if first {
+                format!("{thing}\n{land}")
+            } else {
+                format!("{land}\n{thing}")
+            };
+            let seed = 1 + 5 * i + j;
+            let d = check(
+                &format!("world W seed={seed}\nquality blockout\n{text}"),
+                true,
+            );
+            assert!(d.get("hints").is_none(), "{text} {d}");
+        }
+    };
+    std::thread::scope(|s| {
+        for (i, kind) in kinds.iter().enumerate() {
+            s.spawn(move || one(i, kind));
+        }
+    });
+    // A house is the first thing on the smallest ones.
+    for kind in kinds {
+        for size in [60, 90] {
+            check(
+                &scene(&format!(
+                    "landscape {size},{size} kind={kind} density=.2\n{house}"
+                )),
+                true,
+            );
+        }
+    }
+}
+/// The end of a bed lay round inside gullies that reached further in, and the
+/// crust of a lava stream folded in the last bend.
+#[test]
+fn rocks_and_lava_are_whole_with_every_seed() {
+    let list = [
+        "10.5,2.5,3.8 beds=14 sides=44 lean=.3 rough=.8 dip=4",
+        "9,7,5 beds=24 sides=64 rough=1 lean=.9 dip=20",
+        "1.7,1.3,1.05 beds=3 sides=22 lean=.45 rough=.8 dip=12",
+    ];
+    for seed in 1..=8 {
+        for rock in list {
+            check(
+                &format!(
+                    "world W seed={seed}\nmat A 777777\nmodel Rock variants=4\n  strata A {rock}\nend\n\
+                     put Rock 0,0,0\nput Rock 40,0,0\nput Rock 80,0,0\nput Rock 120,0,0"
+                ),
+                true,
+            );
+        }
+    }
+    for seed in [66, 70, 74, 85] {
+        check(
+            &format!(
+                "world W seed={seed}\nquality blockout\nlandscape 200,200 kind=volcano density=0"
+            ),
+            true,
+        );
+    }
 }

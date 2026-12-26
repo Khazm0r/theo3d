@@ -294,7 +294,9 @@ impl Area {
                 _ => 0.42,
             };
             let beach = w.limited_len("beach", (0.045 * small).clamp(6., 24.), 3., 80.)?;
-            land.shore = [neat(0.14 * depth), neat(beach), share];
+            // Room for a house on the smallest coast.
+            let sea = (0.14 * depth).max((0.27 * depth).min(17.));
+            land.shore = [neat(sea), neat(beach), share];
         }
         let oasis = kind == Kind::Desert && w.flag("oasis")?;
         let edge = choice(w, "edge", &["open", "mountains", "hills"])?;
@@ -406,6 +408,12 @@ end",
             }
             self.emit(&model)?;
             self.named.insert(s.name.into());
+            // A butte is as wide as a house, all of it stays off the lane.
+            let lane = if s.name == "ThButte" {
+                lane + 14.
+            } else {
+                lane
+            };
             // Of a swamp the lane itself winds, on dry ground.
             let free = if land.kind == Kind::Swamp && s.how.contains("where=shallow") {
                 String::new()
@@ -426,7 +434,8 @@ end",
         Ok(())
     }
 
-    /// The still dark water of a swamp, one sheet below everything.
+    /// The still dark water of a swamp, one sheet below everything. It ends a
+    /// little below the deepest ground, above the rooms of a dungeon.
     fn marsh(&mut self, [w, d]: [f64; 2], level: f64) -> Result<()> {
         let water = json!({"color":"cfd6c8","roughness":0.04,"smooth":70,
             "detail":{"pattern":"current","scale":0.9,"bump":0.012,"contrast":0.05,"variation":0.02,
@@ -436,9 +445,9 @@ end",
         self.emit(&format!(
             "material ThMarshWater {water}
 model ThMarsh at=0,0,0
-  box ThMarshWater 0,0,{} {},{},4
+  box ThMarshWater 0,0,{} {},{},1.43
 end",
-            neat(level - 2.),
+            neat(level - 0.715),
             neat(w),
             neat(d)
         ))
@@ -521,9 +530,12 @@ scatter ThLushGrass {} {a},{b},{c},{d} scale=.5,1.4 snap=true",
             );
             for _ in 0..2 {
                 let away = rng.between(-0.6, 3.6);
+                // None lies beyond the edge of the ground.
+                let side = 0.5 * width - 1.;
+                let x = (x + rng.between(-0.5, 0.5) * step).clamp(-side, side);
                 lines += &format!(
                     "put ThCliffRock {} yaw={} scale={} snap=true\n",
-                    show([x + rng.between(-0.5, 0.5) * step, y + away, 0.]),
+                    show([x, y + away, 0.]),
                     rng.between(0., 360.).round(),
                     neat(rng.between(0.4, 1.3) * (1.1 - 0.15 * away))
                 );
@@ -575,6 +587,9 @@ end",
             land.seed
         ));
         let count = if land.small() < 150. { 2 } else { 4 };
+        // On the steep cone the cells of the ground are coarse for a bend. A
+        // deep bed keeps them below the lava, and nobody sees it.
+        let deep = neat((0.0064 * land.small()).clamp(1.5, 10.));
         for (i, way) in land.streams(count).iter().enumerate() {
             let points: Vec<_> = way.iter().map(|p| show(*p)).collect();
             // Lava only runs down, through small rises as well.
@@ -584,7 +599,7 @@ end",
                 neat(low)
             });
             self.wet(&format!(
-                "river stream id=Lava{} course={} grade={} water=lava depth=.7 speed=.4 rough=1 stones=1 seed={}",
+                "river stream id=Lava{} course={} grade={} water=lava depth={deep} speed=.4 rough=1 stones=1 seed={}",
                 i + 1,
                 points.join("|"),
                 list(grade.collect()),
@@ -652,8 +667,15 @@ end",
                 (eye(land.trail(y), y), eye(land.trail(ahead), ahead))
             }
             Kind::Coast => {
-                let y = land.shore[0] - 1.15 * land.shore[1];
-                let from = eye(0.1 * width.min(400.), y);
+                let [shore, beach, _] = land.shore;
+                let x = 0.1 * width.min(400.);
+                let mut y = shore - 1.15 * beach;
+                // On a small beach that would be inside the rock.
+                if land.crag(x) > 0.2 {
+                    let inland = land.foot(x) - 0.2 * land.tall - 2.;
+                    y = y.max(shore + land.bay(x) - inland.max(1.));
+                }
+                let from = eye(x, y);
                 (from, [from[0] - 30., y + 9., from[2] + 0.9])
             }
             Kind::Volcano => {

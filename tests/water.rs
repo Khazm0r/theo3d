@@ -227,3 +227,24 @@ fn wide_falls_never_cut_themselves() {
         json(&["script", "-", "--check"], &text, true);
     }
 }
+/// The sheet of a swamp has no `lake` line, a game asks for it all the same.
+#[test]
+fn a_swamp_tells_a_game_where_its_water_is() {
+    let swamp = "world W seed=3\nquality blockout\nlandscape 80,80 kind=swamp density=0\n";
+    let (scene, _) = godot("swamp", swamp);
+    let area = scene.split("[node name=\"Marsh\"").nth(1).unwrap();
+    assert!(area.contains("groups=[\"water\"]"));
+    assert!(area.contains("\"kind\": \"swamp\", \"level\": -0.42"));
+    // Dry ground and water in one map.
+    let map = scene.split("id=\"MarshMap\"]").nth(1).unwrap();
+    let list = map.split("PackedByteArray(").nth(1).unwrap();
+    let list: Vec<u8> = list[..list.find(')').unwrap()]
+        .split(',')
+        .map(|v| v.trim().parse().unwrap())
+        .collect();
+    let wet = list.chunks(4).filter(|p| p[0] > 100).count();
+    let dry = list.chunks(4).filter(|p| p[0] == 0).count();
+    assert!(wet > 100 && dry > 100, "{wet} {dry}");
+    let (desert, _) = godot("dry", &swamp.replace("swamp", "desert"));
+    assert!(!desert.contains("Marsh"));
+}

@@ -49,8 +49,9 @@ pub(crate) struct Place {
 
 /// The dark water of a swamp.
 pub(crate) const MARSH: f64 = -0.42;
-/// Ways and houses in a swamp stay this far above its water.
-const CAUSEWAY: f64 = 0.3;
+/// Ways and houses in a swamp stay this far above its water. The rock over a
+/// dungeon is 0.3 thick, its top must not lie in the water.
+const CAUSEWAY: f64 = 0.33;
 
 fn lerp(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t
@@ -412,9 +413,12 @@ impl Land {
             0.75 * rim,
             rim * (1. + 0.1 * noise(2. * a, 2. * b, sd)) - r,
         );
-        h -= 0.62 * rim * inside;
-        // The foot runs out before the clear middle.
-        h * self.open(x, y, 40.) + plain * smooth(0.6, 1., t)
+        // Exactly the floor in the middle, where the lake lies.
+        h = lerp(h, self.crater().1, inside);
+        // The foot runs out before the clear middle. The crater of a small
+        // volcano is close to it and keeps its height.
+        let soft = (my - self.clear - 1.4 * rim).clamp(3., 40.);
+        h * self.open(x, y, soft) + plain * smooth(0.6, 1., t)
     }
 
     /// Ways of the lava from the rim down to the plain: x, y and full width.
@@ -422,7 +426,7 @@ impl Land {
     pub fn streams(&self, count: usize) -> Vec<Vec<[f64; 3]>> {
         let ([mx, my], foot) = self.vent();
         let (rim, _) = self.crater();
-        let wide = (0.016 * self.small()).clamp(1.8, 13.);
+        let wide = (0.016 * self.small()).clamp(2.4, 13.);
         // To both sides of the lane first, then around the cone.
         [-40., 47., -112., 124., 176.]
             .iter()

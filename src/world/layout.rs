@@ -251,6 +251,40 @@ impl Ground {
         })
     }
 }
+/// Standing water of a swamp: its level, the corner and size of the ground, and
+/// the depth in rows of growing Y.
+pub(super) struct Marsh {
+    pub level: f64,
+    pub frame: [[f64; 2]; 2],
+    pub side: [usize; 2],
+    pub depth: Vec<f64>,
+}
+impl Job {
+    pub fn marsh(&self) -> Result<Option<Marsh>> {
+        let ground = self.ground.as_ref();
+        let Some((g, level)) = ground.and_then(|g| Some((g, g.land.as_ref()?.level()?))) else {
+            return Ok(None);
+        };
+        let lo = g.first.map(|i| f64::from(i) * g.size);
+        let size = g.grid.map(|n| n as f64 * g.size);
+        let side = size.map(|v| ((0.5 * v) as usize).clamp(32, 256));
+        let mut depth = Vec::with_capacity(side[0] * side[1]);
+        for j in 0..side[1] {
+            for i in 0..side[0] {
+                let at = |k: usize, i: usize| {
+                    (lo[k] + size[k] * (i as f64 + 0.5) / side[k] as f64) as f32
+                };
+                depth.push(level - g.height(self.seed, [at(0, i), at(1, j), 0.])?);
+            }
+        }
+        Ok(Some(Marsh {
+            level,
+            frame: [lo, size],
+            side,
+            depth,
+        }))
+    }
+}
 /// Terrain height below a position, exactly as `snap` adds it.
 pub(crate) fn height(
     ground: &serde_json::Value,
