@@ -90,10 +90,10 @@ pub(crate) const SPECIES: &[Species] = kinds! {
     "cattail" 1.7 [], 4 [10., 30.], true false herbs::cattails;
     "ivy" 2.4 [], 3 [13., 38.], false false herbs::ivy;
     "cactus" 2.6 ["column", "barrel", "paddles"], 4 [18., 50.], false true shrubs::cactus;
-    "palm" 7.5 [], 3 [32., 85.], true true trees::palm;
-    "date_palm" 8.0 [], 3 [32., 85.], true true trees::date_palm;
-    "birch" 9.0 [], 3 [32., 85.], true true trees::birch;
-    "willow" 8.0 [], 3 [32., 85.], true true trees::willow;
+    "palm" 7.5 [], 3 [32., 130.], true true trees::palm;
+    "date_palm" 8.0 [], 3 [32., 130.], true true trees::date_palm;
+    "birch" 9.0 [], 3 [32., 130.], true true trees::birch;
+    "willow" 8.0 [], 3 [32., 130.], true true trees::willow;
     "dead_tree" 6.5 [], 3 [28., 75.], false true trees::dead;
     "stump" 0.55 [], 3 [12., 35.], false true trees::stump;
     "cabbage" 0.32 [], 4 [7., 20.], false false crops::cabbage;
