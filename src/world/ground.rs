@@ -406,7 +406,11 @@ fn prints(
     let print = |_, (p, big): (&Instance, bool)| {
         let m = &models[p.model];
         let look = job.prototypes[p.model].look.as_ref();
+        let recipe = job.prototypes[p.model].recipe.as_ref();
         for part in m.source.parts() {
+            if recipe.is_some_and(|r| r.airy(&part.id)) {
+                continue;
+            }
             let wet = look.is_some_and(|l| {
                 l.materials.iter().any(|m| {
                     m.name.as_deref().is_some_and(|n| n.contains("Water"))

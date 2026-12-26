@@ -17,6 +17,7 @@ pub struct Metrics {
 pub struct Solid {
     mesh: Mesh,
     metrics: Metrics,
+    swarm: bool,
 }
 
 impl Solid {
@@ -25,6 +26,12 @@ impl Solid {
     }
     pub fn metrics(&self) -> &Metrics {
         &self.metrics
+    }
+
+    /// Whether this is a swarm of separate shells, such as the leaves of a
+    /// bush. See [`Mesh::validate_swarm`].
+    pub fn is_swarm(&self) -> bool {
+        self.swarm
     }
 
     /// Discard the validation guarantee to edit the geometry.
@@ -75,6 +82,72 @@ impl Mesh {
         Ok(Solid {
             mesh: self,
             metrics,
+            swarm: false,
+        })
+    }
+
+    /// Check a mesh of many separate shells, such as leaves. Each shell is a
+    /// valid solid of its own, but two of them may cross. The measurements are
+    /// sums over all shells. For drawing only: set operations and edits need
+    /// one connected surface.
+    pub fn validate_swarm(self) -> Result<Solid, GeometryError> {
+        // Indices and faces first, the grouping below relies on them.
+        let (bounds, _) = screen(&self)?;
+        let mut root: Vec<u32> = (0..self.vertices.len() as u32).collect();
+        fn find(root: &mut [u32], mut i: u32) -> u32 {
+            while root[i as usize] != i {
+                root[i as usize] = root[root[i as usize] as usize];
+                i = root[i as usize];
+            }
+            i
+        }
+        for t in &self.triangles {
+            for k in [1, 2] {
+                let (a, b) = (find(&mut root, t[0]), find(&mut root, t[k]));
+                root[a.max(b) as usize] = a.min(b);
+            }
+        }
+        // Shells in the order of their first vertex.
+        let mut number = vec![u32::MAX; self.vertices.len()];
+        let mut place = vec![0; self.vertices.len()];
+        let mut shells: Vec<Mesh> = vec![];
+        for (i, &p) in self.vertices.iter().enumerate() {
+            let r = find(&mut root, i as u32) as usize;
+            if number[r] == u32::MAX {
+                number[r] = shells.len() as u32;
+                shells.push(Mesh {
+                    vertices: vec![],
+                    triangles: vec![],
+                });
+            }
+            let shell = &mut shells[number[r] as usize];
+            place[i] = shell.vertices.len() as u32;
+            shell.vertices.push(p);
+        }
+        for t in &self.triangles {
+            let shell = number[find(&mut root, t[0]) as usize] as usize;
+            let local = t.map(|i| place[i as usize]);
+            shells[shell].triangles.push(local);
+        }
+        let mut sum = Metrics {
+            size: self.size(),
+            edges: 0,
+            genus: 0,
+            bounds,
+            area: 0.,
+            volume: 0.,
+        };
+        for shell in &shells {
+            let m = shell.inspect()?;
+            sum.edges += m.edges;
+            sum.genus += m.genus;
+            sum.area += m.area;
+            sum.volume += m.volume;
+        }
+        Ok(Solid {
+            mesh: self,
+            metrics: sum,
+            swarm: shells.len() > 1,
         })
     }
 }
@@ -212,6 +285,28 @@ mod tests {
         assert_eq!(m.bounds.max - m.bounds.min, Vec3::new(1., 2., 4.));
         assert_eq!(solid.mesh(), &raw);
         assert_eq!(solid.into_mesh(), raw);
+    }
+
+    #[test]
+    fn a_swarm_sums_its_shells_and_checks_each() {
+        let cube = Primitive::Cuboid { size: Vec3::ONE }.mesh().unwrap();
+        let mut two = cube.clone();
+        let shift = Vec3::new(0.5, 0., 0.);
+        two.vertices
+            .extend(cube.vertices.iter().map(|&p| p + shift));
+        let n = cube.vertices.len() as u32;
+        let more = cube.triangles.iter().map(|t| t.map(|i| i + n));
+        two.triangles.extend(more);
+        assert!(two.clone().validate().is_err());
+        let both = two.clone().validate_swarm().unwrap();
+        assert!(both.is_swarm());
+        assert_eq!((both.metrics().volume, both.metrics().area), (2., 12.));
+        assert!(!cube.validate_swarm().unwrap().is_swarm());
+        // One reversed shell is an error, whatever the others add up to.
+        for f in &mut two.triangles[..12] {
+            f.swap(1, 2);
+        }
+        assert!(two.validate_swarm().is_err());
     }
 
     #[test]

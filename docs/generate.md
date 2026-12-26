@@ -31,6 +31,9 @@ Use one generator and an unsigned integer seed from 0 to 4,294,967,295. Coordina
 | [rock](../examples/generate/rock.json) | nominal `size` 0.05–80 | `moss`, default false |
 | [terrain](../examples/generate/terrain.json) | `tile` integer pair in ±2,048, `cells` 2–128, `size` 0.5–256, `relief` 0 to size, `base` 0.01–100 | `plaza` radius in 0–4,096, default 0 |
 | [building](../examples/generate/gate.json) | `module`, `span` 1–30, `height` from 0.42 to 1.4 times the span and `thickness` from 0.04 to 0.22 times the span | none |
+| [plant](../examples/generate/willow.json) | `kind`, a name of [the plants](areas.md#plants-and-fields), `height` from 0.3 to 3 times the usual one | `season` summer, autumn or winter, `detail` 0.2–1, `form`, `color` |
+
+A plant brings two simpler models for the distance and takes no `--lod`. Its leaves are separate closed bodies in one part, written as a mesh with `"swarm":true`. Such a mesh may cross itself between bodies. It can be moved, turned and scaled, but not used in boolean operations. The recipe `furrows` belongs to the `field` line of TheoScript.
 
 Counts must be integers. Each recipe is limited to 256 named solids and the normal source and model budgets. The tree species use a trunk, separate branches or whorls and irregular clusters. The autumn example uses the oak generator with autumn colours. Blades have actual thickness. A rock's nominal size controls the base stone. Moss can extend beyond it.
 

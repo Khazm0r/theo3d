@@ -7,6 +7,7 @@ pub(crate) mod basin;
 mod flora;
 pub(crate) mod net;
 pub(crate) mod paving;
+pub(crate) mod plants;
 pub(crate) mod plots;
 pub(crate) mod relief;
 pub(crate) mod terrain;
@@ -86,6 +87,15 @@ pub(crate) enum Make {
     Rock(#[serde(deserialize_with = "crate::document::value::named")] Rock),
     Terrain(#[serde(deserialize_with = "crate::document::value::named")] terrain::Terrain),
     Building(#[serde(deserialize_with = "crate::document::value::named")] building::Building),
+    Plant(#[serde(deserialize_with = "crate::document::value::named")] plants::Plant),
+    Furrows(#[serde(deserialize_with = "crate::document::value::named")] plants::soil::Furrows),
+}
+
+/// A simpler form that a recipe draws itself for the distance.
+pub(crate) struct Far {
+    pub distance: f64,
+    pub scene: Scene,
+    pub look: Look,
 }
 
 pub(crate) struct Generated {
@@ -98,6 +108,8 @@ pub(crate) struct Generated {
     pub floor: Option<Vec<f64>>,
     /// The finished collision of a ground with buildings.
     pub field: Option<HeightField>,
+    /// Radius and height of the only part of a plant to walk into.
+    pub trunk: Option<[f64; 2]>,
     recipe: String,
 }
 
@@ -137,6 +149,57 @@ pub(crate) fn parse_job<T: serde::de::DeserializeOwned>(s: &str) -> Result<T> {
     Ok(job)
 }
 impl Recipe {
+    /// A plant or soil of a field at one of its three levels.
+    fn grow(&self, level: usize) -> Option<Result<plants::Grown>> {
+        match &self.make {
+            Make::Plant(p) => Some(p.grow(self.seed, level)),
+            Make::Furrows(f) => Some(f.grow(self.seed, level)),
+            _ => None,
+        }
+    }
+    fn distances(&self) -> Option<[f64; 2]> {
+        match &self.make {
+            Make::Plant(p) => Some(p.distances()),
+            Make::Furrows(f) => Some(f.distances()),
+            _ => None,
+        }
+    }
+    /// Whether grass grows below this part: leaves, and stems of plants
+    /// without a trunk.
+    pub fn airy(&self, part: &str) -> bool {
+        let Make::Plant(plant) = &self.make else {
+            return false;
+        };
+        let firm = plants::species(&plant.kind).is_some_and(|s| s.trunk);
+        part.contains("Leaf") || part.contains("Petal") || !firm && part.contains("Bark")
+    }
+    /// Metres from which on the first own form for the distance is drawn.
+    pub fn near(&self) -> Option<f64> {
+        self.distances().map(|d| d[0])
+    }
+    /// The forms for the distance, if the recipe has its own.
+    pub fn far(&self) -> Result<Vec<Far>> {
+        let mut list = vec![];
+        for (i, distance) in self.distances().into_iter().flatten().enumerate() {
+            let Some(grown) = self.grow(i + 1).transpose()? else {
+                break;
+            };
+            let scene = crate::build_with_limit(&grown.document, None, None)?
+                .0
+                .scene;
+            list.push(Far {
+                distance,
+                scene: scene.ok_or(theo_io::ExportError::EmptyResult)?,
+                look: Look::parse(&grown.look.to_string())?,
+            });
+        }
+        Ok(list)
+    }
+    /// Materials with patterns that a scene of a game shows. Those that move
+    /// in the wind are called `Sway...`. Other recipes have plain colours.
+    pub fn finish(&self) -> Option<Look> {
+        Look::parse(&self.grow(0)?.ok()?.look.to_string()).ok()
+    }
     pub fn from_path(p: &Path) -> Result<Generated> {
         read_job::<Self>(p)?.generate()
     }
@@ -147,6 +210,9 @@ impl Recipe {
                 json!({"need":1}),
                 "expected generator version 1",
             ));
+        }
+        if let Some(grown) = self.grow(0).transpose()? {
+            return self.grown(grown);
         }
         let mut craft = Craft::new(self.seed);
         let mut border = vec![];
@@ -173,6 +239,7 @@ impl Recipe {
                 ("terrain", info)
             }
             Make::Building(ref b) => ("building", b.build(&mut craft)?),
+            Make::Plant(_) | Make::Furrows(_) => unreachable!("grown above"),
         };
         let (doc, look) = craft.finish(self.seed);
         let document = doc.to_string();
@@ -200,6 +267,29 @@ impl Recipe {
             } else {
                 None
             },
+            trunk: None,
+            recipe: serde_json::to_string_pretty(self).unwrap(),
+        })
+    }
+    fn grown(&self, grown: plants::Grown) -> Result<Generated> {
+        if grown.document.len() > crate::MAX_BYTES {
+            return Err(Diagnostic::limit("bytes", crate::MAX_BYTES));
+        }
+        let (kind, info) = match &self.make {
+            Make::Plant(p) => ("plant", p.info(grown.trunk)),
+            _ => ("furrows", json!({})),
+        };
+        let meta = json!({"v":1,"kind":kind,"seed":self.seed,"model":"model.json",
+            "look":"look.json","xy_border":[],"features":info});
+        Ok(Generated {
+            document: grown.document,
+            look: serde_json::to_string_pretty(&grown.look).unwrap(),
+            meta,
+            border: vec![],
+            terrain_cells: None,
+            floor: None,
+            field: None,
+            trunk: grown.trunk,
             recipe: serde_json::to_string_pretty(self).unwrap(),
         })
     }

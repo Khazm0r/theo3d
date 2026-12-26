@@ -172,6 +172,9 @@ struct RawMesh {
     triangles: Vec<[u32; 3]>,
     #[serde(default, deserialize_with = "repair_options")]
     repair: RepairOptions,
+    /// Many separate shells that may cross, such as leaves.
+    #[serde(default)]
+    swarm: bool,
 }
 
 fn one_step() -> u32 {
@@ -324,13 +327,15 @@ impl From<Shape> for Source {
                 });
             }
             Shape::Mesh(Object(p)) => {
-                return Self::Raw(
-                    Mesh {
-                        vertices: p.vertices.into_iter().map(|t| t.0).collect(),
-                        triangles: p.triangles,
-                    },
-                    p.repair,
-                );
+                let mesh = Mesh {
+                    vertices: p.vertices.into_iter().map(|t| t.0).collect(),
+                    triangles: p.triangles,
+                };
+                return if p.swarm {
+                    Self::Swarm(mesh, p.repair)
+                } else {
+                    Self::Raw(mesh, p.repair)
+                };
             }
         })
     }

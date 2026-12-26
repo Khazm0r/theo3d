@@ -18,7 +18,12 @@ pub(crate) fn check(solid: &Solid) -> Result<Option<Solid>, String> {
         vertices: source.vertices.iter().copied().map(rounded).collect(),
         triangles: source.triangles.clone(),
     };
-    let result = target.validate().map_err(|e| e.to_string())?;
+    let result = if solid.is_swarm() {
+        target.validate_swarm()
+    } else {
+        target.validate()
+    };
+    let result = result.map_err(|e| e.to_string())?;
     let target = result.mesh();
     let metrics = result.metrics();
     for (i, &tri) in source.triangles.iter().enumerate() {

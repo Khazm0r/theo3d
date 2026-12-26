@@ -13,6 +13,7 @@ mod waters;
 pub(super) use styles::own::{Own, Styles, builtin, scan};
 
 use super::{Diagnostic, Result, compile::ASSETS, error, words::*};
+use crate::generate::plants::species;
 use crate::world::check::fit::Known;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -82,6 +83,8 @@ struct Area {
     /// Those of rooms.
     lines: usize,
     season: String,
+    /// The same for plants. Ground and landscapes may set it as well.
+    climate: String,
     unit: Unit,
     inside: bool,
     named: BTreeSet<String>,
@@ -175,6 +178,9 @@ fn shorthand(c: &str) -> bool {
 
 /// The model named by a placement line, if any.
 fn placed<'a>(cmd: &str, tail: &'a str) -> Option<&'a str> {
+    if cmd == "field" {
+        return Some(super::compile::field::model(tail));
+    }
     matches!(cmd, "put" | "row" | "grid" | "ring" | "trail" | "scatter").then(|| head(tail).0)
 }
 
@@ -210,7 +216,10 @@ fn declared(raw: &str) -> BTreeSet<String> {
 
 /// Models of the catalog, defined on their first use.
 pub(super) fn listed(name: &str) -> bool {
-    pieces::PREFABS.contains(&name) || goods::find(name).is_some() || ASSETS.contains(&name)
+    pieces::PREFABS.contains(&name)
+        || goods::find(name).is_some()
+        || ASSETS.contains(&name)
+        || species(name).is_some()
 }
 
 fn option<'a>(tail: &'a str, key: &str) -> Option<&'a str> {
@@ -259,6 +268,18 @@ impl Area {
             if pieces::PREFABS.contains(&name) {
                 s.palette()?;
                 s.piece(name, name, "")
+            } else if let Some(kind) = species(name) {
+                let mut text = format!("asset {name} {name} variants={}", kind.variants);
+                if !s.climate.is_empty() && s.climate != "summer" {
+                    text += &format!(" season={}", s.climate);
+                }
+                if s.quality != Quality::Hero {
+                    text += s.quality.pick(" detail=0.4", " detail=0.7", "");
+                }
+                if kind.trunk {
+                    text += " colliders=1";
+                }
+                s.emit(&text)
             } else {
                 s.emit(&format!("asset {name} {name}"))
             }
@@ -419,6 +440,12 @@ impl Area {
             if let Some(yaw) = self.facing(tail) {
                 look += &format!(" yaw={yaw}");
             }
+        }
+        if cmd == "field" && !self.climate.is_empty() && option(tail, "season=").is_none() {
+            look += &format!(" season={}", self.climate);
+        }
+        if cmd == "field" && self.quality != Quality::Hero && option(tail, "detail=").is_none() {
+            look += self.quality.pick(" detail=0.4", " detail=0.7", "");
         }
         let inside;
         let (raw, tail) = if !look.is_empty() && !self.inside {
@@ -694,13 +721,17 @@ pub(super) fn expand_with<'a>(
                     scene.mood = mood(c, t, &scene.styles).unwrap_or("").into();
                 }
             }
+            "ground" | "landscape" if scene.climate.is_empty() => {
+                scene.climate = option(t, "season=").unwrap_or("").into();
+            }
             "biome" => {
                 scene.season = t
                     .split_ascii_whitespace()
                     .filter(|s| !s.contains('='))
                     .nth(1)
                     .unwrap_or("autumn")
-                    .into()
+                    .into();
+                scene.climate = option(t, "season=").unwrap_or(&scene.season).into();
             }
             _ => {}
         }

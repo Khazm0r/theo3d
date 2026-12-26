@@ -371,6 +371,14 @@ impl Catalog {
         }
         let generated = proto.recipe.as_ref().map(Recipe::generate).transpose()?;
         let row_budget = prepared.as_ref().map(|(_, n)| *n);
+        let own = match &proto.recipe {
+            Some(recipe) if proto.lod.is_empty() => recipe.far()?,
+            Some(recipe) if recipe.near().is_some() => {
+                let why = "a plant has its own forms for the distance, leave lod out";
+                return Err(super::invalid("lod", why));
+            }
+            _ => vec![],
+        };
         let source = if let Some((program, _)) = prepared {
             model::evaluate(program, Some(MAX_TRIANGLES))?
                 .scene
@@ -565,6 +573,32 @@ impl Catalog {
                 report,
             });
         }
+        for (i, far) in own.iter().enumerate() {
+            let i = i + 1;
+            let n = far.scene.size().triangles;
+            self.triangles += n;
+            if self.triangles > STORED {
+                return Err(Diagnostic::limit("world_triangles", STORED));
+            }
+            far.scene.check_output(Format::Glb)?;
+            let materials = GameMaterials::new(&far.scene, &far.look, None, None)?;
+            let mesh = materials.join(&far.scene)?;
+            self.bytes += mesh.payload();
+            if self.bytes > PAYLOAD {
+                return Err(Diagnostic::limit("world_mesh_bytes", PAYLOAD));
+            }
+            let mut report = mesh.report();
+            let name = format!("P{index:03}L{i}");
+            report["name"] = json!(name);
+            report["distance"] = json!(far.distance as f32);
+            report["own_form"] = json!(true);
+            list.push(Level {
+                mesh: self.library.insert(name, mesh),
+                distance: far.distance as f32,
+                triangles: n,
+                report,
+            });
+        }
         let terrain = generated
             .as_ref()
             .and_then(|g| g.terrain_cells)
@@ -576,11 +610,15 @@ impl Catalog {
                 collision::HeightField::from_terrain(&source, cells)
                     .on(generated.as_ref().and_then(|g| g.floor.as_ref()))
             });
-        let boxes = collision::groups(
-            &source,
-            if terrain.is_some() { 0 } else { args.colliders },
-            generated.as_ref().and_then(|g| g.opening()),
-        )?;
+        let trunk = generated.as_ref().and_then(|g| g.trunk);
+        let boxes = match trunk.filter(|_| args.colliders > 0) {
+            Some(trunk) => collision::trunk(trunk),
+            None => collision::groups(
+                &source,
+                if terrain.is_some() { 0 } else { args.colliders },
+                generated.as_ref().and_then(|g| g.opening()),
+            )?,
+        };
         Ok(Model {
             levels: list,
             bounds,

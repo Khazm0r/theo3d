@@ -73,6 +73,9 @@ impl State {
                     .flat_map(|n| self.aliases.get(&n).cloned().unwrap_or_default())
             })
             .collect();
+        self.drop_models(&gone);
+    }
+    pub(super) fn drop_models(&mut self, gone: &BTreeSet<String>) {
         if gone.is_empty() {
             return;
         }

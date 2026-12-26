@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use theo_geom::Vec3;
 mod distribution;
+pub(in crate::script) mod field;
 mod glow;
 pub(in crate::script) mod ground;
 mod lighting;
@@ -195,6 +196,9 @@ struct State {
     layout: Layout,
     current: Option<Group>,
     repeats: Vec<relation::Repeat>,
+    beds: Vec<field::Bed>,
+    /// Names of plants with real leaves.
+    grown: Vec<String>,
     prototype_bytes: usize,
     shape_bytes: usize,
 }
@@ -288,11 +292,15 @@ fn recipe(kind: &str, w: &mut Words<'_>) -> Result<Value> {
             let span = w.size_len("span", 4.)?;
             json!({"building":{"module":kind,"span":span,"height":w.size_len("height",span*0.8)?,"thickness":w.size_len("thickness",span*0.1)?}})
         }
-        _ => {
-            return Err(error(
-                "unknown asset kind (use pine, oak, grass, rock, house, wall, window, gate, corner, tower or roof)",
-            ));
-        }
+        _ => match field::recipe(kind, w)? {
+            Some(plant) => plant,
+            None => {
+                return Err(error(format!(
+                    "unknown asset kind (use pine, oak, grass, rock, house, wall, window, gate, corner, tower, roof or a plant: {})",
+                    field::names()
+                )));
+            }
+        },
     })
 }
 pub(super) fn basic_material(w: &mut Words<'_>) -> Result<Value> {
@@ -680,6 +688,7 @@ impl State {
                     | "cast"
                     | "duel"
                     | "anima"
+                    | "field"
             )
         {
             return Err(error(format!(
@@ -818,6 +827,7 @@ impl State {
                 self.settle();
             }
             "path" => ground::wear(&mut self.job, &mut w)?,
+            "field" => self.field(&mut w, line, tail)?,
             "mat" => {
                 let key = w.name()?;
                 self.material(key, basic_material(&mut w)?)?;
@@ -870,6 +880,7 @@ impl State {
                     let nature = match kind {
                         "pine" | "oak" | "grass" => Nature::Soft,
                         "rock" => Nature::Stone,
+                        _ if make.get("plant").is_some() => Nature::Soft,
                         _ => Nature::Built,
                     };
                     let names = variant_names(id, variants);
@@ -877,6 +888,9 @@ impl State {
                         opt["recipe"] = json!({"v":1,"seed":variation(sd,k),"make":make});
                         self.register(opt.clone(), Located::whole(name, line, nature))?;
                         self.aliases.insert(name.clone(), vec![name.clone()]);
+                    }
+                    if make.get("plant").is_some() {
+                        self.grown.push(id.into());
                     }
                     if variants > 1 {
                         self.families.insert(id.into(), names);
@@ -971,6 +985,7 @@ pub(super) fn compile(
     scene.layout.water = water::find(source)?;
     scene.layout.ways = ground::ways(source);
     scene.layout.plots = plot::find(source)?;
+    scene.layout.fields = field::find(source);
     for (index, s) in source
         .text
         .trim_start_matches('\u{feff}')
@@ -1016,6 +1031,8 @@ pub(super) fn compile(
     if !scene.glows.is_empty() {
         scene.job["glow"] = Value::Array(std::mem::take(&mut scene.glows));
     }
+    scene.plough()?;
+    scene.thin();
     scene.prune();
     let studio = (!scene.studio.as_object().unwrap().is_empty()).then(|| scene.studio.to_string());
     let keys = if cache {

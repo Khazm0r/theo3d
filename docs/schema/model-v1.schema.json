@@ -301,6 +301,9 @@
                     "minItems": 0,
                     "maxItems": 4,
                     "uniqueItems": true
+                  },
+                  "swarm": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false,

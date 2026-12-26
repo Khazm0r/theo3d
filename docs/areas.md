@@ -422,6 +422,44 @@ These are starting points, not finished rooms. Another `seed` gives another rock
 
 Rock relief only leads away from the free space, so the measured size is the planned one or slightly more. Collision uses boxes. Halls, cave floors and passages are walkable. Columns, benches, desks and fires stop a player, steps can be climbed. Windows, trees, roofs and small trim do not stop a player. Boxes along slanting rock stand in front of the visible surface, usually less than a metre at foot height, more in very large caves, above head height and in tight bends. Mountains and hills begin with a steep foot at the named edge, and a player stops there. Walk the route in your engine. A cave may be 16 times as long and 6 times as high as its narrow side.
 
+## Plants and fields
+
+Put or scatter a plant by its name. Its models appear on their first use, several of each kind, in the season of the scene.
+
+```text
+world Croft seed=12
+quality hero
+ground cover=meadow relief=2 season=summer
+field 0,12 20,14 crop=wheat
+scatter bush 40 -20,-20,20,20 snap=true scale=.8,1.2
+scatter flower 60 -12,-8,12,4 snap=true
+put willow -9,3 snap=true
+```
+
+| Group | Names |
+| --- | --- |
+| Shrubs | `bush`, `berry_bush`, `flower_bush`, `dry_shrub`, `cactus` |
+| Herbs | `fern`, `flower`, `flower_bed`, `mushroom`, `reeds`, `cattail`, `ivy` |
+| Trees | `palm` (coconut), `date_palm`, `birch`, `willow`, `dead_tree`, `stump` |
+| Crops | `cabbage`, `pumpkin`, `carrot`, `tomato`, `corn`, `wheat`, `vine` |
+
+* The season follows `biome`, or `season=` of `ground` and `landscape`. In winter shrubs, birch and willow are bare. `quality standard` and `blockout` draw fewer leaves.
+* For other settings define the plant yourself: `asset Rose flower_bush height=1.5 color=c02040 variants=3 season=autumn detail=.6`. `form=` chooses a kind of `flower` (`tulip`, `daisy`, `poppy`, `bellflower`, `sunflower`), `mushroom` (`brown`, `red`) or `cactus` (`column`, `barrel`, `paddles`). `color` is that of blossoms, berries or fruit. Your own model of the same name always wins.
+* Every plant has two simpler forms of its own for the distance, so leave `lod` out. Leaves, grasses and thin trees move in the wind of Godot. The `wind` value of the materials has the direction and strength.
+* Only trunks and cacti stop a player. Everything else has no collision.
+* `ivy` climbs the wall behind it. Put it in front of the wall, its leaves look to -Y.
+
+`field CENTRE WIDTH,LENGTH` ploughs a piece of land and plants it. The furrows follow the terrain and run along Y, `yaw=` turns them.
+
+| Option | Meaning |
+| --- | --- |
+| `crop=wheat` | Also `cabbage`, `corn`, `vines`, `flowers`, `carrots`, `pumpkins`, `tomatoes`, any plant above or your own model. |
+| `rows=.62 spacing=.7` | Metres between the rows and along them. Each crop has its own default. |
+| `furrows=false` | Plants only, without soil. |
+| `season= seed= detail=` | As for a plant. |
+
+Nothing is planted into water, buildings and paths, and `scatter` keeps out of fields. A side is 1 to 250 metres long. Large wheat fields need many copies: 100 by 100 metres are about 23,000.
+
 ## Water in one line
 
 ```text

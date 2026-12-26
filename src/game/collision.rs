@@ -44,6 +44,17 @@ impl BoxGroup {
         )
     }
 }
+/// The trunk of a plant. Nothing stops at its leaves.
+pub(crate) fn trunk([radius, height]: [f64; 2]) -> Vec<BoxGroup> {
+    let r = 0.9 * radius;
+    vec![BoxGroup {
+        bounds: Bounds {
+            min: Vec3::new(-r, -r, 0.),
+            max: Vec3::new(r, r, height),
+        },
+        members: vec![0],
+    }]
+}
 pub(crate) fn groups(
     scene: &Scene,
     count: usize,

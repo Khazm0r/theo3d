@@ -83,7 +83,7 @@ put rock 350,-120
 
 * `unit cm` reads every length below its line in centimetres, `unit m` switches back. This covers positions, sizes, radii, guides, `spacing`, `jitter`, level distances, waterlines and the catalog options `radius`, `width` and `at` as well as the nominal width `scale` of a landmark. Angles, factors, counts, the direction `from`, powers, colours and all JSON values stay as they are. `chunk` and `far` on the world line are always metres. Whole centimetres are shorter than decimal metres. For a script made only of catalog commands stay with metres.
 * A position may omit a height of 0. This applies to `put`, `row`, `grid`, `ring`, `trail`, `move`, `at=`, `by=`, `about=` and `shift=`. Shape centres, sizes and camera points always need three numbers.
-* `put`, `row`, `grid`, `ring`, `trail` and `scatter` accept a [catalog prefab](areas.md#keep-the-parts-that-fit-the-reference) or an asset kind without a definition. The model then has the default settings and the name of its kind. `oak` and `gate` exist in both lists and give the prefab. Your own model of that name always takes precedence. Define a named `asset` or `prefab` for other settings.
+* `put`, `row`, `grid`, `ring`, `trail` and `scatter` accept a [catalog prefab](areas.md#keep-the-parts-that-fit-the-reference), a [plant](areas.md#plants-and-fields) or an asset kind without a definition. The model then has the default settings and the name of its kind. `oak` and `gate` exist in both lists and give the prefab. Your own model of that name always takes precedence. Define a named `asset` or `prefab` for other settings.
 * `studio` and `light` take plain settings as `key=value`. A bare `denoise` or `transparent` switches it on. `sky` lists the colours for zenith, horizon and ground. Nested settings like `film`, `bloom`, `atmosphere`, `spot` or `area` need JSON. Both forms can be used on separate lines.
 
 ## Scene
@@ -112,6 +112,7 @@ Defaults are Stone, Bronze, Copper, Gold, Bark, Moss, Leaf, Iron, Water, Foam an
 * `colliders=1 ramp=true` collides as one slope that rises along +Y, for stairs. `zone HOUSE NAME x,y,z W,D,H yaw=0` marks a named place, a `Marker3D` below `Rooms/HOUSE` in Godot. `building` writes both by itself.
 * `variants=3` builds a seeded family. Place it at least three times. `bake=auto` selects embedded colour, roughness, metallic and tangent normal maps. The atlas defaults to 512. See [the options and limits](nature.md).
 * Kinds are `pine height=6 tiers=6 snow=false`, `oak height=5 branches=8 autumn=false`, `rock size=1.4 moss=false`, `grass height=.45 blades=18 flowers=false` and building modules `house wall window gate corner tower roof` with `span`, `height` and `thickness`. The recipe limits still apply.
+* Plants are asset kinds too, from `bush` and `fern` to `palm` and `corn`, with `height season=summer detail=1` and for some `form` and `color`. See [plants and fields](areas.md#plants-and-fields).
 * `program ID SOURCE` wraps a short modelling program. `proto ID JSON` accepts a raw world prototype without its id. Both require subsequent placement.
 
 | Command | Placement |
@@ -122,6 +123,7 @@ Defaults are Stone, Bronze, Copper, Gold, Bark, Moss, Leaf, Iron, Water, Foam an
 | `grid ID NX,NY START STEPX,STEPY` | NX by NY copies in one plane, X first. With `center=true` START is the middle. Same options as `put`. |
 | `ring ID N CENTER RADIUS from=0 arc=360` | N copies on a circle, each with its front (-Y) towards the middle. `yaw=180` turns them outwards. Angles are counter-clockwise from +X. A full circle has N equal gaps, a smaller `arc` starts and ends with a copy. A negative one runs clockwise. |
 | `repeat N by=V turn=0 about=0,0` ... `end` | Repeats the placements up to `end`. See [repeat a group](#repeat-a-group). |
+| `field V WIDTH,LENGTH crop=wheat yaw=0` | A ploughed field with rows of plants. See [plants and fields](areas.md#plants-and-fields). |
 | `trail ID N V V ... jitter=0` | N positions at equal arc lengths, endpoints included. A single copy sits at half length. Local X follows the path. Jitter is a lateral distance. |
 | `scatter ID N xmin,ymin,xmax,ymax` | Reproducible scatter. Optional `z=0`, `exclude=xmin,ymin,xmax,ymax` and `spacing=0`. |
 | `clear xmin,ymin,xmax,ymax` | Reserve a rectangle for all following scatter commands. Explicit rows, trails and individual placements can cross it. |

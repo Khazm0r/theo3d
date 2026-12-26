@@ -28,6 +28,8 @@ pub enum Source {
     Builtin(Primitive),
     Profile(theo_geom::Profile),
     Raw(Mesh, RepairOptions),
+    /// Separate shells for drawing, without further edits.
+    Swarm(Mesh, RepairOptions),
 }
 
 #[derive(Debug)]
@@ -95,7 +97,7 @@ pub(crate) fn preflight(plans: &[Plan], budget: usize) -> Result<usize> {
         let size = match &p.source {
             Source::Builtin(shape) => shape.size(),
             Source::Profile(profile) => profile.size(),
-            Source::Raw(mesh, _) => mesh.size().check(),
+            Source::Raw(mesh, _) | Source::Swarm(mesh, _) => mesh.size().check(),
         }
         .map_err(|e| Diagnostic::geometry(part, e))?;
         // Budget the worst case before repair. Never rely on a dropped face.
@@ -125,6 +127,14 @@ pub(crate) fn preflight(plans: &[Plan], budget: usize) -> Result<usize> {
     Ok(sum.triangles)
 }
 
+fn plain_swarm(part: usize) -> Diagnostic {
+    Diagnostic::new(
+        "swarm",
+        json!({"part":part}),
+        "a swarm of shells takes move, rotate and scale only",
+    )
+}
+
 pub(crate) fn make_solid(
     part: usize,
     source: Source,
@@ -135,6 +145,13 @@ pub(crate) fn make_solid(
 ) -> Result<Solid> {
     let fail = |e| Diagnostic::geometry(part, e);
     let (mesh, options) = match source {
+        Source::Swarm(mesh, options) => {
+            if options != RepairOptions::default() || !splits.is_empty() || bevel.is_some() {
+                return Err(plain_swarm(part));
+            }
+            let moved = mesh.transformed(ops);
+            return moved.and_then(Mesh::validate_swarm).map_err(fail);
+        }
         Source::Builtin(shape) => (shape.mesh().map_err(fail)?, RepairOptions::default()),
         Source::Raw(mesh, options) => (mesh, options),
         Source::Profile(profile) => (profile.mesh().map_err(fail)?, RepairOptions::default()),
@@ -184,6 +201,12 @@ pub fn evaluate(program: Program, budget: Option<usize>) -> Result<Build> {
             "provide exactly two solids",
         ));
     }
+    let single = |p: &Plan| {
+        !matches!(p.source, Source::Swarm(..)) || combine.is_none() && p.sculpt.is_none()
+    };
+    if let Some(part) = plans.iter().position(|p| !single(p)) {
+        return Err(plain_swarm(part));
+    }
     let triangles = preflight(&plans, limit)?;
     let mut parts = Vec::with_capacity(plans.len());
     let mut repairs = Vec::new();
@@ -192,7 +215,7 @@ pub fn evaluate(program: Program, budget: Option<usize>) -> Result<Build> {
         triangles,
         |p| match &p.source {
             Source::Builtin(shape) => shape.size().expect("preflighted").triangles,
-            Source::Raw(mesh, _) => mesh.size().triangles,
+            Source::Raw(mesh, _) | Source::Swarm(mesh, _) => mesh.size().triangles,
             Source::Profile(profile) => profile.size().expect("preflighted").triangles,
         },
         |part, p| {

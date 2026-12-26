@@ -39,6 +39,14 @@ uniform vec2 age_more = vec2(0.0);
 // 0 no texture and no marks, 1 texture, 2 marks, 3 both.
 uniform int channels = 0;
 
+#ifdef SWAY
+group_uniforms wind;
+// 1 for plants that move, 0 for all that stands still.
+uniform float sway = 0.0;
+// Direction and strength over the ground, as the grass has it.
+uniform vec2 wind = vec2(0.6, -0.25);
+#endif
+
 // Theo's axes: Z up, in metres.
 varying vec3 place; // on the model
 varying vec3 apart; // the same, different for each copy
@@ -214,6 +222,23 @@ vec3 to_srgb(vec3 c) {
     return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThan(c, vec3(0.0031308)));
 }
 
+#ifdef SWAY
+// Metres that a point at this height moves. The root stands still.
+vec3 bent(vec3 root, vec3 p, float high) {
+    float h = max(high, 0.0);
+    float reach = 0.055 * h * h / (0.35 + h) / (1.0 + 0.12 * h);
+    float t = TIME * 1.15 - dot(root.xz, wind) * 0.35;
+    float gust = 0.55 + 0.45 * sin(t * 0.37 + root.x * 0.13);
+    vec3 way = vec3(wind.x, 0.0, wind.y);
+    vec3 move = way * (0.4 + 0.6 * sin(t + h * 0.4)) * gust * reach;
+    // Leaves tremble in small groups.
+    vec3 q = p * 5.3 + root;
+    move += vec3(sin(q.y + t * 3.1), 0.45 * sin(q.x + t * 3.7), sin(q.z + t * 2.6))
+        * length(wind) * gust * min(reach, 0.03) * 0.3;
+    return move;
+}
+#endif
+
 void vertex() {
     float size = length(MODEL_MATRIX[1].xyz);
     place = vec3(VERTEX.x, -VERTEX.z, VERTEX.y) * size;
@@ -234,6 +259,12 @@ void vertex() {
         traces = vec4(UV2, CUSTOM0.xy);
     }
     traces.xyz *= size;
+#ifdef SWAY
+    if (sway > 0.0) {
+        vec3 move = bent(MODEL_MATRIX[3].xyz, VERTEX * size, VERTEX.y * size) * sway;
+        VERTEX += (move * mat3(MODEL_MATRIX)) / (size * size);
+    }
+#endif
 }
 
 void fragment() {

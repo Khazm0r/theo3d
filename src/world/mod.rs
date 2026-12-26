@@ -171,8 +171,21 @@ fn partition(
     instances: Vec<Instance>,
     zones: &[Zone],
 ) -> Result<Vec<Batch>> {
-    type Key = ([i32; 2], Option<usize>, Option<usize>, usize);
+    type Key = ([i32; 2], Option<usize>, Option<usize>, usize, [i32; 2]);
     let buildings = far::Buildings::new(zones);
+    // The nearest copy decides for its whole batch. Small plants with forms
+    // of their own for the distance therefore stand in smaller groups.
+    let parts: Vec<_> = job
+        .prototypes
+        .iter()
+        .map(|p| match p.recipe.as_ref().and_then(|r| r.near()) {
+            Some(near) if near <= 24. => {
+                let size = if near <= 10. { 8. } else { 16. };
+                Some(job.chunk / (job.chunk / size).round().max(1.))
+            }
+            _ => None,
+        })
+        .collect();
     let mut groups = BTreeMap::<Key, (Bounds, Vec<Instance>)>::new();
     let mut cells = BTreeSet::new();
     for p in instances {
@@ -185,8 +198,11 @@ fn partition(
         let center = room.map_or(center, |i| zones[i].at);
         let cell = [center.x, center.y].map(|v| (v / job.chunk).floor() as i32);
         cells.insert(cell);
+        let part = parts[p.model].map_or([0; 2], |size| {
+            [center.x, center.y].map(|v| (v / size).floor() as i32)
+        });
         let pair = groups
-            .entry((cell, room, home, p.model))
+            .entry((cell, room, home, p.model, part))
             .or_insert_with(|| (bounds, vec![]));
         pair.0 = pair.0.union(bounds);
         pair.1.push(p);
@@ -199,7 +215,7 @@ fn partition(
     }
     let mut first = 0;
     let mut result = vec![];
-    for ((cell, _, home, model), (bounds, items)) in groups {
+    for ((cell, _, home, model, _), (bounds, items)) in groups {
         let center = ((bounds.min + bounds.max) * 0.5).as_vec3();
         let delta = (bounds.max - center.as_dvec3()).max(center.as_dvec3() - bounds.min);
         let radius = (delta.length() * (1. + 2. * f32::EPSILON as f64)) as f32;

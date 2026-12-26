@@ -129,6 +129,10 @@ impl Entry {
                         | "size"
                         | "blades"
                         | "flowers"
+                        | "season"
+                        | "detail"
+                        | "form"
+                        | "color"
                 );
             if !(OPTIONS.contains(&k) || recipe_option)
                 || entry.options.insert(k.into(), unit.metric(k, v)?).is_some()

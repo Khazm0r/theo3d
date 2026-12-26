@@ -101,6 +101,154 @@
             "blades"
           ]
         },
+        "plant": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "bush",
+                "berry_bush",
+                "flower_bush",
+                "dry_shrub",
+                "fern",
+                "flower",
+                "flower_bed",
+                "mushroom",
+                "reeds",
+                "cattail",
+                "ivy",
+                "cactus",
+                "palm",
+                "date_palm",
+                "birch",
+                "willow",
+                "dead_tree",
+                "stump",
+                "cabbage",
+                "pumpkin",
+                "carrot",
+                "tomato",
+                "corn",
+                "wheat",
+                "vine"
+              ]
+            },
+            "height": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 27
+            },
+            "season": {
+              "type": "string",
+              "enum": [
+                "summer",
+                "autumn",
+                "winter"
+              ]
+            },
+            "detail": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 1
+            },
+            "form": {
+              "type": "string",
+              "enum": [
+                "tulip",
+                "daisy",
+                "poppy",
+                "bellflower",
+                "sunflower",
+                "brown",
+                "red",
+                "column",
+                "barrel",
+                "paddles"
+              ]
+            },
+            "color": {
+              "type": "string",
+              "pattern": "^[0-9A-Fa-f]{6}$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "height"
+          ]
+        },
+        "furrows": {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "spacing": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 8
+            },
+            "steps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "step": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 8
+            },
+            "ridge": {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 0.6
+            },
+            "ends": {
+              "type": "array",
+              "items": {
+                "type": "boolean"
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            "heights": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000
+              },
+              "minItems": 6,
+              "maxItems": 33153
+            },
+            "season": {
+              "type": "string",
+              "enum": [
+                "summer",
+                "autumn",
+                "winter"
+              ]
+            },
+            "detail": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "rows",
+            "spacing",
+            "steps",
+            "step",
+            "ridge",
+            "ends",
+            "heights"
+          ]
+        },
         "terrain": {
           "type": "object",
           "properties": {

@@ -25,7 +25,7 @@ fn shader(details: &Value) -> String {
         used.insert(0);
     }
     for v in details.as_object().unwrap().values() {
-        for key in ["deposit", "grain", "weather", "age"] {
+        for key in ["deposit", "grain", "weather", "age", "sway"] {
             if v.get(key).is_some() {
                 parts.insert(key.to_uppercase());
             }
@@ -72,7 +72,9 @@ fn linear(c: &Color) -> Option<[f64; 3]> {
 pub(super) fn details(job: &Job, models: &[Model]) -> Option<Value> {
     let mut all = BTreeMap::new();
     for p in job.prototypes.iter().filter(|p| p.atlas.is_none()) {
-        for m in p.look.iter().flat_map(|l| &l.materials) {
+        let grown = p.recipe.as_ref().and_then(|r| r.finish());
+        let look = p.look.as_ref().or(grown.as_ref());
+        for m in look.iter().flat_map(|l| &l.materials) {
             let (Some(name), Some(d)) = (&m.name, &m.detail) else {
                 continue;
             };
@@ -86,6 +88,9 @@ pub(super) fn details(job: &Job, models: &[Model]) -> Option<Value> {
             match u8::from(m.texture.is_some()) + 2 * u8::from(marks) {
                 0 => {}
                 n => set("channels", json!(n)),
+            }
+            if grown.is_some() && name.starts_with("Sway") {
+                set("sway", json!(1));
             }
             if d.seed != 0 {
                 set("number", json!(d.seed as i32));

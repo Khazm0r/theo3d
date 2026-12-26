@@ -64,6 +64,8 @@ pub(super) struct Layout {
     /// Nor into buildings. Names that lost a copy to them.
     pub plots: Plots,
     pub skipped: BTreeSet<String>,
+    /// Nor between crops.
+    pub fields: Vec<super::field::Field>,
     /// The trees of an ancient forest stand on wide roots.
     rooted: bool,
 }
@@ -335,6 +337,9 @@ impl Layout {
             }
             // Trees with a crown keep more distance than grass.
             if self.built(id, at, foot.max(0.8 * spacing)) {
+                continue;
+            }
+            if self.fields.iter().any(|f| f.covers(at.x, at.y, foot)) {
                 continue;
             }
             for way in &self.ways {
