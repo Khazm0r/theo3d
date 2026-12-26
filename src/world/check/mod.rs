@@ -7,6 +7,7 @@
 //! doubt a check stays silent.
 mod body;
 pub(crate) mod fit;
+mod marks;
 mod memo;
 pub(crate) mod route;
 mod sight;
@@ -50,6 +51,7 @@ pub(crate) struct Facts {
     pub route: bool,
     pub shores: Vec<route::Shore>,
     pub known: fit::Known,
+    pub marks: super::marks::Order,
 }
 type Place = (usize, [u32; 5]);
 pub(super) type Lines = HashMap<Place, Vec<usize>>;
@@ -252,14 +254,14 @@ impl Zone {
         [c * d.x + s * d.y, c * d.y - s * d.x]
     }
     /// Whether a point is above its floor and below its ceiling.
-    fn holds(&self, p: Vec3, margin: f64) -> bool {
+    pub(super) fn holds(&self, p: Vec3, margin: f64) -> bool {
         let [x, y] = self.local(p);
         x.abs() <= 0.5 * self.size.x + margin
             && y.abs() <= 0.5 * self.size.y + margin
             && (-0.1..self.size.z).contains(&(p.z - self.at.z))
     }
     /// Smallest rectangle along the axes with some room around.
-    fn area(&self, more: f64) -> [f64; 4] {
+    pub(super) fn area(&self, more: f64) -> [f64; 4] {
         let (s, c) = libm::sincos(self.yaw.to_radians());
         let [w, d] = [0.5 * self.size.x, 0.5 * self.size.y];
         let x = c.abs() * w + s.abs() * d + more;
@@ -273,8 +275,14 @@ fn say(x: f64) -> f64 {
     (x * 100.).round() / 100. + 0.
 }
 
-/// Findings, the way for a walk and what the next revision may use again.
-type Answer = (Vec<Value>, Option<Value>, Option<Known>);
+/// Findings, the way for a walk, places for a game and what the next revision
+/// may use again.
+type Answer = (
+    Vec<Value>,
+    Option<Value>,
+    Option<super::marks::Marks>,
+    Option<Known>,
+);
 
 pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
     let scene = Scene::new(input)?;
@@ -299,8 +307,9 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
         .collect();
     list.retain(|f| f.why != "unreachable" || !holes.contains(&f.room));
     let route = input.facts.route.then(|| route::plan(&scene, &rooms));
+    let marks = (!input.facts.marks.is_empty()).then(|| marks::find(&scene, &rooms, &mut list));
     let known = memory.map(|m| m.end(&scene, things, places));
-    Ok((report(list, input.facts.unit), route, known))
+    Ok((report(list, input.facts.unit), route, marks, known))
 }
 
 /// The same mistake at many places is one entry with the first of them.

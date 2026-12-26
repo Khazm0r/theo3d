@@ -1,6 +1,7 @@
 //! The scene embeds the compact numerical data. No JSON or binary file
 //! inclusion rules are required when the Godot project itself is exported.
 mod ground;
+mod marks;
 pub(super) mod studio;
 mod surface;
 mod tiles;
@@ -301,7 +302,8 @@ shape = SubResource("{id}")"#,
 }
 
 /// Further contents of a scene: figures, the ground, rooms, lamps, houses in
-/// the distance, and the side of a tile with the simple forms for tiles.
+/// the distance, the side of a tile with the simple forms for tiles, and
+/// places for the game.
 type Extras<'a> = (
     Option<&'a Actors>,
     Option<&'a super::ground::Ground>,
@@ -309,6 +311,7 @@ type Extras<'a> = (
     &'a super::lamps::Lamps,
     &'a super::far::Far,
     Option<(f64, Option<&'a super::afar::Afar>)>,
+    Option<&'a super::marks::Marks>,
 );
 
 pub(super) fn save(
@@ -318,7 +321,7 @@ pub(super) fn save(
     batches: &[Batch],
     write_script: bool,
     staged: Option<(&theo_render::Look, Bounds)>,
-    (actors, dressed, zones, lamps, far, tiles): Extras<'_>,
+    (actors, dressed, zones, lamps, far, tiles, marks): Extras<'_>,
 ) -> Result<Vec<String>> {
     let apart = tiles.is_some_and(|_| !land(job, models, batches).is_empty());
     let parted = tiles.map(|(side, _)| (side, tiles::split(job, models, batches, far, side)));
@@ -369,6 +372,7 @@ pub(super) fn save(
         + usize::from(!lamps.is_empty())
         + usize::from(streamed.is_some())
         + 2 * usize::from(distant)
+        + marks.map_or(0, marks::count)
         + soils.as_ref().map_or(0, |s| s.steps());
     writeln!(
         scene,
@@ -414,6 +418,9 @@ pub(super) fn save(
     live.resources(&mut scene, staged.map(|(look, _)| look));
     if !lamps.is_empty() {
         lamps.resource(&mut scene);
+    }
+    if let Some(m) = marks {
+        marks::resources(&mut scene, m);
     }
     boxes(&mut scene, models, solid);
     let mut fields = std::collections::BTreeMap::new();
@@ -492,6 +499,9 @@ pub(super) fn save(
         actors.node(&mut scene);
     }
     places(&mut scene, zones);
+    if let Some(m) = marks {
+        marks::nodes(&mut scene, m);
+    }
     if let Some((_, node)) = &streamed {
         scene.push_str(node);
     }

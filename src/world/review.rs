@@ -15,6 +15,7 @@ pub(super) struct Inspection<'a> {
     pub hints: Option<&'a Value>,
     pub turf: Option<&'a ground::Turf>,
     pub survey: Option<&'a plan::Survey<'a>>,
+    pub marks: Option<&'a marks::Marks>,
 }
 
 fn feed(start: u64, bytes: &[u8]) -> u64 {
@@ -344,6 +345,7 @@ impl Inspection<'_> {
             .collect::<Vec<_>>();
         let mut views = vec![];
         let mut scaled = None;
+        let mut sheets = vec![];
         let mut compared = None;
         let library = &self.scene.catalog.library;
         let looks = self.views(&groups, self.focus_bounds()?)?;
@@ -386,6 +388,27 @@ impl Inspection<'_> {
                 "metrics":stats,"visibility":visible,"issues":flags}),
             );
         }
+        let marks = self
+            .marks
+            .filter(|m| !m.list.is_empty() || !m.routes.is_empty());
+        if let Some(marks) = marks {
+            let facts = self.script.facts;
+            let rooms: Vec<_> = (self.script.zones.iter())
+                .chain(&facts.spaces)
+                .cloned()
+                .collect();
+            // Grass would only hide what lies on the ground.
+            groups.truncate(self.batches.len());
+            let sheet = marks::Sheet {
+                marks,
+                rooms: &rooms,
+                library,
+                groups: &groups,
+                bounds: self.bounds,
+                look: self.look,
+            };
+            sheets = sheet.write(dir)?;
+        }
         let [geometry, shading] = library.review_ids();
         let raw = self.script.source.replace("\r\n", "\n");
         let text = raw.trim_start_matches('\u{feff}').trim_end();
@@ -420,6 +443,10 @@ impl Inspection<'_> {
         });
         if let Some(hints) = self.hints {
             report["hints"] = hints.clone();
+        }
+        if let Some(marks) = marks {
+            report["marks"] = marks.report(self.script.facts.unit);
+            report["marks"]["files"] = json!(sheets);
         }
         if let Some(plan) = scaled {
             report["plan"] = plan;

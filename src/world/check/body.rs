@@ -92,6 +92,7 @@ pub(super) struct Node {
     pub from: usize,
     pub spot: [i32; 2],
 }
+#[derive(Default)]
 pub(super) struct Reach {
     pub nodes: Vec<Node>,
     seen: HashSet<[i32; 3]>,
@@ -274,6 +275,19 @@ impl<'a> Hall<'a> {
         let heights = self.fields.iter().filter_map(|f| f.height(x, y));
         heights.reduce(f64::max)
     }
+    /// Lower and upper corner of the terrain.
+    pub fn span(&self) -> Option<[f64; 4]> {
+        let area = |f: &Field<'_>| {
+            let half = 0.5 * (f.map.side - 1) as f64 * f.step;
+            [
+                f.mid.x - half,
+                f.mid.y - half,
+                f.mid.x + half,
+                f.mid.y + half,
+            ]
+        };
+        self.fields.iter().map(area).reduce(super::ways::join)
+    }
     pub fn land_at(&self, [x, y]: [f64; 2]) -> Option<f64> {
         self.land(x, y)
     }
@@ -303,7 +317,7 @@ impl<'a> Hall<'a> {
         self.touch(foot, g).is_none()
     }
     /// The next place to stand from here, at most a hand's breadth aside.
-    fn step(&self, p: Vec3, x: f64, y: f64, g: Gait) -> Option<Vec3> {
+    pub fn step(&self, p: Vec3, x: f64, y: f64, g: Gait) -> Option<Vec3> {
         let near = || {
             let mut all = aside(x, y).filter(|_| g.aside);
             all.find_map(|[x, y]| self.tread(p, x, y, g))
@@ -342,6 +356,11 @@ impl<'a> Hall<'a> {
     }
     /// Everything that can be reached on foot without leaving `area`.
     pub fn flood(&self, start: Vec3, area: [f64; 4], g: Gait) -> Reach {
+        self.stride(start, area, g, 1)
+    }
+    /// The same with places only every so many steps, for a large area.
+    pub fn stride(&self, start: Vec3, area: [f64; 4], g: Gait, steps: u32) -> Reach {
+        let wide = CELL * f64::from(steps);
         let first = Node {
             at: start,
             from: 0,
@@ -357,8 +376,8 @@ impl<'a> Hall<'a> {
             let n = r.nodes[i];
             for [dx, dy] in [[1, 0], [-1, 0], [0, 1], [0, -1]] {
                 let spot = [n.spot[0] + dx, n.spot[1] + dy];
-                let x = start.x + f64::from(spot[0]) * CELL;
-                let y = start.y + f64::from(spot[1]) * CELL;
+                let x = start.x + f64::from(spot[0]) * wide;
+                let y = start.y + f64::from(spot[1]) * wide;
                 if r.seen.contains(&key(spot, n.at.z))
                     || x < area[0]
                     || y < area[1]
@@ -367,7 +386,13 @@ impl<'a> Hall<'a> {
                 {
                     continue;
                 }
-                let Some(at) = self.step(n.at, x, y, g) else {
+                let go = |at: Vec3, i: u32| {
+                    let t = f64::from(i) / f64::from(steps);
+                    let [u, v] = [n.at.x + (x - n.at.x) * t, n.at.y + (y - n.at.y) * t];
+                    self.step(at, u, v, g)
+                };
+                let near = (1..steps).try_fold(n.at, go);
+                let Some(at) = near.and_then(|p| self.step(p, x, y, g)) else {
                     continue;
                 };
                 if r.seen.insert(key(spot, at.z)) {

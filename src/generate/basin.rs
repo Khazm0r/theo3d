@@ -628,6 +628,13 @@ impl Waters {
             }
         })
     }
+    /// Whether the water itself covers a place or ends closer than `margin`.
+    pub fn under(&self, x: f64, y: f64, margin: f64) -> bool {
+        self.0.iter().any(|plan| {
+            let p = plan.local(x, y);
+            plan.outside(p) <= plan.widest() + margin && plan.spot(p).inside > -margin
+        })
+    }
     /// Whether any cell of a ground splits.
     pub fn split(&self, step: f64) -> bool {
         self.0.iter().any(|p| p.splits(step) > 0)

@@ -127,6 +127,14 @@ pub(super) fn inspect(scene: &Scene<'_>, rooms: &[Zone]) -> Vec<Finding> {
     found
 }
 
+/// What happens in each room, and the open places with a name.
+pub(super) fn meaning(scene: &Scene<'_>, rooms: &[Zone]) -> (Vec<Vec<&'static str>>, Vec<Site>) {
+    let map = Map::new(scene, rooms);
+    let mut kinds = map.kinds;
+    kinds.resize(rooms.len(), vec![]);
+    (kinds, map.sites)
+}
+
 /// Middle of the lower side.
 fn foot(b: Bounds) -> Vec3 {
     ((b.min + b.max) * 0.5).with_z(b.min.z)

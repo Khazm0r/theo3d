@@ -160,6 +160,28 @@ The lamps of a scene end about 60 m from the camera and the simple model of a bu
 
 The pretended room replaces the real one gradually between 48 and 60 m, nearer if `reach` or the `distance` of the lamps is smaller. Up to there nothing changes. It follows `enabled`, `energy` and `switch` of the node [`Lights`](areas.md#lamps-in-the-game), and the ambient light of your game. The furniture is made up: it does not repeat what stands in the room. `windows = false` on the world node switches all of this off. On a fast graphics card a village of 100 houses at 2560 x 1440 with 4x MSAA took less than 0.05 ms more.
 
+### Marks and patrols
+
+[`marks` and `mark`](theoscript.md#marks-for-the-game) lines become the node `Marks` in `world.tscn`, also in a scene with tiles. It draws nothing.
+
+| Node | Groups | Metadata |
+| --- | --- | --- |
+| `Marker3D` `Start`, `Enemy1`, `Treasure1` ... | `theo_marks` and `theo_start`, `theo_enemy`, `theo_camp`, `theo_treasure`, `theo_point`, `theo_rest` | `kind`, `difficulty`, and where they apply `building`, `room`, `site`, `camp`, `route` |
+| `Path3D` `Route1` ... | `theo_marks` and `theo_route` | `kind`, `around`, `closed`, `difficulty`, `enemy`, `waits` |
+
+```gdscript
+for place in get_tree().get_nodes_in_group("theo_enemy"):
+    var enemy := ENEMY.instantiate()
+    add_child(enemy)
+    enemy.global_transform = place.global_transform
+    if place.has_meta("route"):
+        enemy.follow(place.get_parent().get_node(place.get_meta("route")))
+```
+
+The front of a mark is +Z, as for the models of Theo. The curve of a route lies on the ground with the clearance of a person on both sides. `waits` holds pairs of the number of a curve point and seconds to stand there. A closed route repeats its first point at the end. [`patrol.gd`](../examples/godot/patrol.gd) lets a `CharacterBody3D` walk one, copy it into your project as a start.
+
+Theo writes no navigation region. For enemies that leave their route, bake one in Godot from the collision of the scene, so that it fits the size of your figures. In a scene with tiles only the walls near the camera are solid.
+
 ### Tiles for a large area
 
 ```sh

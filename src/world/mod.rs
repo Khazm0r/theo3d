@@ -10,6 +10,7 @@ mod hints;
 pub(crate) mod join;
 pub(crate) mod lamps;
 mod layout;
+pub(crate) mod marks;
 pub(crate) mod plan;
 mod reuse;
 mod review;
@@ -617,6 +618,7 @@ pub(crate) fn execute(
         summary["time_us"] = json!({"plan":planned.as_micros(),"models":(built-planned).as_micros(),
             "partition":(chunked-built).as_micros()});
     }
+    let mut marks = None;
     if let Some(s) = &prepared {
         let begin = Instant::now();
         let mut report = hints::inspect(s.origins, models, &batches);
@@ -636,14 +638,18 @@ pub(crate) fn execute(
             known: last.map_or(s.past.known.as_ref(), |l| l.known.get()),
             keep: s.cache,
         };
-        let (faults, route, known) = check::inspect(&input)?;
+        let (faults, route, found, known) = check::inspect(&input)?;
         if let Some(known) = known {
             let _ = scene.known.set(known);
         }
+        marks = found;
         report.entries.splice(0..0, faults);
         report.add(&mut summary);
         if let Some(r) = route {
             summary["route"] = r;
+        }
+        if let Some(m) = &marks {
+            summary["marks"] = m.report(s.facts.unit);
         }
         if args.stats {
             summary["time_us"]["hints"] = json!(begin.elapsed().as_micros());
@@ -722,6 +728,7 @@ pub(crate) fn execute(
                 hints: summary.get("hints"),
                 survey: survey.as_ref(),
                 turf: turf.as_ref(),
+                marks: marks.as_ref(),
             };
             let report = inspection.write(dir)?;
             summary["review"] = json!({"file":"review.json","status":report["status"],"issues":report["issues"],
@@ -741,6 +748,9 @@ pub(crate) fn execute(
             }
             if survey.is_some() {
                 summary["plan"] = report["plan"].clone();
+            }
+            if let Some(marks) = report.get("marks") {
+                summary["marks"] = marks.clone();
             }
             if s.concept.is_some() {
                 summary["concept"] = report["concept"].clone();
@@ -790,6 +800,7 @@ pub(crate) fn execute(
                     &lamps,
                     &far,
                     side.map(|s| (s, distant.as_ref())),
+                    marks.as_ref(),
                 ),
             )?;
             if let Some((look, _)) = staging {
@@ -877,6 +888,7 @@ pub(crate) fn execute(
                 &lamps,
                 &far,
                 args.tiles.map(|s| (s, distant.as_ref())),
+                marks.as_ref(),
             ),
         )?;
         Some("world.tscn")
@@ -915,6 +927,9 @@ pub(crate) fn execute(
         }
         summary["anima"] = report.clone();
         answer["anima"] = report;
+    }
+    if let Some(m) = summary.get("marks") {
+        answer["marks"] = m.clone();
     }
     let mut manifest = answer.clone();
     manifest["prototypes"] = Value::Array(

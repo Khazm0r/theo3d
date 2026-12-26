@@ -14,6 +14,7 @@ pub(in crate::script) mod field;
 mod glow;
 pub(in crate::script) mod ground;
 mod lighting;
+mod marks;
 mod plot;
 mod relation;
 mod site;
@@ -191,6 +192,7 @@ struct State {
     families: BTreeMap<String, Vec<String>>,
     locations: Locations,
     known: crate::world::check::fit::Known,
+    marks: crate::world::marks::Order,
     materials: BTreeMap<String, Value>,
     custom_materials: BTreeSet<String>,
     layout: Layout,
@@ -683,6 +685,8 @@ impl State {
                     | "gauge"
                     | "site"
                     | "fits"
+                    | "marks"
+                    | "mark"
                     | "actor"
                     | "walk"
                     | "cast"
@@ -908,6 +912,8 @@ impl State {
             }
             "site" => self.site(&mut w, line)?,
             "fits" => self.fits(&mut w)?,
+            "marks" => self.marks(&mut w, line)?,
+            "mark" => self.mark(&mut w, line)?,
             // Rooms of a building for games and checks.
             "zone" => {
                 let zone = crate::world::Zone {
@@ -1098,6 +1104,7 @@ pub(super) fn compile(
             route: false,
             shores,
             known: scene.known,
+            marks: scene.marks,
         },
     })
 }

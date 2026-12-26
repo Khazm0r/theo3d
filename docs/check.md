@@ -18,6 +18,7 @@ Theo looks at an area the way a player would and says what is wrong, where, and 
 | `dark` | A room without window, lamp or `glow`. |
 | `floating` `sunken` `inside` | A thing hangs in the air, lies in the ground or in a wall, runs through another one or stands there twice. |
 | `odd` | A thing that does not belong where it stands, see [things in odd places](#things-in-odd-places). |
+| `mark` | A [mark](theoscript.md#marks-for-the-game) of the script stands in something, in water or out of reach, or fewer were found than `marks` asks for. |
 | `flicker` | Two materials share one plane. |
 | `heavy` | More than 6 million triangles in one view or 6,000 collision boxes. |
 
@@ -59,7 +60,7 @@ A real `CharacterBody3D` walks to every room, along every `path` and down to eve
 * Exit code 0 means nothing to report, 4 that something was found, 2 that it could not run.
 * It opens a window, without sound. Options for the engine follow after `--`, such as `-- --screen 1`. The project is temporary and removed afterwards. An area without lights of its own gets a plain sun and sky.
 
-`python tools/engine/settle.py GODOT EXPORT` only runs the scripts of an exported folder and needs no screen. Set `THEO_GODOT` to a Godot 4 executable to include it in `cargo test`.
+`python tools/engine/settle.py GODOT EXPORT` only runs the scripts of an exported folder and needs no screen. Set `THEO_GODOT` to a Godot 4 executable to include it in `cargo test`. `marks.py` beside it tests the [marks](theoscript.md#marks-for-the-game) with real shapes and lets a capsule walk each patrol.
 
 ## The loop for an agent
 
