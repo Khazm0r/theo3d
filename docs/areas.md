@@ -651,7 +651,7 @@ In Godot the crust drifts and the cracks glow. Each body is an `Area3D` in the g
 
 The game export moves: waves, current, colour by depth, soft shore, foam at stones and falls, spray and mist. Forward+ refracts what lies below. Mobile and Compatibility use a cheaper version without screen and depth textures. On the world node `water = false` returns to the plain library materials, and `water_material` puts your own material on every surface.
 
-Water never collides, its bed does. Each body is an `Area3D` in the group `water` with its data in the metadata `water`. The standing water of a swamp is one body of the kind `swamp`. Ask the world node for one position:
+Water never collides, its bed does. Each body is an `Area3D` in the group `water` with its data in the metadata `water`. The standing water of a swamp is one body of the kind `swamp` and ends at cellars and dungeons. Ask the world node for one position:
 
 ```gdscript
 var here := world.water_at(player.global_position)

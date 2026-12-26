@@ -258,6 +258,8 @@ pub(super) struct Marsh {
     pub frame: [[f64; 2]; 2],
     pub side: [usize; 2],
     pub depth: Vec<f64>,
+    /// The water without cellars, in convex pieces. Empty without a cellar.
+    pub pieces: Vec<Vec<[f64; 2]>>,
 }
 impl Job {
     pub fn marsh(&self) -> Result<Option<Marsh>> {
@@ -268,13 +270,29 @@ impl Job {
         let lo = g.first.map(|i| f64::from(i) * g.size);
         let size = g.grid.map(|n| n as f64 * g.size);
         let side = size.map(|v| ((0.5 * v) as usize).clamp(32, 256));
+        // Every pixel that touches a cellar is dry.
+        let gap = 0.5 * libm::hypot(size[0] / side[0] as f64, size[1] / side[1] as f64);
+        let [a, b] = [lo, [lo[0] + size[0], lo[1] + size[1]]];
+        let mut pieces = vec![vec![a, [b[0], a[1]], b, [a[0], b[1]]]];
+        for pit in g.plots.pits() {
+            pieces = pit.pierce(pieces);
+        }
+        if pieces.len() == 1 {
+            pieces.clear();
+        }
         let mut depth = Vec::with_capacity(side[0] * side[1]);
         for j in 0..side[1] {
             for i in 0..side[0] {
                 let at = |k: usize, i: usize| {
                     (lo[k] + size[k] * (i as f64 + 0.5) / side[k] as f64) as f32
                 };
-                depth.push(level - g.height(self.seed, [at(0, i), at(1, j), 0.])?);
+                let p = [at(0, i), at(1, j), 0.];
+                let dry = g.plots.dug(f64::from(p[0]), f64::from(p[1]), gap);
+                depth.push(if dry {
+                    0.
+                } else {
+                    level - g.height(self.seed, p)?
+                });
             }
         }
         Ok(Some(Marsh {
@@ -282,6 +300,7 @@ impl Job {
             frame: [lo, size],
             side,
             depth,
+            pieces,
         }))
     }
 }

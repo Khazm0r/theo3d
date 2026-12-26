@@ -27,7 +27,7 @@ fn plot(tail: &str, unit: Unit) -> Result<Plot> {
     Ok(Plot { view, ..plot })
 }
 
-pub(super) fn find(source: &super::super::catalog::Source<'_>) -> Result<Plots> {
+pub(in crate::script) fn find(source: &super::super::catalog::Source<'_>) -> Result<Plots> {
     let mut unit = Unit::default();
     let mut inside = false;
     let mut plots = vec![];

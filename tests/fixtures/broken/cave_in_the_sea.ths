@@ -1,0 +1,6 @@
+world Broken seed=3
+# expect flooded 5
+quality blockout
+landscape 160,160 kind=coast density=0
+cave 14,12,5 at=0,40,-3
+camera 0,34,-1.4 0,44,-1.4

@@ -245,3 +245,65 @@ fn rocks_and_lava_are_whole_with_every_seed() {
         );
     }
 }
+/// The sheet of a swamp ends at cellars and dungeons, turned ones as well.
+#[test]
+fn no_water_stands_in_a_room() {
+    let text = "landscape 160,160 kind=swamp density=.2\n\
+        building A at=20,10 yaw=33\nroom R 9,8,3\nroom C 9,8,3 under=R\nend\n\
+        dungeon D style=stone rooms=6 seed=3 at=-30,0";
+    let d = check(&scene(text), true);
+    assert!(!d.to_string().contains("flooded"), "{d}");
+    let short = unpack(&scene(text));
+    let cuts = short.lines().filter(|l| l.starts_with("  cut ")).count();
+    assert!(cuts > 6, "{cuts}");
+    // An unpacked script does not get them twice.
+    assert_eq!(cuts, unpack(&short).matches("\n  cut ").count());
+    // The same scene without the holes.
+    let whole: String = short
+        .lines()
+        .filter(|l| !l.starts_with("  cut "))
+        .map(|l| {
+            let still = l.trim_start().starts_with("box ThMarshWater");
+            // A cut far below keeps the sheet as it is.
+            let more = if still { "\n  cut 0,0,-90 1,1,1" } else { "" };
+            format!("{l}{more}\n")
+        })
+        .collect();
+    let d = check(&whole, true);
+    assert!(d.to_string().contains("flooded"), "{d}");
+    // Without a building nothing changes.
+    let plain = unpack(&scene("landscape 160,160 kind=swamp density=.2"));
+    assert!(!plain.contains("  cut "));
+
+    for (text, model) in [
+        (
+            "landscape 200,200 kind=coast density=.2\ncave 14,12,5 at=0,45,-3",
+            "SeaWater",
+        ),
+        (
+            "landscape 200,200 kind=volcano density=.2\nhall 9,12,4 at=0,52,20",
+            "CraterLava",
+        ),
+        (
+            "landscape 200,200 kind=swamp density=.2\ncave 14,12,5 at=0,0,-2",
+            "ThMarsh",
+        ),
+    ] {
+        let d = check(&scene(text), true);
+        let list = d["hints"].as_array().unwrap();
+        let mut found = list.iter().filter(|h| h["why"] == "flooded");
+        assert!(found.any(|h| h["model"] == model), "{d}");
+    }
+    let low = "landscape 160,160 kind=swamp\nbuilding A at=0,0,-3\nroom R 4,4,3\nend";
+    assert!(
+        check(&scene(low), false)
+            .to_string()
+            .contains("below the water")
+    );
+    let lake = "landscape 200,200 kind=desert oasis=true\ndungeon D rooms=5 seed=3";
+    assert!(
+        check(&scene(lake), false)
+            .to_string()
+            .contains("stands in the lake")
+    );
+}

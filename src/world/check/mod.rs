@@ -8,6 +8,7 @@
 mod body;
 mod doors;
 pub(crate) mod fit;
+mod flood;
 mod marks;
 mod memo;
 pub(crate) mod route;
@@ -317,6 +318,7 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
     let memory = input.keep.then(|| Memory::new(&scene, input.known));
     let (mut things, mut places) = (vec![], vec![]);
     let mut list = ways::inspect(&scene, &rooms);
+    list.extend(flood::inspect(&scene, &rooms));
 
     list.extend(sight::inspect(&scene, &rooms, memory.as_ref(), &mut places));
     list.extend(things::inspect(

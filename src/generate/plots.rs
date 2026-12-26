@@ -76,6 +76,20 @@ impl Plot {
     fn holes(&self) -> impl Iterator<Item = [[f64; 2]; 4]> + '_ {
         self.holes.iter().map(|r| self.corners(*r))
     }
+    /// Everything below the ground: cellars, and openings beside them.
+    fn pits(&self) -> impl Iterator<Item = Pit> + '_ {
+        let inside = |q: &&[f64; 4]| {
+            let holds = |r: &[f64; 4]| r[0] <= q[0] && r[1] >= q[1] && r[2] <= q[2] && r[3] >= q[3];
+            !self.cellars.iter().any(holds)
+        };
+        let all = self.cellars.iter().chain(self.holes.iter().filter(inside));
+        all.map(|r| Pit {
+            mid: self.world([0.5 * (r[0] + r[1]), 0.5 * (r[2] + r[3])]),
+            size: [r[1] - r[0], r[3] - r[2]],
+            yaw: self.yaw,
+            corners: self.corners(*r),
+        })
+    }
     fn check(&self) -> Result<()> {
         let rect = |r: &[f64; 4]| r.iter().all(|v| v.abs() < 1e5) && r[0] < r[1] && r[2] < r[3];
         let near = |v: &f64| v.abs() <= 1e6;
@@ -94,6 +108,38 @@ impl Plot {
             ));
         }
         Ok(())
+    }
+}
+
+/// A rectangle below the ground.
+pub(crate) struct Pit {
+    pub mid: [f64; 2],
+    pub size: [f64; 2],
+    pub yaw: f64,
+    /// In the world, running to the left.
+    pub corners: [[f64; 2]; 4],
+}
+
+impl Pit {
+    /// What it leaves of convex outlines, again convex ones.
+    pub fn pierce(&self, outlines: Vec<Vec<[f64; 2]>>) -> Vec<Vec<[f64; 2]>> {
+        const SMALL: f64 = 1e-3;
+        let mut all = vec![];
+        for whole in outlines {
+            let mut rest = whole.clone();
+            let mut parts = vec![];
+            for i in 0..4 {
+                let (a, b) = (self.corners[i], self.corners[(i + 1) % 4]);
+                parts.push(clip(&rest, a, b, false));
+                rest = clip(&rest, a, b, true);
+            }
+            if area(&rest) > SMALL {
+                all.extend(parts.into_iter().filter(|p| area(p) > SMALL));
+            } else {
+                all.push(whole);
+            }
+        }
+        all
     }
 }
 
@@ -240,6 +286,9 @@ impl Plots {
     pub fn covers(&self, x: f64, y: f64, gap: f64) -> bool {
         let mut views = self.0.list.iter().filter(|p| p.view.is_some());
         self.near(x, y, gap).any(|p| p.away(x, y) < gap) || views.any(|p| p.hides(x, y, gap))
+    }
+    pub fn pits(&self) -> impl Iterator<Item = Pit> + '_ {
+        self.0.list.iter().flat_map(Plot::pits)
     }
     /// Whether a cellar lies below a point or less than `gap` beside it.
     pub fn dug(&self, x: f64, y: f64, gap: f64) -> bool {

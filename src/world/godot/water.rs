@@ -122,7 +122,7 @@ impl<'a> Water<'a> {
             + self.surfaces.len()
             + 2 * maps
             + shapes
-            + 2 * usize::from(self.marsh.is_some())
+            + self.marsh.as_ref().map_or(0, |m| 1 + m.pieces.len().max(1))
     }
 
     pub fn resources(&self, scene: &mut String, staged: Option<&Look>) {
@@ -189,12 +189,30 @@ impl<'a> Water<'a> {
             .collect();
         writeln!(
             scene,
-            "\n[sub_resource type=\"Image\" id=\"MarshMap\"]\ndata = {{\"data\": PackedByteArray({}), \"format\": \"RGBA8\", \"height\": {h}, \"mipmaps\": false, \"width\": {w}}}\n\n[sub_resource type=\"BoxShape3D\" id=\"MarshShape\"]\nsize = Vector3({}, {BOG}, {})",
-            data.join(","),
-            short(m.frame[1][0]),
-            short(m.frame[1][1])
+            "\n[sub_resource type=\"Image\" id=\"MarshMap\"]\ndata = {{\"data\": PackedByteArray({}), \"format\": \"RGBA8\", \"height\": {h}, \"mipmaps\": false, \"width\": {w}}}",
+            data.join(",")
         )
         .unwrap();
+        if m.pieces.is_empty() {
+            let [w, d] = m.frame[1].map(short);
+            writeln!(
+                scene,
+                "\n[sub_resource type=\"BoxShape3D\" id=\"MarshShape0\"]\nsize = Vector3({w}, {BOG}, {d})"
+            )
+            .unwrap();
+        }
+        // Around cellars, in the frame of the scene.
+        for (i, piece) in m.pieces.iter().enumerate() {
+            let ends = [m.level - BOG, m.level].into_iter();
+            let points = ends.flat_map(|z| piece.iter().map(move |p| [p[0], z, -p[1]]));
+            let points: Vec<_> = points.flatten().map(|v| short(v).to_string()).collect();
+            writeln!(
+                scene,
+                "\n[sub_resource type=\"ConvexPolygonShape3D\" id=\"MarshShape{i}\"]\npoints = PackedVector3Array({})",
+                points.join(", ")
+            )
+            .unwrap();
+        }
     }
 
     fn material(&self, scene: &mut String, i: usize, s: &Surface<'_>, staged: Option<&Look>) {
@@ -404,18 +422,28 @@ impl<'a> Water<'a> {
             let mid = [0, 1].map(|k| lo[k] + 0.5 * size[k]);
             writeln!(
                 scene,
-                "\n[node name=\"Marsh\" type=\"Area3D\" parent=\".\" groups=[\"water\"]]\ninput_ray_pickable = false\nmetadata/water = {{\"kind\": \"swamp\", \"level\": {}, \"depth\": {BOG}, \"speed\": 0.0, \"at\": Vector3(0, {}, 0), \"yaw\": 0.0, \"frame\": Rect2({}, {}, {}, {}), \"rise\": 0.0, \"far\": 0.0, \"map\": SubResource(\"MarshMap\")}}\n\n[node name=\"Shape0\" type=\"CollisionShape3D\" parent=\"Marsh\"]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {}, {}, {})\nshape = SubResource(\"MarshShape\")",
+                "\n[node name=\"Marsh\" type=\"Area3D\" parent=\".\" groups=[\"water\"]]\ninput_ray_pickable = false\nmetadata/water = {{\"kind\": \"swamp\", \"level\": {}, \"depth\": {BOG}, \"speed\": 0.0, \"at\": Vector3(0, {}, 0), \"yaw\": 0.0, \"frame\": Rect2({}, {}, {}, {}), \"rise\": 0.0, \"far\": 0.0, \"map\": SubResource(\"MarshMap\")}}",
                 short(m.level),
                 short(m.level),
                 short(lo[0]),
                 short(-lo[1] - size[1]),
                 short(size[0]),
-                short(size[1]),
-                short(mid[0]),
-                short(m.level - 0.5 * BOG),
-                short(-mid[1])
+                short(size[1])
             )
             .unwrap();
+            let place = if m.pieces.is_empty() {
+                [mid[0], m.level - 0.5 * BOG, -mid[1]].map(short)
+            } else {
+                [0.; 3]
+            };
+            let [x, y, z] = place;
+            for i in 0..m.pieces.len().max(1) {
+                writeln!(
+                    scene,
+                    "\n[node name=\"Shape{i}\" type=\"CollisionShape3D\" parent=\"Marsh\"]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, {x}, {y}, {z})\nshape = SubResource(\"MarshShape{i}\")"
+                )
+                .unwrap();
+            }
         }
     }
 }

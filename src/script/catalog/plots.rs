@@ -65,9 +65,8 @@ fn holds(q: &[[f64; 2]; 4], c: [f64; 2]) -> bool {
 }
 
 impl Land {
-    fn floor(&self) -> Option<f64> {
-        let land = serde_json::from_value::<Whole>(self.ground["land"].clone());
-        land.ok()?.floor()
+    fn whole(&self) -> Option<Whole> {
+        serde_json::from_value(self.ground["land"].clone()).ok()
     }
     /// Add what later lines did to the ground: places of buildings, paths.
     pub fn finish(&mut self, text: &str) {
@@ -224,7 +223,12 @@ impl Area {
         for plan in land.waters.0.iter().filter(|p| p.basin.raised == 0.) {
             let shore = -plan.basin.bank;
             let one = Waters(Arc::new(vec![plan.clone()]));
-            if points.iter().any(|p| one.wet(p[0], p[1], shore)) {
+            // A narrow stream finds a way between the points.
+            let through = || {
+                let mut way = plan.stations.iter().map(|s| plan.world(s.at));
+                way.any(own)
+            };
+            if points.iter().any(|p| one.wet(p[0], p[1], shore)) || through() {
                 return Err(error(format!(
                     "{name} stands in the {}, move one of them with at=",
                     plan.basin.water
@@ -236,15 +240,23 @@ impl Area {
                 "{name} reaches beyond the ground, move it with at= or use a larger ground"
             ))
         })?;
+        let whole = land.whole();
         if !high {
             let mut mean = heights.iter().sum::<f64>() / heights.len() as f64;
             // A house in a swamp stands on an island of its own.
-            if let Some(floor) = land.floor() {
+            if let Some(floor) = whole.as_ref().and_then(Whole::floor) {
                 mean = mean.max(floor);
             }
             site.at.z = neat((mean * 100.).round() / 100. - ask.floor + ask.base);
         }
         let level = site.at.z + ask.floor - ask.base;
+        let still = whole.as_ref().and_then(Whole::level);
+        if let Some(water) = still.filter(|w| level < w + 0.05) {
+            return Err(error(format!(
+                "{name} stands {} m below the water of the swamp, leave the height out of at=",
+                neat(((water - level) * 100.).round() / 100.)
+            )));
+        }
         // The porch follows the house, but not into water or beyond the ground.
         let edge = |p: &[f64; 2]| {
             self.valley

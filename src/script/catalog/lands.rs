@@ -4,7 +4,7 @@
 use super::super::compile::land::word;
 use super::spaces::{Site, choice, neat, show};
 use super::*;
-use crate::generate::land::{KINDS, Kind, Land};
+use crate::generate::land::{KINDS, Kind, Land, MARSH};
 use crate::script::words::seed;
 use serde_json::json;
 use theo_geom::Vec3;
@@ -241,6 +241,9 @@ mat ThSlag 6b4034 detail=stone frequency=2.4 contrast=.5 bump=.34 rough=.94 smoo
 mat ThChar 2f2a27 detail=bark rough=.95",
 ];
 
+/// Thickness of the water of a swamp, a little below the deepest ground.
+const SHEET: f64 = 1.43;
+
 /// `<4|8|16>` in lines of the tables.
 fn pick(text: &str, q: Quality) -> String {
     let mut out = String::new();
@@ -253,6 +256,44 @@ fn pick(text: &str, q: Quality) -> String {
         rest = after;
     }
     out + rest
+}
+
+/// Cut the still water of a swamp out of everything below the ground. The
+/// buildings are known at the end. Ground covers the edges, two centimetres
+/// outside of the walls.
+pub(super) fn drain(source: &mut Source<'_>) -> Result<()> {
+    let sheet = |l: &str| l.trim_start().starts_with("box ThMarshWater ");
+    let mut lines: Vec<_> = source.text.lines().collect();
+    let Some(i) = lines.iter().position(|l| sheet(l)) else {
+        return Ok(());
+    };
+    // An unpacked script has the holes already.
+    if lines.get(i + 1).is_none_or(|l| head(l).0 == "cut") {
+        return Ok(());
+    }
+    let cuts: Vec<_> = super::super::compile::plot::find(source)?
+        .pits()
+        .map(|p| {
+            let [w, d] = p.size.map(|v| neat(v + 0.04));
+            let mid = show([p.mid[0], p.mid[1], MARSH - 0.5 * SHEET]);
+            format!(
+                "  cut {mid} {w},{d},{} angle=0,0,{}",
+                SHEET + 0.2,
+                neat(p.yaw)
+            )
+        })
+        .collect();
+    if cuts.is_empty() {
+        return Ok(());
+    }
+    lines.splice(i + 1..i + 1, cuts.iter().map(String::as_str));
+    let text = lines.join("\n") + "\n";
+    let line = source.line(i) as u32;
+    source
+        .origins
+        .splice(i + 1..i + 1, cuts.iter().map(|_| line));
+    source.text = text.into();
+    Ok(())
 }
 
 impl Area {
@@ -445,9 +486,9 @@ end",
         self.emit(&format!(
             "material ThMarshWater {water}
 model ThMarsh at=0,0,0
-  box ThMarshWater 0,0,{} {},{},1.43
+  box ThMarshWater 0,0,{} {},{},{SHEET}
 end",
-            neat(level - 0.715),
+            neat(level - 0.5 * SHEET),
             neat(w),
             neat(d)
         ))

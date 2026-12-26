@@ -17,7 +17,7 @@ pub(in crate::script) mod ground;
 pub(super) mod land;
 mod lighting;
 mod marks;
-mod plot;
+pub(super) mod plot;
 mod relation;
 mod site;
 mod usable;

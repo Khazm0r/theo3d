@@ -879,7 +879,7 @@ pub(super) fn expand_with<'a>(
     scene.barriers()?;
     scene.fulfil(link, memory)?;
 
-    Ok(Source {
+    let mut source = Source {
         text: Cow::Owned(scene.text),
         origins: scene.origins,
         linked,
@@ -888,5 +888,7 @@ pub(super) fn expand_with<'a>(
         spaces: scene.spaces,
         frames: scene.frames,
         known: scene.known,
-    })
+    };
+    lands::drain(&mut source)?;
+    Ok(source)
 }
