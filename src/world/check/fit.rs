@@ -229,7 +229,15 @@ impl<'a> Scene<'a> {
         // The open front of a tent stops no ray.
         let before = near.iter().find(|o| {
             let gap = self.gap(o, p);
-            gap > 0. && gap < wide + 0.25
+            let high = Vec3::Z * 0.5;
+            let way = foot(o.bounds) - p;
+            let way = way.with_z(0.).normalize_or_zero();
+            // A wall between the two is enough.
+            let free = || {
+                let hit = self.other(p + high, way, fire.group, gap);
+                hit.is_none_or(|h| self.items[h.2].group == o.group)
+            };
+            gap > 0. && gap < wide + 0.25 && free()
         });
         let ray = |i: i32| {
             let (s, c) = libm::sincos((f64::from(i / 3) * 15.).to_radians());
@@ -308,16 +316,14 @@ impl<'a> Map<'a> {
         let planned = input.zones.is_empty() && input.facts.spaces.is_empty();
         let rooms = if planned { &[] } else { rooms };
         let mut told = HashMap::<_, Vec<&'static str>>::new();
+        let names: HashSet<_> = rooms.iter().map(|r| (&r.group, &r.name)).collect();
         let mut sites = known.sites.clone();
         for (zone, kind) in &known.rooms {
             told.entry((&zone.group, &zone.name))
                 .or_default()
                 .push(kind);
             // `furnish 4,2 camp size=6,6` on open ground.
-            if !rooms
-                .iter()
-                .any(|r| r.group == zone.group && r.name == zone.name)
-            {
+            if !names.contains(&(&zone.group, &zone.name)) {
                 sites.push(Site {
                     kind,
                     zone: zone.clone(),
