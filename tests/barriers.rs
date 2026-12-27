@@ -617,3 +617,31 @@ tower Watch 7,3.6 floors=4 style=station furnish=auto ruin=.3 seed=11";
         assert!(scene.contains(&format!("kind = \"{kind}\"")), "{kind}");
     }
 }
+
+#[test]
+fn the_filling_of_a_broken_tower_is_solid_where_it_is_seen() {
+    let mut count = 0;
+    for seed in 1..=seeds() {
+        let text = format!(
+            "world Core seed={seed}\nbarrier 0,0 26,2 24,22 -2,17 close=true kind=town ruin=.45 towers=corners style=castle\n"
+        );
+        let (all, solids) = seen(&text);
+        // Only the filling begins at this depth.
+        for b in solids.iter().filter(|b| (b.lo[2] + 1.2).abs() < 0.01) {
+            count += 1;
+            let ([s, c], top) = (b.turn, b.at[2] + b.hi[2]);
+            for n in 0..25 {
+                let [x, y] = [(0, n % 5), (1, n / 5)]
+                    .map(|(k, i)| b.lo[k] + (b.hi[k] - b.lo[k]) * (i as f64 + 0.5) / 5.);
+                let at = [b.at[0] + c * x - s * y, b.at[1] + s * x + c * y];
+                let [i, j] = at.map(|v| (v / CELL).floor() as i64);
+                let from = ((top - 0.75) / CELL).floor() as i64;
+                assert!(
+                    (from..from + 40).any(|k| all.contains(&[i, j, k])),
+                    "{text}nothing is seen at {at:?} below {top}"
+                );
+            }
+        }
+    }
+    assert!(count >= 20, "{count}");
+}

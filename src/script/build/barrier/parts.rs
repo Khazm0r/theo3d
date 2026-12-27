@@ -291,12 +291,18 @@ impl Builder<'_> {
         if whole {
             self.hull(k, [-inner, -inner, -1.2], [inner, inner, walk], 0.);
         } else {
-            let at = steps(-inner, inner, 4);
+            // Steps low enough that nobody stands far above the slope.
+            let at = steps(-inner, inner, 6);
             for (y, x) in at
                 .windows(2)
                 .flat_map(|y| at.windows(2).map(move |x| (y, x)))
             {
-                let z = foot(0.5 * (x[0] + x[1]), 0.5 * (y[0] + y[1])) - 0.15;
+                let rows = [1. / 6., 0.5, 5. / 6.];
+                let places = rows.iter().flat_map(|a| rows.map(|b| [*a, b]));
+                let sum: f64 = places
+                    .map(|[a, b]| foot(x[0] + a * (x[1] - x[0]), y[0] + b * (y[1] - y[0])))
+                    .sum();
+                let z = sum / 9. - 0.15;
                 if z > 0. {
                     self.hull(k, [x[0], y[0], -1.2], [x[1], y[1], z], 0.);
                 }
