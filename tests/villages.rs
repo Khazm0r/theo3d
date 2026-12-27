@@ -163,6 +163,9 @@ fn fences(text: &str) -> Vec<[[f64; 2]; 2]> {
     }
     sides
 }
+fn far(a: [f64; 2], b: [f64; 2]) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
 fn off(p: [f64; 2], [a, b]: [[f64; 2]; 2]) -> f64 {
     let d = [b[0] - a[0], b[1] - a[1]];
     let k = (p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1];
@@ -255,4 +258,102 @@ fn things_of_a_house_stay_off_the_fences_of_others() {
     }
     assert!(things > 300, "{things}");
     assert!(faults.is_empty(), "{faults:#?}");
+}
+
+/// A person gets from the gate of a yard to all of it, past what stands there.
+#[test]
+fn nothing_cuts_a_yard_in_two() {
+    let kinds = [
+        ("haystack", [1.2, 1.2]),
+        ("cart", [0.7, 1.5]),
+        ("trough", [0.8, 0.3]),
+        ("woodpile", [1., 0.3]),
+        ("barrel", [0.3, 0.3]),
+        ("sack", [0.25, 0.25]),
+        ("crate", [0.35, 0.35]),
+        ("privy", [0.6, 0.7]),
+        ("beehive", [0.25, 0.25]),
+        ("bench", [0.75, 0.2]),
+        ("birch", [0.2, 0.2]),
+    ];
+    // Distance of `p` from a box in its own frame.
+    let apart = |p: [f64; 2], mid: [f64; 2], yaw: f64, half: [f64; 2]| {
+        let (s, c) = yaw.sin_cos();
+        let d = [p[0] - mid[0], p[1] - mid[1]];
+        let u = ((d[0] * c + d[1] * s).abs() - half[0]).max(0.);
+        u.hypot(((d[1] * c - d[0] * s).abs() - half[1]).max(0.))
+    };
+    let mut yards = 0;
+    for (seed, houses, land) in [
+        (30, 30, "relief=8 ground=meadow cover=none"),
+        (58, 40, "relief=14 ground=meadow edge=hills cover=none"),
+        (4, 40, "relief=8 ground=meadow cover=none"),
+        (104, 30, "kind=coast height=8"),
+        (115, 30, "relief=8 ground=meadow cover=none"),
+    ] {
+        let kind = if seed == 104 { "town" } else { "village" };
+        let text = unpack(&format!(
+            "world W seed={seed}\nquality blockout\nlandscape 500,500 {land}\n{kind} A houses={houses} seed={seed} furnish=false"
+        ));
+        let mut things = vec![];
+        for l in text.lines().filter_map(|l| l.strip_prefix("put ")) {
+            let words: Vec<_> = l.split(' ').collect();
+            if let Some((_, half)) = kinds.iter().find(|k| k.0 == words[0]) {
+                let yaw = words.iter().find_map(|w| w.strip_prefix("yaw="));
+                let yaw = yaw.unwrap().parse::<f64>().unwrap().to_radians();
+                things.push((numbers(words[1]), yaw, *half));
+            }
+        }
+        for l in text.lines().filter(|l| l.contains(",1.2 crossing=none")) {
+            let words: Vec<_> = l.split(' ').collect();
+            let [a, b, c] = [1, 2, 3].map(|i| numbers(words[i]));
+            let gate = words.iter().find_map(|w| w.strip_prefix("gate="));
+            let gate = numbers(gate.unwrap());
+            let (long, wide) = (far(a, b), far(b, c));
+            let n = [wide, long].map(|v| (v / 0.2) as usize);
+            // From side to side and from the house to the back.
+            let at = |k: usize| {
+                let [x, y] = [
+                    (k % n[0]) as f64 / n[0] as f64,
+                    (k / n[0]) as f64 / n[1] as f64,
+                ];
+                [0, 1].map(|i| a[i] + y * (b[i] - a[i]) + x * (c[i] - b[i]))
+            };
+            let sides = [[a, b], [b, c], [[0, 1].map(|i| a[i] + c[i] - b[i]), c]];
+            let mut free: Vec<_> = (0..n[0] * n[1])
+                .map(|k| {
+                    let p = at(k);
+                    sides.iter().all(|s| off(p, *s) > 0.4)
+                        && things
+                            .iter()
+                            .all(|(m, yaw, half)| apart(p, *m, *yaw, *half) > 0.31)
+                })
+                .collect();
+            let all = free.iter().filter(|f| **f).count();
+            let first = (0..free.len()).filter(|k| free[*k]);
+            let first = first.min_by(|i, j| far(at(*i), gate).total_cmp(&far(at(*j), gate)));
+            let mut next = vec![first.unwrap()];
+            let mut near = things
+                .iter()
+                .map(|(m, yaw, half)| apart(gate, *m, *yaw, *half));
+            assert!(near.all(|v| v > 0.95), "seed {seed}, gate closed: {l}");
+            let mut reached = 0;
+            while let Some(k) = next.pop() {
+                if !std::mem::take(&mut free[k]) {
+                    continue;
+                }
+                reached += 1;
+                next.extend((k % n[0] > 0).then(|| k - 1));
+                next.extend((k % n[0] + 1 < n[0]).then_some(k + 1));
+                next.extend(k.checked_sub(n[0]));
+                next.extend((k + n[0] < free.len()).then_some(k + n[0]));
+            }
+            assert!(
+                10 * reached >= 8 * all,
+                "seed {seed}, {reached} of {all} places: {l}"
+            );
+            yards += 1;
+        }
+    }
+    assert!(yards > 80, "{yards}");
 }

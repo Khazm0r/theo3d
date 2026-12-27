@@ -29,6 +29,8 @@ struct Writer<'a> {
     rng: Rng,
     /// Things that already stand somewhere.
     full: Vec<Block>,
+    /// Trunks in the gardens and along the streets.
+    trunks: Vec<Block>,
     /// Graveyards and yards that get their fences later.
     closed: Vec<Block>,
     painted: Vec<&'a str>,
@@ -57,6 +59,60 @@ fn facing(d: Flat) -> f64 {
     let a = angle(d) + 90.;
     if a > 180. { a - 360. } else { a }
 }
+/// The ground below a thing.
+fn spot(at: Flat, yaw: f64, size: Flat) -> Block {
+    Block {
+        mid: at,
+        dir: heading(yaw.to_radians()),
+        half: size.map(|v| 0.5 * v),
+    }
+}
+/// Whether a person gets from the gate to all free ground between the things
+/// of a yard, the last of which is new.
+fn passable(yard: &Block, gate: Flat, things: &[Block]) -> bool {
+    const STEP: f64 = 0.25;
+    // Who comes through the gate has to turn beside what stands there.
+    if things.last().is_some_and(|b| b.off(gate) < 1.) {
+        return false;
+    }
+    // Half of the shoulders, and a little more beside a fence.
+    let room = yard.wider(-0.45);
+    let n = room.half.map(|h| (2. * h / STEP) as usize + 1);
+    let at = |k: usize| {
+        let place = |i: usize, a: usize| i as f64 * STEP - room.half[a];
+        room.at(place(k % n[0], 0), place(k / n[0], 1))
+    };
+    let mut free: Vec<_> = (0..n[0] * n[1])
+        .map(|k| things.iter().all(|b| b.off(at(k)) > 0.32))
+        .collect();
+    let all = free.iter().filter(|f| **f).count();
+    let near = |k: &usize| far(at(*k), gate);
+    let first = (0..free.len())
+        .filter(|k| free[*k])
+        .min_by(|a, b| near(a).total_cmp(&near(b)));
+    let Some(first) = first else {
+        return false;
+    };
+    free[first] = false;
+    let (mut next, mut reached) = (vec![first], 0);
+    while let Some(k) = next.pop() {
+        reached += 1;
+        let (x, y) = (k % n[0], k / n[0]);
+        let beside = [
+            (x > 0).then(|| k - 1),
+            (x + 1 < n[0]).then_some(k + 1),
+            (y > 0).then(|| k - n[0]),
+            (y + 1 < n[1]).then_some(k + n[0]),
+        ];
+        for k in beside.into_iter().flatten() {
+            if std::mem::take(&mut free[k]) {
+                next.push(k);
+            }
+        }
+    }
+    // A corner behind a barrel may stay closed.
+    10 * reached >= 8 * all
+}
 pub(super) fn write(
     ask: &Ask,
     plan: &Plan,
@@ -70,6 +126,7 @@ pub(super) fn write(
         text: String::new(),
         rng: Rng(seed("dress", around.seed)),
         full: vec![],
+        trunks: vec![],
         closed: vec![],
         painted: around.painted.clone(),
         ways: around.ways,
@@ -193,19 +250,19 @@ impl Writer<'_> {
         streets.any(|s| off_lines(p, &s.line) < 0.5 * s.width + 0.3)
             || self.plan.market.as_ref().is_some_and(market)
     }
-    /// Put a thing where nothing else is. `yaw` in degrees.
-    fn stand(&mut self, what: &str, at: Flat, yaw: f64, size: Flat, street: f64) -> bool {
-        let b = Block {
-            mid: at,
-            dir: heading(yaw.to_radians()),
-            half: size.map(|v| 0.5 * v),
-        };
+    /// Whether a thing may stand here. `yaw` in degrees.
+    fn fits(&self, at: Flat, yaw: f64, size: Flat, street: f64) -> bool {
+        let b = spot(at, yaw, size);
         // No fence of a neighbour is to run through it.
         let fenced = self.closed.iter().any(|y| y.wider(0.25).meets(&b));
-        if fenced || !self.room(&b, street) {
+        !fenced && self.room(&b, street)
+    }
+    /// Put a thing where nothing else is.
+    fn stand(&mut self, what: &str, at: Flat, yaw: f64, size: Flat, street: f64) -> bool {
+        if !self.fits(at, yaw, size, street) {
             return false;
         }
-        self.full.push(b);
+        self.full.push(spot(at, yaw, size));
         self.say(&format!(
             "put {what} {} yaw={} snap=true",
             show(at),
@@ -759,7 +816,9 @@ impl Writer<'_> {
                 tidy(y.yaw())
             ));
             let yaw = y.yaw();
-            self.fence(&y, farm);
+            let (inside, gate) = self.fence(&y, farm);
+            let mut things = self.trunks.clone();
+            things.retain(|t| t.meets(&inside));
             let list: &[(&str, Flat)] = if farm {
                 &[
                     ("haystack", [3., 3.]),
@@ -794,16 +853,26 @@ impl Writer<'_> {
                     let back = if *what == "privy" { 0.7 } else { -0.8 };
                     let v = self.rng.between(back, 0.95) * (hy - 0.6 * size[1]).max(0.);
                     let turn = self.rng.between(-10., 10.);
-                    if self.stand(what, y.at(x, v), yaw + turn, *size, 0.6) {
-                        break;
+                    let (at, turn) = (y.at(x, v), yaw + turn);
+                    if !self.fits(at, turn, *size, 0.6) {
+                        continue;
                     }
+                    // Better none than one that closes the yard.
+                    things.push(spot(at, turn, *size));
+                    if passable(&inside, gate, &things) {
+                        self.stand(what, at, turn, *size, 0.6);
+                    } else {
+                        things.pop();
+                    }
+                    break;
                 }
             }
         }
     }
 
-    /// Three sides around a yard, the house is the fourth.
-    fn fence(&mut self, y: &Block, farm: bool) {
+    /// Three sides around a yard, the house is the fourth. Gives the ground
+    /// inside and the middle of the gate.
+    fn fence(&mut self, y: &Block, farm: bool) -> (Block, Flat) {
         // Neighbours build alike, and whole panels let them share pieces.
         let few = [
             "wattle/planks",
@@ -833,7 +902,7 @@ impl Writer<'_> {
         let side = if self.rng.unit() < 0.5 { -x } else { x };
         // The gate in the middle of a side, between whole panels.
         let before = whole(0.5 * sides).min(sides);
-        let gate = show(y.at(side, before + 0.6 - z));
+        let gate = y.at(side, before + 0.6 - z);
         let line = line.join(" ");
         for (mid, half) in [
             ([-x, 0.], [0.25, z]),
@@ -847,8 +916,15 @@ impl Writer<'_> {
             });
         }
         self.say(&format!(
-            "barrier {line} kind={kind} gate={gate},1.2 crossing=none variants=2"
+            "barrier {line} kind={kind} gate={},1.2 crossing=none variants=2",
+            show(gate)
         ));
+        let inside = Block {
+            mid: y.at(0., 0.5 * (far - z)),
+            dir: y.dir,
+            half: [x, 0.5 * (far + z)],
+        };
+        (inside, gate)
     }
 
     /// Marks keep enemies off this ground.
@@ -1116,6 +1192,7 @@ impl Writer<'_> {
                 continue;
             }
             self.full.push(b);
+            self.trunks.push(b.wider(-1.6 * scale));
             // Willows where water is close, and here and there one more.
             let wet = !self.map.dry(p, 14.);
             let hang = self.rng.unit() < 0.15 || wet;
