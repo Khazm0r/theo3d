@@ -339,7 +339,10 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
     let (mut things, mut places) = (vec![], vec![]);
     let memo = memory.as_ref();
     // Each of them only reads the scene.
-    let (mut list, closed) = std::thread::scope(|t| {
+    let mut told = vec![];
+    let (mut list, closed, marks) = std::thread::scope(|t| {
+        let marks = (!input.facts.marks.is_empty())
+            .then(|| t.spawn(|| marks::find(&scene, &rooms, &mut told)));
         let ways = t.spawn(|| ways::inspect(&scene, &rooms));
         let sight = t.spawn(|| sight::inspect(&scene, &rooms, memo, &mut places));
         let flood = t.spawn(|| flood::inspect(&scene, &rooms));
@@ -356,7 +359,8 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
         list.extend(near);
         list.extend(things::houses(&rooms));
         list.extend(done(twins));
-        (list, closed)
+        let marks = marks.map(|h| h.join().expect("check panicked"));
+        (list, closed, marks)
     });
     for (line, at, slope) in &input.facts.known.steep {
         let fix = format!(
@@ -371,7 +375,7 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
         .collect();
     list.retain(|f| f.why != "unreachable" || !holes.contains(&f.room));
     let route = (input.facts.route).then(|| route::plan(&scene, &rooms, &closed));
-    let marks = (!input.facts.marks.is_empty()).then(|| marks::find(&scene, &rooms, &mut list));
+    list.append(&mut told);
     let known = memory.map(|m| m.end(&scene, things, places));
     Ok((report(list, input.facts.unit), closed, route, marks, known))
 }

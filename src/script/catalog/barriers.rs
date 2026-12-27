@@ -1264,7 +1264,7 @@ impl Area {
         let ways = super::super::compile::ground::courses(&self.text);
         let mut land = self.land(&|_| false);
         if let Some(land) = &mut land {
-            land.finish(&self.text);
+            land.finish(&self.works());
         }
         let land = land.map(|l| l.relief()).transpose()?;
         let mut names = BTreeSet::new();

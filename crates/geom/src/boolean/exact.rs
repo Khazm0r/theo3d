@@ -1,14 +1,15 @@
 //! Canonical homogeneous points. For (x, y, z, w), w is positive, the
 //! components share no divisor and the represented position is (x,y,z)/w.
 //! Conversion to f64 happens only for broad-phase queries and final output.
-use super::{Result, construction};
-use crate::{GeometryError, Solid, Vec3};
+use super::{Result, construction, filter};
+use crate::{GeometryError, Quick, Solid, Vec3};
 use num_bigint::{BigInt as Int, Sign};
 use num_integer::Integer;
 use num_rational::BigRational;
 use num_traits::{Signed, ToPrimitive, Zero};
+use std::cell::OnceCell;
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, btree_map::Entry};
+use std::collections::HashMap;
 
 pub(super) const MAX_POINTS: usize = 131_072;
 pub(super) type Tri = [u32; 3];
@@ -194,41 +195,57 @@ impl Line {
 /// intersection always encode the same vertex index.
 #[derive(Default)]
 pub(super) struct Pool {
-    points: Vec<Point>,
-    ids: BTreeMap<Point, u32>,
+    /// Corners of the operands get their integers when somebody asks.
+    points: Vec<OnceCell<Point>>,
+    /// All points by their rounded position. Different ones can share it.
+    ids: HashMap<[u64; 3], Vec<u32>, Quick>,
     rounded: Vec<Vec3>,
 }
 impl Pool {
     pub fn insert(&mut self, p: Point) -> Result<u32> {
-        self.intern(p, None)
+        let at = p.rounded()?;
+        self.intern(at, Some(p))
     }
     pub fn input(&mut self, v: Vec3) -> Result<u32> {
-        self.intern(Point::from_vec(v), Some(v))
+        self.intern(v, None)
     }
-    fn intern(&mut self, p: Point, source: Option<Vec3>) -> Result<u32> {
-        match self.ids.entry(p) {
-            Entry::Occupied(e) => Ok(*e.get()),
-            Entry::Vacant(e) => {
-                if self.points.len() >= MAX_POINTS {
-                    return Err(GeometryError::Limit {
-                        resource: "boolean points",
-                        limit: MAX_POINTS,
-                    });
-                }
-                let id = self.points.len() as u32;
-                let rounded = match source {
-                    Some(v) => v.map(|x| if x == 0. { 0. } else { x }),
-                    None => e.key().rounded()?,
-                };
-                self.rounded.push(rounded);
-                self.points.push(e.key().clone());
-                e.insert(id);
-                Ok(id)
+    /// Without a point the position itself is exact.
+    fn intern(&mut self, at: Vec3, p: Option<Point>) -> Result<u32> {
+        let at = at.map(|x| if x == 0. { 0. } else { x });
+        let key = at.to_array().map(f64::to_bits);
+        if let Some(list) = self.ids.get(&key) {
+            let new = p.clone().unwrap_or_else(|| Point::from_vec(at));
+            if let Some(id) = list.iter().find(|id| *self.get(**id) == new) {
+                return Ok(*id);
             }
         }
+        if self.points.len() >= MAX_POINTS {
+            return Err(GeometryError::Limit {
+                resource: "boolean points",
+                limit: MAX_POINTS,
+            });
+        }
+        let id = self.points.len() as u32;
+        self.rounded.push(at);
+        self.points
+            .push(p.map_or_else(OnceCell::new, OnceCell::from));
+        self.ids.entry(key).or_default().push(id);
+        Ok(id)
     }
     pub fn get(&self, id: u32) -> &Point {
-        &self.points[id as usize]
+        let i = id as usize;
+        self.points[i].get_or_init(|| Point::from_vec(self.rounded[i]))
+    }
+    pub fn place(&self, t: Tri) -> [Vec3; 3] {
+        t.map(|i| self.rounded[i as usize])
+    }
+    /// The sign of `line(u, v, k)` at a point.
+    pub fn turn(&self, u: u32, v: u32, p: u32, k: usize) -> i8 {
+        let [a, b, at] = self.place([u, v, p]);
+        match filter::turn(a, b, at.into(), k) {
+            0 => sign(&self.line(u, v, k).eval(self.get(p))),
+            side => side,
+        }
     }
     pub fn positions(&self) -> &[Vec3] {
         &self.rounded
@@ -261,6 +278,24 @@ mod tests {
         assert!(pool.get(a).cmp_axis(pool.get(b), 0).is_lt());
         assert_eq!(pool.positions(), &[Vec3::X, Vec3::X]);
         assert_eq!(pool.positions()[0].y.to_bits(), 0);
+    }
+
+    #[test]
+    fn a_cut_through_a_corner_finds_the_corner() {
+        let mut state = 9u32;
+        let mut rnd = || {
+            state = state.wrapping_mul(0x915f_77f5).wrapping_add(0x3c6e_f35f);
+            f64::from(state) * 1e-9 - 2.1
+        };
+        for n in 0..2000 {
+            let mut pool = Pool::default();
+            let size = [1., 1e-3, 1e7, 1e-100, 1e100][n % 5];
+            let v = Vec3::new(rnd(), rnd(), rnd() * f64::from(n as u32 % 2)) * size;
+            let id = pool.input(v).unwrap();
+            assert_eq!(pool.insert(Point::from_vec(v)).unwrap(), id);
+            assert_eq!(pool.input(v).unwrap(), id);
+            assert_eq!(pool.len(), 1);
+        }
     }
 
     #[test]

@@ -18,6 +18,7 @@ pub use library::{
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::Write;
+use theo_geom::Quick;
 use theo_io::{Format, Scene, write_gltf_container};
 
 #[derive(Default)]
@@ -63,6 +64,12 @@ impl Group {
             max: [f32::NEG_INFINITY; 3],
         }
     }
+    /// Whether both have the same corners in the same triangles.
+    fn same(&self, other: &Self) -> bool {
+        (self.stride, self.marked) == (other.stride, other.marked)
+            && self.indices == other.indices
+            && self.data == other.data
+    }
     fn append(
         &mut self,
         scene: &Scene,
@@ -85,7 +92,7 @@ impl Group {
         debug_assert!(self.stride == 0 || self.stride == stride);
         self.stride = stride;
         let base = (self.data.len() / stride) as u32;
-        let mut used = HashMap::<Key, u32>::new();
+        let mut used = HashMap::<Key, u32, Quick>::default();
         self.indices.reserve(corners.len() * 3);
         for (f, (&raw, cs)) in mesh.triangles.iter().zip(corners).enumerate() {
             for (k, (vertex, c)) in scene.oriented(part, raw).into_iter().zip(cs).enumerate() {

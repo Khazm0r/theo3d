@@ -51,6 +51,7 @@ pub(super) struct Templates(
     BTreeMap<String, Arc<Template>>,
     relation::Outlines,
     Vec<Arc<crumble::Past>>,
+    Vec<Arc<field::Asked>>,
 );
 
 impl Templates {
@@ -1173,6 +1174,7 @@ pub(super) fn compile(
     scene.previous.0.extend(source.made.0.clone());
     scene.previous.1.extend(source.made.1.clone());
     scene.previous.2.splice(0..0, source.made.2.iter().cloned());
+    scene.previous.3.splice(0..0, source.made.3.iter().cloned());
     scene.draw_ahead(source);
     scene.materials = default_materials();
     scene.layout.water = water::find(source)?;

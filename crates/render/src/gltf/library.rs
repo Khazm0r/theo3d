@@ -9,8 +9,9 @@ use super::{Buffer, Error, Format, Group, Result, Value, Write, json, write_gltf
 pub use faces::{Face, Swatches};
 pub use loose::Loose;
 pub use preview::{Contact, Probe};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
+use theo_geom::Quick;
 
 /// An already validated level of one prototype. Each surface is a separate
 /// indexed triangle list containing one or more original parts.
@@ -285,6 +286,16 @@ impl Library {
         let mut meshes = vec![];
         let mut stored = 0;
         let mut surfaces = 0;
+        // Many models share a part, for example one finish of all their
+        // sizes. Its corners are written once.
+        let mut known = HashMap::<_, Vec<(&Group, Value)>, Quick>::default();
+        let chosen = selected
+            .iter()
+            .zip(&self.meshes)
+            .filter(|(s, _)| s.is_some());
+        let all = chosen.flat_map(|(_, (_, m))| &m.groups);
+        let bytes = all.map(|(_, g)| g.data.len() + 4 * g.indices.len());
+        buffer.data.reserve(bytes.sum());
         for (slot, (name, m)) in selected.iter_mut().zip(&self.meshes) {
             if slot.is_none() {
                 continue;
@@ -293,7 +304,19 @@ impl Library {
             let mut list = vec![];
             for (mat, group) in &m.groups {
                 let material = slots.material(&mut buffer, m, *mat);
-                list.push(buffer.primitive(group, material));
+                let ends = [group.min, group.max].map(|p| p.map(f32::to_bits));
+                let alike = known.entry((group.data.len(), group.indices.len(), ends));
+                let alike = alike.or_default();
+                let old = alike.iter().find(|(g, _)| g.same(group));
+                list.push(if let Some((_, old)) = old {
+                    let mut primitive = old.clone();
+                    primitive["material"] = json!(material);
+                    primitive
+                } else {
+                    let primitive = buffer.primitive(group, material);
+                    alike.push((group, primitive.clone()));
+                    primitive
+                });
                 stored += group.indices.len() / 3;
             }
             surfaces += list.len();

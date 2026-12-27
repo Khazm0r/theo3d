@@ -11,8 +11,8 @@ pub(in super::super) struct Past {
     of: Settings,
     tops: Tops,
     /// Its caps, firm walls and shares.
-    grids: [HashMap<(i64, i64), f64>; 3],
-    left: HashMap<u128, Option<Vec<Mesh>>>,
+    grids: [HashMap<(i64, i64), f64, Quick>; 3],
+    left: HashMap<u128, Option<Vec<Mesh>>, Quick>,
 }
 /// Size, seed, turn and place of a ruin.
 type Settings = (u64, u32, u64, [u64; 3]);
@@ -38,7 +38,7 @@ pub(super) fn print(body: &Mesh, frame: &Frame, turn: f64, soft: bool) -> u128 {
 }
 
 impl Past {
-    pub(super) fn new(ruin: Ruin<'_>, left: HashMap<u128, Option<Vec<Mesh>>>) -> Self {
+    pub(super) fn new(ruin: Ruin<'_>, left: HashMap<u128, Option<Vec<Mesh>>, Quick>) -> Self {
         Self {
             of: settings(ruin.c),
             tops: ruin.tops,
@@ -57,7 +57,7 @@ impl Past {
         ruin: &Ruin<'_>,
     ) -> Option<&Option<Vec<Mesh>>> {
         let left = self.left.get(&print)?;
-        let same = |cell: f64, old: &HashMap<_, f64>, new: &HashMap<_, f64>| {
+        let same = |cell: f64, old: &HashMap<_, f64, Quick>, new: &HashMap<_, f64, Quick>| {
             let key = |v: f64| (v / cell).floor() as i64;
             let (x, y) = (
                 key(b.lo.x - AROUND)..=key(b.hi.x + AROUND),

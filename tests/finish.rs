@@ -128,3 +128,41 @@ fn compression_keeps_the_marks() {
         assert!(glb.windows(7).any(|w| w == b"meshopt"));
     }
 }
+
+#[test]
+fn models_share_the_corners_of_equal_parts() {
+    let dir = tempfile::tempdir().unwrap();
+    let leg = "cylinder Red 0,0,1 0.4 2";
+    let text = format!(
+        "world A\nmat Red a03020\nmat Blue 2030a0\nmodel A at=0,0,0\n{leg}\nend\n\
+         model B at=4,0,0\nbox Blue 0,0,2.2 1,1,0.4\nend\n\
+         model C at=8,0,0\n{}\nend",
+        leg.replace("Red", "Blue")
+    );
+    let [plain, packed] = ["plain", "packed"].map(|n| dir.path().join(n));
+    let args = ["script", "-", "-o"];
+    run(
+        &[&args[..], &[plain.to_str().unwrap()]].concat(),
+        &text,
+        true,
+    );
+    let args = [&args[..], &[packed.to_str().unwrap(), "--meshopt"]].concat();
+    run(&args, &text, true);
+    let plain = std::fs::read(plain.join("library.glb")).unwrap();
+    let packed = std::fs::read(packed.join("library.glb")).unwrap();
+    assert!(theo_io::meshopt::unpack(&packed).unwrap() == plain);
+    let len = u32::from_le_bytes(plain[12..16].try_into().unwrap()) as usize;
+    let gltf: Value = serde_json::from_slice(&plain[20..20 + len]).unwrap();
+    // The leg of A stands in C with another material, the box of B is alone.
+    let parts = |name: &str| {
+        let mut all = gltf["meshes"].as_array().unwrap().iter();
+        let mesh = all.find(|m| m["name"].as_str().unwrap().starts_with(name));
+        mesh.unwrap()["primitives"].as_array().unwrap().clone()
+    };
+    let [a, b, c] = ["P000", "P001", "P002"].map(parts);
+    assert_eq!([a.len(), b.len(), c.len()], [1, 1, 1]);
+    assert_ne!(a[0]["attributes"], b[0]["attributes"]);
+    assert_eq!(a[0]["indices"], c[0]["indices"]);
+    assert_eq!(a[0]["attributes"], c[0]["attributes"]);
+    assert_ne!(a[0]["material"], c[0]["material"]);
+}

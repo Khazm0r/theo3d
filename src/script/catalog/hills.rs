@@ -287,7 +287,7 @@ impl Area {
                 "the hill changes the ground of {name}, which stands further up in the script, put the hill above it or move one of them"
             ))
         };
-        for plot in super::super::compile::ground::built(&self.text).list() {
+        for plot in super::super::compile::ground::built(&self.works()).list() {
             let points = |r: &[f64; 4]| dots(*r).into_iter().map(|p| plot.world(p));
             let rooms = moves(plot.rooms.iter().flat_map(points).collect())?;
             // Rooms below the ground only care for a hollow above them.

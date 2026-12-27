@@ -1,13 +1,14 @@
 //! One simple model per building for the distance. A furnished house has more
 //! than a hundred batches, from far away it is a single thing. Things in
 //! closed rooms are left out and details below a pixel are drawn together.
-use super::quick::Quick;
+mod views;
 use super::{Batch, Bounds, Instance, Job, Model, Zone};
 use crate::keep::{Keep, read_large, read_small, write_large, write_small};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
-use theo_geom::Vec3;
+use theo_geom::{Quick, Vec3};
 use theo_render::{Face, JoinedMesh, Library, Swatches};
+use views::{GROUPS, Shape};
 
 /// Metres between the camera and the hull of a building from which on its
 /// simple model is drawn.
@@ -30,11 +31,6 @@ const HEAVY: usize = 20_000;
 const AROUND: f64 = 3.;
 /// Things smaller than this are not drawn at `REACH`, see `small` in world.gd.
 const SMALL: f64 = REACH as f64 / 300.;
-/// Rays, as far apart as the corners, that must hit a visible face from some
-/// side.
-const LEAST: u32 = 1;
-/// Pixels along the sides of the pictures that count these rays.
-const PICTURE: usize = 2048;
 /// Steps between two sample points for the roof above a room.
 const ROOF: usize = 7;
 
@@ -554,17 +550,17 @@ impl Far {
         );
         let Ok(simple) = simple;
         let sides: Vec<_> = (0..simple.len())
-            .flat_map(|i| (0..SIDES).map(move |k| (i, k)))
+            .flat_map(|i| (0..GROUPS).map(move |k| (i, k)))
             .collect();
         let shown = theo_geom::try_parts(
             sides.iter(),
             usize::MAX,
             |(i, _)| simple[*i].faces.len(),
-            |_, &(i, k)| Ok::<_, std::convert::Infallible>(simple[i].visible(k)),
+            |_, &(i, k)| Ok::<_, std::convert::Infallible>(simple[i].shape.seen(simple[i].size, k)),
         );
         let Ok(shown) = shown;
         let done = theo_geom::try_parts(
-            simple.into_iter().zip(shown.chunks(SIDES)),
+            simple.into_iter().zip(shown.chunks(GROUPS)),
             usize::MAX,
             |(s, _)| s.faces.len(),
             |i, (s, shown)| {
@@ -639,6 +635,7 @@ impl Far {
                 firsts_of.len() - 1
             });
         }
+        let blunts: Blunts = used.iter().map(|i| (*i, OnceLock::new())).collect();
         let made = theo_geom::try_parts(
             firsts_of.iter(),
             usize::MAX,
@@ -647,7 +644,7 @@ impl Far {
                 let old = last.and_then(|k| k.shades.get(&bodies[i])).cloned();
                 Ok::<_, std::convert::Infallible>(old.unwrap_or_else(|| {
                     let (palette, parts, _) = load();
-                    Arc::new(cast(&bodies[i], parts, palette))
+                    Arc::new(cast(&bodies[i], parts, &blunts, palette))
                 }))
             },
         );
@@ -819,8 +816,8 @@ fn body(
 /// different pieces stay where they are, or light would find a gap.
 fn blunt(part: &Part, palette: &Swatches) -> Vec<[Vec3; 3]> {
     type Cell = [i32; 3];
-    let mut kept = HashMap::<(usize, u32, Cell), Vec<Vec3>>::new();
-    let mut known = HashSet::new();
+    let mut kept = HashMap::<(usize, u32, Cell), Vec<Vec3>, Quick>::default();
+    let mut known = HashSet::<_, Quick>::default();
     let mut all = vec![];
     for f in part.faces.iter().filter(|f| !palette.clear(f.material)) {
         let corners = f.corners.map(|v| {
@@ -846,9 +843,11 @@ fn blunt(part: &Part, palette: &Swatches) -> Vec<[Vec3; 3]> {
     all
 }
 
+/// These faces of each model, once a building asks for them.
+type Blunts = HashMap<usize, OnceLock<Vec<[Vec3; 3]>>>;
+
 /// All these things as one body.
-fn cast(things: &Key, parts: &Parts, palette: &Swatches) -> JoinedMesh {
-    let mut blunts = HashMap::new();
+fn cast(things: &Key, parts: &Parts, blunts: &Blunts, palette: &Swatches) -> JoinedMesh {
     let mut all = vec![];
     for [model, x, y, z, turn, scale] in things {
         let at = Vec3::new(*x as f64, *y as f64, *z as f64) / 1000.;
@@ -858,7 +857,7 @@ fn cast(things: &Key, parts: &Parts, palette: &Swatches) -> JoinedMesh {
         let Some(part) = &parts[&model] else {
             continue;
         };
-        let faces = (blunts.entry(model)).or_insert_with(|| blunt(part, palette));
+        let faces = blunts[&model].get_or_init(|| blunt(part, palette));
         for f in faces {
             all.push(f.map(|v| {
                 let v = v * size;
@@ -1254,15 +1253,13 @@ fn lining(size: Vec3, q: [Vec3; 3]) -> Option<(usize, f64)> {
     side.map(|s| (s, 0.5 * area))
 }
 
-/// Groups of views that are drawn at the same time.
-const SIDES: usize = 8;
-
 /// The faces of a building on a coarse grid of `size` metres.
 struct Simple<'a> {
     first: &'a Zone,
     items: Vec<&'a Instance>,
     size: f64,
-    faces: Vec<(usize, Face, [Vec3; 3])>,
+    faces: Vec<(usize, Face)>,
+    shape: Shape,
 }
 impl<'a> Simple<'a> {
     fn new(
@@ -1292,7 +1289,7 @@ impl<'a> Simple<'a> {
             }
         }
         let mut seen = HashSet::<_, Quick>::default();
-        let mut result = vec![];
+        let (mut result, mut corners) = (vec![], vec![]);
         for (number, mut f, q, normals) in all {
             let keys = q.map(|p| cell(f.material, p));
             if keys[0] == keys[1] || keys[1] == keys[2] || keys[2] == keys[0] {
@@ -1315,13 +1312,15 @@ impl<'a> Simple<'a> {
                 // Rounded, so that neighbours can share a corner.
                 [n.x, n.y, n.z].map(|v| ((v * 64.).round() / 64.) as f32)
             });
-            result.push((number, f, q));
+            result.push((number, f));
+            corners.push(q);
         }
         Self {
             first,
             items,
             size,
             faces: result,
+            shape: Shape::new(corners.into_iter()),
         }
     }
     /// The faces that any of the views shows, and what they come from.
@@ -1331,7 +1330,7 @@ impl<'a> Simple<'a> {
         let mut key = Key::new();
         let mut last = None;
         let mut faces = vec![];
-        for ((number, f, _), _) in self.faces.into_iter().zip(seen).filter(|(_, s)| *s) {
+        for ((number, f), _) in self.faces.into_iter().zip(seen).filter(|(_, s)| *s) {
             faces.push(f);
             if last.replace(number) == Some(number) {
                 continue;
@@ -1345,103 +1344,6 @@ impl<'a> Simple<'a> {
         }
         key.sort_unstable();
         (faces, key)
-    }
-    /// Which faces can be seen from outside: draw all of them from many sides
-    /// without perspective and count their pixels. Every group has its share.
-    fn visible(&self, group: usize) -> Vec<bool> {
-        let (faces, pixel) = (&self.faces, self.size);
-        let mut most = vec![0u32; faces.len()];
-        let mut count = vec![0u32; faces.len()];
-        let mut buffer = vec![];
-        let mut all = vec![];
-        let mut number = 0;
-        for (rise, turns) in [(4f64, 12), (30., 12), (60., 6), (90., 1)] {
-            for k in 0..turns {
-                number += 1;
-                if number % SIDES != group {
-                    continue;
-                }
-                let (s, c) = libm::sincos((k as f64 + 0.5) * std::f64::consts::TAU / turns as f64);
-                let (up, flat) = libm::sincos(rise.to_radians());
-                // Towards the eye, to the right and up in the picture.
-                let eye = Vec3::new(c * flat, s * flat, up);
-                let right = Vec3::new(-s, c, 0.);
-                let top = eye.cross(right);
-                let flat = |p: Vec3| Vec3::new(p.dot(right), p.dot(top), p.dot(eye)) / pixel;
-                all.clear();
-                all.extend(faces.iter().map(|f| f.2.map(flat)));
-                let start = [Vec3::splat(f64::INFINITY), Vec3::splat(f64::NEG_INFINITY)];
-                let points = all.iter().flatten();
-                let [lo, hi] = points.fold(start, |[a, b], p| [a.min(*p), b.max(*p)]);
-                let whole = [hi.x - lo.x, hi.y - lo.y].map(|v| v.max(0.) as usize + 2);
-                count.fill(0);
-                // A long building needs more than one picture.
-                let starts = |k: usize| (0..whole[k]).step_by(PICTURE);
-                for (left, low) in starts(1).flat_map(|y| starts(0).map(move |x| (x, y))) {
-                    let [w, h] = [whole[0] - left, whole[1] - low].map(|v| v.min(PICTURE));
-                    let start = lo + Vec3::new(left as f64, low as f64, 0.);
-                    buffer.clear();
-                    buffer.resize(w * h, (f64::NEG_INFINITY, usize::MAX));
-                    for (i, q) in all.iter().enumerate() {
-                        let q = q.map(|p| p - start);
-                        let area = (q[1] - q[0]).truncate().perp_dot((q[2] - q[0]).truncate());
-                        // Seen from behind or from the side.
-                        if area <= 1e-9 {
-                            continue;
-                        }
-                        // `low` is rounded up and `high` down.
-                        let span = |low: f64, high: f64, end: usize| {
-                            let first = low.max(0.) as usize;
-                            let first = first + usize::from((first as f64) < low);
-                            let last = if high < 0. { 0 } else { high as usize + 1 };
-                            first..last.min(end)
-                        };
-                        let ends =
-                            |v: [f64; 3]| (v[0].min(v[1]).min(v[2]), v[0].max(v[1]).max(v[2]));
-                        let (left, right) = ends(q.map(|p| p.x));
-                        let (low, high) = ends(q.map(|p| p.y));
-                        let sides = [(q[1], q[2]), (q[2], q[0]), (q[0], q[1])];
-                        for y in span(low, high, h) {
-                            let rows =
-                                sides.map(|(a, b)| ((b.x - a.x) * (y as f64 - a.y), b.y - a.y));
-                            // Where a row crosses the sides, with a pixel to spare.
-                            let (mut from, mut to) = (left, right);
-                            let wide = right - left > 8.;
-                            for ((c, d), (a, _)) in rows.iter().zip(sides).filter(|_| wide) {
-                                if d.abs() > 1e-6 {
-                                    let x = a.x + c / d;
-                                    if *d > 0. {
-                                        to = to.min(x + 1.);
-                                    } else {
-                                        from = from.max(x - 1.);
-                                    }
-                                }
-                            }
-                            for x in span(from, to, w) {
-                                let side =
-                                    |k: usize| rows[k].0 - rows[k].1 * (x as f64 - sides[k].0.x);
-                                let n = [side(0), side(1), side(2)];
-                                if n.iter().any(|v| *v < 0.) {
-                                    continue;
-                                }
-                                let z = (n[0] * q[0].z + n[1] * q[1].z + n[2] * q[2].z) / area;
-                                let old = &mut buffer[y * w + x];
-                                if z > old.0 {
-                                    *old = (z, i);
-                                }
-                            }
-                        }
-                    }
-                    for (_, i) in buffer.iter().filter(|b| b.1 != usize::MAX) {
-                        count[*i] += 1;
-                    }
-                }
-                for (m, n) in most.iter_mut().zip(&count) {
-                    *m = (*m).max(*n);
-                }
-            }
-        }
-        most.iter().map(|n| *n >= LEAST).collect()
     }
 }
 
@@ -1460,7 +1362,7 @@ mod tests {
             line: 0,
         };
         // Niches between piers, which only a view from the front can see.
-        let mut faces = vec![];
+        let (mut faces, mut shape) = (vec![], vec![]);
         let mut wall = |a: [f64; 2], b: [f64; 2]| {
             let [a, b] = [a, b].map(|p| Vec3::new(p[0], p[1], 0.));
             let up = Vec3::Z * 3.;
@@ -1471,7 +1373,8 @@ mod tests {
                     normals: [[0.; 3]; 3],
                     body: 0.,
                 };
-                faces.push((0, face, corners));
+                faces.push((0, face));
+                shape.push(corners);
             }
         };
         for i in 0..90 {
@@ -1485,9 +1388,10 @@ mod tests {
             first: &first,
             items: vec![],
             size: FINE,
+            shape: Shape::new(shape.into_iter()),
             faces,
         };
-        let shown: Vec<_> = (0..SIDES).map(|k| simple.visible(k)).collect();
+        let shown: Vec<_> = (0..GROUPS).map(|k| simple.shape.seen(FINE, k)).collect();
         let lost = (0..simple.faces.len()).filter(|i| !shown.iter().any(|s| s[*i]));
         assert_eq!(lost.count(), 0);
     }

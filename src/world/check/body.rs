@@ -1,9 +1,9 @@
 //! Where a person can stand and go. The same rules as `tools/engine/walk.gd`
 //! on the same boxes, slopes and height fields that a game gets, so a script
 //! can be checked without an engine.
-use super::super::quick::Quick;
 use super::{HeightField, Input, Instance, Vec3};
 use std::collections::{HashMap, HashSet};
+use theo_geom::Quick;
 
 /// Half the width and the height of a person, in metres.
 pub(super) const RADIUS: f64 = 0.35;

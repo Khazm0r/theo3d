@@ -48,6 +48,8 @@ pub(super) struct Seen {
     hills: Vec<crate::generate::hills::Hill>,
     /// Metres between two samples of the last one.
     grain: Option<f64>,
+    /// The few lines that `Land::finish` reads.
+    works: String,
 }
 /// The ground of the scene as far as it is written.
 #[derive(Clone)]
@@ -55,6 +57,24 @@ pub(super) struct Land {
     pub(super) ground: Value,
     pub(super) seed: u32,
     pub(super) waters: Waters,
+}
+
+impl Seen {
+    fn keep(&mut self, cmd: &str, line: &str) {
+        const MODEL: &str = "model\n";
+        match cmd {
+            "model" if !self.inside => self.works += MODEL,
+            "end" if self.inside => match self.works.strip_suffix(MODEL) {
+                Some(rest) => self.works.truncate(rest.len()),
+                None => self.works += "end\n",
+            },
+            "unit" | "path" | "plot" => {
+                self.works += line;
+                self.works.push('\n');
+            }
+            _ => {}
+        }
+    }
 }
 
 fn list(v: &[f64]) -> String {
@@ -161,6 +181,15 @@ impl Area {
         )
     }
 
+    /// Lines so far that change the finished ground. The whole text has a
+    /// hundred times as many, too many to read again for each house.
+    pub(super) fn works(&self) -> Cow<'_, str> {
+        match &self.text[self.seen.to..] {
+            "" => Cow::Borrowed(&self.seen.works),
+            new => Cow::Owned(format!("{}{new}", self.seen.works)),
+        }
+    }
+
     /// The ground above this line. A wrong one is reported later.
     pub(super) fn land(&mut self, own: &dyn Fn([f64; 2]) -> bool) -> Option<Land> {
         let seen = &mut self.seen;
@@ -169,6 +198,7 @@ impl Area {
                 seen.grain = Some(waters::grain(tail));
             }
             let (cmd, tail) = head(line);
+            seen.keep(cmd, line);
             match cmd {
                 "model" => seen.inside = true,
                 "end" => seen.inside = false,
@@ -315,7 +345,7 @@ impl Area {
             // Next to a building with a height of its own the ground is no
             // longer the one of the landscape.
             if self.raised {
-                land.finish(&self.text);
+                land.finish(&self.works());
                 if let Ok(all) = land.heights(&points[..level]) {
                     let new = all.iter().sum::<f64>() / all.len() as f64;
                     if (new - mean).abs() > 0.5 {
@@ -543,5 +573,38 @@ impl Area {
         }
         way.reverse();
         Some(way)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::script::compile::ground::{built, finished};
+    use serde_json::json;
+
+    #[test]
+    fn the_kept_lines_finish_the_same_ground() {
+        let text = "world A seed=1\nunit cm\nground size=9000 cells=30 cover=meadow\n\
+                    path 0,0 4000,0 width=200\nplot H at=0,1000,0 level=30 rooms=-300,300,-250,250 # a house\n\
+                    model M\nplot X at=9,9,0 rooms=-1,1,-1,1\nbox A 0,0,1 1,1,2\nend\n\
+                    model N at=0,0,0\nbox A 0,0,1 1,1,2\nend\n\
+                      path 0,0 0,3000 width=150\nplot K at=2000,2000,0 rooms=-200,200,-200,200\nplace N 0,0,0\n";
+        let mut seen = Seen::default();
+        for line in text.lines() {
+            let (cmd, _) = head(line);
+            seen.keep(cmd, line);
+            seen.inside = cmd == "model" || seen.inside && cmd != "end";
+        }
+        assert!(!seen.works.contains("box") && seen.works.matches("model").count() == 1);
+        let plots = [text, seen.works.as_str()].map(|t| json!(built(t)));
+        assert_eq!(plots[0], plots[1]);
+        let grounds = [text, seen.works.as_str()].map(|t| {
+            let mut ground = json!({"dress":{}});
+            finished(t, &mut ground);
+            ground
+        });
+        assert_eq!(grounds[0], grounds[1]);
+        assert_eq!(grounds[0]["dress"]["paths"].as_array().unwrap().len(), 2);
+        assert!(!grounds[0]["plots"].is_null());
     }
 }

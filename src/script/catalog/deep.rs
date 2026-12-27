@@ -163,7 +163,7 @@ impl Area {
             return Ok(None);
         }
         let mut land = land.clone();
-        land.finish(&format!("{}\n{line}\n", self.text));
+        land.finish(&format!("{}\n{line}\n", self.works()));
         let heights = land.heights(&points)?;
         let mut worst = (LOOSE, 0);
         for (i, (h, (high, _))) in heights.iter().zip(&want).enumerate() {

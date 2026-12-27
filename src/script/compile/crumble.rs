@@ -10,7 +10,7 @@ use crate::script::words::seed as salted;
 pub(super) use past::Past;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use theo_geom::{BooleanOp, Mesh, Solid};
+use theo_geom::{BooleanOp, Mesh, Quick, Solid};
 
 /// Between two samples of the broken edge.
 const STEP: f64 = 0.24;
@@ -177,7 +177,7 @@ impl Frame {
 /// Heights over a grid.
 struct Tops {
     cell: f64,
-    map: HashMap<(i64, i64), f64>,
+    map: HashMap<(i64, i64), f64, Quick>,
 }
 /// A wall seen from above: its extent, its length and the cells below it.
 struct Wall {
@@ -241,7 +241,7 @@ impl Tops {
     fn new(all: &[Bounds]) -> Self {
         let mut tops = Self {
             cell: 0.6,
-            map: HashMap::new(),
+            map: HashMap::default(),
         };
         for b in all {
             let (a, c) = (tops.key(b.lo.x, b.lo.y), tops.key(b.hi.x, b.hi.y));
@@ -263,11 +263,11 @@ struct Ruin<'a> {
     c: &'a Crumble,
     tops: Tops,
     /// Height below ceilings and roofs that have lost their walls.
-    caps: HashMap<(i64, i64), f64>,
+    caps: HashMap<(i64, i64), f64, Quick>,
     /// Height up to which walls stand without any help of a ceiling.
-    firm: HashMap<(i64, i64), f64>,
+    firm: HashMap<(i64, i64), f64, Quick>,
     /// Share of the height that is left at the corners of a grid.
-    shares: HashMap<(i64, i64), f64>,
+    shares: HashMap<(i64, i64), f64, Quick>,
 }
 impl Ruin<'_> {
     /// Take down what would stand as a spike beside a deeper gap.
@@ -340,9 +340,12 @@ impl Ruin<'_> {
                 }
             }
         }
-        let (mut caps, mut firm) = (HashMap::new(), HashMap::new());
+        let (mut caps, mut firm) = (
+            HashMap::<_, _, Quick>::default(),
+            HashMap::<_, _, Quick>::default(),
+        );
         // The middle of a cell is looked at from many others. No caps yet.
-        let known = RefCell::new(HashMap::new());
+        let known = RefCell::new(HashMap::<_, _, Quick>::default());
         let sky = |p: (i64, i64)| {
             *known.borrow_mut().entry(p).or_insert_with(|| {
                 let [x, y] = [p.0, p.1].map(|v| (v as f64 + 0.5) * CAP);
@@ -662,7 +665,7 @@ fn skin(mesh: &Mesh, within: &Bounds, to: impl Fn(Vec3) -> Vec3) -> Vec<Vec3> {
 fn close(a: &[Vec3], b: &[Vec3]) -> bool {
     let far = 0.8 * SKIN;
     let key = |p: Vec3| (p / far).floor().to_array().map(|v| v as i64);
-    let mut map: HashMap<[i64; 3], Vec<Vec3>> = HashMap::new();
+    let mut map: HashMap<[i64; 3], Vec<Vec3>, Quick> = HashMap::default();
     for p in a {
         map.entry(key(*p)).or_default().push(*p);
     }
@@ -954,9 +957,9 @@ impl State {
         let mut ruin = Ruin {
             c,
             tops: Tops::new(&bounds),
-            caps: HashMap::new(),
-            firm: HashMap::new(),
-            shares: HashMap::new(),
+            caps: HashMap::default(),
+            firm: HashMap::default(),
+            shares: HashMap::default(),
         };
         ruin.slopes();
         let walls = rests.iter().filter_map(|r| {
@@ -1020,7 +1023,7 @@ impl State {
         let props: Vec<Vec<_>> = props.collect();
         let mut left = vec![];
         let mut lost: Vec<(usize, usize, Bounds)> = vec![];
-        let mut again = HashMap::new();
+        let mut again = HashMap::<_, _, Quick>::default();
         for (r, (print, done)) in rests.into_iter().zip(done) {
             if let Some(print) = print.filter(|_| self.cache) {
                 again.insert(print, done.clone());

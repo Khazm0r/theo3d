@@ -3,6 +3,7 @@
 use super::super::Group;
 use super::JoinedMesh;
 use std::collections::HashMap;
+use theo_geom::Quick;
 
 /// One triangle with the number of its material in a `Swatches`.
 #[derive(Clone, Copy)]
@@ -46,7 +47,7 @@ impl Swatches {
 
 pub(super) const RECORD: usize = 24;
 /// Triangles of one material and the numbers of their corners so far.
-type Growing = (Group, HashMap<Vec<u8>, u32>);
+type Growing = (Group, HashMap<[u32; 10], u32, Quick>);
 
 fn number(data: &[u8], at: usize) -> f32 {
     f32::from_le_bytes(data[at..at + 4].try_into().unwrap())
@@ -126,22 +127,22 @@ impl JoinedMesh {
                 g.marked = marked;
                 g.min = [f32::INFINITY; 3];
                 g.max = [f32::NEG_INFINITY; 3];
-                (g, HashMap::new())
+                (g, HashMap::default())
             });
             for (p, n) in f.corners.iter().zip(&f.normals) {
                 let p = engine(*p);
-                let mut record = Vec::with_capacity(g.stride);
-                for v in p.into_iter().chain(engine(*n)) {
-                    record.extend((v + 0.).to_le_bytes());
-                }
-                if marked {
-                    for v in [9., 9., 9., f.body] {
-                        record.extend(v.to_le_bytes());
-                    }
+                let [x, y, z] = engine(*n);
+                let own = [p[0], p[1], p[2], x, y, z].map(|v| v + 0.);
+                let mut record = [0; 10];
+                let marks = [9., 9., 9., f.body];
+                let all = own.into_iter().chain(marks.into_iter().filter(|_| marked));
+                for (to, v) in record.iter_mut().zip(all) {
+                    *to = v.to_bits();
                 }
                 let next = known.len() as u32;
                 let i = *known.entry(record).or_insert_with_key(|r| {
-                    g.data.extend(r);
+                    let words = r[..g.stride / 4].iter();
+                    g.data.extend(words.flat_map(|v| v.to_le_bytes()));
                     next
                 });
                 g.indices.push(i);

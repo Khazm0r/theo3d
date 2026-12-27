@@ -197,11 +197,14 @@ impl Dress {
             (at(0., 0.) * (1. - u) + at(1., 0.) * u) * (1. - v)
                 + (at(0., 1.) * (1. - u) + at(1., 1.) * u) * v
         };
-        let beds: Vec<_> = self
-            .paths
-            .iter()
-            .map(|w| {
-                let line = way(&w.points);
+        let lines: Vec<_> = self.paths.iter().map(|w| way(&w.points)).collect();
+        // Each house of a village asks for the ground with all of its streets.
+        let points = lines.iter().map(Vec::len).sum::<usize>();
+        let beds = theo_geom::try_parts(
+            self.paths.iter().zip(lines),
+            4 * points,
+            |(_, line)| line.len(),
+            |_, (w, line)| {
                 let z: Vec<_> = line.iter().map(|&p| height(p)).collect();
                 // Feet even out small bumps along the way.
                 let floor = bare.shape.land.as_ref().and_then(|l| l.floor());
@@ -213,7 +216,7 @@ impl Dress {
                 };
                 // Every cell that a stone touches is level from side to side.
                 let more = if w.built() { (1.42 * step).min(2.) } else { 0. };
-                Bed {
+                Ok::<_, std::convert::Infallible>(Bed {
                     half: 0.5 * w.width + more,
                     depth: w.depth(),
                     shoulder: 0.5 + 0.35 * w.width + 0.8 * more,
@@ -223,9 +226,10 @@ impl Dress {
                         .map(|(i, p)| [p[0], p[1], smoothed(i)])
                         .collect(),
                     spans: Default::default(),
-                }
-            })
-            .collect();
+                })
+            },
+        );
+        let Ok(beds) = beds;
         paving::settle(beds, &self.paths)
     }
     fn growth(&self) -> Growth {

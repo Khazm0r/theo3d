@@ -3,6 +3,7 @@
 use super::*;
 use crate::generate::plants::{SPECIES, soil::Furrows, species};
 use crate::world::{Heights, MAX_INSTANCES};
+use std::cell::RefCell;
 
 /// Names for a crop, its plant, metres between and along the rows, height of
 /// the ridges, whether its copies turn freely and how much they differ.
@@ -19,6 +20,31 @@ const CROPS: &[Crop] = &[
 ];
 /// Any other model stands in rows like these.
 const OTHER: [f64; 3] = [0.8, 0.8, 0.12];
+
+/// Heights that the fields of one ground have asked for.
+pub(super) struct Asked {
+    /// Fingerprint of the ground with its waters and seed.
+    of: u128,
+    answers: Vec<(Vec<[f32; 3]>, Vec<f64>)>,
+}
+/// The finished ground. The same script is read twice in one run, with and
+/// without its furniture, and its fields ask the same again.
+struct Below {
+    heights: Heights,
+    old: Option<Arc<Asked>>,
+    new: RefCell<Asked>,
+}
+impl Below {
+    fn at(&self, points: Vec<[f32; 3]>) -> Result<Vec<f64>> {
+        let mut old = self.old.iter().flat_map(|a| &a.answers);
+        let all = match old.find(|a| a.0 == points) {
+            Some((_, all)) => all.clone(),
+            None => self.heights.at(&points)?,
+        };
+        self.new.borrow_mut().answers.push((points, all.clone()));
+        Ok(all)
+    }
+}
 
 /// The model that a `field` line plants.
 pub(in crate::script) fn model(tail: &str) -> &str {
@@ -223,7 +249,22 @@ impl State {
     pub(super) fn plough(&mut self) -> Result<()> {
         let beds = std::mem::take(&mut self.beds);
         let ground = self.job.get("ground").filter(|_| !beds.is_empty());
-        let ground = ground.map(|g| Heights::new(g, &self.layout.water, self.seed));
+        let ground = ground.map(|g| -> Result<_> {
+            let mut print = theo_geom::Print::default();
+            print.text(&g.to_string());
+            print.text(&json!(self.layout.water).to_string());
+            print.word(u64::from(self.seed));
+            let of = print.finish();
+            Ok(Below {
+                heights: Heights::new(g, &self.layout.water, self.seed)?,
+                old: self.previous.3.iter().find(|a| a.of == of).cloned(),
+                new: Asked {
+                    of,
+                    answers: vec![],
+                }
+                .into(),
+            })
+        });
         let ground = ground.transpose()?;
         for (n, bed) in beds.into_iter().enumerate() {
             let line = bed.field.line;
@@ -231,9 +272,12 @@ impl State {
             self.soil(n + 1, &bed, ground.as_ref())
                 .map_err(|e| e.detail("line", line))?;
         }
+        if let Some(g) = ground.filter(|_| self.cache) {
+            self.templates.3.push(Arc::new(g.new.into_inner()));
+        }
         Ok(())
     }
-    fn soil(&mut self, index: usize, bed: &Bed, ground: Option<&Heights>) -> Result<()> {
+    fn soil(&mut self, index: usize, bed: &Bed, ground: Option<&Below>) -> Result<()> {
         let field = &bed.field;
         let long = 2. * field.half[1];
         let across = pieces(2. * field.half[0]).min(bed.rows);
@@ -256,13 +300,15 @@ impl State {
             }
         }
         // All at once, a long list is shared between the cores.
-        let all = match ground {
-            Some(g) => (g.at(&points)).map_err(|_| error("the field reaches beyond the ground"))?,
-            None => vec![0.; points.len()],
-        };
-        let lifts = match ground {
-            Some(g) => self.follow(bed, g, &all, [across, along])?,
-            None => vec![0.; points.len()],
+        let flat = vec![0.; points.len()];
+        let (all, lifts) = match ground {
+            Some(g) => {
+                let all = g.at(points);
+                let all = all.map_err(|_| error("the field reaches beyond the ground"))?;
+                let lifts = self.follow(bed, g, &all, [across, along])?;
+                (all, lifts)
+            }
+            None => (flat.clone(), flat),
         };
         let mut all = all.into_iter().zip(lifts).map(|(z, up)| z + up);
         let mut made: Vec<(String, String)> = vec![];
@@ -320,7 +366,7 @@ impl State {
     fn follow(
         &mut self,
         bed: &Bed,
-        ground: &Heights,
+        ground: &Below,
         all: &[f64],
         [across, along]: [usize; 2],
     ) -> Result<Vec<f64>> {
@@ -357,7 +403,7 @@ impl State {
         let bare = points.len();
         let members = &mut self.layout.members[bed.plants.clone()];
         points.extend((members.iter()).map(|p| [p.at.x as f32, p.at.y as f32, 0.]));
-        let found = ground.at(&points);
+        let found = ground.at(points);
         let found = found.map_err(|_| error("the field reaches beyond the ground"))?;
         let (between, below) = found.split_at(bare);
         let mut lifts = vec![0f64; soil.len()];
@@ -441,6 +487,23 @@ pub(super) fn names() -> String {
 mod tests {
     use super::*;
     use crate::generate::basin::Waters;
+
+    #[test]
+    fn a_second_reading_ploughs_the_same_field() {
+        let read = |relief: u32, before: Option<&Templates>| {
+            let text = format!(
+                "world A seed=3\nground size=60 cells=12 relief={relief} cover=meadow\n\
+                 field 3,-2 30,34 crop=corn yaw=20\nfield -30,20 12,9 crop=cabbage\n"
+            );
+            let source = super::super::super::catalog::expand(&text, &Default::default()).unwrap();
+            compile(&source, true, before, false).unwrap()
+        };
+        let first = read(12, None);
+        assert_eq!(first.templates.3[0].answers.len(), 4);
+        assert_eq!(first.world, read(12, Some(&first.templates)).world);
+        // Another ground below the same points.
+        assert_eq!(read(9, None).world, read(9, Some(&first.templates)).world);
+    }
 
     /// The ground has sharp bends that lie between the points of the soil.
     #[test]

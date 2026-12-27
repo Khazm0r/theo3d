@@ -6,12 +6,14 @@ use super::{
     chain::Inputs,
     construction,
     cut::{Face, intersect},
-    exact::{Plane, Point, Pool, Tri, sign},
+    exact::{Point, Pool, Tri, sign},
+    filter::{self, Near},
 };
 use crate::{
     Bounds, GeometryError, MAX_TRIANGLES, Mesh, Solid, Vec3,
     spatial::{FaceIndex, face_bounds},
 };
+use std::cell::OnceCell;
 use std::cmp::Ordering;
 
 const MAX_FACES: usize = 65_536;
@@ -23,6 +25,25 @@ enum Location {
     Outside,
     Same,
     Opposite,
+}
+
+/// A point to locate, and its integers once a face is close.
+struct Sample<'a> {
+    near: Near,
+    exact: OnceCell<Point>,
+    make: &'a dyn Fn() -> Point,
+}
+impl<'a> Sample<'a> {
+    fn new(near: Near, make: &'a dyn Fn() -> Point) -> Self {
+        Self {
+            near,
+            exact: OnceCell::new(),
+            make,
+        }
+    }
+    fn exact(&self) -> &Point {
+        self.exact.get_or_init(self.make)
+    }
 }
 
 struct Surface {
@@ -41,7 +62,7 @@ impl Surface {
             faces: mesh
                 .triangles
                 .iter()
-                .map(|f| Face::new(f.map(|i| indices[i as usize]), pool))
+                .map(|f| Face::new(f.map(|i| indices[i as usize])))
                 .collect(),
             index: FaceIndex::new(mesh),
         })
@@ -52,15 +73,15 @@ impl Surface {
     /// once on a crossing, or an even number of times at a tangency.
     fn locate(
         &self,
-        p: &Point,
-        plane: Option<&Plane>,
+        p: &Sample<'_>,
+        source: Option<&Face>,
         pool: &Pool,
         work: &mut Budget,
     ) -> Result<Location> {
-        let q = p.rounded()?;
+        let (min, max) = (p.near.at - p.near.off, p.near.at + p.near.off);
         let ray = Bounds {
-            min: q,
-            max: Vec3::new(f64::INFINITY, q.y, q.z),
+            min,
+            max: max.with_x(f64::INFINITY),
         };
         let mut candidates = vec![];
         self.index.query(ray, &mut candidates);
@@ -68,15 +89,21 @@ impl Surface {
         let mut inside = false;
         for i in candidates {
             let face = &self.faces[i];
-            let side = sign(&face.plane.eval(p));
+            let corners = pool.place(face.tri);
+            let side = match filter::above(corners, p.near) {
+                0 => sign(&face.plane(pool).eval(p.exact())),
+                side => side,
+            };
             if side == 0 {
-                if face.contains(p, pool) {
-                    let base = plane
+                if face.contains(p.exact(), pool) {
+                    let plane = face.plane(pool);
+                    let base = source
+                        .map(|f| f.plane(pool))
                         .ok_or_else(|| construction("ambiguous point on material boundary"))?;
-                    if !base.parallel(&face.plane) {
+                    if !base.parallel(plane) {
                         return Err(construction("interior of a patch crosses another face"));
                     }
-                    return Ok(if face.plane.facing(base.axis) == base.facing(base.axis) {
+                    return Ok(if plane.facing(base.axis) == base.facing(base.axis) {
                         Location::Same
                     } else {
                         Location::Opposite
@@ -84,7 +111,7 @@ impl Surface {
                 }
                 continue;
             }
-            let direction = face.plane.facing(0);
+            let direction = pool.turn(face.tri[0], face.tri[1], face.tri[2], 0);
             if side * direction < 0 && ray_hit(pool, face.tri, p, direction) {
                 inside = !inside;
             }
@@ -97,10 +124,14 @@ impl Surface {
     }
 }
 
-fn ray_hit(pool: &Pool, t: Tri, p: &Point, dir: i8) -> bool {
+fn ray_hit(pool: &Pool, t: Tri, p: &Sample<'_>, dir: i8) -> bool {
     (0..3).all(|i| {
         let (u, v) = (t[i], t[(i + 1) % 3]);
-        let side = sign(&pool.line(u, v, 0).eval(p)) * dir;
+        let [from, to] = [u, v].map(|i| pool.positions()[i as usize]);
+        let side = match filter::turn(from, to, p.near, 0) {
+            0 => sign(&pool.line(u, v, 0).eval(p.exact())),
+            side => side,
+        } * dir;
         if side != 0 {
             return side > 0;
         }
@@ -114,10 +145,10 @@ fn ray_hit(pool: &Pool, t: Tri, p: &Point, dir: i8) -> bool {
 pub(super) fn contains(s: &Solid, point: Vec3) -> Result<bool> {
     let mut pool = Pool::default();
     let surface = Surface::new(s.mesh(), &mut pool)?;
-    Ok(
-        surface.locate(&Point::from_vec(point), None, &pool, &mut Budget::default())?
-            == Location::Inside,
-    )
+    let exact = || Point::from_vec(point);
+    let point = Sample::new(point.into(), &exact);
+    let at = surface.locate(&point, None, &pool, &mut Budget::default())?;
+    Ok(at == Location::Inside)
 }
 
 #[derive(Default)]
@@ -140,11 +171,18 @@ impl Selection {
         work: &mut Budget,
     ) -> Result<()> {
         for (i, f) in source.faces.iter().enumerate() {
-            let fragments = f.cuts.split(pool, f.plane.axis, f.tri, work)?;
+            let fragments = f.cuts.split(pool, f, work)?;
             work.charge(fragments.len())?;
             for mut t in fragments {
-                let center = Point::center(pool.tri(t));
-                let at = other.locate(&center, Some(&f.plane), pool, work)?;
+                let exact = || Point::center(pool.tri(t));
+                let [a, b, c] = pool.place(t);
+                let center = Near {
+                    at: a / 3. + b / 3. + c / 3.,
+                    off: 8. * f64::EPSILON * (a.abs() + b.abs() + c.abs())
+                        + Vec3::splat(f64::MIN_POSITIVE),
+                };
+                let center = Sample::new(center, &exact);
+                let at = other.locate(&center, Some(f), pool, work)?;
                 let left = operand == Operand::A;
                 use BooleanOp::*;
                 use Location::*;
@@ -203,8 +241,7 @@ impl Selection {
             let [a, b, c] = ids.map(|j| vertices[j as usize]);
             let normal = (b - a).cross(c - a);
             let k = normal.abs().max_position();
-            let projected = pool.line(t[0], t[1], k);
-            let dir = sign(&projected.eval(pool.get(t[2])));
+            let dir = pool.turn(t[0], t[1], t[2], k);
             if normal[k] * f64::from(dir) <= 0. {
                 return Err(construction(
                     "cut triangle collapsed or flipped when rounded to f64",
@@ -255,13 +292,15 @@ pub(super) fn apply(
     }
     if rank == 0 && matches!(inputs, Inputs::Singles(..)) {
         // Closed connected surfaces with no common point cannot switch sides.
-        let contact = if left.locate(pool.get(right.faces[0].tri[0]), None, &pool, &mut work)?
-            == Location::Inside
-        {
+        let mut within = |s: &Surface, other: &Surface| {
+            let id = other.faces[0].tri[0];
+            let exact = || pool.get(id).clone();
+            let p = Sample::new(pool.positions()[id as usize].into(), &exact);
+            Ok::<_, GeometryError>(s.locate(&p, None, &pool, &mut work)? == Location::Inside)
+        };
+        let contact = if within(&left, &right)? {
             Contact::Inside
-        } else if right.locate(pool.get(left.faces[0].tri[0]), None, &pool, &mut work)?
-            == Location::Inside
-        {
+        } else if within(&right, &left)? {
             Contact::Around
         } else {
             Contact::Disjoint

@@ -203,41 +203,45 @@ impl Palette {
         let mut default = None;
         let mut checked = vec![];
         let mut texels = 0;
+        // Sorted by their names, equal and similar ones lie side by side.
+        let parts = scene.parts();
+        let mut names: Vec<_> = (0..parts.len()).collect();
+        names.sort_by_key(|k| parts[*k].id.as_str());
         for (i, spec) in look.materials.iter().enumerate() {
             checked.push(Finish::checked(spec, i, &mut texels)?);
-            let path = format!("materials[{i}].parts");
+            let path = || format!("materials[{i}].parts");
             let Some(ids) = &spec.parts else {
                 if default.replace(i).is_some() {
-                    return Err(Error::invalid(path, "duplicate fallback material"));
+                    return Err(Error::invalid(path(), "duplicate fallback material"));
                 }
                 continue;
             };
             if ids.is_empty() || ids.len() > MAX_PARTS {
-                return Err(Error::invalid(path, "expected 1..256 part selectors"));
+                return Err(Error::invalid(path(), "expected 1..256 part selectors"));
             }
             for (j, id) in ids.iter().enumerate() {
-                let at = format!("{path}[{j}]");
+                let at = || format!("{}[{j}]", path());
                 let prefix = id.strip_suffix('*');
                 if !valid_id(prefix.unwrap_or(id)) {
                     return Err(Error::invalid(
-                        at,
+                        at(),
                         "expected part id or nonempty prefix ending in *",
                     ));
                 }
-                let mut count = 0;
-                for (k, part) in scene.parts().iter().enumerate() {
-                    if prefix.map_or(part.id == *id, |s| part.id.starts_with(s)) {
-                        if assigned[k].replace(i).is_some() {
-                            return Err(Error::invalid(
-                                at,
-                                format!("part {} assigned twice", part.id),
-                            ));
-                        }
-                        count += 1;
+                let name = prefix.unwrap_or(id);
+                let from = names.partition_point(|k| parts[*k].id.as_str() < name);
+                let fits = |s: &str| prefix.map_or(s == name, |p| s.starts_with(p));
+                let mine = names[from..].iter().take_while(|k| fits(&parts[**k].id));
+                let mut mine: Vec<_> = mine.copied().collect();
+                mine.sort_unstable();
+                for k in &mine {
+                    if assigned[*k].replace(i).is_some() {
+                        let why = format!("part {} assigned twice", parts[*k].id);
+                        return Err(Error::invalid(at(), why));
                     }
                 }
-                if count == 0 {
-                    return Err(Error::invalid(at, format!("no part matches {id}")));
+                if mine.is_empty() {
+                    return Err(Error::invalid(at(), format!("no part matches {id}")));
                 }
             }
         }

@@ -3,6 +3,7 @@
 //! the common intersection graph must be present in both triangulations.
 use super::{
     Budget, Result, construction,
+    cut::Face,
     exact::{Pool, Tri, sign},
 };
 use crate::{Bounds, GeometryError};
@@ -39,21 +40,17 @@ impl Cuts {
         Ok(())
     }
 
-    pub fn split(
-        &self,
-        pool: &Pool,
-        axis: usize,
-        face: Tri,
-        work: &mut Budget,
-    ) -> Result<Vec<Tri>> {
+    pub fn split(&self, pool: &Pool, whole: &Face, work: &mut Budget) -> Result<Vec<Tri>> {
+        let face = whole.tri;
+        if self.points.is_empty() {
+            return Ok(vec![face]);
+        }
+        let axis = whole.plane(pool).axis;
         let mut mesh = Patch {
             pool,
             axis,
             triangles: vec![face],
         };
-        if self.points.is_empty() {
-            return Ok(mesh.triangles);
-        }
         let mut points = self.points.clone();
         points.extend(face);
         let direction = mesh.side(face[0], face[1], face[2]);
@@ -114,7 +111,7 @@ impl Patch<'_> {
     }
 
     fn side(&self, a: u32, b: u32, p: u32) -> i8 {
-        sign(&self.pool.line(a, b, self.axis).eval(self.pool.get(p)))
+        self.pool.turn(a, b, p, self.axis)
     }
 
     fn insert(&mut self, p: u32, dir: i8) -> Result<()> {

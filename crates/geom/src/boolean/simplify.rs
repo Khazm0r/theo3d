@@ -27,7 +27,7 @@ fn triangulate(
     work: &mut Budget,
 ) -> Result<()> {
     let dir = plane.facing(plane.axis);
-    let side = |u, v, p| sign(&pool.line(u, v, plane.axis).eval(pool.get(p))) * dir;
+    let side = |u, v, p| pool.turn(u, v, p, plane.axis) * dir;
     while polygon.len() >= 3 {
         let n = polygon.len();
         let mut ear = None;
@@ -230,9 +230,9 @@ fn improve_diagonals(pool: &Pool, faces: &mut [Facet], work: &mut Budget) -> Res
             if sign(&plane.eval(pool.get(d))) != 0 {
                 continue;
             }
-            let line = pool.line(c, d, plane.axis);
             let dir = plane.facing(plane.axis);
-            if sign(&line.eval(pool.get(b))) != dir || sign(&line.eval(pool.get(a))) != -dir {
+            let side = |p| pool.turn(c, d, p, plane.axis);
+            if side(b) != dir || side(a) != -dir {
                 continue;
             }
             let origin = if left == right {

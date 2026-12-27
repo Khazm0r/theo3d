@@ -12,7 +12,6 @@ pub(crate) mod lamps;
 mod layout;
 pub(crate) mod marks;
 pub(crate) mod plan;
-mod quick;
 mod reuse;
 mod review;
 mod rooms;
