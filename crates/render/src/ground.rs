@@ -291,6 +291,7 @@ impl Ground {
     pub fn grows(&self) -> bool {
         self.blade.is_some()
     }
+    #[cfg(feature = "gpu")]
     pub fn shift(&self) -> [f64; 2] {
         self.shift
     }

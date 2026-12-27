@@ -52,7 +52,11 @@ COMMANDS = {
     "docs/world.md": [
         "theo world examples/world/forest.json -o grove --godot",
         "theo world examples/world/hamlet.json -o village --preview --look examples/world/morning.json --godot --stats",
-        "theo world examples/world/scale.json -o forest50k"
+        "theo world examples/world/scale.json -o forest50k",
+        "theo script area.ths -o out/area --godot-only --tiles 250",
+        "theo script west.ths -o out/world/west --godot-only --tiles 250",
+        "theo script east.ths -o out/world/east --godot-only --tiles 250",
+        "theo join out/world"
     ],
     "docs/generate.md": [
         "theo generate examples/generate/house.json -o house --preview",
@@ -72,6 +76,15 @@ COMMANDS = {
     ]
 }
 
+# Small areas for the commands that work on a script of the reader.
+SCRIPTS = {
+    "docs/world.md": {
+        "area.ths": "world Area seed=5\nlandscape 500,500 relief=9 ground=meadow\n",
+        "west.ths": "world West seed=5\nlandscape 500,500 relief=9 edge=open ground=meadow\n",
+        "east.ths": "world East seed=5 origin=500,0\nlandscape 500,500 relief=9 edge=open ground=meadow\n",
+    }
+}
+
 
 def read(path):
     return json.loads(path.read_bytes())
@@ -88,6 +101,13 @@ def invoke(exe, cwd, args, data=None, expected=0):
 def verify_result(root, args, reply):
     if args[0] == "info":
         assert reply["check"]["ok"] and reply["v"] == 1
+    if args[0] == "join":
+        assert all((root / args[1] / name).is_file() for name in ("world.tscn", "stream.gd"))
+    if "--tiles" in args:
+        target = root / args[args.index("-o") + 1]
+        assert reply["ok"] and reply["area"].lower() == target.name
+        assert (target / "world.tscn").is_file() and list(target.glob("tile_*.tscn"))
+        return
     if args[0] == "script":
         assert reply["ok"] and reply["area"] == "Glockenhof"
         target = root / args[args.index("-o") + 1] if "-o" in args else None
@@ -177,6 +197,9 @@ def main():
         with tempfile.TemporaryDirectory(prefix="theo-examples-") as tmp:
             root = Path(tmp)
             shutil.copytree(ROOT / "examples", root / "examples")
+            for name, text in SCRIPTS.get(guide, {}).items():
+                (root / name).write_text(text, encoding="utf-8")
+            (root / "out/world").mkdir(parents=True)
             for line in expected:
                 args = shlex.split(line)[1:]
                 verify_result(root, args, invoke(exe, root, args))

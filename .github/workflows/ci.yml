@@ -10,7 +10,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         rust: [stable]
-        # Both at the same time, the tests of one take up to 25 minutes.
+        # Both at the same time. Dev keeps the debug assertions.
         profile: [dev, release]
         include:
           - os: ubuntu-latest
@@ -20,6 +20,9 @@ jobs:
             rust: 1.85.0
             profile: release
     runs-on: ${{ matrix.os }}
+    env:
+      # Without any optimization the tests of large places run for hours.
+      CARGO_PROFILE_DEV_OPT_LEVEL: 1
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -29,6 +32,8 @@ jobs:
 
   cpu:
     runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_DEV_OPT_LEVEL: 1
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
