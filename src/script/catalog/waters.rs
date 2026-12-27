@@ -435,6 +435,7 @@ impl Area {
             }
             _ => 0.,
         };
+        let even = kind == Kind::Sea && w.flag("even")?;
         let speed = match kind {
             Kind::River => w.limited("speed", if wild { 1.5 } else { 0.7 }, 0., 8.)?,
             Kind::Canal if cmd == "canal" => w.limited("speed", 0.15, 0., 8.)?,
@@ -545,7 +546,7 @@ impl Area {
                 format!("{name} {},{}", neat(size[0]), neat(size[1]))
             }
         };
-        let words = format!(
+        let mut words = format!(
             "{shape} depth={} bank={} drop={} rough={rough} waves={} speed={speed} raised={} seed={start}",
             neat(depth),
             neat(bank),
@@ -553,6 +554,9 @@ impl Area {
             neat(waves),
             neat(lift)
         );
+        if even {
+            words += " even=true";
+        }
         // Read the numbers back, so that both uses see the same digits.
         let mut again = Words::parse(&words, Unit::Metre)?;
         again.pop("seed");

@@ -1,5 +1,6 @@
 //! Shapes of whole landscapes: far country, banded rock, bare trees, dry
 //! shrubs, driftwood, basalt columns and the crust on lava.
+use super::super::barrier::Hull;
 use super::*;
 use crate::generate::{basin::noise, downs::Downs, relief::smooth};
 
@@ -222,6 +223,7 @@ impl Builder<'_> {
         // Wide feet of trees that stand in water.
         let flare = w.limited("flare", 1.6, 1., 5.)?;
         let lean = w.limited("lean", 5., 0., 40.)?;
+        let firm = w.flag("firm")?;
         let bark = mat.split('/').next().unwrap_or(mat);
         let wood = Wood {
             bark,
@@ -244,6 +246,14 @@ impl Builder<'_> {
         }
         self.tube(bark, &line, 18, 3, 0.16, 30.)?;
         self.jag(bark, p, thick * 0.28)?;
+        if firm {
+            // Nobody bumps into the air between the limbs.
+            for k in line.windows(2).take(5) {
+                let r = Vec3::new(1., 1., 0.) * (0.85 * k[0].1.max(k[1].1));
+                let (lo, hi) = (k[0].0.min(k[1].0) - r, k[0].0.max(k[1].0) + r);
+                self.body.extra.hulls.push(Hull { lo, hi, slope: 0. });
+            }
+        }
         for i in 0..roots {
             let a = TAU * (i as f64 + self.rng.between(-0.3, 0.3)) / roots as f64;
             let long = thick * flare * self.rng.between(1.7, 3.1);

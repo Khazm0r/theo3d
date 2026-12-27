@@ -89,6 +89,83 @@ fn a_wanted_place_lies_on_the_ground() {
     assert!(whys(&d).contains("snap=true"), "{d}");
     assert!(whys(&area("snap=true z=9")).contains("floating"));
 }
+/// Name without its variant, place and scale of all copies.
+fn copies(text: &str) -> Vec<(String, [f64; 2], f64)> {
+    let world: Value =
+        serde_json::from_str(&raw(&["script", "-", "--expand"], text, true)).unwrap();
+    let list = world["place"].as_array().unwrap().iter();
+    list.map(|p| {
+        let id = p["id"].as_str().unwrap().split("__").next().unwrap();
+        let at = [0, 1].map(|k| p["at"][k].as_f64().unwrap());
+        (id.to_owned(), at, p["scale"].as_f64().unwrap_or(1.))
+    })
+    .collect()
+}
+fn apart(a: [f64; 2], b: [f64; 2]) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
+#[test]
+fn trees_of_all_lines_keep_their_distance() {
+    let text = scene(
+        "landscape 200,200 kind=coast
+scatter river_rock 20 -90,-90,90,20 where=dry scale=1,2
+scatter beech 60 -90,-90,90,20 where=dry
+scatter spruce 90 -90,-90,90,20 groves=40 scale=.8,1.2",
+    );
+    let all = copies(&text);
+    // Half of both crowns, and low branches beside a stone.
+    let crown = |id: &str| match id {
+        "beech" => 0.33 * 13.,
+        "spruce" => 0.22 * 14.,
+        _ => 0.,
+    };
+    let mut trees = 0;
+    for (i, (a, p, s)) in all.iter().enumerate().filter(|(_, a)| crown(&a.0) > 0.) {
+        trees += 1;
+        for (b, q, t) in &all[i + 1..] {
+            let least = match b.as_str() {
+                "beech" | "spruce" => 0.5 * (crown(a) * s + crown(b) * t),
+                "river_rock" => 0.6 * crown(a) * s + 1.3 * t,
+                _ => continue,
+            };
+            assert!(apart(*p, *q) >= least - 1e-6, "{a} {p:?} {b} {q:?}");
+        }
+    }
+    assert!(trees > 100, "{trees}");
+}
+#[test]
+fn boulders_roll_aside_and_trees_stay() {
+    let line = "scatter spruce 12 -70,-70,-30,-30 snap=true";
+    let ground = "landscape 160,160 height=6 ground=meadow";
+    let mut stones = 0;
+    for seed in 3..9 {
+        let text = scene(&format!("{ground}\n{line}")).replace("seed=3", &format!("seed={seed}"));
+        let all = copies(&text);
+        for (_, p, _) in all.iter().filter(|a| a.0 == "spruce") {
+            for (_, q, t) in all.iter().filter(|a| a.0 == "ThBoulder") {
+                stones += 1;
+                assert!(apart(*p, *q) > 1.3 * t + 1.8, "{seed} {p:?} {q:?}");
+            }
+        }
+    }
+    assert!(stones > 100, "{stones}");
+}
+#[test]
+fn a_full_wood_says_how_many_trees_it_took() {
+    let ask = |n: usize| {
+        let line =
+            format!("landscape 80,80 kind=desert\nscatter beech {n} -30,-30,30,30 where=dry");
+        check(&scene(&line), true)
+    };
+    assert!(ask(10).get("places").is_none());
+    let d = ask(600);
+    let place = &d["places"][0];
+    let [have, wanted] = [0, 1].map(|k| place["placed"]["beech"][k].as_u64().unwrap());
+    assert!((50..400).contains(&have) && wanted == 600, "{d}");
+    let why = place["missing"][0]["why"].as_str().unwrap();
+    assert!(why.contains("too close to trees"), "{why}");
+}
+
 #[test]
 fn unknown_kinds_and_places_name_the_choice() {
     let d = check(&scene("landscape 120,120 kind=tundra"), false);

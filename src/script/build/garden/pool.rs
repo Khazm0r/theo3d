@@ -39,6 +39,7 @@ pub(in super::super::super) fn parse(w: &mut Words<'_>, seed: u32, water: &str) 
         raised: w.len("raised", 0.)?,
         seed,
         fine: 0.,
+        even: w.flag("even")?,
         grade: match w.pop("grade") {
             Some(s) => (s.split(',').map(|z| unit.len(z))).collect::<Result<_>>()?,
             None => vec![],
@@ -650,6 +651,18 @@ fn rings_of(plan: &Plan, n: usize, shares: &[f64], outside: &[f64]) -> Grid {
 fn coast(plan: &Plan, cells: usize, up: f64) -> Grid {
     let [w, d] = plan.basin.size;
     let n = (w / 50. * cells as f64).clamp(24., 150.) as usize;
+    // Along the shore from -0.5 to 0.5. A sea before a landscape is far wider
+    // than that, so most columns follow the curves of the middle.
+    let column = |i: usize| {
+        let t = 0.5 - i as f64 / n as f64;
+        if !plan.basin.even {
+            t
+        } else if t.abs() < 0.35 {
+            t / 1.4
+        } else {
+            t.signum() * (0.25 + (t.abs() - 0.35) / 0.6)
+        }
+    };
     let step = 18. / cells as f64;
     let mut lines = vec![];
     let mut x = -up;
@@ -671,7 +684,7 @@ fn coast(plan: &Plan, cells: usize, up: f64) -> Grid {
         .map(|&inside| {
             (0..=n)
                 .map(|i| {
-                    let x = w * (0.5 - i as f64 / n as f64);
+                    let x = w * column(i);
                     // The far edge is straight.
                     let k = (inside / d).clamp(0., 1.);
                     let [x, y] = plan.beach(x, inside);

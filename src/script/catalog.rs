@@ -311,7 +311,7 @@ impl Area {
         if self.quality != Quality::Hero {
             text += self.quality.pick(" detail=0.4", " detail=0.7", "");
         }
-        if kind.trunk {
+        if kind.crown > 0. {
             text += " colliders=1";
         }
         self.emit(&text)

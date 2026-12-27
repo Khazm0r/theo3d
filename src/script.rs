@@ -272,8 +272,13 @@ fn execute_expanded(
         if args.draft {
             value["draft"] = json!(true);
         }
-        if let Some((_, places)) = &expanded.stage {
-            value["places"] = places.clone();
+        let stage = expanded.stage.as_ref().map(|s| s.1.clone());
+        let mut places = stage.unwrap_or(json!([]));
+        if let Some(list) = places.as_array_mut() {
+            list.extend(scene.fewer);
+            if expanded.stage.is_some() || !list.is_empty() {
+                value["places"] = places;
+            }
         }
         value["area"] = json!(scene.name);
     }

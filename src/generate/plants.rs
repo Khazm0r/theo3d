@@ -69,47 +69,48 @@ pub(crate) struct Species {
     pub reach: &'static [f64],
     /// Moves in the wind.
     sway: bool,
-    /// Has a trunk to walk into.
-    pub trunk: bool,
+    /// Radius of the crown as a share of the height, 0 without a trunk to
+    /// walk into.
+    pub crown: f64,
     grow: fn(&mut Kit<'_>, f64),
 }
 macro_rules! kinds {
-    ($($name:literal $height:literal $forms:expr, $variants:literal $reach:expr, $sway:literal $trunk:literal $grow:path;)*) => {
-        &[$(Species{name:$name,height:$height,forms:&$forms,variants:$variants,reach:&$reach,sway:$sway,trunk:$trunk,grow:$grow}),*]
+    ($($name:literal $height:literal $forms:expr, $variants:literal $reach:expr, $sway:literal $crown:literal $grow:path;)*) => {
+        &[$(Species{name:$name,height:$height,forms:&$forms,variants:$variants,reach:&$reach,sway:$sway,crown:$crown,grow:$grow}),*]
     };
 }
 pub(crate) const SPECIES: &[Species] = kinds! {
-    // Name, height, forms, variants, reach, wind, trunk.
-    "bush" 1.3 [], 4 [11., 32.], true false shrubs::bush;
-    "berry_bush" 1.2 [], 4 [11., 32.], true false shrubs::berries;
-    "flower_bush" 1.2 [], 4 [11., 32.], true false shrubs::flowers;
-    "dry_shrub" 0.8 [], 4 [11., 32.], true false shrubs::dry;
-    "fern" 0.7 [], 4 [8., 24.], true false herbs::fern;
-    "flower" 0.45 ["tulip", "daisy", "poppy", "bellflower", "sunflower"], 6 [7., 20.], true false herbs::flower;
-    "flower_bed" 0.45 [], 3 [11., 30.], true false herbs::bed;
-    "mushroom" 0.18 ["brown", "red"], 4 [6., 18.], false false herbs::mushrooms;
-    "reeds" 1.9 [], 4 [10., 30.], true false herbs::reeds;
-    "cattail" 1.7 [], 4 [10., 30.], true false herbs::cattails;
-    "ivy" 2.4 [], 3 [13., 38.], false false herbs::ivy;
-    "cactus" 2.6 ["column", "barrel", "paddles"], 4 [18., 50.], false true shrubs::cactus;
-    "palm" 7.5 [], 3 [32., 130.], true true trees::palm;
-    "date_palm" 8.0 [], 3 [32., 130.], true true trees::date_palm;
-    "birch" 9.0 [], 3 [32., 130.], true true trees::birch;
-    "willow" 8.0 [], 3 [32., 130.], true true trees::willow;
-    "spruce" 14.0 [], 4 [30., 110., 260.], true true forest::spruce;
-    "scots_pine" 13.0 ["windswept"], 4 [30., 110., 260.], true true forest::pine;
-    "oak_tree" 11.0 ["windswept"], 4 [30., 110., 260.], true true forest::oak;
-    "beech" 13.0 [], 4 [30., 110., 260.], true true forest::beech;
-    "linden" 12.0 [], 3 [30., 110., 260.], true true forest::linden;
-    "dead_tree" 6.5 [], 3 [28., 75.], false true trees::dead;
-    "stump" 0.55 [], 3 [12., 35.], false true trees::stump;
-    "cabbage" 0.32 [], 4 [7., 20.], false false crops::cabbage;
-    "pumpkin" 0.42 [], 4 [8., 24.], false false crops::pumpkin;
-    "carrot" 0.36 [], 4 [6., 17.], true false crops::carrot;
-    "tomato" 1.3 [], 4 [9., 26.], true false crops::tomato;
-    "corn" 2.2 [], 4 [10., 30.], true false crops::corn;
-    "wheat" 0.95 [], 4 [8., 24.], true false crops::wheat;
-    "vine" 1.7 [], 4 [13., 36.], true false crops::vine;
+    // Name, height, forms, variants, reach, wind, crown.
+    "bush" 1.3 [], 4 [11., 32.], true 0. shrubs::bush;
+    "berry_bush" 1.2 [], 4 [11., 32.], true 0. shrubs::berries;
+    "flower_bush" 1.2 [], 4 [11., 32.], true 0. shrubs::flowers;
+    "dry_shrub" 0.8 [], 4 [11., 32.], true 0. shrubs::dry;
+    "fern" 0.7 [], 4 [8., 24.], true 0. herbs::fern;
+    "flower" 0.45 ["tulip", "daisy", "poppy", "bellflower", "sunflower"], 6 [7., 20.], true 0. herbs::flower;
+    "flower_bed" 0.45 [], 3 [11., 30.], true 0. herbs::bed;
+    "mushroom" 0.18 ["brown", "red"], 4 [6., 18.], false 0. herbs::mushrooms;
+    "reeds" 1.9 [], 4 [10., 30.], true 0. herbs::reeds;
+    "cattail" 1.7 [], 4 [10., 30.], true 0. herbs::cattails;
+    "ivy" 2.4 [], 3 [13., 38.], false 0. herbs::ivy;
+    "cactus" 2.6 ["column", "barrel", "paddles"], 4 [18., 50.], false 0.2 shrubs::cactus;
+    "palm" 7.5 [], 3 [32., 130.], true 0.4 trees::palm;
+    "date_palm" 8.0 [], 3 [32., 130.], true 0.32 trees::date_palm;
+    "birch" 9.0 [], 3 [32., 130.], true 0.3 trees::birch;
+    "willow" 8.0 [], 3 [32., 130.], true 0.4 trees::willow;
+    "spruce" 14.0 [], 4 [30., 110., 260.], true 0.22 forest::spruce;
+    "scots_pine" 13.0 ["windswept"], 4 [30., 110., 260.], true 0.25 forest::pine;
+    "oak_tree" 11.0 ["windswept"], 4 [30., 110., 260.], true 0.48 forest::oak;
+    "beech" 13.0 [], 4 [30., 110., 260.], true 0.33 forest::beech;
+    "linden" 12.0 [], 3 [30., 110., 260.], true 0.36 forest::linden;
+    "dead_tree" 6.5 [], 3 [28., 75.], false 0.23 trees::dead;
+    "stump" 0.55 [], 3 [12., 35.], false 1.3 trees::stump;
+    "cabbage" 0.32 [], 4 [7., 20.], false 0. crops::cabbage;
+    "pumpkin" 0.42 [], 4 [8., 24.], false 0. crops::pumpkin;
+    "carrot" 0.36 [], 4 [6., 17.], true 0. crops::carrot;
+    "tomato" 1.3 [], 4 [9., 26.], true 0. crops::tomato;
+    "corn" 2.2 [], 4 [10., 30.], true 0. crops::corn;
+    "wheat" 0.95 [], 4 [8., 24.], true 0. crops::wheat;
+    "vine" 1.7 [], 4 [13., 36.], true 0. crops::vine;
 };
 pub(crate) fn species(name: &str) -> Option<&'static Species> {
     SPECIES.iter().find(|s| s.name == name)
@@ -192,6 +193,26 @@ mod tests {
     fn triangles(g: &Grown) -> usize {
         let model = crate::build_with_limit(&g.document, None, None).unwrap();
         model.0.scene.unwrap().size().triangles
+    }
+
+    /// Trees keep their distance by the crown in the list.
+    #[test]
+    fn the_list_knows_the_crowns() {
+        let mut bad = vec![];
+        for s in SPECIES.iter().filter(|s| s.crown > 0.) {
+            let wide = |seed: u32| {
+                let g = recipe(s, seed, Season::Summer).grow(2).unwrap().unwrap();
+                let model = crate::build_with_limit(&g.document, None, None).unwrap();
+                let b = model.0.scene.unwrap().bounds();
+                let size = b.max - b.min;
+                0.25 * (size.x + size.y) / s.height
+            };
+            let real = (1..7).map(wide).sum::<f64>() / 6.;
+            if !(0.8..1.25).contains(&(s.crown / real)) {
+                bad.push(format!("{} {real:.2}, not {}", s.name, s.crown));
+            }
+        }
+        assert!(bad.is_empty(), "{bad:?}");
     }
 
     /// The wind bends a tree without breaking its trunk.

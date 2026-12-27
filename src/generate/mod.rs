@@ -173,7 +173,7 @@ impl Recipe {
         let Make::Plant(plant) = &self.make else {
             return false;
         };
-        let firm = plants::species(&plant.kind).is_some_and(|s| s.trunk);
+        let firm = plants::species(&plant.kind).is_some_and(|s| s.crown > 0.);
         part.contains("Leaf") || part.contains("Petal") || !firm && part.contains("Bark")
     }
     /// Metres from which on the first own form for the distance is drawn.

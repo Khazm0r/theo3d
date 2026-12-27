@@ -52,10 +52,16 @@ impl Square {
     }
 }
 impl Net {
-    pub fn new(t: &Terrain, first: [i32; 2], side: [usize; 2]) -> Self {
+    /// The net of the drawn ground, or of that to `walk` on.
+    pub fn new(t: &Terrain, first: [i32; 2], side: [usize; 2], walk: bool) -> Self {
         let w = side[0] + 2;
-        let power =
-            |k: usize| t.power(first[0] + (k % w) as i32 - 1, first[1] + (k / w) as i32 - 1);
+        let power = |k: usize| {
+            t.power(
+                first[0] + (k % w) as i32 - 1,
+                first[1] + (k / w) as i32 - 1,
+                walk,
+            )
+        };
         let power = if t.plain() {
             vec![]
         } else {
@@ -64,8 +70,8 @@ impl Net {
         Self { first, side, power }
     }
     /// The cells of one tile.
-    pub fn tile(t: &Terrain) -> Self {
-        Self::new(t, t.tile.map(|i| i * t.cells as i32), [t.cells; 2])
+    pub fn tile(t: &Terrain, walk: bool) -> Self {
+        Self::new(t, t.tile.map(|i| i * t.cells as i32), [t.cells; 2], walk)
     }
     fn at(&self, i: i32, j: i32) -> u8 {
         if self.power.is_empty() {
@@ -130,7 +136,7 @@ pub(super) struct Surface {
 }
 impl Surface {
     pub fn new(t: &Terrain, seed: u32, walk: bool) -> Self {
-        let net = Net::tile(t);
+        let net = Net::tile(t, walk);
         let n = t.cells;
         let first = t.tile.map(|i| i * n as i32 * PARTS);
         let step = t.size / n as f64;
@@ -379,7 +385,7 @@ pub(crate) struct Patches {
 }
 impl Patches {
     pub fn new(t: &Terrain, seed: u32) -> Option<Self> {
-        if Net::tile(t).is_plain() {
+        if Net::tile(t, true).is_plain() {
             return None;
         }
         let s = Surface::new(t, seed, true);
@@ -420,7 +426,7 @@ impl Terrain {
     /// Height of the mesh at a position in cells of the whole ground. Openings
     /// count as covered.
     pub fn mesh_height(&self, seed: u32, cell: [i32; 2], frac: [f64; 2]) -> f64 {
-        let net = Net::new(self, cell, [1, 1]);
+        let net = Net::new(self, cell, [1, 1], true);
         let sample = |[x, y]: [i32; 2]| {
             let [x, y] = [x, y].map(|v| f64::from(v) / f64::from(PARTS));
             self.height(seed, x, y, true)
@@ -550,6 +556,7 @@ mod tests {
             raised: 0.,
             seed: 9,
             fine,
+            even: false,
             water: "Water".into(),
         };
         Terrain {
@@ -565,7 +572,7 @@ mod tests {
         assert!(brook(50, 0.67).plain());
         let t = brook(12, 0.67);
         assert!(!t.plain());
-        let net = Net::tile(&t);
+        let net = Net::tile(&t, false);
         let split = (0..144).filter(|k| net.split(k % 12, k / 12).0 > 0).count();
         assert!((30..110).contains(&split), "{split}");
         for tile in [[0, 0], [0, -1]] {
@@ -573,6 +580,51 @@ mod tests {
             let s = Surface::new(&t, 7, false);
             s.body(&t.plots, 4., -5.).validate().unwrap();
         }
+    }
+
+    /// The beach of a wide sea on coarse ground is solid where it is seen.
+    #[test]
+    fn nobody_sinks_into_a_beach() {
+        use super::super::basin::{Basin, Kind, Waters};
+        let river = brook(12, 1.);
+        let basin = Basin {
+            kind: Kind::Sea,
+            at: [200., 120., 0.],
+            size: [1600., 1600.],
+            course: vec![],
+            falls: 0,
+            step: 0.,
+            depth: 6.,
+            bank: 13.5,
+            drop: 0.8,
+            even: true,
+            ..river.water.0[0].basin.clone()
+        };
+        let t = Terrain {
+            size: 400.,
+            relief: 0.,
+            water: Waters(vec![basin.plan().unwrap()].into()),
+            ..terrain(109)
+        };
+        let t = Terrain {
+            plots: Plots::default(),
+            ..t
+        };
+        let step = 400. / 109.;
+        let plan = &t.water.0[0];
+        let mut worst = 0_f64;
+        for i in 0..2000 {
+            let p = [0.5 + 0.1995 * f64::from(i), 95. + 0.031 * f64::from(i)];
+            let q = plan.local(p[0], p[1]);
+            let s = plan.spot(q);
+            let bed = plan.bed(q, s);
+            // Grass covers the end of the bed.
+            let bed = if s.inside < -12. { bed.max(0.) } else { bed };
+            let g = p.map(|v| v / step);
+            let h = t.mesh_height(7, g.map(|v| v as i32), g.map(f64::fract));
+            worst = worst.max((h - bed).abs());
+        }
+        assert!(worst < 0.05, "{worst}");
     }
 
     #[test]

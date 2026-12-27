@@ -272,7 +272,7 @@ impl Heights {
         });
         let mut fine = std::collections::BTreeMap::new();
         if !t.plain() {
-            let net = crate::generate::net::Net::new(t, first, side.map(|n| n - 1));
+            let net = crate::generate::net::Net::new(t, first, side.map(|n| n - 1), true);
             for k in 0..(side[0] - 1) * (side[1] - 1) {
                 let (i, j) = (k % (side[0] - 1), k / (side[0] - 1));
                 let n = 1usize << net.split(i, j).0;

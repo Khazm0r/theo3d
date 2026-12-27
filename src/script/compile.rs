@@ -20,6 +20,7 @@ mod marks;
 pub(super) mod plot;
 mod relation;
 mod site;
+mod stand;
 mod usable;
 mod water;
 pub(super) use distribution::wooded;
@@ -38,6 +39,8 @@ pub(super) struct Compiled {
     pub templates: Templates,
     /// What the check of a finished scene reads.
     pub check: crate::world::check::Facts,
+    /// Lines that found less room than they asked for, and why.
+    pub fewer: Vec<Value>,
 }
 // Cache the lowering separately from tessellation. Moving an object or
 // changing the camera does not require regenerating all procedural geometry.
@@ -426,6 +429,9 @@ impl State {
             outer,
             ..
         } = group;
+        if let Some(body) = stand::Body::model(&input.lines, input.unit) {
+            self.layout.bodies.insert(id.clone(), body);
+        }
         if variants == 1 {
             self.lower(id, line, input)?;
         } else {
@@ -962,8 +968,12 @@ impl State {
                         self.register(opt.clone(), Located::whole(name, line, nature))?;
                         self.aliases.insert(name.clone(), vec![name.clone()]);
                     }
-                    if make.get("plant").is_some() {
+                    if let Some(plant) = make.get("plant") {
                         self.grown.push(id.into());
+                        let tall = plant["height"].as_f64().unwrap_or(0.);
+                        if let Some(body) = stand::Body::plant(kind, tall) {
+                            self.layout.bodies.insert(id.into(), body);
+                        }
                     }
                     if variants > 1 {
                         self.families.insert(id.into(), names);
@@ -1117,6 +1127,7 @@ pub(super) fn compile(
     scene.layout.ways = ground::ways(source);
     scene.layout.plots = plot::find(source)?;
     scene.layout.fields = field::find(source);
+    scene.layout.fences = stand::fences(source);
     for (index, s) in source
         .text
         .trim_start_matches('\u{feff}')
@@ -1181,6 +1192,8 @@ pub(super) fn compile(
     let shores = shores.collect();
     let ways = scene.layout.ways.iter().filter(|w| w.path);
     let ways = ways.map(ground::Way::course).collect();
+    scene.layout.roll()?;
+    let fewer = std::mem::take(&mut scene.layout.fewer);
     let (place, lines) = scene
         .layout
         .expand(&scene.aliases, &scene.families, scene.seed)?;
@@ -1231,5 +1244,6 @@ pub(super) fn compile(
             marks: scene.marks,
             ruins,
         },
+        fewer,
     })
 }

@@ -1,4 +1,5 @@
 use super::relation::{Relation, spin, tidy};
+use super::stand::{Body, Stand};
 use super::{
     BTreeMap, Diagnostic, Result, Rng, Unit, Value, Vec3, Words, count, error, json, point, seed,
     to_seed,
@@ -84,6 +85,11 @@ pub(super) struct Layout {
     pub skipped: BTreeSet<String>,
     /// Nor between crops.
     pub fields: Vec<super::field::Field>,
+    /// Size of the trees by name, and the pieces of all fences.
+    pub bodies: BTreeMap<String, Body>,
+    pub fences: Vec<[f64; 2]>,
+    /// Lines with `groves=` or `where=` that found less room than they need.
+    pub fewer: Vec<Value>,
     /// The trees of an ancient forest stand on wide roots.
     rooted: bool,
 }
@@ -111,6 +117,15 @@ fn interval(s: &str, unit: Unit) -> Result<[f64; 2]> {
 }
 /// So many copies `where=` finds at least.
 const SOME: usize = 4;
+/// Why a place is not taken, in the order of the questions.
+const WHY: [&str; 6] = [
+    "are kept free",
+    "lie between the groves",
+    "are too close to water",
+    "do not suit where=",
+    "belong to buildings, fields and paths",
+    "are too close to trees, boulders and fences",
+];
 impl Layout {
     /// `where=dry` of a line that scatters over a landscape with a `kind`.
     fn wanted(&self, w: &mut Words<'_>) -> Result<Option<super::land::On>> {
@@ -365,6 +380,15 @@ impl Layout {
         }
         // Trunks may stand closer than the wide boulders of a landscape.
         let foot = hi * if id == "ThBoulder" { 1.2 } else { 0.4 };
+        // Trees and boulders of a line that seeks its places make room for
+        // each other. All other lines stand as they always did.
+        let seeks = sought || groves > 0.;
+        let body = Body::of(id, &self.bodies).filter(|_| seeks);
+        let mut stand = match body {
+            Some(_) => Stand::new(&self.members, &self.fences, &self.bodies),
+            None => Stand::default(),
+        };
+        let mut lost = [0; WHY.len()];
         let mut accepted = 0;
         let most = 32 * n + 16;
         // A village may cover all the ground of a plant. A few then grow
@@ -382,29 +406,36 @@ impl Layout {
             self.spend(1 + self.clear.len())?;
             let at = Vec3::new(rng.between(a, c), rng.between(b, d), rng.between(z0, z1));
             if self.clear.iter().any(|r| inside(*r, at)) || avoid.is_some_and(|r| inside(r, at)) {
+                lost[0] += 1;
                 continue;
             }
             if groves > 0. && !wooded([at.x, at.y], groves, sd, id, &mut rng) {
+                lost[1] += 1;
                 continue;
             }
             if self.water.wet(at.x, at.y, margin) {
+                lost[2] += 1;
                 continue;
             }
             // Every variant needs a copy, if need be in some other place.
             let any = sought && accepted < SOME.min(n) && trial > 24 * n;
             if !any && self.land.as_ref().is_some_and(|l| !l.suits(on, at.x, at.y)) {
+                lost[3] += 1;
                 continue;
             }
             // Trees with a crown keep more distance than grass.
             if self.built(id, at, foot.max(0.8 * spacing)) {
+                lost[4] += 1;
                 continue;
             }
             if self.fields.iter().any(|f| f.covers(at.x, at.y, foot)) {
+                lost[4] += 1;
                 continue;
             }
             for way in &self.ways {
                 self.work += way.len() / 16;
                 if way.covers(at.x, at.y, foot) {
+                    lost[4] += 1;
                     continue 'trial;
                 }
             }
@@ -418,11 +449,25 @@ impl Layout {
                             if (p.at.truncate() - at.truncate()).length_squared()
                                 < spacing.max(p.spacing).powi(2)
                             {
+                                lost[5] += 1;
                                 continue 'trial;
                             }
                         }
                     }
                 }
+            }
+            if let Some(body) = body {
+                // The size it is going to have, drawn after the angle.
+                let mut ahead = Rng(rng.0);
+                ahead.unit();
+                let body = body.scaled(ahead.between(lo, hi));
+                let (near, looked) = stand.close([at.x, at.y], body);
+                self.spend(looked)?;
+                if near.is_some() {
+                    lost[5] += 1;
+                    continue;
+                }
+                stand.add([at.x, at.y], body);
             }
             if spacing > 0. {
                 map.entry((x, y)).or_default().push(self.members.len());
@@ -444,7 +489,24 @@ impl Layout {
             }
         }
         // A landscape has as many shores and slopes as it has.
-        if (sought || groves > 0.) && accepted >= SOME.min(n) {
+        let why = || {
+            // The most frequent reasons first, without the rare ones.
+            let tried: usize = lost.iter().sum();
+            let mut list: Vec<_> = (WHY.iter().zip(lost))
+                .map(|(why, k)| (100 * k / tried.max(1), *why))
+                .filter(|(share, _)| *share >= 5)
+                .collect();
+            list.sort_by_key(|(share, _)| std::cmp::Reverse(*share));
+            let list: Vec<_> = list.iter().map(|(k, why)| format!("{k}% {why}")).collect();
+            format!("of all places tried {}", list.join(", "))
+        };
+        if seeks && accepted >= SOME.min(n) {
+            // Nobody asked for the number of a plant of the catalog.
+            if !id.starts_with("Th") {
+                self.fewer
+                    .push(json!({"name":id,"placed":{id:[accepted, n]},
+                    "missing":[{"what":id,"where":format!("line {}", self.line),"why":why()}]}));
+            }
             return Ok(());
         }
         // The plants of a landscape make room for a village or its waters.
@@ -454,6 +516,52 @@ impl Layout {
         Err(error(format!("insufficient clear space for {id}"))
             .detail("placed", accepted)
             .detail("wanted", n))
+    }
+    /// A boulder of the landscape rolls aside where a tree of another line
+    /// stands in it.
+    pub fn roll(&mut self) -> Result<()> {
+        let stones = self.members.iter().enumerate();
+        let stones: Vec<_> = stones.filter(|(_, p)| p.id == "ThBoulder").collect();
+        let stones: Vec<_> = stones.into_iter().map(|(i, _)| i).collect();
+        if stones.is_empty() {
+            return Ok(());
+        }
+        self.spend(self.members.len())?;
+        // Boulders do not disturb each other.
+        let stand = Stand::new(&self.members, &[], &self.bodies);
+        for i in stones {
+            let Placement { at, scale, .. } = self.members[i];
+            let Some(body) = Body::of("ThBoulder", &self.bodies) else {
+                continue;
+            };
+            let body = body.scaled(scale);
+            let (near, looked) = stand.close([at.x, at.y], body);
+            self.spend(looked)?;
+            let Some(([x, y], apart)) = near else {
+                continue;
+            };
+            let from = (at.y - y).atan2(at.x - x).to_degrees();
+            for k in 0..36 {
+                // To both sides in turn, then a little further away.
+                let turn = 30. * f64::from((k % 12 + 1) / 2) * if k % 2 == 0 { 1. } else { -1. };
+                let far = apart + 0.05 + 0.5 * apart * f64::from(k / 12);
+                let to = tidy(Vec3::new(x, y, at.z) + spin(from + turn, Vec3::new(far, 0., 0.)));
+                let (near, looked) = stand.close([to.x, to.y], body);
+                self.spend(looked + self.clear.len())?;
+                let foot = 1.2 * scale;
+                let free = near.is_none()
+                    && !self.clear.iter().any(|r| inside(*r, to))
+                    && !self.water.wet(to.x, to.y, foot)
+                    && !self.plots.covers(to.x, to.y, foot)
+                    && !self.fields.iter().any(|f| f.covers(to.x, to.y, foot))
+                    && !self.ways.iter().any(|w| w.covers(to.x, to.y, foot));
+                if free {
+                    self.members[i].at = to;
+                    break;
+                }
+            }
+        }
+        Ok(())
     }
     /// Per-name shuffle bags keep all variants in use and preserve the
     /// assignment when a camera, an unrelated model or a placement moves.

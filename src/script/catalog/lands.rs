@@ -73,8 +73,8 @@ end",
     },
     Sown {
         name: "ThDeadTree",
-        model: "model ThDeadTree variants=<1|2|3> colliders=1
-  snag ThBleached 5.2 limbs=<5|7|9> levels=<2|3|3> crooked=.8 flare=1.5
+        model: "model ThDeadTree variants=<1|2|3>
+  snag ThBleached 5.2 limbs=<5|7|9> levels=<2|3|3> crooked=.8 flare=1.5 firm=true
 end",
         per: 9_000.,
         most: 60.,
@@ -84,8 +84,8 @@ end",
 const SWAMP: &[Sown] = &[
     Sown {
         name: "ThCypress",
-        model: "model ThCypress variants=<1|3|3> colliders=1
-  snag ThBogWood 13 limbs=<6|7|9> levels=<2|3|3> thick=.36 crooked=.45 flare=2.6 roots=9 beard=ThBeard lean=3
+        model: "model ThCypress variants=<1|3|3>
+  snag ThBogWood 13 limbs=<6|7|9> levels=<2|3|3> thick=.36 crooked=.45 flare=2.6 roots=9 beard=ThBeard lean=3 firm=true
 end",
         per: 420.,
         most: 900.,
@@ -93,8 +93,8 @@ end",
     },
     Sown {
         name: "ThDeadTree",
-        model: "model ThDeadTree variants=<1|2|3> colliders=1
-  snag ThBogWood 7 limbs=<4|6|8> levels=<2|2|3> thick=.2 crooked=.75 flare=1.9 roots=6 beard=ThBeard lean=11
+        model: "model ThDeadTree variants=<1|2|3>
+  snag ThBogWood 7 limbs=<4|6|8> levels=<2|2|3> thick=.2 crooked=.75 flare=1.9 roots=6 beard=ThBeard lean=11 firm=true
 end",
         per: 620.,
         most: 450.,
@@ -227,8 +227,8 @@ end",
     },
     Sown {
         name: "ThBurntTree",
-        model: "model ThBurntTree variants=<1|2|3> colliders=1
-  snag ThChar 5.4 limbs=<3|5|7> levels=<2|2|3> crooked=.6 flare=1.4 lean=8
+        model: "model ThBurntTree variants=<1|2|3>
+  snag ThChar 5.4 limbs=<3|5|7> levels=<2|2|3> crooked=.6 flare=1.4 lean=8 firm=true
 end",
         per: 1_900.,
         most: 260.,
@@ -649,7 +649,7 @@ end",
         let wide = (4. * width).clamp(600., 2000.);
         let far = (4. * depth).clamp(600., 2000.);
         self.wet(&format!(
-            "sea {},{} id=Sea at=0,{shore} beach={beach} shore=beach rough=.5 seed={}",
+            "sea {},{} id=Sea at=0,{shore} beach={beach} shore=beach rough=.5 even=true seed={}",
             neat(wide),
             neat(far),
             land.seed

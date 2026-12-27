@@ -55,6 +55,10 @@ pub(crate) struct Basin {
     /// Height of the ground at each point of a course that runs downhill.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub grade: Vec<f64>,
+    /// A bed without lumps. The wide net of a sea on the horizon would show
+    /// them elsewhere than the ground to stand on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub even: bool,
     /// Material of the surface.
     pub water: String,
 }
@@ -408,6 +412,12 @@ impl Plan {
         }
     }
 
+    /// The bed bends where the beach of a wide sea meets the water. The ground
+    /// to stand on splits its cells there, the hidden one does not need to.
+    fn bends(&self, step: f64) -> u8 {
+        if self.basin.even { power(step, 1.6) } else { 0 }
+    }
+
     /// The shoreline of a sea over its width.
     fn coast(&self, x: f64) -> f64 {
         let r = self.basin.rough;
@@ -516,8 +526,12 @@ impl Plan {
         if b.kind == Kind::Canal {
             return if d > 0. { -b.drop - b.depth } else { 0. };
         }
-        let lump = noise(p[0] * 1.3, p[1] * 1.3, b.seed ^ 77) * 0.6
-            + noise(p[0] * 3.1, p[1] * 3.1, b.seed ^ 91) * 0.4;
+        let lump = if b.even {
+            0.
+        } else {
+            noise(p[0] * 1.3, p[1] * 1.3, b.seed ^ 77) * 0.6
+                + noise(p[0] * 3.1, p[1] * 3.1, b.seed ^ 91) * 0.4
+        };
         let z = if d > 0. {
             let width = match b.kind {
                 Kind::River => 0.85 * self.reach,
@@ -639,6 +653,10 @@ impl Waters {
             let edge = (0.88 * s.bank - 1.2 * fine).max(0.4 * s.bank);
             if out >= edge {
                 h = ground + (h - ground) * smooth((out - s.bank).max(0.) / fade);
+                // The upper beach lies a little above the ground.
+                if walk && b.even {
+                    h = h.max(b.at[2] + plan.bed(p, s));
+                }
                 continue;
             }
             bed = Some(ground);
@@ -707,21 +725,23 @@ impl Waters {
     }
     /// Whether any cell of a ground splits.
     pub fn split(&self, step: f64) -> bool {
-        self.0.iter().any(|p| p.splits(step) > 0)
+        self.0.iter().any(|p| p.splits(step).max(p.bends(step)) > 0)
     }
-    /// How often a cell splits. Its middle is given in metres.
-    pub fn power(&self, x: f64, y: f64, step: f64) -> u8 {
+    /// How often a cell splits. Its middle is given in metres. `walk`
+    /// asks for the ground to stand on.
+    pub fn power(&self, x: f64, y: f64, step: f64, walk: bool) -> u8 {
         // From the middle to a corner, a little more where a river widens.
         let half = 0.75 * step;
         let near = |plan: &Plan| {
             let power = plan.splits(step);
+            let bends = if walk { plan.bends(step) } else { 0 };
             let p = plan.local(x, y);
             let slope = if plan.lips.is_empty() {
                 0.
             } else {
                 1.25 * step
             };
-            if power == 0 || plan.outside(p) > plan.widest() + slope + half {
+            if power.max(bends) == 0 || plan.outside(p) > plan.widest() + slope + half {
                 return 0;
             }
             let s = plan.spot(p);
@@ -729,7 +749,8 @@ impl Waters {
             // The slopes beside a fall are short close to the water.
             let steep = s.fall.abs() < 2. * step + 0.8 && out < s.bank + slope + half;
             let edge = out > HIDDEN * s.bank - half && out < s.bank + half;
-            if edge || steep && out > 0. { power } else { 0 }
+            let power = if edge || steep && out > 0. { power } else { 0 };
+            power.max(if out.abs() < half { bends } else { 0 })
         };
         self.0.iter().map(near).max().unwrap_or(0)
     }
