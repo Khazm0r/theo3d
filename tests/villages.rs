@@ -146,13 +146,33 @@ fn every_road_leads_through_a_gate() {
     }
 }
 
+fn numbers(s: &str) -> [f64; 2] {
+    let mut all = s.split(',').map(|v| v.parse().unwrap());
+    [all.next().unwrap(), all.next().unwrap()]
+}
+/// All straight pieces of the fences and walls.
+fn fences(text: &str) -> Vec<[[f64; 2]; 2]> {
+    let mut sides = vec![];
+    for l in text.lines().filter(|l| l.starts_with("barrier ")) {
+        let words = l.split(' ').skip(1).filter(|w| !w.contains('='));
+        let mut line: Vec<_> = words.map(numbers).collect();
+        if l.contains("close=true") {
+            line.push(line[0]);
+        }
+        sides.extend(line.windows(2).map(|w| [w[0], w[1]]));
+    }
+    sides
+}
+fn off(p: [f64; 2], [a, b]: [[f64; 2]; 2]) -> f64 {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let k = (p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1];
+    let k = (k / (d[0] * d[0] + d[1] * d[1])).clamp(0., 1.);
+    (a[0] + k * d[0] - p[0]).hypot(a[1] + k * d[1] - p[1])
+}
+
 /// Trunks and roots stay off every fence, in the yards and beside them.
 #[test]
 fn trees_stay_off_the_fences() {
-    let numbers = |s: &str| -> [f64; 2] {
-        let mut all = s.split(',').map(|v| v.parse().unwrap());
-        [all.next().unwrap(), all.next().unwrap()]
-    };
     let kinds = ["birch", "linden", "beech", "oak_tree", "willow"];
     let (mut trees, mut fences) = (0, 0);
     for seed in 1..=6 {
@@ -161,15 +181,7 @@ fn trees_stay_off_the_fences() {
         let text = unpack(&format!(
             "world W seed=1\nquality blockout\nlandscape 500,500 relief=8 ground=meadow edge=hills cover=none\n{town} A houses={houses} seed={seed} furnish=false"
         ));
-        let mut sides = vec![];
-        for l in text.lines().filter(|l| l.starts_with("barrier ")) {
-            let words = l.split(' ').skip(1).filter(|w| !w.contains('='));
-            let mut line: Vec<_> = words.map(numbers).collect();
-            if l.contains("close=true") {
-                line.push(line[0]);
-            }
-            sides.extend(line.windows(2).map(|w| [w[0], w[1]]));
-        }
+        let sides = self::fences(&text);
         fences += sides.len();
         for l in text.lines().filter_map(|l| l.strip_prefix("put ")) {
             let words: Vec<_> = l.split(' ').collect();
@@ -180,11 +192,8 @@ fn trees_stay_off_the_fences() {
             let p = numbers(words[1]);
             let scale = words.iter().find_map(|w| w.strip_prefix("scale="));
             let scale: f64 = scale.map_or(1., |s| s.parse().unwrap());
-            for [a, b] in &sides {
-                let d = [b[0] - a[0], b[1] - a[1]];
-                let k = (p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1];
-                let k = (k / (d[0] * d[0] + d[1] * d[1])).clamp(0., 1.);
-                let off = (a[0] + k * d[0] - p[0]).hypot(a[1] + k * d[1] - p[1]);
+            for side in &sides {
+                let off = off(p, *side);
                 assert!(
                     off > 1.1 * scale,
                     "seed {seed}: {l} is {off:.2} m off a fence"
@@ -193,4 +202,57 @@ fn trees_stay_off_the_fences() {
         }
     }
     assert!(trees > 40 && fences > 100, "{trees} {fences}");
+}
+
+/// What stands before a house does not reach into a neighbour's fence.
+#[test]
+fn things_of_a_house_stay_off_the_fences_of_others() {
+    // Half the length and half the depth of what a village sets.
+    let kinds = [
+        ("woodpile", [1., 0.3]),
+        ("bench", [0.75, 0.2]),
+        ("barrel", [0.3, 0.3]),
+        ("crate", [0.35, 0.35]),
+        ("sack", [0.25, 0.25]),
+        ("lantern_post", [0.1, 0.1]),
+        ("cart", [0.7, 1.5]),
+        ("trough", [0.8, 0.3]),
+        ("well", [1., 1.]),
+    ];
+    let (mut things, mut faults) = (0, vec![]);
+    // Places where such a fence is close.
+    for (seed, houses, kind) in [
+        (22, 30, "village"),
+        (28, 20, "village"),
+        (48, 30, "village"),
+        (54, 20, "village"),
+        (80, 40, "town"),
+    ] {
+        let text = unpack(&format!(
+            "world W seed={seed}\nquality blockout\nlandscape 500,500 relief=8 ground=meadow cover=none\n{kind} A houses={houses} seed={seed} furnish=false"
+        ));
+        let sides = fences(&text);
+        for l in text.lines().filter_map(|l| l.strip_prefix("put ")) {
+            let words: Vec<_> = l.split(' ').collect();
+            let Some((_, [x, y])) = kinds.iter().find(|k| k.0 == words[0]) else {
+                continue;
+            };
+            things += 1;
+            let p = numbers(words[1]);
+            let yaw = words.iter().find_map(|w| w.strip_prefix("yaw="));
+            let (s, c) = yaw.unwrap().parse::<f64>().unwrap().to_radians().sin_cos();
+            // Points on a net over the whole thing.
+            let hit = (0..81).any(|i| {
+                let [u, v] = [i % 9, i / 9].map(|k| f64::from(k) / 4. - 1.);
+                let (u, v) = (u * x, v * y);
+                let at = [p[0] + u * c - v * s, p[1] + u * s + v * c];
+                sides.iter().any(|side| off(at, *side) < 0.1)
+            });
+            if hit {
+                faults.push(format!("seed {seed}: {l}"));
+            }
+        }
+    }
+    assert!(things > 300, "{things}");
+    assert!(faults.is_empty(), "{faults:#?}");
 }

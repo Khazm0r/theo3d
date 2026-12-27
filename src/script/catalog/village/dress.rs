@@ -29,6 +29,8 @@ struct Writer<'a> {
     rng: Rng,
     /// Things that already stand somewhere.
     full: Vec<Block>,
+    /// Graveyards and yards that get their fences later.
+    closed: Vec<Block>,
     painted: Vec<&'a str>,
     ways: usize,
     lamps: usize,
@@ -68,6 +70,7 @@ pub(super) fn write(
         text: String::new(),
         rng: Rng(seed("dress", around.seed)),
         full: vec![],
+        closed: vec![],
         painted: around.painted.clone(),
         ways: around.ways,
         lamps: 0,
@@ -75,6 +78,9 @@ pub(super) fn write(
         count: BTreeMap::new(),
         missing: vec![],
     };
+    let graves = plan.houses.iter().filter_map(|h| h.graves);
+    let yards = plan.houses.iter().filter_map(|h| w.yard(h));
+    w.closed = graves.chain(yards).collect();
     w.ground();
     w.streets();
     w.houses();
@@ -194,7 +200,9 @@ impl Writer<'_> {
             dir: heading(yaw.to_radians()),
             half: size.map(|v| 0.5 * v),
         };
-        if !self.room(&b, street) {
+        // No fence of a neighbour is to run through it.
+        let fenced = self.closed.iter().any(|y| y.wider(0.25).meets(&b));
+        if fenced || !self.room(&b, street) {
             return false;
         }
         self.full.push(b);
@@ -612,6 +620,8 @@ impl Writer<'_> {
 
     /// Rows of graves on both sides of a path.
     fn graves(&mut self) {
+        let all = self.plan.houses.iter().filter_map(|h| h.graves).count();
+        self.closed.drain(..all);
         for h in &self.plan.houses {
             let Some(g) = h.graves else { continue };
             self.want("graveyard", "", Ok(()));
@@ -717,6 +727,7 @@ impl Writer<'_> {
     /// Gardens and farmyards behind the houses.
     fn yards(&mut self) {
         self.say("# Gardens and yards");
+        self.closed.clear();
         let mut n = 0;
         for h in &self.plan.houses {
             let home = h.usage == Use::Home;

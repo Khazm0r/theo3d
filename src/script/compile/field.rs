@@ -61,10 +61,15 @@ impl Field {
         let [s, c] = self.turn;
         self.mid + Vec3::new(x * c - y * s, x * s + y * c, 0.)
     }
-    pub(super) fn covers(&self, x: f64, y: f64, gap: f64) -> bool {
+    /// Across and along the rows, from the middle.
+    fn local(&self, x: f64, y: f64) -> [f64; 2] {
         let [s, c] = self.turn;
         let (x, y) = (x - self.mid.x, y - self.mid.y);
-        (x * c + y * s).abs() < self.half[0] + gap && (y * c - x * s).abs() < self.half[1] + gap
+        [x * c + y * s, y * c - x * s]
+    }
+    pub(super) fn covers(&self, x: f64, y: f64, gap: f64) -> bool {
+        let [x, y] = self.local(x, y);
+        x.abs() < self.half[0] + gap && y.abs() < self.half[1] + gap
     }
 }
 /// All fields of a script, for `scatter`. Mistakes are reported later.
@@ -98,7 +103,12 @@ pub(super) struct Bed {
     seed: u32,
     season: Value,
     detail: f64,
+    /// Its plants among all members.
+    plants: std::ops::Range<usize>,
 }
+/// Metres that the soil may leave the ground between two of its points. More
+/// shows as a bare spot, or as a plant above the soil.
+const LOOSE: f64 = 0.02;
 /// Rows and steps of one piece of soil.
 const PIECE: f64 = 14.;
 fn pieces(all: f64) -> usize {
@@ -203,6 +213,7 @@ impl State {
                 seed: sd,
                 season: json!(season.unwrap_or("summer")),
                 detail,
+                plants: taken..self.layout.members.len(),
             });
         }
         Ok(())
@@ -249,7 +260,11 @@ impl State {
             Some(g) => (g.at(&points)).map_err(|_| error("the field reaches beyond the ground"))?,
             None => vec![0.; points.len()],
         };
-        let mut all = all.into_iter();
+        let lifts = match ground {
+            Some(g) => self.follow(bed, g, &all, [across, along])?,
+            None => vec![0.; points.len()],
+        };
+        let mut all = all.into_iter().zip(lifts).map(|(z, up)| z + up);
         let mut made: Vec<(String, String)> = vec![];
         for i in 0..across {
             for j in 0..along {
@@ -300,6 +315,80 @@ impl State {
         }
         Ok(())
     }
+    /// Where the ground bends between the points of the soil, lift these over
+    /// it and set the plants on the soil. Gives the lift of each of `all`.
+    fn follow(
+        &mut self,
+        bed: &Bed,
+        ground: &Heights,
+        all: &[f64],
+        [across, along]: [usize; 2],
+    ) -> Result<Vec<f64>> {
+        let field = &bed.field;
+        let (_, steps, step) = steps(2. * field.half[1]);
+        let (wide, long) = (2 * bed.rows, along * steps);
+        let at = |k: usize, m: usize| m * (wide + 1) + k;
+        // Pieces share their seams, so the lifts belong to the whole field.
+        let mut spots = Vec::with_capacity(all.len());
+        for (i, j) in (0..across).flat_map(|i| (0..along).map(move |j| (i, j))) {
+            let [a, b] = [i, i + 1].map(|i| 2 * (i * bed.rows / across));
+            let rows = j * steps..=(j + 1) * steps;
+            spots.extend(rows.flat_map(|m| (a..=b).map(move |k| at(k, m))));
+        }
+        let mut soil = vec![0.; at(wide, long) + 1];
+        for (&n, &z) in spots.iter().zip(all) {
+            soil[n] = z;
+        }
+        // The middle of each square and of its sides.
+        let mut points = vec![];
+        let mut ends = vec![];
+        for (m, k) in (0..=long).flat_map(|m| (0..=wide).map(move |k| (m, k))) {
+            for [a, b] in [[1, 0], [0, 1], [1, 1]] {
+                if k + a > wide || m + b > long {
+                    continue;
+                }
+                let x = 0.5 * (k as f64 + 0.5 * a as f64) * bed.spacing - field.half[0];
+                let y = (m as f64 + 0.5 * b as f64) * step - field.half[1];
+                let p = field.world(x, y);
+                points.push([p.x as f32, p.y as f32, 0.]);
+                ends.push([at(k, m), at(k + a, m), at(k, m + b), at(k + a, m + b)]);
+            }
+        }
+        let bare = points.len();
+        let members = &mut self.layout.members[bed.plants.clone()];
+        points.extend((members.iter()).map(|p| [p.at.x as f32, p.at.y as f32, 0.]));
+        let found = ground.at(&points);
+        let found = found.map_err(|_| error("the field reaches beyond the ground"))?;
+        let (between, below) = found.split_at(bare);
+        let mut lifts = vec![0f64; soil.len()];
+        for (z, ends) in between.iter().zip(&ends) {
+            let over = z - 0.25 * ends.iter().map(|&n| soil[n]).sum::<f64>();
+            if over > LOOSE {
+                for &n in ends {
+                    lifts[n] = lifts[n].max(over);
+                }
+            }
+        }
+        for (z, up) in soil.iter_mut().zip(&lifts) {
+            *z += up;
+        }
+        for (p, z) in members.iter_mut().zip(below) {
+            let [x, y] = field.local(p.at.x, p.at.y);
+            let place = |v: f64, n: usize| {
+                let v = v.clamp(0., n as f64);
+                let i = (v as usize).min(n - 1);
+                (i, v - i as f64)
+            };
+            let (k, u) = place((x + field.half[0]) / (0.5 * bed.spacing), wide);
+            let (m, v) = place((y + field.half[1]) / step, long);
+            let side = |m: usize| soil[at(k, m)] * (1. - u) + soil[at(k + 1, m)] * u;
+            let off = side(m) * (1. - v) + side(m + 1) * v - z;
+            if off.abs() > LOOSE {
+                p.at.z += off;
+            }
+        }
+        Ok(spots.iter().map(|&n| lifts[n]).collect())
+    }
     /// A few plants of a kind need not show all of its variants.
     pub(super) fn thin(&mut self) {
         if self.grown.is_empty() {
@@ -346,4 +435,95 @@ pub(super) fn recipe(kind: &str, w: &mut Words<'_>) -> Result<Option<Value>> {
 pub(super) fn names() -> String {
     let all: Vec<_> = SPECIES.iter().map(|s| s.name).collect();
     all.join(", ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::generate::basin::Waters;
+
+    /// The ground has sharp bends that lie between the points of the soil.
+    #[test]
+    fn soil_covers_a_bend_and_carries_its_plants() {
+        let (mut bent, mut count) = (0, 0);
+        for seed in 1..=6u32 {
+            let crop = [
+                "cabbage", "corn", "wheat", "carrots", "tomatoes", "pumpkins",
+            ];
+            let (crop, plant, [_, _, ridge], ..) = CROPS
+                .iter()
+                .find(|c| c.0 == crop[seed as usize - 1])
+                .unwrap();
+            let text = format!(
+                "world A seed={seed}\nground size=60 cells=12 relief=16 cover=meadow\n\
+                 field 3,-2 30,34 crop={crop} yaw={}\n",
+                17 * seed
+            );
+            let source = super::super::super::catalog::expand(&text, &Default::default()).unwrap();
+            let field = find(&source).pop().unwrap();
+            let world: Value =
+                serde_json::from_str(&compile(&source, false, None, false).unwrap().world).unwrap();
+            let ground = Heights::new(&world["ground"], &Waters::default(), seed).unwrap();
+            let number = |v: &Value| v.as_f64().unwrap();
+            let at = |v: &Value| [0, 1, 2].map(|i| number(&v["at"][i]));
+            let (mut plants, mut pieces) = (vec![], vec![]);
+            for p in world["place"].as_array().unwrap() {
+                let id = p["id"].as_str().unwrap();
+                let list = world["prototypes"].as_array().unwrap();
+                match list.iter().find(|m| m["id"] == *id) {
+                    Some(m) if id.starts_with("ThField") => {
+                        pieces.push((at(p), m["recipe"]["make"]["furrows"].clone()));
+                    }
+                    _ if id.starts_with(plant) => plants.push(at(p)),
+                    _ => {}
+                }
+            }
+            // Height of the soil between two ridges, without its furrows.
+            let soil = |x: f64, y: f64| {
+                let [x, y] = field.local(x, y);
+                let on = pieces.iter().find_map(|(mid, f)| {
+                    let [mx, my] = field.local(mid[0], mid[1]);
+                    let wide = 2 * f["rows"].as_u64().unwrap() as usize;
+                    let long = f["steps"].as_u64().unwrap() as usize;
+                    let (dx, dy) = (0.5 * number(&f["spacing"]), number(&f["step"]));
+                    let u = (x - mx) / dx + 0.5 * wide as f64;
+                    let v = (y - my) / dy + 0.5 * long as f64;
+                    if u < 0. || v < 0. || u > wide as f64 || v > long as f64 {
+                        return None;
+                    }
+                    let (i, j) = ((u as usize).min(wide - 1), (v as usize).min(long - 1));
+                    let (u, v) = (u - i as f64, v - j as f64);
+                    let z = |i: usize, j: usize| number(&f["heights"][j * (wide + 1) + i]);
+                    let side = |j: usize| z(i, j) * (1. - u) + z(i + 1, j) * u;
+                    Some(mid[2] + side(j) * (1. - v) + side(j + 1) * v)
+                });
+                on.unwrap()
+            };
+            let list: Vec<_> = plants
+                .iter()
+                .map(|p| [p[0] as f32, p[1] as f32, 0.])
+                .collect();
+            for (p, z) in plants.iter().zip(ground.at(&list).unwrap()) {
+                if 17. - field.local(p[0], p[1])[1].abs() < 0.8 {
+                    continue;
+                }
+                let off = z + p[2] - soil(p[0], p[1]) - 0.02 - ridge;
+                assert!(off.abs() < LOOSE + 0.005, "{crop} {p:?}: {off:.3}");
+                count += 1;
+                bent += usize::from((p[2] - 0.02 - ridge).abs() > LOOSE);
+            }
+            let list: Vec<_> = (0..90 * 90)
+                .map(|i| {
+                    let p =
+                        field.world(f64::from(i % 90) / 3. - 14.8, f64::from(i / 90) / 3. - 14.8);
+                    [p.x as f32, p.y as f32, 0.]
+                })
+                .collect();
+            for (p, z) in list.iter().zip(ground.at(&list).unwrap()) {
+                let over = z - soil(f64::from(p[0]), f64::from(p[1]));
+                assert!(over < 0.035, "{crop} {p:?}: bare ground {over:.3}");
+            }
+        }
+        assert!(count > 5000 && bent > 50, "{count} {bent}");
+    }
 }

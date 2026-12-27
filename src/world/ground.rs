@@ -248,6 +248,21 @@ pub(super) struct Site<'a> {
     pub mix: u32,
 }
 
+impl Site<'_> {
+    /// Height of the mesh, squares of all sizes included.
+    fn height(&self, x: f64, y: f64) -> f64 {
+        let t = &self.terrain;
+        let step = t.size / t.cells as f64;
+        let p = [x / step, y / step];
+        let cell = p.map(|v| v.floor());
+        t.mesh_height(
+            self.seed,
+            cell.map(|v| v as i32),
+            [p[0] - cell[0], p[1] - cell[1]],
+        )
+    }
+}
+
 /// Heights at the corners of all cells of the ground.
 struct Heights {
     origin: [f64; 2],
@@ -933,7 +948,7 @@ impl Ground {
         Ok(list)
     }
     /// Loose stones, more of them where the grass is thin.
-    fn stones(&self, paved: &paving::Paving<'_>) -> Result<Vec<Extra>> {
+    fn stones(&self, site: &Site<'_>, paved: &paving::Paving<'_>) -> Result<Vec<Extra>> {
         let color = match self.spec.cover {
             Cover::Sand => "a08a68",
             Cover::Forest | Cover::Moor | Cover::Mud => "6f6a5e",
@@ -967,7 +982,15 @@ impl Ground {
             if a + b > 0.1 || !clear || r(2) < few || paved.near(x, y, 0.5 * size) {
                 continue;
             }
-            let z = self.heights.at(x, y)[0];
+            // Squares beside finer ones have more corners than `heights` know,
+            // a small stone would lie below them or hang in the air.
+            let mut z = self.heights.at(x, y)[0];
+            if self.heights.split {
+                let real = site.height(x, y);
+                if (real - z).abs() > 0.02 {
+                    z = real;
+                }
+            }
             list[i as usize % 4]
                 .places
                 .push(stand([x, y, z - 0.01], 360. * r(4), size));
@@ -1012,7 +1035,7 @@ pub(super) fn build(
 
     let mut extras = ground.boards(&site)?;
     let paved = paving::Paving::new(&site, &ground);
-    extras.extend(ground.stones(&paved)?);
+    extras.extend(ground.stones(&site, &paved)?);
     extras.extend(paved.extras(&site, &ground)?);
     let mut spec = ground.spec.clone();
     let side = (tiles.len() as f64).sqrt();
@@ -1171,5 +1194,54 @@ impl Turf {
                 })
                 .collect(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Around a building the squares of the ground get smaller. Those beside
+    /// them have more corners than four.
+    #[test]
+    fn loose_stones_lie_on_the_ground_around_a_building() {
+        let (mut count, mut beside) = (0, 0);
+        let sites = [[-30., -24.], [2., 3.], [33., -28.], [28., 34.], [-32., 30.]];
+        let plots = sites.map(
+            |at| json!({"at":at,"level":-0.07,"name":"Hut","yaw":20.,"rooms":[[-7.,7.,-6.,6.]]}),
+        );
+        for seed in 1..=4u32 {
+            let ground = json!({
+                "size":60.,"cells":20,"base":0.5,"first":[-1,-1],"grid":[2,2],"relief":24.,
+                "dress":{"cover":"moor"},
+                "plots":plots,
+            });
+            let text = json!({"v":1,"seed":seed,"ground":ground,"chunk":32.,
+                "far":1000.,"view":[0,-10,5],
+                "prototypes":[{"id":"Post","model":{"v":1,"parts":[
+                    {"id":"Post","shape":{"box":[1,1,1]}}]}}],
+                "place":[{"id":"Post","at":[2,3,0]}]});
+            let mut job: Job = crate::generate::parse_job(&text.to_string()).unwrap();
+            let mut plan = job.plan().unwrap();
+            build(&mut job, &mut plan, vec![], None, (64, false)).unwrap();
+            let site = job.dressed().unwrap();
+            let rough = Heights::new(&site);
+            let real = super::super::Heights::new(&ground, &Default::default(), seed).unwrap();
+            for p in &plan.instances {
+                if !job.prototypes[p.model].id.starts_with("@stone") {
+                    continue;
+                }
+                let [x, y, z] = p.at.map(f64::from);
+                let mesh = real.at(&[[x as f32, y as f32, 0.]]).unwrap()[0];
+                assert!(
+                    (z + 0.01 - mesh).abs() < 0.025,
+                    "{seed}: {x},{y},{z} {mesh}"
+                );
+                count += 1;
+                beside += usize::from((rough.at(x, y)[0] - mesh).abs() > 0.03);
+            }
+        }
+        assert!(count > 500 && beside > 5, "{count} {beside}");
     }
 }
