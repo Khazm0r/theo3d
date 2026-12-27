@@ -72,5 +72,5 @@ Das bisher größte Update: Theo baut jetzt ganze Orte, in denen man leben, käm
 ## Bekannte Grenzen
 
 * Tore in Mauern und Zäunen lassen sich noch nicht öffnen, Fensterläden noch nicht bewegen.
-* Landschaften gehen über die Grenze zwischen zwei Gebieten nicht weiter.
+* Boden und Gras gehen über die Grenze zwischen zwei Gebieten nur weiter, wenn beide gleich eingestellt sind. Wege, Gebäude und Seen gehören immer zu einem Gebiet.
 * Durch Schutt in Gebäuderuinen kann man hindurchlaufen.
