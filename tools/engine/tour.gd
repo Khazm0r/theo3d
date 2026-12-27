@@ -19,6 +19,8 @@ var layer := CanvasLayer.new()
 var shots := []
 var tiles: Array[Image] = []
 var issues := []
+# Rooms of ruins that Theo knows to be out of reach.
+var closed := []
 var trail: Array[Vector3] = []
 var lamps: Array[Vector3] = []
 # Where a new piece of the way begins, without a jump to the one before.
@@ -132,7 +134,7 @@ func tour(route: Dictionary) -> void:
     var speed := await measure(vector(route.view))
     await worst(speed)
     sheet()
-    print("THEO_TOUR ", JSON.stringify({"goals": goals, "reached": reached, "doors": opened,
+    print("THEO_TOUR ", JSON.stringify({"goals": goals, "reached": reached, "closed": closed, "doors": opened,
         "metres": snappedf(metres, 0.1), "frames": speed, "shots": shots, "issues": issues,
         "adapter": RenderingServer.get_video_adapter_name(), "audio": AudioServer.get_driver_name()}))
     quit(0)
@@ -202,6 +204,12 @@ func rooms(leg: Dictionary) -> int:
         else:
             issue("unreachable", goal[1], "no way leads here, see the hints of theo script --check", g)
             await picture("no way to " + g.name, vector(g.stand) + Vector3.UP * EYE, null, g)
+    for c in leg.get("closed", []):
+        closed.append("%s/%s" % [leg.name, c.name])
+        # The last step of a broken stair, or a narrow ledge, is no room.
+        var left := nodes.filter(func(p): return within(box(c), p, -0.15, 0.5))
+        if left.size() * cell * cell >= 1.5:
+            issue("open", vector(c.at), "theo script --check calls this room closed, but a way leads here", c)
     return reached
 
 # Name, middle of the floor, half the size and turn, as `nearest` wants it.

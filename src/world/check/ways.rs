@@ -4,6 +4,8 @@ use super::*;
 
 /// Around a building, so that a way may lead past its corner.
 const AROUND: f64 = 6.;
+/// Square metres of floor that still make a room in a ruin.
+const LEDGE: f64 = 1.;
 /// Looser and looser bodies. The first one that gets there tells the cause.
 const HELP: [Gait; 7] = [
     Gait {
@@ -65,14 +67,16 @@ impl Item<'_> {
     }
 }
 
-pub(super) fn inspect(scene: &Scene<'_>, rooms: &[Zone]) -> Vec<Finding> {
+/// Findings, and the rooms of ruins that lost their way or their floor.
+pub(super) fn inspect(scene: &Scene<'_>, rooms: &[Zone]) -> (Vec<Finding>, Vec<Fallen>) {
     let hall = Hall::new(scene.input, loose(scene, rooms));
     if hall.is_empty() {
-        return vec![];
+        return (vec![], vec![]);
     }
     let mut list = super::doors::inspect(scene, &hall);
     let walk = Walk { scene, hall };
-    list.extend(walk.houses());
+    let (found, closed) = walk.houses();
+    list.extend(found);
     for r in rooms.iter().filter(|r| r.group.is_empty()) {
         walk.space(r, &mut list);
     }
@@ -89,7 +93,7 @@ pub(super) fn inspect(scene: &Scene<'_>, rooms: &[Zone]) -> Vec<Finding> {
     )
     .unwrap_or_else(|e| match e {});
     list.extend(found.into_iter().flatten());
-    list
+    (list, closed)
 }
 
 /// Part of a room that one search reached, or that nothing reached yet.
@@ -126,7 +130,7 @@ struct Walk<'a> {
 }
 impl Walk<'_> {
     /// From the entrance of each building to all of its rooms.
-    fn houses(&self) -> Vec<Finding> {
+    fn houses(&self) -> (Vec<Finding>, Vec<Fallen>) {
         let zones = self.scene.input.zones;
         let mut groups: Vec<&str> = zones.iter().map(|z| z.group.as_str()).collect();
         groups.dedup();
@@ -138,16 +142,17 @@ impl Walk<'_> {
             |_, group| Ok::<_, std::convert::Infallible>(self.house(group)),
         )
         .unwrap_or_else(|e| match e {});
-        found.into_iter().flatten().collect()
+        let (list, closed): (Vec<_>, Vec<_>) = found.into_iter().unzip();
+        (list.concat(), closed.concat())
     }
-    fn house(&self, group: &str) -> Vec<Finding> {
+    fn house(&self, group: &str) -> (Vec<Finding>, Vec<Fallen>) {
         let zones = self.scene.input.zones;
-        let mut list = vec![];
+        let (mut list, mut closed) = (vec![], vec![]);
         let all: Vec<_> = zones.iter().filter(|z| z.group == group).collect();
         let rooms: Vec<_> = all.iter().filter(|z| z.name != "entrance").collect();
         let door = all.iter().find(|z| z.name == "entrance");
         let Some(first) = door.or(rooms.first().copied()) else {
-            return list;
+            return (list, closed);
         };
         let reach = 1f64.max(0.4 * first.size.x.min(first.size.y));
         let Some(start) = self.hall.stand(first.at, reach, PERSON) else {
@@ -158,18 +163,39 @@ impl Walk<'_> {
                 f.room.clone_from(&first.name);
                 list.push(f);
             }
-            return list;
+            return (list, closed);
         };
         let area = rooms.iter().map(|r| r.area(AROUND)).reduce(join);
         let Some(area) = area else {
-            return list;
+            return (list, closed);
         };
         let person = self.hall.flood(start, area, PERSON);
         if person.full {
-            return list;
+            return (list, closed);
         }
-        let mut lost: Vec<_> = rooms
-            .iter()
+        // Upper floors and stairs of a ruin fall on purpose. Ways on its ground
+        // floor are still looked at.
+        let fallen = |r: &&&Zone| self.scene.input.facts.fallen(r);
+        let (upper, others): (Vec<&Zone>, Vec<&Zone>) = rooms.iter().copied().partition(fallen);
+        for r in upper {
+            // The last step of a stair that ends in the air is no room.
+            let left = person.nodes.iter().filter(|n| {
+                let [x, y] = r.local(n.at);
+                let inside = x.abs() <= 0.5 * r.size.x && y.abs() <= 0.5 * r.size.y;
+                inside && (-0.15..=0.5).contains(&(n.at.z - r.at.z))
+            });
+            let left: Vec<_> = left.map(|n| n.at).collect();
+            let wide = left.len() as f64 * CELL * CELL >= LEDGE;
+            let far = |p: &Vec3| p.distance_squared(r.at);
+            let stand = left.into_iter().filter(|_| wide);
+            let stand = stand.min_by(|a, b| far(a).total_cmp(&far(b)));
+            let floor = self.hall.ground(r.at + Vec3::Z * 0.3, 0.6, false);
+            if stand.is_none() || floor.is_none() {
+                let zone = (*r).clone();
+                closed.push(Fallen { zone, stand });
+            }
+        }
+        let mut lost: Vec<_> = (others.into_iter())
             .filter(|r| within(&person, r).is_none())
             .collect();
         for g in helpers(&HELP) {
@@ -199,7 +225,7 @@ impl Walk<'_> {
             f.room.clone_from(&r.name);
             list.push(f);
         }
-        list
+        (list, closed)
     }
 
     fn explain(&self, t: Trouble, room: &str) -> Finding {

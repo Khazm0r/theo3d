@@ -28,6 +28,7 @@ Theo looks at an area the way a player would and says what is wrong, where, and 
 
 * `at` is the place in the unit of the scene, `size` the free width, height or gap there, `line` the line to change, `near` the other thing. Equal findings are one entry with a `count`.
 * Rooms are those of a `building`, every `hall`, `cave` and `canyon`, a `plan room`, and any `zone HOUSE NAME x,y,z W,D,H` of your own. `zone HOUSE entrance x,y,z 0,0,0` is where the walk begins. Only models with `colliders=` block the way and carry a person.
+* A [ruin](areas.md#ruins) may lose the stairs or the floor of an upper room. That is no finding. The receipt then names it under `closed`, as `{"building":"Keep","room":"Loft","line":9,"at":[7.5,0,4.2]}`, and so does `world.json`. No [mark](theoscript.md#marks-for-the-game) is placed there and the walk below does not go there. Ways on the ground floor of a ruin are checked like all others.
 * All findings are advice and change no file. In doubt the check stays silent, so an empty list is no proof. Things inside of plants, rocks and catalog pieces are not reported, nor are lamps that are only badly placed.
 
 ## Things in odd places
@@ -58,6 +59,7 @@ python tools/theo.py walk area.ths --godot PATH_TO_GODOT -o walk01
 
 A real `CharacterBody3D` walks to every room, along every `path` and down to every water. The new folder gets `walk.json`, `sheet.jpg` with all pictures in one, and a picture of each room, each place where the body got stuck, the slowest stretch and the worst hitches.
 
+* `closed` names the rooms of ruins that nobody reaches any more. They are no goals. If the engine finds a way there after all, the issue is `open`.
 * `issues` adds `stuck`, `unreachable`, `mesh` (nothing to draw), `lamps` (none is lit), `black` (picture without light), `unsettled` and `engine` (errors of scripts and shaders) to the `hints` of the build.
 * `frames` measures every frame of a camera on the same way, without a frame limit: average, median, worst 1 percent, time of the graphics card and up to five hitches with their place. Other programs disturb it, so compare runs on a quiet computer. `--max-ms 8` turns a slower average into an issue.
 * `--renderer mobile`, `gl_compatibility` or `all`. `--size 1920x1080` sets the window.

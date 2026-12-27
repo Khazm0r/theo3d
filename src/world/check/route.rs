@@ -53,11 +53,16 @@ fn neat(p: Vec3) -> [f64; 3] {
     p.to_array().map(|x| (x * 1000.).round() / 1000. + 0.)
 }
 
-pub(super) fn plan(scene: &Scene<'_>, rooms: &[Zone]) -> Value {
+pub(super) fn plan(scene: &Scene<'_>, rooms: &[Zone], closed: &[Fallen]) -> Value {
     let input = scene.input;
     let hall = Hall::new(input, ways::loose(scene, rooms));
     let mut legs = vec![];
     let stand = |r: &Zone| {
+        // Beside the hole in its floor, where a person has got.
+        let same = |c: &&Fallen| c.zone.group == r.group && c.zone.name == r.name;
+        if let Some(at) = closed.iter().find(same).and_then(|c| c.stand) {
+            return at;
+        }
         let reach = 1f64.max(0.4 * r.size.x.min(r.size.y));
         hall.stand(r.at, reach, PERSON).unwrap_or(r.at)
     };
@@ -74,9 +79,18 @@ pub(super) fn plan(scene: &Scene<'_>, rooms: &[Zone]) -> Value {
         let Some(first) = door.or(goals.first().copied()) else {
             continue;
         };
-        let goals: Vec<_> = goals.into_iter().map(goal).collect();
-        legs.push(json!({"kind":"rooms","name":name,"line":first.line,
-            "start":neat(stand(first)),"goals":goals}));
+        // Nobody has to go where the stairs of a ruin have fallen.
+        let gone = closed.iter().filter(|c| c.stand.is_none());
+        let gone: Vec<_> = gone.map(|c| (&c.zone.group, &c.zone.name)).collect();
+        let lost = |z: &&&Zone| gone.contains(&(&z.group, &z.name));
+        let (shut, goals): (Vec<_>, Vec<_>) = goals.iter().partition(lost);
+        let goals: Vec<_> = goals.into_iter().map(&goal).collect();
+        let mut leg = json!({"kind":"rooms","name":name,"line":first.line,
+            "start":neat(stand(first)),"goals":goals});
+        if !shut.is_empty() {
+            leg["closed"] = shut.into_iter().map(&goal).collect();
+        }
+        legs.push(leg);
     }
     for r in rooms.iter().filter(|r| r.group.is_empty()) {
         // From one end to the other.

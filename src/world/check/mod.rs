@@ -72,6 +72,13 @@ impl Ruin {
         p.cmpge(self.lo).all() && p.cmple(self.hi).all()
     }
 }
+/// An upper room of a ruin that nobody reaches, or whose middle has no floor.
+#[derive(Clone)]
+pub(crate) struct Fallen {
+    pub zone: Zone,
+    /// Where a person still stands in it.
+    pub stand: Option<Vec3>,
+}
 type Place = (usize, [u32; 5]);
 pub(super) type Lines = HashMap<Place, Vec<usize>>;
 fn place(i: &Instance) -> Place {
@@ -79,6 +86,13 @@ fn place(i: &Instance) -> Place {
     (i.model, [x, y, z, i.yaw, i.scale].map(f32::to_bits))
 }
 impl Facts {
+    /// Whether a room lies above or below the ground floor of a ruin.
+    fn fallen(&self, r: &Zone) -> bool {
+        let floor = r.point(0., 0., 0.1);
+        let mut other = self.ruins.iter().filter(|a| (r.at.z - a.at.z).abs() > 1.);
+        other.any(|a| a.holds(floor))
+    }
+
     /// Partitioning changes the order, so look a placement up by its values.
     pub(super) fn lines(&self, instances: &[Instance]) -> Lines {
         let mut all = Lines::new();
@@ -307,10 +321,11 @@ fn say(x: f64) -> f64 {
     (x * 100.).round() / 100. + 0.
 }
 
-/// Findings, the way for a walk, places for a game and what the next revision
-/// may use again.
+/// Findings, rooms without a way or floor, the way for a walk, places for a game and what the
+/// next revision may use again.
 type Answer = (
     Vec<Value>,
+    Vec<Fallen>,
     Option<Value>,
     Option<super::marks::Marks>,
     Option<Known>,
@@ -323,7 +338,7 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
     let (mut things, mut places) = (vec![], vec![]);
     let memo = memory.as_ref();
     // Each of them only reads the scene.
-    let mut list = std::thread::scope(|t| {
+    let (mut list, closed) = std::thread::scope(|t| {
         let ways = t.spawn(|| ways::inspect(&scene, &rooms));
         let sight = t.spawn(|| sight::inspect(&scene, &rooms, memo, &mut places));
         let flood = t.spawn(|| flood::inspect(&scene, &rooms));
@@ -331,14 +346,14 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
         let twins = t.spawn(|| twins::inspect(&scene));
         let near = things::inspect(&scene, &rooms, memo, &mut things);
         let done = |h: std::thread::ScopedJoinHandle<'_, _>| h.join().expect("check panicked");
-        let mut list = done(ways);
+        let (mut list, closed) = ways.join().expect("check panicked");
         list.extend(done(flood));
         list.extend(done(buried));
         list.extend(done(sight));
         list.extend(near);
         list.extend(things::houses(&rooms));
         list.extend(done(twins));
-        list
+        (list, closed)
     });
     for (line, at, slope) in &input.facts.known.steep {
         let fix = format!(
@@ -352,21 +367,20 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
         .map(|f| f.room.clone())
         .collect();
     list.retain(|f| f.why != "unreachable" || !holes.contains(&f.room));
-    // Upper floors and stairs of a ruin fall on purpose. Ways on its ground
-    // floor are still looked at.
-    let ruins = &input.facts.ruins;
-    let fallen = |r: &&Zone| {
-        let floor = r.point(0., 0., 0.1);
-        let mut upper = ruins.iter().filter(|a| (r.at.z - a.at.z).abs() > 1.);
-        upper.any(|a| a.holds(floor))
-    };
-    let fallen: Vec<_> = rooms.iter().filter(fallen).map(|r| &r.name).collect();
-    let ways = ["unreachable", "blocked", "step", "narrow", "low"];
-    list.retain(|f| !ways.contains(&f.why) || !fallen.contains(&&f.room));
-    let route = input.facts.route.then(|| route::plan(&scene, &rooms));
+    let route = (input.facts.route).then(|| route::plan(&scene, &rooms, &closed));
     let marks = (!input.facts.marks.is_empty()).then(|| marks::find(&scene, &rooms, &mut list));
     let known = memory.map(|m| m.end(&scene, things, places));
-    Ok((report(list, input.facts.unit), route, marks, known))
+    Ok((report(list, input.facts.unit), closed, route, marks, known))
+}
+
+/// Rooms of ruins without a way, for the receipt.
+pub(super) fn closed(rooms: &[Fallen], unit: f64) -> Option<Value> {
+    let unit = if unit > 0. { unit } else { 1. };
+    let show = |x: f64| (x / unit * 1000.).round() / 1000. + 0.;
+    let lost = rooms.iter().filter(|f| f.stand.is_none()).map(|f| &f.zone);
+    let entry = |r: &Zone| json!({"building":r.group,"room":r.name,"line":r.line,"at":r.at.to_array().map(show)});
+    let list: Vec<_> = lost.map(entry).collect();
+    (!list.is_empty()).then(|| json!(list))
 }
 
 /// The same mistake at many places is one entry with the first of them.

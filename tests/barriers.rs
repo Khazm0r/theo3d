@@ -475,3 +475,129 @@ fn banners_hang_on_the_walls_of_a_round_tower() {
     }
     assert!(count >= 4, "{count}");
 }
+
+const KEEP: &str = "interactive\nbuilding Keep style=castle furnish=auto RUIN\nroom Hall 9,11,5\n\
+    room Side 6,7,3.6 right=Hall\nroom Loft 6,7,3 above=Side\nentrance Hall front\nend\n\
+    tower Watch 7,3.6 floors=4 at=-26,0 style=castle furnish=auto RUIN\n";
+
+fn lost(v: &Value) -> Vec<String> {
+    let all = v["closed"].as_array().into_iter().flatten();
+    let name = |r: &Value, k: &str| r[k].as_str().unwrap().to_owned();
+    all.map(|r| name(r, "building") + "/" + &name(r, "room"))
+        .collect()
+}
+
+/// A tower that lost little keeps its floors and winding stairs with their
+/// slopes, and more ruin closes more floors from the top.
+#[test]
+fn a_ruined_tower_loses_its_floors_from_the_top() {
+    for style in ["castle", "timber"] {
+        let mut last = 0;
+        for ruin in [".05", ".3", ".6"] {
+            let v = silent(&format!(
+                "{GROUND}tower Watch 7,3.6 floors=4 style={style} ruin={ruin} seed=4\n"
+            ));
+            let lost = lost(&v);
+            assert!(lost.len() >= last, "{style} {ruin}: {lost:?}");
+            assert!(ruin != ".05" || lost.is_empty(), "{style}: {lost:?}");
+            last = lost.len();
+        }
+        assert!(last > 0, "{style}");
+    }
+    // Rooms beside it end between two of its floors.
+    let v = silent(&format!(
+        "{GROUND}building Keep style=castle ruin=.05 seed=4\nroom Hall 9,11,5\n\
+         room Side 6,7,3.6 right=Hall\nroom Back 7,6,4 behind=Hall\n\
+         tower Turm 6,3.4 floors=3 left=Hall\nentrance Hall front\nend\n"
+    ));
+    assert_eq!(lost(&v), [""; 0], "{v}");
+}
+
+/// Nothing for a game stands in a room that nobody reaches, and its things
+/// have fallen with the floor.
+#[test]
+fn lost_rooms_of_a_ruin_are_named_and_stay_empty() {
+    let text = GROUND.replace("relief=1", "relief=0") + KEEP;
+    let marks = "marks start enemies=12 treasures=6 rests=3 seed=2\n";
+    let text = text.replace("RUIN", "ruin=.6 seed=11") + marks;
+    let (ok, out) = raw(&text, &["--check", "--route"]);
+    assert!(ok, "{out}");
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert!(v.get("hints").is_none(), "{v}");
+    let lost = lost(&v);
+    assert!(lost.contains(&"Watch/Watch_4".to_owned()), "{lost:?}");
+    // Furniture belongs to the ruin and falls with its floor.
+    let (mut falls, mut count) = (false, 0);
+    for line in unpack(&text).lines() {
+        if line.starts_with("crumble") {
+            falls = line != "crumble off";
+        } else if line.starts_with("put Th_") {
+            assert!(falls, "{line}");
+            count += 1;
+        }
+    }
+    assert!(count > 20, "{count}");
+    for m in v["marks"]["list"].as_array().unwrap() {
+        let room = [&m["building"], &m["room"]].map(|v| v.as_str().unwrap_or(""));
+        assert!(!lost.contains(&room.join("/")), "{m}");
+    }
+    for leg in v["route"]["legs"].as_array().unwrap() {
+        for g in leg["goals"].as_array().unwrap() {
+            let name = [&leg["name"], &g["name"]].map(|v| v.as_str().unwrap());
+            assert!(!lost.contains(&name.join("/")), "{name:?}");
+        }
+    }
+    // Rooms of the same name in a whole building are still looked at.
+    let block = "building Home at=30,0\nroom Hall 8,8,3\nroom Loft 6,6,3 above=Hall\nend\n\
+                 model Block colliders=1\nbox Stone 0,0,1.5 8,8,3\nend\nput Block 30,0,3.2\n";
+    let v = check(&(text.replace("ground", "mat Stone 888888\nground") + block));
+    let faults = v["hints"].as_array().unwrap();
+    assert!(faults.iter().any(|f| f["room"] == "Loft"), "{v}");
+}
+
+/// The markers of an export tell a game the same.
+#[test]
+fn an_export_marks_lost_rooms() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("out");
+    let text = format!("{GROUND}tower Watch 7,3.6 floors=4 style=castle ruin=.6 seed=4\n");
+    let (ok, said) = raw(&text, &["--godot-only", "-o", out.to_str().unwrap()]);
+    assert!(ok, "{said}");
+    let receipt: Value = serde_json::from_str(&said).unwrap();
+    let scene = std::fs::read_to_string(out.join("world.tscn")).unwrap();
+    let count = scene.matches("metadata/closed = true").count();
+    assert!(count > 0 && count == lost(&receipt).len(), "{said}");
+}
+/// Colliders of a broken wall leave its doorways open.
+#[test]
+fn doorways_of_a_ruin_stay_open() {
+    let text = "world Y seed=11
+ground cover=earth size=60 relief=0
+interactive
+building Keep style=station doors=true ruin=.3 seed=11
+room Hall 9,11,5
+room Back 7,6,4 behind=Hall
+entrance Hall front
+end";
+    let v = check(text);
+    assert_eq!(v["hints"], Value::Null, "{v}");
+    assert_eq!(lost(&v), [""; 0], "{v}");
+}
+/// The last step of a stair without the floor above it is no room.
+#[test]
+fn a_stair_into_the_air_reaches_no_room() {
+    let text = "world D seed=11
+ground cover=earth size=60 relief=0
+interactive
+building Keep style=dwarven doors=true ruin=.6 seed=4
+room Hall 9,11,5
+room Side 6,7,3.6 right=Hall
+room Loft 6,7,3 above=Side
+tower Turm 6,3.4 floors=3 left=Hall
+entrance Hall front
+end";
+    let v = check(text);
+    assert_eq!(v["hints"], Value::Null, "{v}");
+    let lost = lost(&v);
+    assert!(lost.contains(&"Keep/Turm_2".to_owned()), "{lost:?}");
+}

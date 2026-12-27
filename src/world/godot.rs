@@ -8,6 +8,7 @@ mod tiles;
 pub(super) use tiles::land;
 mod water;
 mod windows;
+use super::check::Fallen;
 use super::{Batch, Bounds, Job, Model, Path, Result, Value, Zone, fs, json, point};
 use crate::game::collision::{HeightField, godot_size, godot_vec};
 use std::fmt::Write as _;
@@ -95,7 +96,9 @@ fn finishes(job: &Job, models: &[Model]) -> Option<String> {
 }
 
 /// Rooms as markers, grouped by building. `size` is width, height and depth.
-fn places(scene: &mut String, zones: &[Zone]) {
+/// In a ruin `closed` says that nobody gets there, `stand` where the floor is
+/// left if it is gone below the marker.
+fn places(scene: &mut String, zones: &[Zone], fallen: &[Fallen]) {
     if zones.is_empty() {
         return;
     }
@@ -121,6 +124,12 @@ fn places(scene: &mut String, zones: &[Zone]) {
         .unwrap();
         if let Some(n) = z.sides {
             writeln!(scene, "metadata/sides = {n}").unwrap();
+        }
+        let same = |f: &&Fallen| f.zone.group == z.group && f.zone.name == z.name;
+        match fallen.iter().find(same).map(|f| f.stand) {
+            Some(Some(p)) => writeln!(scene, "metadata/stand = {}", godot_vec(p)).unwrap(),
+            Some(None) => scene.push_str("metadata/closed = true\n"),
+            None => {}
         }
     }
 }
@@ -329,7 +338,7 @@ shape = SubResource("{id}")"#,
 type Extras<'a> = (
     Option<&'a Actors>,
     Option<&'a super::ground::Ground>,
-    &'a [Zone],
+    (&'a [Zone], &'a [Fallen]),
     &'a super::lamps::Lamps,
     &'a super::far::Far,
     Option<(f64, Option<&'a super::afar::Afar>)>,
@@ -343,7 +352,7 @@ pub(super) fn save(
     batches: &[Batch],
     write_script: bool,
     staged: Option<(&theo_render::Look, Bounds)>,
-    (actors, dressed, zones, lamps, far, tiles, marks): Extras<'_>,
+    (actors, dressed, (zones, fallen), lamps, far, tiles, marks): Extras<'_>,
 ) -> Result<Vec<String>> {
     // Doors, lids and flames get nodes of their own.
     let used = super::usable::apart(job, batches, far, lamps);
@@ -542,7 +551,7 @@ pub(super) fn save(
     if let Some(actors) = actors {
         actors.node(&mut scene);
     }
-    places(&mut scene, zones);
+    places(&mut scene, zones, fallen);
     if let Some(m) = marks {
         marks::nodes(&mut scene, m);
     }

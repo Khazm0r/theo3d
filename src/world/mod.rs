@@ -729,7 +729,7 @@ pub(crate) fn execute(
         })
     };
     let mut packed = None;
-    let mut marks = None;
+    let (mut marks, mut fallen) = (None, vec![]);
     if let Some(s) = &prepared {
         let begin = Instant::now();
         let mut report = hints::inspect(s.origins, &job, models, &batches);
@@ -756,13 +756,17 @@ pub(crate) fn execute(
             packed = Some(files.join().expect("writing models panicked"));
             checked
         });
-        let (faults, route, found, known) = checked?;
+        let (faults, closed, route, found, known) = checked?;
         if let Some(known) = known {
             let _ = scene.known.set(known);
         }
         marks = found;
         report.entries.splice(0..0, faults);
         report.add(&mut summary);
+        if let Some(v) = check::closed(&closed, s.facts.unit) {
+            summary["closed"] = v;
+        }
+        fallen = closed;
         if let Some(r) = route {
             summary["route"] = r;
         }
@@ -878,7 +882,7 @@ pub(crate) fn execute(
                 (
                     actors.as_ref(),
                     ground.as_ref(),
-                    s.zones,
+                    (s.zones, &fallen),
                     &lamps,
                     &far,
                     side.map(|s| (s, distant.as_ref())),
@@ -966,7 +970,7 @@ pub(crate) fn execute(
             (
                 actors.as_ref(),
                 ground.as_ref(),
-                zones,
+                (zones, &fallen),
                 &lamps,
                 &far,
                 args.tiles.map(|s| (s, distant.as_ref())),
@@ -1010,8 +1014,10 @@ pub(crate) fn execute(
         summary["anima"] = report.clone();
         answer["anima"] = report;
     }
-    if let Some(m) = summary.get("marks") {
-        answer["marks"] = m.clone();
+    for key in ["marks", "closed"] {
+        if let Some(v) = summary.get(key) {
+            answer[key] = v.clone();
+        }
     }
     let mut manifest = answer.clone();
     manifest["prototypes"] = Value::Array(

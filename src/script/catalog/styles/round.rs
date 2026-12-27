@@ -783,6 +783,7 @@ impl Area {
             holes: r.down.iter().map(|z| r.within_rect(*z).0).collect(),
             feet: r.feet.iter().map(|p| r.within(*p)).collect(),
             shut: true,
+            ruin: self.falling.clone(),
             ..Floor::default()
         };
         if let Some(s) = up {

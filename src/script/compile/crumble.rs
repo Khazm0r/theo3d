@@ -27,6 +27,9 @@ const TOUCH: f64 = 0.06;
 const CAP: f64 = 0.4;
 /// How far a broken roof stands out from the only wall that holds it.
 const REACH: f64 = 1.3;
+/// A ceiling that is held is not asked again at walls this much higher, such as
+/// the corner posts that end between it and the next floor.
+const SAME: f64 = 0.7;
 /// The broken edge climbs at most this much per metre, else masonry would be
 /// left in tall spikes. A piece is so at least half as wide as high.
 const CLIMB: f64 = 1.6;
@@ -101,8 +104,9 @@ struct Part {
 }
 struct Model {
     parts: Vec<Part>,
-    /// Whether it had collision boxes, or one slope.
+    /// Whether it had collision boxes, the hulls of its parts, or one slope.
     solid: bool,
+    hull: bool,
     ramp: bool,
     /// The parts of its first leaf if it is a door.
     leaf: Option<std::ops::Range<usize>>,
@@ -114,15 +118,19 @@ struct Bounds {
     hi: Vec3,
 }
 impl Bounds {
+    /// Around nothing. As a pair of points it would be around everything.
+    const NONE: Self = Self {
+        lo: Vec3::INFINITY,
+        hi: Vec3::NEG_INFINITY,
+    };
     fn new(points: impl Iterator<Item = Vec3>) -> Self {
-        let none = Self {
-            lo: Vec3::INFINITY,
-            hi: Vec3::NEG_INFINITY,
-        };
-        points.fold(none, |b, p| Self {
-            lo: b.lo.min(p),
-            hi: b.hi.max(p),
-        })
+        points.fold(Self::NONE, |b, p| b.join(&Self { lo: p, hi: p }))
+    }
+    fn join(&self, o: &Self) -> Self {
+        Self {
+            lo: self.lo.min(o.lo),
+            hi: self.hi.max(o.hi),
+        }
     }
     fn meets(&self, o: &Self, gap: f64) -> bool {
         let gap = Vec3::splat(gap);
@@ -317,6 +325,21 @@ impl Ruin<'_> {
             *sizes.entry(level).or_default() += w.long;
         }
         let levels = sizes.into_iter().filter(|l| l.0 > 6 && l.1 > 4.);
+        // Walls of two storeys on each other are one. The walls of the next room
+        // may end between them.
+        let mut stacks: BTreeMap<(i64, i64), Vec<(f64, f64)>> = BTreeMap::new();
+        let mut rising: Vec<_> = walls.iter().collect();
+        rising.sort_by(|a, b| a.bounds.lo.z.total_cmp(&b.bounds.lo.z));
+        for w in rising {
+            let (lo, hi) = (w.bounds.lo.z, w.bounds.hi.z);
+            for p in &w.cells {
+                let all = stacks.entry(*p).or_default();
+                match all.last_mut() {
+                    Some(l) if lo < l.1 + SAME => l.1 = l.1.max(hi),
+                    _ => all.push((lo, hi)),
+                }
+            }
+        }
         let (mut caps, mut firm) = (HashMap::new(), HashMap::new());
         // The middle of a cell is looked at from many others. No caps yet.
         let known = RefCell::new(HashMap::new());
@@ -326,10 +349,11 @@ impl Ruin<'_> {
                 self.edge(x, y)
             })
         };
+        let mut held: BTreeMap<(i64, i64), f64> = BTreeMap::new();
         for level in levels.map(|l| l.0 as f64 * 0.3) {
             let mut strong = BTreeSet::new();
-            let reach = |w: &&Wall| w.bounds.hi.z > level - 0.3 && w.bounds.lo.z < level - 0.6;
-            for p in walls.iter().filter(reach).flat_map(|w| &w.cells) {
+            let reach = |&(lo, hi): &(f64, f64)| hi > level - 0.3 && lo < level - 0.6;
+            for (p, _) in stacks.iter().filter(|s| s.1.iter().any(reach)) {
                 if sky(*p) > level - 0.4 {
                     strong.insert(*p);
                 }
@@ -408,11 +432,17 @@ impl Ruin<'_> {
                     (0..NECK * NECK).all(|n| holds((a + n % NECK, b + n / NECK)))
                 })
             };
+            let asked = |p: &(i64, i64)| held.get(p).is_none_or(|z| level - z > SAME);
             let here: Vec<_> = (open.iter().chain(&near))
-                .filter(|p| loose.contains(p) || neck(**p))
+                .filter(|p| asked(p) && (loose.contains(p) || neck(**p)))
                 .map(|p| (*p, level - 0.7))
                 .collect();
             caps.extend(here);
+            let stands = open.into_iter().chain(near).chain(strong);
+            let stands: Vec<_> = stands
+                .filter(|p| asked(p) && !caps.contains_key(p))
+                .collect();
+            held.extend(stands.into_iter().map(|p| (p, level)));
         }
         (self.caps, self.firm) = (caps, firm);
     }
@@ -584,18 +614,24 @@ impl Ruin<'_> {
 fn carries(b: &Bounds, [x, y, z]: [f64; 3]) -> bool {
     (b.hi.z - z).abs() < 0.1 && b.lo.x <= x && x <= b.hi.x && b.lo.y <= y && y <= b.hi.y
 }
-/// Middle of the foot of each copy that stands on another one.
-fn props(count: usize, bounds: &[Bounds], owners: &[usize]) -> Vec<Option<[f64; 3]>> {
-    let mut whole = vec![Bounds::new(std::iter::empty()); count];
-    for (b, o) in bounds.iter().zip(owners) {
-        whole[*o] = Bounds::new([whole[*o].lo, whole[*o].hi, b.lo, b.hi].into_iter());
-    }
-    let foot = |(i, w): (usize, &Bounds)| {
-        let p = [0.5 * (w.lo.x + w.hi.x), 0.5 * (w.lo.y + w.hi.y), w.lo.z];
-        let mut others = bounds.iter().zip(owners).filter(|(_, o)| **o != i);
-        (w.lo.z > FLOOR && others.any(|(b, _)| carries(b, p))).then_some(p)
-    };
-    whole.iter().enumerate().map(foot).collect()
+/// Whether the upper side of a part is there at a place. A box around it also
+/// spans its holes and corners.
+fn bears(mesh: &Mesh, to: impl Fn(Vec3) -> Vec3, p: [f64; 3]) -> bool {
+    mesh.triangles.iter().any(|t| {
+        let [a, b, c] = t.map(|i| to(mesh.vertices[i as usize]));
+        let side = |a: Vec3, b: Vec3| (b.x - a.x) * (p[1] - a.y) - (b.y - a.y) * (p[0] - a.x);
+        let [u, v, w] = [side(b, c), side(c, a), side(a, b)];
+        let all = u + v + w;
+        all > 1e-9
+            && u.min(v).min(w) >= 0.
+            && ((u * a.z + v * b.z + w * c.z) / all - p[2]).abs() < 0.1
+    })
+}
+/// Middle and corners of the foot of a thing.
+fn feet(b: &Bounds) -> [[f64; 3]; 5] {
+    let (mid, half) = (0.5 * (b.lo + b.hi), 0.35 * (b.hi - b.lo));
+    let ends = [[0., 0.], [1., 1.], [-1., 1.], [1., -1.], [-1., -1.]];
+    ends.map(|[x, y]| [mid.x + x * half.x, mid.y + y * half.y, b.lo.z])
 }
 
 /// Between two points on a surface that is looked at closely.
@@ -707,6 +743,8 @@ struct Piece {
     value: Value,
     origin: Origin,
     boxes: Vec<Bounds>,
+    /// Its own hull stops a body instead of the boxes.
+    hull: bool,
 }
 /// Pieces of a ruin do not need to fit together.
 fn broken(from: Origin) -> Origin {
@@ -771,6 +809,7 @@ impl State {
         let mut model = Model {
             parts: vec![],
             solid: false,
+            hull: false,
             ramp: false,
             leaf: None,
         };
@@ -784,7 +823,9 @@ impl State {
             };
             model.solid |= data["colliders"].as_u64().is_some_and(|n| n > 0);
             model.solid |= data["boxes"].is_array();
-            model.ramp |= data["ramp"] == json!(true);
+            model.hull |= data["hull"] == json!(true);
+            // Also `wind`, a step of winding stairs.
+            model.ramp |= matches!(&data["ramp"], Value::Bool(true) | Value::String(_));
             let usage = data["usable"].as_array();
             if model.leaf.is_none()
                 && usage.is_some_and(|u| {
@@ -891,13 +932,11 @@ impl State {
             return Ok(None);
         }
         let bounds: Vec<_> = rests.iter().map(|r| r.bounds).collect();
-        let owners: Vec<_> = rests.iter().map(|r| r.owner).collect();
         // Lamps and small furniture stay whole or go.
-        let mut sizes = vec![Bounds::new(std::iter::empty()); places.len()];
+        let mut sizes = vec![Bounds::NONE; places.len()];
         let mut counts = vec![0; places.len()];
         for r in &rests {
-            let b = &mut sizes[r.owner];
-            *b = Bounds::new([b.lo, b.hi, r.bounds.lo, r.bounds.hi].into_iter());
+            sizes[r.owner] = sizes[r.owner].join(&r.bounds);
             counts[r.owner] += 1;
         }
         let long = |i: usize| (sizes[i].hi - sizes[i].lo).max_element();
@@ -944,8 +983,9 @@ impl State {
                 let soft = p.origin.nature == Nature::Soft || lamps[r.owner];
                 if model.ramp {
                     // Stairs stand or fall as a whole.
-                    let mid = 0.5 * (r.bounds.lo + r.bounds.hi);
-                    let edge = 0.4 * r.bounds.lo.z.max(0.) + 0.6 * r.bounds.hi.z;
+                    let b = &sizes[r.owner];
+                    let mid = 0.5 * (b.lo + b.hi);
+                    let edge = 0.4 * b.lo.z.max(0.) + 0.6 * b.hi.z;
                     let stands = ruin.sky(mid.x, mid.y) > edge;
                     return Ok((None, if stands { None } else { Some(vec![]) }));
                 }
@@ -958,6 +998,26 @@ impl State {
             },
         )
         .unwrap_or_else(|e| match e {});
+        let carried = |rests: &[Rest], i: usize, p: &[f64; 3]| {
+            rests.iter().any(|r| {
+                let (_, id, local, _) = &places[r.owner];
+                r.owner != i
+                    && carries(&r.bounds, *p)
+                    && match (&r.mesh, &models[id]) {
+                        (Some(m), _) => bears(m, |v| v, *p),
+                        (_, Some(m)) => bears(m.parts[r.part].body.mesh(), |v| local.to(v), *p),
+                        _ => false,
+                    }
+            })
+        };
+        // Furniture falls with the floor below it, a shelf does not hang on the
+        // wall behind it. Walls hold on to each other.
+        let props = places.iter().enumerate().map(|(i, place)| {
+            let up = place.1.starts_with("Th_") && sizes[i].lo.z > FLOOR;
+            let all = feet(&sizes[i]).into_iter();
+            all.filter(|p| up && carried(&rests, i, p)).collect()
+        });
+        let props: Vec<Vec<_>> = props.collect();
         let mut left = vec![];
         let mut lost: Vec<(usize, usize, Bounds)> = vec![];
         let mut again = HashMap::new();
@@ -977,9 +1037,6 @@ impl State {
                 ..r
             }));
         }
-        // What stood on something falls with it, a shelf does not hang on the
-        // wall behind it.
-        let props = props(places.len(), &bounds, &owners);
         let mut kept = left;
         loop {
             let held = held(&kept, |r, within| {
@@ -1007,15 +1064,13 @@ impl State {
                 .iter()
                 .enumerate()
                 .map(|(i, p)| {
-                    let small = lamps[i] || p.is_some() && long(i) < 2.;
-                    if small && left[i] < counts[i] {
+                    let small = lamps[i] || !p.is_empty() && long(i) < 2.;
+                    let ramp = models[&places[i].1].as_ref().is_some_and(|m| m.ramp);
+                    if (small || ramp) && left[i] < counts[i] {
                         return true;
                     }
-                    let Some([x, y, z]) = *p else { return false };
-                    ruin.sky(x, y) < z - 0.12
-                        || !rest
-                            .iter()
-                            .any(|r| r.owner != i && carries(&r.bounds, [x, y, z]))
+                    p.iter()
+                        .any(|p| ruin.sky(p[0], p[1]) < p[2] - 0.12 || !carried(&rest, i, p))
                 })
                 .collect();
             kept = vec![];
@@ -1042,6 +1097,13 @@ impl State {
             let mut boxes = vec![];
             if model.solid {
                 boxes = match &r.mesh {
+                    Some(m) if model.hull => {
+                        vec![Bounds::new(m.vertices.iter().map(|v| axes.back(*v)))]
+                    }
+                    None if model.hull => {
+                        let all = p.body.mesh().vertices.iter();
+                        vec![Bounds::new(all.map(|v| axes.back(local.to(*v))))]
+                    }
                     Some(m) => columns(m, |v| axes.back(v)),
                     None => columns(p.body.mesh(), |v| axes.back(local.to(v))),
                 };
@@ -1076,6 +1138,7 @@ impl State {
                 value,
                 origin: broken(p.origin),
                 boxes,
+                hull: model.hull,
             });
         }
         let standing: Vec<Bounds> = kept
@@ -1118,7 +1181,8 @@ impl State {
         let mut count = 0;
         for (key, pieces) in pools {
             let axes = shared(key);
-            for pieces in chunks(pieces) {
+            let (hulls, boxes) = pieces.into_iter().partition(|p| p.hull);
+            for pieces in chunks(boxes).into_iter().chain(chunks(hulls)) {
                 count += 1;
                 let id = format!("ThRuin{number}_{count}");
                 self.shared(&id, line, pieces)?;
@@ -1178,6 +1242,7 @@ impl State {
         let mut parts = vec![];
         let mut lines = vec![];
         let mut boxes = vec![];
+        let hull = pieces.first().is_some_and(|p| p.hull);
         let mut used: BTreeMap<String, Vec<Value>> = BTreeMap::new();
         for p in pieces {
             let mut v = p.value;
@@ -1185,11 +1250,7 @@ impl State {
             used.entry(p.mat).or_default().push(v["id"].clone());
             parts.push(v);
             lines.push(p.origin);
-            boxes.extend(
-                p.boxes
-                    .iter()
-                    .map(|b| json!({"lo":point(b.lo),"hi":point(b.hi)})),
-            );
+            boxes.extend(p.boxes);
         }
         let mut look = vec![];
         for (m, parts) in used {
@@ -1197,9 +1258,15 @@ impl State {
             value["parts"] = Value::Array(parts);
             look.push(value);
         }
+        let count = parts.len();
         let mut proto = json!({"model":{"v":1,"parts":parts},"look":{"materials":look}});
-        if !boxes.is_empty() {
-            proto["boxes"] = Value::Array(boxes);
+        if hull {
+            proto["colliders"] = json!(count);
+            proto["hull"] = json!(true);
+        } else if !boxes.is_empty() {
+            let all = fewer(boxes).into_iter();
+            let all = all.map(|b| json!({"lo":point(b.lo),"hi":point(b.hi)}));
+            proto["boxes"] = all.collect();
         }
         self.register(
             proto,
@@ -1295,6 +1362,7 @@ impl State {
                 value: json!({"shape":{"mesh":{"vertices":points,"triangles":mesh.triangles}}}),
                 origin: broken(p.origin),
                 boxes: vec![],
+                hull: false,
             });
         }
     }
@@ -1550,6 +1618,7 @@ fn lay(
             value: json!({"shape":{"mesh":{"vertices":points,"triangles":mesh.triangles}}}),
             origin: broken(p.origin),
             boxes: vec![],
+            hull: false,
         });
     }
 }
@@ -1712,6 +1781,31 @@ fn columns(mesh: &Mesh, to: impl Fn(Vec3) -> Vec3) -> Vec<Bounds> {
                 lo: Vec3::new(x0, y0, foot),
                 hi: Vec3::new(x1, y1, top),
             });
+        }
+    }
+    all
+}
+/// Join boxes that fill nearly the same space as one, such as the stones of a
+/// wall.
+fn fewer(mut all: Vec<Bounds>) -> Vec<Bounds> {
+    let volume = |b: &Bounds| (b.hi - b.lo).element_product();
+    let mut i = 0;
+    while i < all.len() {
+        let fits = (i + 1..all.len()).find(|j| {
+            // What the larger one fills by itself does not pay for a doorway.
+            let (a, b) = (&all[i], &all[*j]);
+            let shared = (a.hi.min(b.hi) - a.lo.max(b.lo)).max(Vec3::ZERO);
+            let filled = volume(a) + volume(b) - shared.element_product();
+            volume(&a.join(b)) - filled < 0.08 * volume(a).min(volume(b))
+        });
+        match fits {
+            // The larger box may take in those before it now.
+            Some(j) => {
+                all[i] = all[i].join(&all[j]);
+                all.remove(j);
+                i = 0;
+            }
+            None => i += 1,
         }
     }
     all
