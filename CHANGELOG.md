@@ -2,6 +2,61 @@
 
 This file follows the command line and file formats. Earlier measurements and design decisions remain in [the project history](docs/roadmap.md).
 
+## 1.5.0
+
+[Patch Notes auf Deutsch](docs/patchnotes-1.5.0.md)
+
+The largest update so far. Theo now builds whole places to live, fight and explore in.
+
+### Villages, walls and ruins
+
+* `village` and `town` make a whole place in one line: streets that follow the ground, furnished houses for different trades, a market, a church with its graves, gardens, farms and fields, in a town also a wall with gates. The answer counts what was asked for and gives the reason for what found no room.
+* `barrier` builds walls, fences, palisades and hedges along points, with gates, towers and corners at any angle.
+* `ruin=0..1` lets walls, halls, buildings and towers fall into believable ruins.
+* Ruins are solid only where something still stands. Floors, stairs and furniture fall together, and the answer names the rooms that are lost.
+
+### Dungeons and towers
+
+* Round rooms and towers with winding stairs you can walk (`tower`, `sides=`), whole dungeons in one line (`dungeon style= rooms= seed=`), and furniture for crypts, shrines and prison cells.
+* The way into a dungeon fits its style and surroundings, or is chosen with `gate=house|steps|vault|arch|tomb|barrow`.
+* Dungeons stay below the ground on hills and beside lower buildings: they go deeper where needed, or the message names the line.
+
+### Landscapes, trees and plants
+
+* `landscape W,D kind=desert`, `swamp`, `coast` or `volcano`, with their own ground, plants, light and sky, and `water=lava` for lakes and rivers of lava.
+* `hill X,Y height= top= slope=` raises hills and hollows that everything below it in the script stands on.
+* Coasts have closed cliffs, firm beaches, and groups of bushes, tall grass and wind-bent trees.
+* Forest trees `spruce`, `scots_pine`, `oak_tree`, `beech` and `linden` with seasons, snow, wind and three far forms, and whole forests with `cover=spruce|pines|leafy|mixed`. Light now shines through leaves in Godot.
+* Scattered trees keep a distance that suits their crowns, also from trees, rocks and fences of other lines. `groves=` gathers them in woods, `where=` chooses their places and puts them on the ground. The answer says how many found room and why.
+* Plants by name: bushes, ferns, flowers, palms, birch, willow, cacti, reeds, mushrooms, vegetables and more, with their own forms for the distance. `field` ploughs a piece of land along the terrain and plants wheat, corn, vines and other crops.
+* Grass is calmer while the camera moves, and the meadow ends in the colour of the ground.
+
+### Ways
+
+* `path` has modelled kinds `cobble`, `flagstones`, `stepping`, `boards` and `pebbles`, with `kerb=true`, `ruts=0..1` and `wear=0..1`. Crossings, forks and door steps join cleanly.
+
+### Things to use
+
+* Doors that open (`doors=true`, `put door`) in all eleven styles, chests with lids, lamps and fires to switch, seats and beds with places (`interactive`), and `usable` lines for own models.
+
+### Places for a game
+
+* `marks` finds reachable places for the start, enemies, camps, treasures, points of interest and rests, with patrol routes, and `mark` sets single ones. In dungeons and large buildings each room gets one enemy before a second, the entrance stays calm and a treasure lies at the goal. Godot gets `Marker3D` and `Path3D`, `--review` draws a plan of each storey.
+
+### Checks
+
+* `--check` notices things in odd places, such as a gravestone in a bedroom, a bed under the open sky or a shelf that faces a wall. `site` names open places, `fits` says where a model belongs, and `odd=true` keeps what is meant so.
+* It also finds doors and lids that hit something or close the way.
+* New findings: `buried` for plants and stones below the ground, `floating` for trees that hang in the air, `flooded` for cellars under water, `steep` for hills too steep to climb, `exposed` for dungeon rooms that show above the ground.
+
+### Large worlds and speed
+
+* `origin=` and `theo join` put several areas side by side and stream them as one. Houses, rocks and trees stay visible while their tile is not loaded.
+* An open script checks and exports only what changed, houses are built on all cores, and finished parts are kept for the next start (`THEO_CACHE`). Results stay byte for byte the same.
+* Windows of distant buildings show a lit room instead of a dark hole. `windows = false` on the world node switches it off.
+* A world of 1000 x 1000 m with a village of 40 furnished houses, a castle ruin, a dungeon and about 1,500 trees is checked in about 10 seconds and ready for Godot in about 14 (Ryzen 9 7950X, nothing kept from before). A world can hold 4,096 models and 128 MiB of written-out script, and `library.glb` stores equal parts of different models once.
+* Streets of villages and towns need about a quarter to a half of the draw calls in Godot, and wide forests far fewer. The ground far away no longer shows a repeating stripe pattern.
+
 ## 1.4.3
 
 [Patch Notes auf Deutsch](docs/patchnotes-1.4.3.md)

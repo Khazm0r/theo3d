@@ -1,6 +1,6 @@
-# Theo3D 1.4.3
+# Theo3D 1.5.0
 
-[English](README.md) · [TheoScript](#theoscript) · [Beispiele](examples) · [Neuerungen](docs/patchnotes-1.4.3.md) · [MIT](LICENSE)
+[English](README.md) · [TheoScript](#theoscript) · [Beispiele](examples) · [Neuerungen](docs/patchnotes-1.5.0.md) · [MIT](LICENSE)
 
 Theo3D baut aus kurzen Textdateien geprüfte 3D-Modelle und ganze Szenen. Du beschreibst einen Ort in wenigen Zeilen, siehst dir Theos Bilder an, änderst eine Zeile und exportierst das Ergebnis für Godot oder jedes Programm, das glTF liest. Theo läuft lokal auf der CPU oder einer Vulkan-GPU und ist für Menschen ebenso gedacht wie für KI-Agenten, etwa Codex oder Claude.
 
@@ -66,6 +66,21 @@ theo script examples/script/court.ths -o game --godot-only
 ```
 
 Der zweite Befehl rendert zwei Ansichten, `look/world.png` und `look/angle.png`, und schreibt einen kurzen Bericht. Der dritte erzeugt `world.tscn`, `world.gd` und `library.glb`. Kopiere diesen Ordner in ein Godot-4-Projekt und setze `world.tscn` in deine Szene. Ohne `--godot-only` bekommst du `world.glb` für andere Programme.
+
+### Ein Dorf in einer Zeile
+
+![Ein Dorf mit Feldern zwischen einer Burgruine auf dem Hügel und dem Meer](docs/1.5.0/village.png)
+
+```text
+world Coast seed=7
+landscape 1000,1000 kind=coast height=24 ground=meadow
+hill -318,-256 height=18 top=125,145 slope=.3
+village Aubach houses=40 at=-60,-120
+dungeon Crypt style=stone rooms=12 at=-325,-300
+marks start enemies=30 camps=4 treasures=8 routes=6
+```
+
+`village` legt Straßen, eingerichtete Häuser, Markt, Kirche, Gärten und Felder an. `town` baut einen größeren Ort mit Stadtmauer, `barrier` und `ruin=` ergeben eine Burgruine, und `marks` findet erreichbare Plätze für Gegner und Schätze. Die Antwort sagt, was gebaut wurde, und nennt den Grund für alles, was keinen Platz fand. [Alle Wörter mit ihren Optionen](docs/areas.md)
 
 ### Eigene Formen
 
@@ -204,7 +219,7 @@ theo world examples/world/hamlet.json -o village --preview --look examples/world
 
 * **Agenten:** [Anleitung](AGENTS.md) · [Skill zum Modellieren](skills/theo/SKILL.md) · [optionaler MCP-Adapter](tools/mcp/README.md) · [zwei Rechner abgleichen](docs/abgleich.md) · [lokale Nutzung](docs/lokal.md)
 * **Sprache und Formate:** [Kurzsprache](skills/theo/references/sprache.md) · [Einheiten und Parameter](skills/theo/references/v3.md) · [JSON und Sitzungen](skills/theo/references/protokoll.md) · [Kamera und Bilder](skills/theo/references/bilder.md)
-* **Versionen:** [Patch Notes 1.4.3](docs/patchnotes-1.4.3.md) · [alle Änderungen](CHANGELOG.md)
+* **Versionen:** [Patch Notes 1.5.0](docs/patchnotes-1.5.0.md) · [alle Änderungen](CHANGELOG.md)
 * **Hintergrund:** [Messwerte](docs/ergebnisse-1.3.md) · [Messprotokoll](docs/benchmarks.md) · [Architektur](docs/architektur.md) · [Projektgeschichte](docs/roadmap.md)
 
 Wenn du an Theo selbst arbeitest, starte `cargo test --workspace --locked` und lies die [Entwickleranleitung](CONTRIBUTING.md).

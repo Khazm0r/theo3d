@@ -1,6 +1,6 @@
-# Theo3D 1.4.3
+# Theo3D 1.5.0
 
-[Deutsch](README.de.md) · [TheoScript](#theoscript) · [Examples](examples) · [Changelog](CHANGELOG.md#141) · [MIT](LICENSE)
+[Deutsch](README.de.md) · [TheoScript](#theoscript) · [Examples](examples) · [Changelog](CHANGELOG.md#150) · [MIT](LICENSE)
 
 Theo3D turns short text files into checked 3D models and complete scenes. Describe a place in a few lines, look at the pictures Theo renders, change a line and export the result for Godot or any program that reads glTF. It runs locally on the CPU or a Vulkan GPU and is made for people as well as for coding agents such as Codex and Claude.
 
@@ -66,6 +66,21 @@ theo script examples/script/court.ths -o game --godot-only
 ```
 
 The second command renders two views, `look/world.png` and `look/angle.png`, and a short report. The third writes `world.tscn`, `world.gd` and `library.glb`. Copy that folder into a Godot 4 project and place `world.tscn` in your scene. Without `--godot-only` you get `world.glb` for other programs.
+
+### A village in one line
+
+![A village with fields between a castle ruin on a hill and the sea](docs/1.5.0/village.png)
+
+```text
+world Coast seed=7
+landscape 1000,1000 kind=coast height=24 ground=meadow
+hill -318,-256 height=18 top=125,145 slope=.3
+village Aubach houses=40 at=-60,-120
+dungeon Crypt style=stone rooms=12 at=-325,-300
+marks start enemies=30 camps=4 treasures=8 routes=6
+```
+
+`village` lays streets, furnished houses, a market, a church, gardens and fields. `town` builds a larger place with a wall, `barrier` and `ruin=` make a castle ruin, and `marks` finds reachable places for enemies and treasures. The answer says what was built and names the reason for everything that found no room. [Every word with its options](docs/areas.md)
 
 ### Your own shapes
 
@@ -203,7 +218,7 @@ theo world examples/world/hamlet.json -o village --preview --look examples/world
 ## Documentation
 
 * **Agents:** [instructions](AGENTS.md) · [modelling skill](skills/theo/SKILL.md) · [optional MCP adapter](tools/mcp/README.md) · [comparing two computers (German)](docs/abgleich.md)
-* **Versions:** [changelog](CHANGELOG.md) · [patch notes 1.4.3 (German)](docs/patchnotes-1.4.3.md)
+* **Versions:** [changelog](CHANGELOG.md) · [patch notes 1.5.0 (German)](docs/patchnotes-1.5.0.md)
 * **Background:** [measurements and limits](docs/results.md) · [compact GLB files](docs/meshopt.md) · [project history](docs/roadmap.md)
 
 To work on Theo itself, run `cargo test --workspace --locked` and read [Contributing](CONTRIBUTING.md). Maintainers find the release steps in [docs/release.md](docs/release.md).
