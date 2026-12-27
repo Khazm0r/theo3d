@@ -191,6 +191,15 @@ batches = {}"#,
     if !ends.is_empty() {
         writeln!(scene, "ends = {{{}}}", ends.join(", ")).unwrap();
     }
+    let open: std::collections::BTreeSet<_> = (batches.iter().enumerate())
+        .filter(|(i, _)| far.of.get(*i).copied().flatten().is_none())
+        .map(|(_, b)| b.model)
+        .collect();
+    let casts = far.casts.iter().filter(|(i, _)| open.contains(i));
+    let casts: Vec<_> = casts.map(|(i, k)| format!("{i}, {k}")).collect();
+    if !casts.is_empty() {
+        writeln!(scene, "casts = PackedInt32Array({})", casts.join(", ")).unwrap();
+    }
     let near = dense(job, models, batches);
     if !near.is_empty() {
         let near: Vec<_> = near.iter().map(usize::to_string).collect();
@@ -217,17 +226,26 @@ batches = {}"#,
                         .iter()
                         .map(|m| json!(m))
                         .chain(row.map(|v| json!(cut(v))))
+                        .chain([json!(h.near), json!(h.shade)])
                         .collect::<Vec<_>>()
                 )
             })
             .collect();
         writeln!(
             scene,
-            "homes = {}\nreach = {:.1}",
+            "homes = {}\nreach = {:.1}\nmiddle = {:.1}",
             json!(homes),
-            super::far::REACH
+            super::far::REACH,
+            super::far::NEAR
         )
         .unwrap();
+        let own: std::collections::BTreeSet<_> = super::lamps::bearers(job, models).collect();
+        let bare = batches.iter().enumerate().filter(|(i, b)| {
+            let home = far.of.get(*i).copied().flatten();
+            home.is_some_and(|h| own.contains(&b.model) || far.homes[h].inside.contains(&b.model))
+        });
+        let bare: Vec<_> = bare.map(|(i, _)| i.to_string()).collect();
+        writeln!(scene, "bare = PackedInt32Array({})", bare.join(", ")).unwrap();
         windows::rows(scene, far, lamps);
     }
 }

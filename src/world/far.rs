@@ -12,8 +12,20 @@ use theo_render::{Face, JoinedMesh, Library, Swatches};
 /// Metres between the camera and the hull of a building from which on its
 /// simple model is drawn.
 pub(super) const REACH: f32 = 90.;
+/// The same for a model with finer corners, which stands in for the parts of a
+/// building from here on. Its doors stay things to use.
+pub(super) const NEAR: f32 = 35.;
 /// Corners within this distance fall together, less than a pixel at `REACH`.
 const CELL: f64 = 0.06;
+/// The same at `NEAR`.
+const FINE: f64 = 0.025;
+/// Metres between the corners of a beam that become one in the body that casts
+/// the shadow, which shows no bevel.
+const BEVEL: f64 = 0.03;
+/// Surfaces from which on a thing in the open has a body for its shadow, and
+/// triangles up to which that is less work than they are.
+const SURFACES: usize = 3;
+const HEAVY: usize = 20_000;
 /// Metres around the rooms that belong to a building: walls, eaves, steps.
 const AROUND: f64 = 3.;
 /// Things smaller than this are not drawn at `REACH`, see `small` in world.gd.
@@ -92,6 +104,13 @@ pub(super) struct Home {
     pub radius: f64,
     pub model: usize,
     pub rooms: Vec<Room>,
+    /// Number of the finer model.
+    pub near: usize,
+    /// Number of the body that casts its shadow.
+    pub shade: usize,
+    /// Models of which that body lacks a copy: small ones and what stands in
+    /// a closed room.
+    pub inside: BTreeSet<usize>,
 }
 /// A closed room, whose contents are missing in the simple model. The game
 /// pretends a room behind its windows, see `windows.rs`.
@@ -113,6 +132,12 @@ pub(super) struct Far {
     /// Number in `homes` for every batch.
     pub of: Vec<Option<usize>>,
     pub meshes: Vec<Arc<JoinedMesh>>,
+    pub nears: Vec<Arc<JoinedMesh>>,
+    pub shades: Vec<Arc<JoinedMesh>>,
+    /// Models and their levels of things in the open that have a body of one
+    /// surface for their shadow, and these.
+    pub casts: Vec<(usize, usize)>,
+    pub bodies: Vec<Arc<JoinedMesh>>,
     /// The same buildings in one colour per corner, for areas in tiles.
     pub afar: Vec<Arc<JoinedMesh>>,
     /// For the next revision of an open scene.
@@ -151,7 +176,12 @@ pub(super) struct Kept {
     /// rooms and things.
     shells: HashMap<u128, (Key, Vec<Room>)>,
     drawn: HashMap<Key, Drawn>,
+    shades: HashMap<Key, Arc<JoinedMesh>>,
+    casts: Casts,
 }
+/// Bodies for the shadow of things in the open by recipe and level, None
+/// where a level does better without.
+type Casts = HashMap<(u128, usize), Option<Arc<JoinedMesh>>>;
 /// The visible faces of a building and the things that they belong to.
 #[derive(Clone)]
 struct Drawn {
@@ -159,6 +189,8 @@ struct Drawn {
     mesh: Option<Arc<JoinedMesh>>,
     faces: Arc<Vec<Face>>,
     seen: Key,
+    /// The finer model, None if it comes from another start of the program.
+    near: Option<Arc<JoinedMesh>>,
     /// The form for even greater distances, once tiles have asked for it.
     afar: Option<Arc<JoinedMesh>>,
 }
@@ -206,6 +238,7 @@ impl Keep for Drawn {
             mesh: None,
             faces: Arc::new(faces),
             seen: Keep::read(from)?,
+            near: None,
             afar: None,
         })
     }
@@ -239,6 +272,8 @@ impl Keep for Kept {
             solid: Keep::read(from)?,
             shells: Keep::read(from)?,
             drawn: read_large(from)?,
+            shades: HashMap::new(),
+            casts: Casts::new(),
         })
     }
 }
@@ -268,6 +303,7 @@ impl Far {
             .map(|b| b.model)
             .collect();
         let recipes = scene.recipes(&used);
+        let past = last.map(|k| &k.casts);
         let last = last.filter(|k| recipes.as_ref() == Some(&k.recipes));
         // Nothing of them is needed while no building changes.
         let loaded = OnceLock::new();
@@ -310,9 +346,14 @@ impl Far {
         let mut numbers = vec![None; things.len()];
         for (i, (b, items)) in buildings.0.iter().zip(&mut things).enumerate() {
             let first = b.rooms[0];
+            let mut inside = BTreeSet::new();
             items.retain(|p| {
                 let size = models[p.model].bounds.max - models[p.model].bounds.min;
-                size.length() * p.scale as f64 >= SMALL
+                let large = size.length() * p.scale as f64 >= SMALL;
+                if !large {
+                    inside.insert(p.model);
+                }
+                large
             });
             // Their chunks depend on where the building stands.
             items.sort_by_cached_key(|p| {
@@ -334,6 +375,9 @@ impl Far {
                 radius: (hull.max - middle).length(),
                 model: i,
                 rooms: vec![],
+                near: 0,
+                shade: 0,
+                inside,
             });
         }
         // Most houses of a street are equal from outside, whatever stands in
@@ -368,15 +412,22 @@ impl Far {
                 })
             })
             .collect();
-        // Both forms of every new one, and each from all sides.
+        // Things that move or carry a light cast a shadow of their own.
+        let own: HashSet<_> = super::lamps::bearers(job, models)
+            .chain((0..models.len()).filter(|i| super::usable::moving(job, *i)))
+            .collect();
+        // All forms of every new one, and each from all sides.
         let mut wanted = vec![];
         for (n, i) in firsts.iter().enumerate() {
             let old = last.and_then(|k| k.drawn.get(&shells[*i]));
             if old.is_none() {
-                wanted.push((n, false));
+                wanted.push((n, Form::Far));
+            }
+            if old.is_none_or(|d| d.near.is_none()) {
+                wanted.push((n, Form::Near));
             }
             if tiled && old.is_none_or(|d| d.afar.is_none()) {
-                wanted.push((n, true));
+                wanted.push((n, Form::Afar));
             }
         }
         let of_kind = |n: usize| each(&homes[firsts[n]]);
@@ -384,16 +435,21 @@ impl Far {
             wanted.iter(),
             usize::MAX,
             |w| of_kind(w.0).1.len(),
-            |_, &(n, afar)| {
+            |_, &(n, form)| {
                 let (b, items) = of_kind(n);
                 let (palette, parts) = load();
-                Ok::<_, std::convert::Infallible>(if afar {
-                    let large = |p: &&&Instance| super::afar::seen(models, p.model, p.scale);
-                    let items: Vec<_> = items.iter().filter(large).copied().collect();
-                    Simple::new(b, items, parts, palette, super::afar::CELL)
-                } else {
-                    Simple::new(b, items.clone(), parts, palette, CELL)
-                })
+                let some = |keep: &dyn Fn(&Instance) -> bool| -> Vec<_> {
+                    items.iter().filter(|p| keep(p)).copied().collect()
+                };
+                let (items, size) = match form {
+                    Form::Far => (items.clone(), CELL),
+                    Form::Near => (some(&|p| !super::usable::moving(job, p.model)), FINE),
+                    Form::Afar => (
+                        some(&|p| super::afar::seen(models, p.model, p.scale)),
+                        super::afar::CELL,
+                    ),
+                };
+                Ok::<_, std::convert::Infallible>(Simple::new(b, items, parts, palette, size))
             },
         );
         let Ok(simple) = simple;
@@ -414,7 +470,7 @@ impl Far {
             |i, (s, shown)| {
                 let (faces, seen) = s.finish(shown);
                 let palette = &load().0;
-                let mesh = if wanted[i].1 {
+                let mesh = if wanted[i].1 == Form::Afar {
                     JoinedMesh::painted(palette, &faces)
                 } else {
                     JoinedMesh::from_faces(palette, &faces)
@@ -430,16 +486,17 @@ impl Far {
                     mesh: None,
                     faces: Arc::default(),
                     seen: Key::new(),
+                    near: None,
                     afar: None,
                 })
             })
             .collect();
-        for ((n, afar), (faces, seen, mesh)) in wanted.into_iter().zip(done) {
+        for ((n, form), (faces, seen, mesh)) in wanted.into_iter().zip(done) {
             let one = &mut drawn[n];
-            if afar {
-                one.afar = Some(mesh);
-            } else {
-                (one.faces, one.seen, one.mesh) = (Arc::new(faces), seen, Some(mesh));
+            match form {
+                Form::Far => (one.faces, one.seen, one.mesh) = (Arc::new(faces), seen, Some(mesh)),
+                Form::Near => one.near = Some(mesh),
+                Form::Afar => one.afar = Some(mesh),
             }
         }
         for d in drawn.iter_mut().filter(|d| d.mesh.is_none()) {
@@ -449,7 +506,18 @@ impl Far {
         let mut known = HashMap::<Key, usize>::new();
         let mut meshes = vec![];
         let mut afar = vec![];
+        let mut nears = vec![];
+        let mut fine = HashMap::<usize, usize>::new();
+        let mut bodies = vec![];
         for ((home, kind), rooms) in homes.iter_mut().zip(kinds).zip(&rooms) {
+            let (b, items) = each(home);
+            let (body, inside) = body(b.rooms[0], items, models, rooms, &own);
+            bodies.push(body);
+            home.inside.extend(inside);
+            home.near = *fine.entry(kind).or_insert_with(|| {
+                nears.extend(drawn[kind].near.clone());
+                nears.len() - 1
+            });
             home.rooms = rooms.clone();
             let Drawn { mesh, seen, .. } = &drawn[kind];
             let next = meshes.len();
@@ -459,7 +527,38 @@ impl Far {
                 afar.extend(drawn[kind].afar.clone());
             }
         }
+        // Kinds of bodies, in the order of the buildings.
+        let mut numbers_of = HashMap::<&Key, usize>::new();
+        let mut firsts_of = vec![];
+        for (i, (home, body)) in homes.iter_mut().zip(&bodies).enumerate() {
+            home.shade = *numbers_of.entry(body).or_insert_with(|| {
+                firsts_of.push(i);
+                firsts_of.len() - 1
+            });
+        }
+        let made = theo_geom::try_parts(
+            firsts_of.iter(),
+            usize::MAX,
+            |i| bodies[**i].len(),
+            |_, &i| {
+                let old = last.and_then(|k| k.shades.get(&bodies[i])).cloned();
+                Ok::<_, std::convert::Infallible>(old.unwrap_or_else(|| {
+                    let (palette, parts) = load();
+                    Arc::new(cast(&bodies[i], parts, palette))
+                }))
+            },
+        );
+        let Ok(shades) = made;
+        let (casts, open_bodies, seen) = if homes.is_empty() {
+            Default::default()
+        } else {
+            open(job, scene, batches, past)
+        };
         let kept = recipes.map(|recipes| Kept {
+            casts: seen,
+            shades: (firsts_of.iter().zip(&shades))
+                .map(|(i, m)| (bodies[*i].clone(), m.clone()))
+                .collect(),
             recipes,
             solid,
             drawn: (firsts.iter().zip(drawn))
@@ -477,6 +576,10 @@ impl Far {
                 .map(|h| h.and_then(|h: usize| numbers[h]))
                 .collect(),
             meshes,
+            nears,
+            shades,
+            casts,
+            bodies: open_bodies,
             afar,
             kept,
         }
@@ -487,12 +590,187 @@ impl Far {
         for i in 0..first {
             all.share_level(library, i, None);
         }
-        let n = first + self.meshes.len();
-        for (i, m) in std::mem::take(&mut self.meshes).into_iter().enumerate() {
-            all.share(format!("F{i:03}"), m);
+        let mut n = first;
+        for (letter, list) in [
+            ('F', &mut self.meshes),
+            ('N', &mut self.nears),
+            ('S', &mut self.shades),
+        ] {
+            n += list.len();
+            for (i, m) in std::mem::take(list).into_iter().enumerate() {
+                all.share(format!("{letter}{i:03}"), m);
+            }
+        }
+        for ((i, k), m) in self.casts.iter().zip(std::mem::take(&mut self.bodies)) {
+            n += 1;
+            all.share(format!("D{i:03}L{k}"), m);
         }
         (all, n)
     }
+}
+
+/// Bodies of one surface for the shadows of things with many, which are drawn
+/// again for each part of the shadow of the sun.
+fn open(
+    job: &Job,
+    scene: &super::Built,
+    batches: &[Batch],
+    known: Option<&Casts>,
+) -> (Vec<(usize, usize)>, Vec<Arc<JoinedMesh>>, Casts) {
+    let models = &scene.models;
+    // `Lights` puts these on a layer of their own.
+    let lamps: HashSet<_> = super::lamps::bearers(job, models).collect();
+    let used: BTreeSet<_> = (batches.iter())
+        .filter(|b| b.home.is_none() && plain(job, models, b.model) && !lamps.contains(&b.model))
+        .map(|b| b.model)
+        .collect();
+    let recipes: HashMap<_, _> = scene.recipes(&used).into_iter().flatten().collect();
+    let list: Vec<_> = (used.iter())
+        .flat_map(|&i| (0..models[i].levels.len()).map(move |k| (i, k)))
+        .collect();
+    let made = theo_geom::try_parts(
+        list.iter(),
+        usize::MAX,
+        |(i, k)| models[*i].levels[*k].triangles,
+        |_, &(i, k)| {
+            let old = recipes.get(&i).and_then(|r| known?.get(&(*r, k)));
+            Ok::<_, std::convert::Infallible>(old.cloned().unwrap_or_else(|| {
+                let mut palette = Swatches::default();
+                let mesh = scene.catalog.library.mesh(models[i].levels[k].mesh);
+                let faces = mesh.faces(&mut palette)?;
+                let looks: HashSet<_> = faces.iter().map(|f| f.material).collect();
+                let still = !looks.iter().any(|m| palette.moves(*m));
+                (looks.len() >= SURFACES && faces.len() <= HEAVY && still).then(|| {
+                    let dark = faces.iter().filter(|f| !palette.clear(f.material));
+                    Arc::new(JoinedMesh::shade(dark.map(|f| f.corners)))
+                })
+            }))
+        },
+    );
+    let Ok(made) = made;
+    let seen = (list.iter().zip(&made))
+        .filter_map(|((i, k), m)| Some(((*recipes.get(i)?, *k), m.clone())))
+        .collect();
+    let (casts, bodies) = (list.into_iter().zip(made))
+        .filter_map(|(at, m)| Some((at, m?)))
+        .unzip();
+    (casts, bodies, seen)
+}
+
+/// Which simple model of a building.
+#[derive(Clone, Copy, PartialEq)]
+enum Form {
+    Far,
+    Near,
+    Afar,
+}
+
+/// Place of a thing in whole millimetres, its turn in thousandths of a degree.
+fn place(first: &Zone, p: &Instance) -> [i64; 6] {
+    let (at, turn) = seen(first, super::point(p.at), p.yaw as f64);
+    let [x, y, z, turn] = [at.x, at.y, at.z, turn].map(|v| (v * 1000.).round() as i64);
+    let scale = i64::from(p.scale.to_bits());
+    [p.model as i64, x, y, z, turn, scale]
+}
+
+/// Everything of a building that casts a shadow as a part of it, and the
+/// models of which a copy does not: things in a closed `room` are hidden from
+/// the sun, and nobody sees the shadow of a small thing from afar.
+fn body(
+    first: &Zone,
+    items: &[&Instance],
+    models: &[Model],
+    rooms: &[Room],
+    own: &HashSet<usize>,
+) -> (Key, BTreeSet<usize>) {
+    let mut inside = BTreeSet::new();
+    let mut key = Key::new();
+    for p in items.iter().filter(|p| !own.contains(&p.model)) {
+        let ends = models[p.model].bounds;
+        let (at, turn) = seen(first, super::point(p.at), p.yaw as f64);
+        let (s, c) = libm::sincos(turn.to_radians());
+        let hidden = rooms.iter().any(|r| {
+            let (rs, rc) = libm::sincos(r.turn.to_radians());
+            (0..8).all(|k| {
+                let pick = |n: usize, a: f64, b: f64| if k >> n & 1 == 0 { a } else { b };
+                let v = Vec3::new(
+                    pick(0, ends.min.x, ends.max.x),
+                    pick(1, ends.min.y, ends.max.y),
+                    pick(2, ends.min.z, ends.max.z),
+                ) * p.scale as f64;
+                let d = at + Vec3::new(c * v.x - s * v.y, s * v.x + c * v.y, v.z) - r.at;
+                let (x, y) = (rc * d.x + rs * d.y, rc * d.y - rs * d.x);
+                // Beams reach a little into the walls.
+                x.abs() < 0.5 * r.size.x + 0.03
+                    && y.abs() < 0.5 * r.size.y + 0.03
+                    && d.z > -0.05
+                    && d.z < r.size.z + 0.03
+            })
+        });
+        if hidden {
+            inside.insert(p.model);
+        } else {
+            key.push(place(first, p));
+        }
+    }
+    key.sort_unstable();
+    (key, inside)
+}
+
+/// The faces of a model that stop the light, without the bevels. Corners of
+/// different pieces stay where they are, or light would find a gap.
+fn blunt(part: &Part, palette: &Swatches) -> Vec<[Vec3; 3]> {
+    type Cell = [i32; 3];
+    let mut kept = HashMap::<(usize, u32, Cell), Vec<Vec3>>::new();
+    let mut known = HashSet::new();
+    let mut all = vec![];
+    for f in part.faces.iter().filter(|f| !palette.clear(f.material)) {
+        let corners = f.corners.map(|v| {
+            let v = super::point(v);
+            let [x, y, z] = [v.x, v.y, v.z].map(|v| (v / BEVEL).floor() as i32);
+            let key = |a, b, c| (f.material, f.body.to_bits(), [x + a, y + b, z + c]);
+            let near = (0..27).find_map(|k| {
+                let list = kept.get(&key(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1))?;
+                list.iter().find(|p| (**p - v).length() < BEVEL).copied()
+            });
+            near.unwrap_or_else(|| {
+                kept.entry(key(0, 0, 0)).or_default().push(v);
+                v
+            })
+        });
+        // Both sides stop the light, so one of two equal faces is enough.
+        let mut same = corners.map(|p| [p.x, p.y, p.z].map(|v| (v + 0.).to_bits()));
+        same.sort_unstable();
+        if same[0] != same[1] && same[1] != same[2] && known.insert(same) {
+            all.push(corners);
+        }
+    }
+    all
+}
+
+/// All these things as one body.
+fn cast(things: &Key, parts: &Parts, palette: &Swatches) -> JoinedMesh {
+    let mut blunts = HashMap::new();
+    let mut all = vec![];
+    for [model, x, y, z, turn, scale] in things {
+        let at = Vec3::new(*x as f64, *y as f64, *z as f64) / 1000.;
+        let (s, c) = libm::sincos((*turn as f64 / 1000.).to_radians());
+        let size = f64::from(f32::from_bits(*scale as u32));
+        let model = *model as usize;
+        let Some(part) = &parts[&model] else {
+            continue;
+        };
+        let faces = (blunts.entry(model)).or_insert_with(|| blunt(part, palette));
+        for f in faces {
+            all.push(f.map(|v| {
+                let v = v * size;
+                let p = at + Vec3::new(c * v.x - s * v.y, s * v.x + c * v.y, v.z);
+                // Neighbours meet in the same corner.
+                [p.x, p.y, p.z].map(|v| ((v * 1000.).round() / 1000.) as f32)
+            }));
+        }
+    }
+    JoinedMesh::shade(all)
 }
 
 /// A face of the placement with this number, its corners and normals.

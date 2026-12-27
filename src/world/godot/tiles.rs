@@ -96,6 +96,9 @@ pub(super) fn split(
         });
         tile.add(b, home);
     }
+    for part in tiles.values_mut().chain([&mut rest]) {
+        part.far.casts = far.casts.clone();
+    }
     for t in things {
         let at = t.at();
         let tile = tiles.entry(place(t.home, [at.x, at.y])).or_default();

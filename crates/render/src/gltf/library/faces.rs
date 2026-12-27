@@ -31,6 +31,19 @@ impl Swatches {
     }
 }
 
+impl Swatches {
+    /// Whether the shader of a game engine moves it, as wind and waves do.
+    pub fn moves(&self, material: usize) -> bool {
+        self.effects[material].optics.water
+            || (self.materials[material]["name"].as_str()).is_some_and(|n| n.starts_with("Sway"))
+    }
+    /// Whether light passes through it, so that it casts no shadow.
+    pub fn clear(&self, material: usize) -> bool {
+        self.effects[material].optics.glass.is_some()
+            || self.materials[material]["alphaMode"] == "BLEND"
+    }
+}
+
 pub(super) const RECORD: usize = 24;
 /// Triangles of one material and the numbers of their corners so far.
 type Growing = (Group, HashMap<Vec<u8>, u32>);
@@ -142,6 +155,23 @@ impl JoinedMesh {
         }
         mesh.optimize();
         mesh
+    }
+    /// Triangles that only cast a shadow: one surface with two sides, whose
+    /// corners share a normal, so that each place is stored once.
+    pub fn shade(corners: impl IntoIterator<Item = [[f32; 3]; 3]>) -> Self {
+        let mut palette = Swatches::default();
+        palette
+            .materials
+            .push(serde_json::json!({"name":"ThShade","doubleSided":true}));
+        palette.effects.push(Default::default());
+        palette.marked.push(false);
+        let faces = corners.into_iter().map(|corners| Face {
+            material: 0,
+            corners,
+            normals: [[0., 0., 1.]; 3],
+            body: 0.,
+        });
+        Self::from_faces(&palette, &faces.collect::<Vec<_>>())
     }
     /// Add the surfaces of a mesh without pictures behind those of this one.
     pub fn append(&mut self, other: Self) {

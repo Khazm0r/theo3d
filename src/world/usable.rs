@@ -120,6 +120,11 @@ impl Thing {
     }
 }
 
+/// Whether the copies of this model are nodes of their own in a game.
+pub(super) fn moving(job: &Job, model: usize) -> bool {
+    job.prototypes[model].usable.iter().any(|u| u.way.apart())
+}
+
 /// Take the parts that move or burn out of the batches of a game.
 pub(super) fn apart(
     job: &Job,
@@ -133,6 +138,7 @@ pub(super) fn apart(
     let mut rest = vec![];
     let mut homes = Far {
         homes: far.homes.clone(),
+        casts: far.casts.clone(),
         ..Far::default()
     };
     let mut things: Vec<Thing> = vec![];
@@ -141,7 +147,7 @@ pub(super) fn apart(
     for (i, b) in batches.iter().enumerate() {
         let home = far.of.get(i).copied().flatten();
         let proto = &job.prototypes[b.model];
-        let own = proto.usable.iter().any(|u| u.way.apart());
+        let own = moving(job, b.model);
         if let Some(usage) = proto.usable.first() {
             for p in &b.items {
                 let [x, y, z] = p.at;

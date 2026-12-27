@@ -44,7 +44,16 @@ extends Node3D
 ## Buildings far away are drawn as one simple model: its number, the middle and
 ## radius of the building, its place and turn.
 @export var homes: Array
-## Metres from a building at which that happens, 0 never.
+## Metres from a building at which a model with fine edges stands in for its
+## hundred parts, 0 never. Its doors stay things to use.
+@export var middle := 0.0
+## One body casts the shadow of a whole building. These batches are not in it:
+## lamps, small things and the furniture, which cast their own close by.
+@export var bare: PackedInt32Array
+## Models in the open and their levels with a body for the shadow, which has
+## one surface instead of many.
+@export var casts: PackedInt32Array
+## Metres from a building at which it does, 0 never.
 @export var reach := 0.0
 ## Open windows of distant buildings show a pretended room with its lamp,
 ## computed by one shader, instead of a dark hole.
@@ -69,6 +78,13 @@ extends Node3D
 var draws: Array[MultiMeshInstance3D] = []
 var _houses: Array[MeshInstance3D] = []
 var _own: Array = []
+var _shades: Array[MeshInstance3D] = []
+# Metres at which the shadow of a batch ends, and materials by what they show.
+var _dim := PackedFloat32Array()
+# Bodies for the shadow by model and level, and the draws of them by batch.
+var _bodies := {}
+var _twins := {}
+var _same := {}
 # The pretended rooms of each building, or null.
 var _behind: Array[MultiMeshInstance3D] = []
 var _pretended: Array[MultiMeshInstance3D] = []
@@ -86,6 +102,13 @@ var _models: Array = []
 ## distance from which on a level counts as distant.
 const WOOD := 128.0
 const WOODS := 100.0
+## Metres at which furniture stops to cast a shadow, and the same for things
+## in the open as a multiple of their size.
+const INDOORS := 8.0
+const SHADE := 100.0
+## Metres that the camera goes between two changes. Each one lets the engine
+## draw the shadows of the lamps around it anew, so all come at once.
+const PACE := 1.0
 var _woods: Array[Dictionary] = []
 # The wood of a batch, the batches it draws now and the woods to renew.
 var _wood_of := {}
@@ -169,6 +192,12 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
             levels[i] = limits
         _models.append(meshes)
         _rest(4)
+    for k in range(0, casts.size(), 2):
+        var body := resources.find_child("D%03dL%d" % [casts[k], casts[k + 1]], true, false) as MeshInstance3D
+        if body:
+            _bodies[Vector2i(casts[k], casts[k + 1])] = body.mesh
+        _rest(1)
+    var shaded: bool = not homes.is_empty() and homes[0].size() > 10
     for i in homes.size():
         var item := resources.find_child("F%03d" % int(homes[i][0]), true, false) as MeshInstance3D
         if item == null or item.mesh == null:
@@ -184,12 +213,26 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
         if form:
             house.set_meta("near", house.mesh)
             house.set_meta("simple", form)
+        if shaded:
+            house.set_meta("far", house.mesh)
+            var fine := resources.find_child("N%03d" % int(home[9]), true, false) as MeshInstance3D
+            house.set_meta("middle", _dress(fine.mesh))
+            house.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            var shade := MeshInstance3D.new()
+            shade.name = "Shade%d" % i
+            shade.mesh = (resources.find_child("S%03d" % int(home[10]), true, false) as MeshInstance3D).mesh
+            shade.transform = house.transform
+            shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+            shade.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+            add_child(shade)
+            _shades.append(shade)
         add_child(house)
         _rest(1)
         _houses.append(house)
         _own.append([])
     if _houses.size() != homes.size():
         homes = []
+        shaded = false
     if windows and room and not homes.is_empty():
         _furnish()
     resources.free()
@@ -220,6 +263,9 @@ func prepare(camera: Vector3, gate: Semaphore = null) -> void:
             _bear(draw)
         draw.multimesh = instances
         add_child(draw)
+        _dim.append(_shadow(draw, batch, shaded))
+        if not is_inf(_dim[-1]) and batch.size() < 8:
+            _pair(draw, int(batch[0]))
         draws.append(draw)
         _centers.append(Vector3(batch[3], batch[4], batch[5]))
         active.append(-2)
@@ -257,6 +303,40 @@ func _buffer(batch: int) -> PackedFloat32Array:
         if not details.is_empty():
             data.append_array([placements[k], -placements[k+2], placements[k+1], turn])
     return data
+
+# A second draw of a batch, only for its shadow.
+func _pair(draw: MultiMeshInstance3D, model: int) -> void:
+    var body: Mesh
+    for level in levels[model].size():
+        body = _bodies.get(Vector2i(model, level), body)
+    if body == null:
+        return
+    var twin := MultiMeshInstance3D.new()
+    twin.name = "Shadow%d" % draws.size()
+    twin.multimesh = MultiMesh.new()
+    twin.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+    twin.multimesh.use_custom_data = draw.multimesh.use_custom_data
+    twin.multimesh.mesh = body
+    twin.multimesh.instance_count = draw.multimesh.instance_count
+    twin.multimesh.buffer = _buffer(draws.size())
+    twin.layers = draw.layers
+    twin.lod_bias = draw.lod_bias
+    twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+    twin.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+    twin.visible = false
+    add_child(twin)
+    _twins[draws.size()] = twin
+
+# Metres at which the shadow of a batch ends.
+func _shadow(draw: MultiMeshInstance3D, batch: Array, shaded: bool) -> float:
+    if draw.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+        return INF
+    if shaded and batch.size() > 7:
+        return INDOORS if draws.size() in bare else 0.0
+    var most := 0.0
+    for i in int(batch[2]):
+        most = maxf(most, placements[5 * (int(batch[1]) + i) + 4])
+    return maxf(SHADE * most * draw.multimesh.mesh.get_aabb().size.length(), INDOORS)
 
 # The leaf of a door or a flame, drawn like a batch with a single copy.
 func _equip(part: Node3D) -> void:
@@ -406,7 +486,7 @@ func _tint(colors: Array) -> ShaderMaterial:
 # Metres from a building at which its pretended rooms have replaced the real
 # ones: before the lamps go out, and before the simple model comes.
 func _change() -> float:
-    var end := minf(60.0, reach)
+    var end := minf(60.0, middle if middle > 0.0 else reach)
     return minf(end, float(_lamps.distance)) if _lamps and _lamps != self else end
 
 ## The pretended rooms follow the settings and switches of `Lights`.
@@ -444,6 +524,11 @@ func _darken(places: PackedVector3Array) -> void:
                 on = on and p.distance_squared_to(at) > 0.01
             # A range of 0 leaves only the light of the other lamps.
             node.multimesh.set_instance_color(k, Color(row[8], row[9], row[10], row[11] if on else 0.0))
+
+## A batch that never casts a shadow.
+func unshade(i: int) -> void:
+    draws[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _dim[i] = INF
 
 func _bear(draw: MultiMeshInstance3D) -> void:
     # Godot 4.4 or later. Lamps leave this layer out of their shadows.
@@ -513,6 +598,14 @@ func _finish(mat: Material) -> Material:
     # Copies of the scene use the same material.
     if plain.has_meta("theo_made") and plain.get_meta("theo_values") == values:
         return plain.get_meta("theo_made")
+    # Every model brings its own, though most are equal. The renderer has less
+    # to change between two draws of the same one.
+    var look := [id, plain.albedo_color, plain.metallic, plain.roughness, plain.emission_enabled,
+        plain.emission, plain.emission_energy_multiplier, plain.albedo_texture]
+    if _same.has(look):
+        plain.set_meta("theo_made", _same[look])
+        plain.set_meta("theo_values", values)
+        return _same[look]
     var made := ShaderMaterial.new()
     made.resource_name = id
     made.set_meta("theo_surface", true)
@@ -534,6 +627,7 @@ func _finish(mat: Material) -> Material:
                 3: v = Vector3(v[0], v[1], v[2])
                 4: v = Vector4(v[0], v[1], v[2], v[3])
         made.set_shader_parameter(key, v)
+    _same[look] = made
     plain.set_meta("theo_made", made)
     plain.set_meta("theo_values", values)
     return made
@@ -686,10 +780,13 @@ func _exit_tree() -> void:
         WorkerThreadPool.wait_for_task_completion(task)
     _work.clear()
 
+func _setting() -> Array:
+    return [cutoff, full_detail, reach, middle, windows, _change(), gather]
+
 func select_local(camera: Vector3) -> void:
     if draws.size() != batches.size():
         return
-    var rules := [cutoff, full_detail, reach, windows, _change(), gather]
+    var rules := _setting()
     var fresh := rules != _rules or not _last.is_finite()
     if not fresh and camera == _last:
         return
@@ -740,42 +837,60 @@ func select_local(camera: Vector3) -> void:
 ## Draw a building as one model or as its parts.
 func _house(i: int, camera: Vector3, list: Array[int], fresh: bool) -> float:
     var home: Array = homes[i]
+    var house := _houses[i]
     var distance := maxf(camera.distance_to(Vector3(home[1], home[2], home[3])) - float(home[4]), 0.0)
-    var far := not full_detail and reach > 0.0 and distance >= reach
-    var was: bool = _houses[i].get_meta("far", false)
-    if far:
-        for j in _own[i] if fresh or not was else []:
+    # The pretended rooms must be there before the real ones go.
+    var far := not full_detail and reach > 0.0 and distance >= reach + PACE
+    var fine := not full_detail and not far and middle > 0.0 and distance >= middle + PACE and house.has_meta("middle")
+    var was := int(house.get_meta("one", 0))
+    var now := 2 if far else (1 if fine else 0)
+    if now > 0:
+        for j in _own[i] if fresh or was == 0 else []:
             draws[j].visible = false
             active[j] = -1
             _wait[j] = -1
-    elif was and not fresh:
+    elif was > 0 and not fresh:
         list.append_array(_own[i])
-    if fresh or far != was:
+    if fresh or now != was:
         for thing in _things.get(i, []):
             thing.visible = not far
-    _houses[i].set_meta("far", far)
-    _houses[i].visible = far and distance < cutoff
-    var slack := minf(absf(distance - reach), absf(distance - cutoff))
+            for part in thing.get_children():
+                for draw in part.get_children():
+                    # The body of the building has no doors.
+                    if draw is MultiMeshInstance3D and draw.layers == 1:
+                        draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if now == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        if house.has_meta("middle"):
+            house.mesh = house.get_meta("middle" if fine else "far")
+    if house.has_meta("middle"):
+        _shades[i].visible = not full_detail and distance < cutoff
+    house.set_meta("one", now)
+    house.visible = now > 0 and distance < cutoff
+    var slack := minf(absf(distance - reach - PACE), absf(distance - cutoff))
+    if middle > 0.0:
+        slack = minf(slack, absf(distance - middle - PACE))
     if not _behind.is_empty() and _behind[i]:
         # Its rooms are at most this much further away than the building.
-        var start := 0.8 * _change() - 2.0 * float(home[4])
+        var start := 0.8 * _change() - 2.0 * float(home[4]) - PACE
         _behind[i].visible = windows and not full_detail and reach > 0.0 and distance >= start and distance < cutoff
         slack = minf(slack, absf(distance - start))
-    if _houses[i].has_meta("simple"):
-        _houses[i].mesh = _houses[i].get_meta("simple" if distance >= afar else "near")
+    if house.has_meta("simple"):
+        if far:
+            house.mesh = house.get_meta("simple" if distance >= afar else "near")
         slack = minf(slack, absf(distance - afar))
     return slack
 
 ## Detail of one batch. Returns how far the camera can move without a change.
 func _select(i: int, camera: Vector3) -> float:
     var batch: Array = batches[i]
-    if batch.size() > 7 and not homes.is_empty() and _houses[int(batch[7])].get_meta("far", false):
+    if batch.size() > 7 and not homes.is_empty() and int(_houses[int(batch[7])].get_meta("one", 0)) > 0:
         return INF
     var model := int(batch[0])
     var distance := maxf(camera.distance_to(_centers[i]) - float(batch[6]), 0.0)
     var limits: Array = levels[model]
     var end := minf(cutoff, float(ends.get(model, cutoff)))
     var slack := absf(distance - end)
+    if not is_inf(_dim[i]) and _dim[i] > 0.0:
+        slack = minf(slack, absf(distance - _dim[i]))
     for limit in limits:
         if float(limit) > 0.0:
             slack = minf(slack, absf(distance - float(limit)))
@@ -786,6 +901,19 @@ func _select(i: int, camera: Vector3) -> float:
         level = 0
         while level + 1 < limits.size() and distance >= float(limits[level + 1]):
             level += 1
+    if not is_inf(_dim[i]):
+        var dark := full_detail or distance < _dim[i]
+        if _twins.has(i):
+            var twin: MultiMeshInstance3D = _twins[i]
+            var body: Mesh = _bodies.get(Vector2i(model, level))
+            twin.visible = dark and body != null
+            if twin.visible:
+                # Even the same mesh would make the renderer look at it anew.
+                if twin.multimesh.mesh != body:
+                    twin.multimesh.mesh = body
+                dark = false
+        if dark != (draws[i].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON):
+            draws[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if dark else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     var wood := int(_wood_of.get(i, -1))
     var lent: bool = gather and wood >= 0 and level >= 0 and float(limits[level]) >= WOODS
     if active[i] != level or lent != _lent.has(i):
@@ -865,4 +993,6 @@ func _process(_delta: float) -> void:
     if automatic and visible:
         var camera := get_viewport().get_camera_3d()
         if camera:
-            select_local(to_local(camera.global_position))
+            var eye := to_local(camera.global_position)
+            if not _last.is_finite() or eye.distance_to(_last) >= PACE or _setting() != _rules:
+                select_local(eye)

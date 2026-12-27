@@ -43,9 +43,43 @@ fn equal_houses_share_one_far_model_and_every_part_knows_its_house() {
         let own = batches.as_array().unwrap().iter().filter(|b| b[7] == house);
         assert!(own.count() > 10);
     }
+    // Both have the same finer model and cast the same shadow, and that body
+    // stands in for the walls but not for the bed.
+    assert_eq!(homes[0][9], homes[1][9]);
+    assert_eq!(homes[0][10], homes[1][10]);
+    let bare = scene
+        .lines()
+        .find_map(|l| l.strip_prefix("bare = PackedInt32Array("));
+    let bare: Vec<usize> = (bare.unwrap().trim_end_matches(')').split(", "))
+        .map(|n| n.parse().unwrap())
+        .collect();
+    let all = batches.as_array().unwrap().len();
+    assert!(!bare.is_empty() && bare.len() < all && bare.iter().all(|i| *i < all));
     let library = fs::read(dir.path().join("out/library.glb")).unwrap();
     let names = String::from_utf8_lossy(&library);
-    assert!(names.contains("\"F000\"") && !names.contains("\"F001\""));
+    for letter in ["F", "N", "S"] {
+        assert!(names.contains(&format!("\"{letter}000\"")));
+        assert!(!names.contains(&format!("\"{letter}001\"")));
+    }
+}
+
+#[test]
+fn things_in_the_open_have_one_body_for_their_shadow() {
+    let (dir, scene) = export(&format!(
+        "world W seed=1\nlandscape 400,400 relief=0 edge=open cover=none density=0 ground=meadow\n\
+         village V houses=6 at=0,0\nbuilding H0 at=-120,0 {HOUSE}"
+    ));
+    let casts = scene
+        .lines()
+        .find_map(|l| l.strip_prefix("casts = PackedInt32Array("));
+    let casts: Vec<usize> = (casts.unwrap().trim_end_matches(')').split(", "))
+        .map(|n| n.parse().unwrap())
+        .collect();
+    let library = fs::read(dir.path().join("out/library.glb")).unwrap();
+    let names = String::from_utf8_lossy(&library);
+    for at in casts.chunks_exact(2) {
+        assert!(names.contains(&format!("\"D{:03}L{}\"", at[0], at[1])));
+    }
 }
 
 #[test]

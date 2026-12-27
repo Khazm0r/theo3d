@@ -112,7 +112,7 @@ func _open(world: Node) -> void:
         if _masks:
             draws[i].layers = 1 << (layer - 1)
         else:
-            draws[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            world.unshade(i)
 
 func _budget() -> int:
     if limit > 0:
