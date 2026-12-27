@@ -98,8 +98,9 @@ func prepare(gate: Semaphore = null) -> void:
         if _settings.get("windows", false):
             for list in pretended.get(i, []):
                 var node: MultiMeshInstance3D = get_parent().pretend(list)
-                node.visibility_range_end = _settings.get("cutoff", 1000.0) \
-                    + 0.5 * node.get_aabb().size.length()
+                for kind: GeometryInstance3D in [node] + node.get_children():
+                    kind.visibility_range_end = _settings.get("cutoff", 1000.0) \
+                        + 0.5 * kind.get_aabb().size.length()
                 group.add_child(node)
         add_child(group)
         _simple[i] = group

@@ -125,6 +125,12 @@ pub(super) fn moving(job: &Job, model: usize) -> bool {
     job.prototypes[model].usable.iter().any(|u| u.way.apart())
 }
 
+/// Whether a model is a door, or a part of one.
+pub(super) fn door(job: &Job, model: usize) -> bool {
+    let mut ways = job.prototypes[model].usable.iter().map(|u| &u.way);
+    ways.any(|w| w.name() == "door")
+}
+
 /// Take the parts that move or burn out of the batches of a game.
 pub(super) fn apart(
     job: &Job,

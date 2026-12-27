@@ -59,6 +59,23 @@ pub(super) fn engine([x, y, z]: [f32; 3]) -> [f32; 3] {
 }
 
 impl JoinedMesh {
+    /// All triangles without their materials, whatever pictures they have.
+    pub fn form(&self) -> Vec<Face> {
+        let mut all = vec![];
+        for (_, g) in &self.groups {
+            let corner = |i: u32| {
+                let at = i as usize * g.stride;
+                up([0, 4, 8].map(|k| number(&g.data, at + k)))
+            };
+            all.extend(g.indices.chunks_exact(3).map(|t| Face {
+                material: 0,
+                corners: [t[0], t[1], t[2]].map(corner),
+                normals: [[0.; 3]; 3],
+                body: 0.,
+            }));
+        }
+        all
+    }
     /// All triangles, or `None` where pictures belong to the surface.
     pub fn faces(&self, palette: &mut Swatches) -> Option<Vec<Face>> {
         if !self.pngs.is_empty() || self.surface_tiles.is_some() || self.normal_map.is_some() {

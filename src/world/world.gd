@@ -88,7 +88,8 @@ var _same := {}
 # The pretended rooms of each building, or null.
 var _behind: Array[MultiMeshInstance3D] = []
 var _pretended: Array[MultiMeshInstance3D] = []
-var _box: ArrayMesh
+# Their walls by number.
+var _box := {}
 var _tints := {}
 var _lamps: Node
 var _lit := []
@@ -428,13 +429,30 @@ func _furnish() -> void:
 ## The boxes of these rooms, all in the colours of the first. `Tiles` shows
 ## those of buildings that are not loaded.
 func pretend(list: Array) -> MultiMeshInstance3D:
-    if _box == null:
-        _box = _sides()
+    var kinds := {}
+    for row: Array in list:
+        var sides := int(row[26]) if row.size() > 26 else 4
+        if not kinds.has(sides):
+            kinds[sides] = []
+        kinds[sides].append(row)
+    var first: MultiMeshInstance3D = null
+    for sides: int in kinds:
+        var node := _boxes(kinds[sides], sides, list[0].slice(17, 26))
+        if first:
+            first.add_child(node)
+        else:
+            first = node
+    return first
+
+# Rooms with this many walls.
+func _boxes(list: Array, sides: int, colors: Array) -> MultiMeshInstance3D:
+    if not _box.has(sides):
+        _box[sides] = _sides(sides)
     var boxes := MultiMesh.new()
     boxes.transform_format = MultiMesh.TRANSFORM_3D
     boxes.use_colors = true
     boxes.use_custom_data = true
-    boxes.mesh = _box
+    boxes.mesh = _box[sides]
     boxes.instance_count = list.size()
     for k in list.size():
         var row: Array = list[k]
@@ -444,7 +462,7 @@ func pretend(list: Array) -> MultiMeshInstance3D:
         boxes.set_instance_custom_data(k, Color(row[12], row[13], row[14], row[16] + row[15]))
     var node := MultiMeshInstance3D.new()
     node.multimesh = boxes
-    node.material_override = _tint(list[0].slice(17))
+    node.material_override = _tint(colors, sides)
     node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
     # The holes in the walls are too small for the culling behind them.
@@ -453,11 +471,13 @@ func pretend(list: Array) -> MultiMeshInstance3D:
     _pretended.append(node)
     return node
 
-func _sides() -> ArrayMesh:
+func _sides(count: int) -> ArrayMesh:
     var points := PackedVector3Array()
     var normals := PackedVector3Array()
-    for side: Vector3 in [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT]:
-        var right := Vector3.UP.cross(side)
+    var wide := tan(PI / count)
+    for k in count:
+        var side := Vector3.BACK.rotated(Vector3.UP, TAU * k / count)
+        var right := Vector3.UP.cross(side) * wide
         for c: Vector2 in [Vector2(-0.5, 0), Vector2(-0.5, 1), Vector2(0.5, 1), Vector2(-0.5, 0), Vector2(0.5, 1), Vector2(0.5, 0)]:
             points.append(0.5 * side + c.x * right + c.y * Vector3.UP)
             normals.append(side)
@@ -470,14 +490,15 @@ func _sides() -> ArrayMesh:
     return walls
 
 # Buildings of the same kind share a material.
-func _tint(colors: Array) -> ShaderMaterial:
-    var key := str(colors)
+func _tint(colors: Array, sides: int) -> ShaderMaterial:
+    var key := str(sides, colors)
     if not _tints.has(key):
         var made := ShaderMaterial.new()
         made.shader = room
         # Before the panes of the windows.
         made.render_priority = -1
         made.set_shader_parameter("grey", Color(0.5, 0.5, 0.5))
+        made.set_shader_parameter("sides", sides)
         for i in 3:
             made.set_shader_parameter(["walls", "ground", "above"][i], Vector3(colors[3 * i], colors[3 * i + 1], colors[3 * i + 2]))
         _tints[key] = made

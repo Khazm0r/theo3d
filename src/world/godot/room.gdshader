@@ -14,8 +14,14 @@ uniform float lamps = 1.0;
 uniform float daylight = 0.9;
 // Metres from the room between which it replaces the real contents.
 uniform vec2 reach = vec2(48.0, 60.0);
+// Its walls, the first one looks along x. More than four are equally wide.
+uniform int sides = 4;
 // Stays 0.5 where a renderer keeps colours in sRGB, as Compatibility does.
 uniform vec4 grey : source_color = vec4(0.5, 0.5, 0.5, 1.0);
+
+// Metres behind the inner side of a wall up to which a closed door hangs, which
+// stays in front of the room.
+const float LEAF = 0.3;
 
 // Metres in the room, from the middle of its floor.
 varying vec3 place;
@@ -45,6 +51,10 @@ void vertex() {
     glow = INSTANCE_CUSTOM;
     vec3 out_ = max(abs(eye - vec3(0.0, 0.5 * size.y, 0.0)) - 0.5 * size, vec3(0.0));
     shown = smoothstep(reach.x, reach.y, length(out_));
+    // Seen from the eye every point stays where it is, only its depth is that
+    // of a face further in.
+    float away = max(dot(eye - place, normalize(NORMAL / size)), 0.1);
+    VERTEX = (eye + ray * (1.0 + LEAF / away)) / size;
 }
 
 void fragment() {
@@ -53,6 +63,24 @@ void fragment() {
     // Metres in the room below one pixel. Edges are as soft as that.
     float px = max(length(dFdx(place)), length(dFdy(place)));
     vec3 wall = (vec3(sign(d.x) * 0.5 * size.x, d.y > 0.0 ? size.y : 0.0, sign(d.z) * 0.5 * size.z) - place) / d;
+    vec2 out_ = vec2(0.0);
+    int number = 0;
+    if (sides > 4) {
+        // The nearest wall of a round room before the view.
+        wall.x = 1e6;
+        wall.z = 1e6;
+        for (int k = 0; k < sides; k++) {
+            float turn = TAU * float(k) / float(sides);
+            vec2 to = vec2(cos(turn), sin(turn));
+            float fast = dot(d.xz, to);
+            float far = (0.5 * size.x - dot(place.xz, to)) / max(fast, 1e-5);
+            if (fast > 1e-5 && far < wall.x) {
+                wall.x = far;
+                out_ = to;
+                number = k;
+            }
+        }
+    }
     float t = min(wall.x, min(wall.y, wall.z));
     vec3 p = place + d * t;
     int seed = int(glow.a);
@@ -72,8 +100,15 @@ void fragment() {
         n = side ? vec3(-sign(d.x), 0.0, 0.0) : vec3(0.0, 0.0, -sign(d.z));
         c = walls;
         float u = (side ? p.z : p.x) / 1.1;
+        if (sides > 4) {
+            n = vec3(-out_.x, 0.0, -out_.y);
+            u = dot(p.xz, vec2(-out_.y, out_.x)) / 1.1;
+        }
         int k = int(floor(u)) + 100;
         int row = seed * 4 + (side ? 0 : 2) + (d.x * float(side) + d.z * float(!side) > 0.0 ? 1 : 0);
+        if (sides > 4) {
+            row = seed * 4 + number;
+        }
         float r = hash(k, row);
         float other = fract(r * 17.0);
         float high = r < 0.4 ? 0.0 : (r < 0.7 ? 0.6 + r * 0.5 : 1.2 + 0.8 * r);

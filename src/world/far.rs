@@ -33,6 +33,8 @@ const SMALL: f64 = REACH as f64 / 300.;
 /// Rays, as far apart as the corners, that must hit a visible face from some
 /// side.
 const LEAST: u32 = 1;
+/// Pixels along the sides of the pictures that count these rays.
+const PICTURE: usize = 2048;
 /// Steps between two sample points for the roof above a room.
 const ROOF: usize = 7;
 
@@ -120,8 +122,78 @@ pub(super) struct Room {
     pub at: Vec3,
     pub turn: f64,
     pub size: Vec3,
+    /// Walls of a round room, which does not fill the corners of its size.
+    pub sides: Option<usize>,
     /// Linear colours of walls, floor and ceiling.
     pub colors: [[f32; 3]; 3],
+}
+impl Room {
+    fn new(first: &Zone, z: &Zone) -> Self {
+        let (at, turn) = seen(first, z.at, z.yaw);
+        Self {
+            at,
+            turn,
+            size: z.size,
+            sides: z.sides,
+            colors: PLAIN,
+        }
+    }
+    /// Its form, for many questions.
+    pub fn space(&self) -> Space {
+        let half = self.size * 0.5;
+        let walls = match self.sides {
+            Some(n) => (0..n)
+                .map(|k| {
+                    let (s, c) = libm::sincos(std::f64::consts::TAU * k as f64 / n as f64);
+                    let wide = half.x * libm::tan(std::f64::consts::PI / n as f64);
+                    ([c, s], half.x, wide)
+                })
+                .collect(),
+            None => vec![
+                ([1., 0.], half.x, half.y),
+                ([0., 1.], half.y, half.x),
+                ([-1., 0.], half.x, half.y),
+                ([0., -1.], half.y, half.x),
+            ],
+        };
+        Space {
+            at: self.at,
+            turn: libm::sincos(self.turn.to_radians()),
+            high: self.size.z,
+            walls,
+        }
+    }
+}
+/// The space of a room between its walls, seen like the room.
+pub(super) struct Space {
+    at: Vec3,
+    turn: (f64, f64),
+    high: f64,
+    /// Direction of each wall, metres to it from the middle and half its width.
+    walls: Vec<([f64; 2], f64, f64)>,
+}
+impl Space {
+    /// A place in the building, seen from the middle of the floor.
+    fn local(&self, p: Vec3) -> Vec3 {
+        let (s, c) = self.turn;
+        let d = p - self.at;
+        Vec3::new(c * d.x + s * d.y, c * d.y - s * d.x, d.z)
+    }
+    /// The other way round.
+    fn place(&self, p: Vec3) -> Vec3 {
+        let (s, c) = self.turn;
+        self.at + Vec3::new(c * p.x - s * p.y, s * p.x + c * p.y, p.z)
+    }
+    /// Whether such a place lies `more` metres outside at most.
+    pub fn holds(&self, p: Vec3, more: f64) -> bool {
+        (self.walls.iter()).all(|([x, y], far, _)| p.x * x + p.y * y < far + more)
+    }
+    /// The same for a place in the building. Beams reach a little into the
+    /// walls.
+    fn within(&self, p: Vec3, less: f64) -> bool {
+        let p = self.local(p);
+        p.z > -0.05 + less && p.z < self.high + 0.03 - less && self.holds(p, 0.03 - less)
+    }
 }
 /// Colours of a room where nothing of it is found.
 const PLAIN: [[f32; 3]; 3] = [[0.3, 0.24, 0.17], [0.16, 0.11, 0.07], [0.12, 0.08, 0.05]];
@@ -163,6 +235,7 @@ type Key = Vec<[i64; 6]>;
 struct Part {
     faces: Vec<Face>,
     ends: [Vec3; 2],
+    door: bool,
 }
 type Parts = HashMap<usize, Option<Part>>;
 
@@ -247,14 +320,17 @@ impl Keep for Room {
     fn write(&self, out: &mut Vec<u8>) {
         (self.at, self.turn).write(out);
         (self.size, self.colors).write(out);
+        (self.sides.unwrap_or(0) as u32).write(out);
     }
     fn read(from: &mut &[u8]) -> Option<Self> {
         let (at, turn) = Keep::read(from)?;
         let (size, colors) = Keep::read(from)?;
+        let sides = u32::read(from)? as usize;
         Some(Self {
             at,
             turn,
             size,
+            sides: (sides > 0).then_some(sides),
             colors,
         })
     }
@@ -299,7 +375,7 @@ impl Far {
         let buildings = Buildings::new(zones);
         // In the order of the models, whatever comes first on the map.
         let used: BTreeSet<_> = (batches.iter())
-            .filter(|b| b.home.is_some() && plain(job, models, b.model))
+            .filter(|b| b.home.is_some())
             .map(|b| b.model)
             .collect();
         let recipes = scene.recipes(&used);
@@ -311,23 +387,31 @@ impl Far {
             loaded.get_or_init(|| {
                 let mut palette = Swatches::default();
                 let mut parts = Parts::new();
+                let mut solid = vec![];
                 for &i in &used {
                     let level = models[i].levels.iter().rfind(|l| l.distance <= REACH);
-                    let faces = level.and_then(|l| library.mesh(l.mesh).faces(&mut palette));
+                    let mesh = level.map(|l| library.mesh(l.mesh));
+                    let faces = mesh
+                        .filter(|_| plain(job, models, i))
+                        .and_then(|m| m.faces(&mut palette));
+                    solid.push(faces.is_some());
+                    // The form of the others tells where the walls are.
+                    let faces = faces.or_else(|| mesh.map(|m| m.form()));
                     let part = faces.map(|faces| {
                         let ends = [Vec3::INFINITY, Vec3::NEG_INFINITY];
                         let points = faces.iter().flat_map(|f| f.corners).map(super::point);
                         let ends = points.fold(ends, |[a, b], p| [a.min(p), b.max(p)]);
-                        Part { faces, ends }
+                        let door = super::usable::door(job, i);
+                        Part { faces, ends, door }
                     });
                     parts.insert(i, part);
                 }
-                (palette, parts)
+                (palette, parts, solid)
             })
         };
         let solid: Vec<_> = match last {
             Some(k) => k.solid.clone(),
-            None => used.iter().map(|i| load().1[i].is_some()).collect(),
+            None => load().2.clone(),
         };
         let shown: HashSet<_> = (used.iter().zip(&solid))
             .filter(|(_, s)| **s)
@@ -335,11 +419,14 @@ impl Far {
             .collect();
         let mut of = vec![None; batches.len()];
         let mut things: Vec<Vec<&Instance>> = vec![vec![]; buildings.0.len()];
+        let mut fixed = things.clone();
         for (i, b) in batches.iter().enumerate() {
             let Some(home) = b.home else { continue };
             if shown.contains(&b.model) {
                 of[i] = Some(home);
                 things[home].extend(b.items.iter());
+            } else {
+                fixed[home].extend(b.items.iter());
             }
         }
         let mut homes = vec![];
@@ -389,12 +476,18 @@ impl Far {
             |h| things[h.model].len(),
             |_, h| {
                 let (b, items) = each(h);
-                let print = print(b, items);
+                let fixed = &fixed[h.model];
+                let print = print(b, &[&items[..], fixed].concat());
                 let old = last.and_then(|k| k.shells.get(&print)).cloned();
                 let shell = old.unwrap_or_else(|| {
-                    let (palette, parts) = load();
-                    let (faces, rooms) = outer(b, items, parts, palette);
-                    (shell(b.rooms[0], items, &faces), rooms)
+                    let (palette, parts, _) = load();
+                    let first = b.rooms[0];
+                    let mut rooms = closed(b, items, fixed, parts);
+                    let (faces, colors) = outer(first, items, &rooms, parts, palette);
+                    for (room, colors) in rooms.iter_mut().zip(colors) {
+                        room.colors = colors;
+                    }
+                    (shell(first, items, &faces), rooms)
                 });
                 Ok::<_, std::convert::Infallible>((print, shell))
             },
@@ -437,7 +530,7 @@ impl Far {
             |w| of_kind(w.0).1.len(),
             |_, &(n, form)| {
                 let (b, items) = of_kind(n);
-                let (palette, parts) = load();
+                let (palette, parts, _) = load();
                 let some = |keep: &dyn Fn(&Instance) -> bool| -> Vec<_> {
                     items.iter().filter(|p| keep(p)).copied().collect()
                 };
@@ -449,7 +542,14 @@ impl Far {
                         super::afar::CELL,
                     ),
                 };
-                Ok::<_, std::convert::Infallible>(Simple::new(b, items, parts, palette, size))
+                Ok::<_, std::convert::Infallible>(Simple::new(
+                    b,
+                    items,
+                    &rooms[firsts[n]],
+                    parts,
+                    palette,
+                    size,
+                ))
             },
         );
         let Ok(simple) = simple;
@@ -507,14 +607,17 @@ impl Far {
         let mut meshes = vec![];
         let mut afar = vec![];
         let mut nears = vec![];
-        let mut fine = HashMap::<usize, usize>::new();
+        let mut fine = HashMap::<Key, usize>::new();
         let mut bodies = vec![];
         for ((home, kind), rooms) in homes.iter_mut().zip(kinds).zip(&rooms) {
             let (b, items) = each(home);
             let (body, inside) = body(b.rooms[0], items, models, rooms, &own);
             bodies.push(body);
             home.inside.extend(inside);
-            home.near = *fine.entry(kind).or_insert_with(|| {
+            // The finer model has no doors, which often are the only difference.
+            let mut rest = shells[firsts[kind]].clone();
+            rest.retain(|e| !super::usable::moving(job, (e[0] / FACES) as usize));
+            home.near = *fine.entry(rest).or_insert_with(|| {
                 nears.extend(drawn[kind].near.clone());
                 nears.len() - 1
             });
@@ -543,7 +646,7 @@ impl Far {
             |_, &i| {
                 let old = last.and_then(|k| k.shades.get(&bodies[i])).cloned();
                 Ok::<_, std::convert::Infallible>(old.unwrap_or_else(|| {
-                    let (palette, parts) = load();
+                    let (palette, parts, _) = load();
                     Arc::new(cast(&bodies[i], parts, palette))
                 }))
             },
@@ -683,14 +786,14 @@ fn body(
     rooms: &[Room],
     own: &HashSet<usize>,
 ) -> (Key, BTreeSet<usize>) {
+    let spaces: Vec<_> = rooms.iter().map(Room::space).collect();
     let mut inside = BTreeSet::new();
     let mut key = Key::new();
     for p in items.iter().filter(|p| !own.contains(&p.model)) {
         let ends = models[p.model].bounds;
         let (at, turn) = seen(first, super::point(p.at), p.yaw as f64);
         let (s, c) = libm::sincos(turn.to_radians());
-        let hidden = rooms.iter().any(|r| {
-            let (rs, rc) = libm::sincos(r.turn.to_radians());
+        let hidden = spaces.iter().any(|r| {
             (0..8).all(|k| {
                 let pick = |n: usize, a: f64, b: f64| if k >> n & 1 == 0 { a } else { b };
                 let v = Vec3::new(
@@ -698,13 +801,8 @@ fn body(
                     pick(1, ends.min.y, ends.max.y),
                     pick(2, ends.min.z, ends.max.z),
                 ) * p.scale as f64;
-                let d = at + Vec3::new(c * v.x - s * v.y, s * v.x + c * v.y, v.z) - r.at;
-                let (x, y) = (rc * d.x + rs * d.y, rc * d.y - rs * d.x);
-                // Beams reach a little into the walls.
-                x.abs() < 0.5 * r.size.x + 0.03
-                    && y.abs() < 0.5 * r.size.y + 0.03
-                    && d.z > -0.05
-                    && d.z < r.size.z + 0.03
+                let p = at + Vec3::new(c * v.x - s * v.y, s * v.x + c * v.y, v.z);
+                r.within(p, 0.)
             })
         });
         if hidden {
@@ -817,6 +915,8 @@ fn print(b: &Building, items: &[&Instance]) -> u128 {
     print.finish()
 }
 
+/// More than any model has.
+const FACES: i64 = 1_000_000_000;
 /// What remains of a building without its closed rooms.
 fn shell(first: &Zone, items: &[&Instance], all: &[Outer]) -> Key {
     let mut faces = vec![0i64; items.len()];
@@ -828,8 +928,7 @@ fn shell(first: &Zone, items: &[&Instance], all: &[Outer]) -> Key {
         .map(|(p, n)| {
             let (at, turn) = seen(first, super::point(p.at), p.yaw as f64);
             let [x, y, z, turn] = [at.x, at.y, at.z, turn].map(|v| (v * 1000.).round() as i64);
-            // Models have far less than a billion faces.
-            let model = p.model as i64 * 1_000_000_000 + n;
+            let model = p.model as i64 * FACES + n;
             [model, x, y, z, turn, i64::from(p.scale.to_bits())]
         })
         .collect();
@@ -837,104 +936,159 @@ fn shell(first: &Zone, items: &[&Instance], all: &[Outer]) -> Key {
     key
 }
 
-/// All faces of a building outside of its closed rooms, seen from the first,
-/// and these rooms.
-fn outer(
-    b: &Building,
-    items: &[&Instance],
-    parts: &Parts,
-    palette: &Swatches,
-) -> (Vec<Outer>, Vec<Room>) {
-    let first = b.rooms[0];
-    // Rooms below a roof hide all that is inside of them.
-    let rooms: Vec<_> = b
-        .rooms
-        .iter()
-        .map(|z| {
-            let (at, turn) = seen(first, z.at, z.yaw);
-            (at, libm::sincos(turn.to_radians()), z.size, turn)
-        })
-        .collect();
-    type Place = (Vec3, (f64, f64), Vec3, f64);
-    let inside = |r: &Place, p: Vec3| {
-        let (s, c) = r.1;
-        let d = p - r.0;
-        Vec3::new(c * d.x + s * d.y, c * d.y - s * d.x, d.z)
-    };
-    let within = |r: &Place, p: Vec3, less: f64| {
-        let d = inside(r, p);
-        d.x.abs() < 0.5 * r.2.x + 0.03 - less
-            && d.y.abs() < 0.5 * r.2.y + 0.03 - less
-            && d.z > -0.05 + less
-            && d.z < r.2.z + 0.03 - less
-    };
-    let places: Vec<_> = (items.iter())
-        .map(|p| {
-            let (at, turn) = seen(first, super::point(p.at), p.yaw as f64);
-            (at, libm::sincos(turn.to_radians()), p.scale as f64)
-        })
-        .collect();
-    let turned = |i: usize, v: Vec3| {
-        let (s, c) = places[i].1;
+/// A thing where it stands in a building.
+struct Stand<'a> {
+    at: Vec3,
+    turn: (f64, f64),
+    scale: f64,
+    part: Option<&'a Part>,
+}
+impl<'a> Stand<'a> {
+    fn new(first: &Zone, p: &Instance, parts: &'a Parts) -> Self {
+        let (at, turn) = seen(first, super::point(p.at), p.yaw as f64);
+        Self {
+            at,
+            turn: libm::sincos(turn.to_radians()),
+            scale: p.scale as f64,
+            part: parts[&p.model].as_ref(),
+        }
+    }
+    fn turned(&self, v: Vec3) -> Vec3 {
+        let (s, c) = self.turn;
         Vec3::new(c * v.x - s * v.y, s * v.x + c * v.y, v.z)
-    };
-    let put = |i: usize, v: Vec3| places[i].0 + turned(i, v) * places[i].2;
-    let corners = |i: usize| {
-        let ends = parts[&items[i].model].as_ref().map(|p| p.ends);
-        let [a, b] = ends.unwrap_or_default();
+    }
+    fn put(&self, v: Vec3) -> Vec3 {
+        self.at + self.turned(v) * self.scale
+    }
+    fn corners(&self) -> impl Iterator<Item = Vec3> + '_ {
+        let [a, b] = self.part.map(|p| p.ends).unwrap_or_default();
         (0..8).map(move |k| {
             let pick = |n: usize, a: f64, b: f64| if k >> n & 1 == 0 { a } else { b };
-            Vec3::new(pick(0, a.x, b.x), pick(1, a.y, b.y), pick(2, a.z, b.z))
+            self.put(Vec3::new(
+                pick(0, a.x, b.x),
+                pick(1, a.y, b.y),
+                pick(2, a.z, b.z),
+            ))
         })
+    }
+    fn faces(&self) -> impl Iterator<Item = &'a Face> {
+        self.part.into_iter().flat_map(|p| &p.faces)
+    }
+    /// Whether it is a door that leads out of these rooms. It hangs a little
+    /// further in than the wall and is seen from outside all the same.
+    fn shuts(&self, rooms: &[Space]) -> bool {
+        let Some(part) = self.part.filter(|p| p.door) else {
+            return false;
+        };
+        let middle = self.put((part.ends[0] + part.ends[1]) * 0.5);
+        rooms.iter().any(|room| {
+            room.walls.iter().any(|([x, y], far, _)| {
+                let out = |p: Vec3| p.x * x + p.y * y - far;
+                let mut corners = self.corners().map(|p| out(room.local(p)));
+                let beyond = room.local(middle) + Vec3::new(*x, *y, 0.) * BEYOND;
+                corners.all(|v| v > -LEAF)
+                    && !rooms.iter().any(|r| r.within(room.place(beyond), 0.))
+            })
+        })
+    }
+    /// Most furniture lies in a room as a whole.
+    fn hidden(&self, room: &Space) -> bool {
+        self.corners().all(|p| room.within(p, 1e-6))
+    }
+}
+
+/// The rooms of a building below a roof, which hide all that is inside of
+/// them. `fixed` are the parts that a simple model cannot show.
+fn closed(b: &Building, items: &[&Instance], fixed: &[&Instance], parts: &Parts) -> Vec<Room> {
+    let first = b.rooms[0];
+    let stands = |list: &[&Instance]| -> Vec<_> {
+        (list.iter().map(|p| Stand::new(first, p, parts))).collect()
     };
-    let faces = |i: usize| (parts[&items[i].model].iter()).flat_map(|p| &p.faces);
-    let closed: Vec<_> = rooms
-        .iter()
-        .filter(|r| {
-            let high = r.2.z - 0.3;
-            let mut open = [true; ROOF * ROOF];
-            for i in 0..items.len() {
-                let top = corners(i).map(|v| put(i, v).z).fold(f64::MIN, f64::max);
-                if top - r.0.z < high - 1e-6 {
+    let (items, fixed) = (stands(items), stands(fixed));
+    let below = |space: &Space, room: &Room| {
+        let high = room.size.z - 0.3;
+        let at = |i: usize, size: f64| ((i as f64 + 0.5) / ROOF as f64 - 0.5) * size;
+        let points = (0..ROOF * ROOF)
+            .map(|k| Vec3::new(at(k % ROOF, room.size.x), at(k / ROOF, room.size.y), 0.));
+        let mut open: Vec<_> = points.filter(|p| space.holds(*p, 0.)).collect();
+        let count = open.len();
+        for thing in &items {
+            let top = thing.corners().map(|p| p.z).fold(f64::MIN, f64::max);
+            if top - room.at.z < high - 1e-6 {
+                continue;
+            }
+            for f in thing.faces() {
+                let q = f.corners.map(|v| thing.put(super::point(v)));
+                if q.iter().any(|p| p.z - room.at.z < high) {
                     continue;
                 }
-                for f in faces(i) {
-                    let q = f.corners.map(|v| put(i, super::point(v)));
-                    if q.iter().any(|p| p.z - r.0.z < high) {
-                        continue;
-                    }
-                    let q = q.map(|p| inside(r, p));
-                    for (k, free) in open.iter_mut().enumerate().filter(|(_, o)| **o) {
-                        let at =
-                            |i: usize, size: f64| ((i as f64 + 0.5) / ROOF as f64 - 0.5) * size;
-                        let (x, y) = (at(k % ROOF, r.2.x), at(k / ROOF, r.2.y));
-                        let side =
-                            |a: Vec3, b: Vec3| (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
-                        let n = [side(q[0], q[1]), side(q[1], q[2]), side(q[2], q[0])];
-                        *free = !(n.iter().all(|v| *v >= 0.) || n.iter().all(|v| *v <= 0.));
-                    }
-                }
+                let q = q.map(|p| space.local(p));
+                open.retain(|p| {
+                    let side =
+                        |a: Vec3, b: Vec3| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+                    let n = [side(q[0], q[1]), side(q[1], q[2]), side(q[2], q[0])];
+                    !(n.iter().all(|v| *v >= 0.) || n.iter().all(|v| *v <= 0.))
+                });
             }
-            open.iter().filter(|o| **o).count() * 10 <= ROOF * ROOF
-        })
-        .collect();
+        }
+        open.len() * 10 <= count
+    };
+    // A pretended room would cover the walls that it does not fit into.
+    let fitting = |z: &&Zone| {
+        let mut room = Room::new(first, z);
+        let space = room.space();
+        if !below(&space, &room) {
+            return None;
+        }
+        let mut fit = Fit::new(&space);
+        for thing in items.iter().chain(&fixed) {
+            if thing.hidden(&space) || !fit.near(thing.corners().map(|p| space.local(p))) {
+                continue;
+            }
+            // A chimney in a room is no wall of it.
+            let wall = !thing.corners().all(|p| space.holds(space.local(p), 0.03));
+            for f in thing.faces() {
+                fit.add(
+                    f.corners.map(|v| space.local(thing.put(super::point(v)))),
+                    wall,
+                );
+            }
+        }
+        room.size.z = fit.high()?;
+        Some(room)
+    };
+    b.rooms.iter().filter_map(fitting).collect()
+}
+
+/// All faces of a building outside of its closed rooms, seen from the first,
+/// and the colours of these rooms.
+fn outer(
+    first: &Zone,
+    items: &[&Instance],
+    rooms: &[Room],
+    parts: &Parts,
+    palette: &Swatches,
+) -> (Vec<Outer>, Vec<[[f32; 3]; 3]>) {
+    let spaces: Vec<_> = rooms.iter().map(Room::space).collect();
     let mut all = vec![];
-    let mut paints = vec![[[0f64; 4]; 3]; closed.len()];
-    for i in 0..items.len() {
-        // Most furniture lies in a room as a whole.
-        let hidden = |r: &&Place| corners(i).all(|v| within(r, put(i, v), 1e-6));
-        if closed.iter().any(hidden) {
+    let mut paints = vec![[[0f64; 4]; 3]; rooms.len()];
+    for (i, p) in items.iter().enumerate() {
+        let thing = Stand::new(first, p, parts);
+        let hidden = spaces.iter().any(|s| thing.hidden(s));
+        let shut = thing.shuts(&spaces);
+        if hidden && !shut {
             continue;
         }
-        for f in faces(i) {
-            let q = f.corners.map(|v| put(i, super::point(v)));
-            let room = (closed.iter()).position(|r| q.iter().all(|p| within(r, *p, 0.)));
-            let Some(k) = room else {
-                all.push((i, *f, q, f.normals.map(|v| turned(i, super::point(v)))));
+        for f in thing.faces() {
+            let q = f.corners.map(|v| thing.put(super::point(v)));
+            let room = (spaces.iter()).position(|s| q.iter().all(|p| s.within(*p, 0.)));
+            if shut || room.is_none() {
+                all.push((i, *f, q, f.normals.map(|v| thing.turned(super::point(v)))));
+            }
+            let Some(k) = room.filter(|_| !hidden) else {
                 continue;
             };
-            let q = q.map(|p| inside(closed[k], p));
-            if let Some((side, area)) = lining(closed[k].2, q) {
+            if let Some((side, area)) = lining(rooms[k].size, q.map(|p| spaces[k].local(p))) {
                 let sum = &mut paints[k][side];
                 for (s, c) in sum.iter_mut().zip(palette.color(f.material)) {
                     *s += area * f64::from(c);
@@ -943,20 +1097,139 @@ fn outer(
             }
         }
     }
-    let rooms = (closed.iter().zip(paints)).map(|(r, paints)| {
+    let colors = paints.into_iter().map(|paints| {
         let mut colors = PLAIN;
         for (c, sum) in colors.iter_mut().zip(paints).filter(|(_, s)| s[3] > 0.5) {
             *c = [0, 1, 2].map(|k| ((sum[k] / sum[3] * 1000.).round() / 1000.) as f32);
         }
-        Room {
-            at: r.0,
-            turn: r.3,
-            size: r.2,
-            colors,
-        }
+        colors
     });
-    let rooms = rooms.collect();
-    (all, rooms)
+    (all, colors.collect())
+}
+
+/// Metres between the points where a pretended room must have a wall before it.
+const GRAIN: f64 = 0.15;
+/// Metres across the walls of a room to look for their faces.
+const THICK: f64 = 1.5;
+
+/// Points of a beam in a window that count for nothing.
+const SPARE: usize = 4;
+/// Metres that a pretended room needs at least to look like one.
+const LOW: f64 = 1.8;
+/// Metres behind the inner side of a wall up to which a closed door reaches.
+const LEAF: f64 = 0.35;
+/// Metres from such a door to a place in the next room, if there is one.
+const BEYOND: f64 = 1.2;
+
+/// How the sides of a pretended room lie behind the walls of a building.
+struct Fit<'a> {
+    space: &'a Space,
+    /// Rows of points on each side: something hides it from outside, it covers
+    /// a face that looks out.
+    sides: Vec<(usize, Vec<[bool; 2]>)>,
+    rows: usize,
+}
+impl<'a> Fit<'a> {
+    fn new(space: &'a Space) -> Self {
+        let rows = (space.high / GRAIN).ceil() as usize;
+        let sides = space.walls.iter().map(|(_, _, wide)| {
+            let n = (2. * wide / GRAIN).ceil() as usize;
+            (n, vec![[false; 2]; n * rows])
+        });
+        Self {
+            space,
+            sides: sides.collect(),
+            rows,
+        }
+    }
+    /// Whether a box with these corners is near enough to matter.
+    fn near(&self, corners: impl Iterator<Item = Vec3>) -> bool {
+        let start = [Vec3::INFINITY, Vec3::NEG_INFINITY];
+        let [lo, hi] = corners.fold(start, |[a, b], p| [a.min(p), b.max(p)]);
+        lo.z < self.space.high
+            && hi.z > 0.
+            && self.space.walls.iter().any(|([x, y], far, wide)| {
+                let ends = |a: f64, b: f64| {
+                    let (x, y) = ([lo.x * a, hi.x * a], [lo.y * b, hi.y * b]);
+                    [
+                        x[0].min(x[1]) + y[0].min(y[1]),
+                        x[0].max(x[1]) + y[0].max(y[1]),
+                    ]
+                };
+                let (out, along) = (ends(*x, *y), ends(-y, *x));
+                out[0] < far + THICK && out[1] > far - THICK && along[0] < *wide && along[1] > -wide
+            })
+    }
+    fn add(&mut self, face: [Vec3; 3], wall: bool) {
+        let normal = (face[1] - face[0])
+            .cross(face[2] - face[0])
+            .normalize_or_zero();
+        let ends = |v: [f64; 3]| (v[0].min(v[1]).min(v[2]), v[0].max(v[1]).max(v[2]));
+        let (low, high) = ends(face.map(|p| p.z));
+        if low > self.space.high || high < 0. {
+            return;
+        }
+        for (([x, y], far, wide), (n, points)) in self.space.walls.iter().zip(&mut self.sides) {
+            // Along the wall, up and out of it.
+            let q = face.map(|p| Vec3::new(p.y * x - p.x * y, p.z, p.x * x + p.y * y - far));
+            let (inner, outer) = ends(q.map(|p| p.z));
+            let (left, right) = ends(q.map(|p| p.x));
+            if inner > THICK || outer < -THICK || left > *wide || right < -wide {
+                continue;
+            }
+            let area = (q[1] - q[0]).truncate().perp_dot((q[2] - q[0]).truncate());
+            if area.abs() < 1e-9 {
+                continue;
+            }
+            let span = |low: f64, high: f64, step: f64, end: usize| {
+                let first = (low / step - 0.5).ceil().max(0.) as usize;
+                first..((high / step + 0.5).floor().max(0.) as usize).min(end)
+            };
+            let (across, up) = (2. * wide / *n as f64, self.space.high / self.rows as f64);
+            for row in span(low, high, up, self.rows) {
+                for k in span(left + wide, right + wide, across, *n) {
+                    let p = Vec3::new(
+                        (k as f64 + 0.5) * across - wide,
+                        (row as f64 + 0.5) * up,
+                        0.,
+                    );
+                    let side =
+                        |a: Vec3, b: Vec3| (b - a).truncate().perp_dot((p - a).truncate()) / area;
+                    let share = [side(q[1], q[2]), side(q[2], q[0]), side(q[0], q[1])];
+                    if share.iter().any(|v| *v < 0.) {
+                        continue;
+                    }
+                    let out = share.iter().zip(q).map(|(s, p)| s * p.z).sum::<f64>();
+                    let point = &mut points[row * *n + k];
+                    if (-0.05..THICK).contains(&out) {
+                        point[0] = true;
+                    } else if wall && out < 0. && out > -THICK && normal.x * x + normal.y * y > 0.2
+                    {
+                        point[1] = true;
+                    }
+                }
+            }
+        }
+    }
+    /// Metres up to which the room covers no wall. Vaults and roofs lean into
+    /// its upper corners. None if too little is left of it.
+    fn high(&self) -> Option<f64> {
+        let mut covered = 0;
+        let mut free = 0;
+        for row in 0..self.rows {
+            let points = |(n, all): &(usize, Vec<[bool; 2]>)| {
+                let points = all[row * n..][..*n].iter();
+                points.filter(|[behind, before]| *before && !behind).count()
+            };
+            covered += self.sides.iter().map(points).sum::<usize>();
+            if covered > SPARE {
+                break;
+            }
+            free = row + 1;
+        }
+        let high = self.space.high * free as f64 / self.rows as f64;
+        (high >= LOW && high >= 0.6 * self.space.high).then_some(high)
+    }
 }
 
 /// Whether a face in a room of this size belongs to its walls, floor or
@@ -995,12 +1268,13 @@ impl<'a> Simple<'a> {
     fn new(
         b: &Building<'a>,
         items: Vec<&'a Instance>,
+        rooms: &[Room],
         parts: &Parts,
         palette: &Swatches,
         size: f64,
     ) -> Self {
         let first = b.rooms[0];
-        let (all, _) = outer(b, &items, parts, palette);
+        let (all, _) = outer(first, &items, rooms, parts, palette);
         // The corners of a cell meet in their middle. Each material on its own, or
         // tiles would sink into the boards below them.
         let cell = |m: usize, p: Vec3| {
@@ -1099,59 +1373,68 @@ impl<'a> Simple<'a> {
                 let start = [Vec3::splat(f64::INFINITY), Vec3::splat(f64::NEG_INFINITY)];
                 let points = all.iter().flatten();
                 let [lo, hi] = points.fold(start, |[a, b], p| [a.min(*p), b.max(*p)]);
-                let [w, h] = [hi.x - lo.x, hi.y - lo.y].map(|v| (v.max(0.) as usize + 2).min(2048));
-                buffer.clear();
-                buffer.resize(w * h, (f64::NEG_INFINITY, usize::MAX));
-                for (i, q) in all.iter().enumerate() {
-                    let q = q.map(|p| p - lo);
-                    let area = (q[1] - q[0]).truncate().perp_dot((q[2] - q[0]).truncate());
-                    // Seen from behind or from the side.
-                    if area <= 1e-9 {
-                        continue;
-                    }
-                    // `low` is rounded up and `high` down.
-                    let span = |low: f64, high: f64, end: usize| {
-                        let first = low.max(0.) as usize;
-                        let first = first + usize::from((first as f64) < low);
-                        let last = if high < 0. { 0 } else { high as usize + 1 };
-                        first..last.min(end)
-                    };
-                    let ends = |v: [f64; 3]| (v[0].min(v[1]).min(v[2]), v[0].max(v[1]).max(v[2]));
-                    let (left, right) = ends(q.map(|p| p.x));
-                    let (low, high) = ends(q.map(|p| p.y));
-                    let sides = [(q[1], q[2]), (q[2], q[0]), (q[0], q[1])];
-                    for y in span(low, high, h) {
-                        let rows = sides.map(|(a, b)| ((b.x - a.x) * (y as f64 - a.y), b.y - a.y));
-                        // Where a row crosses the sides, with a pixel to spare.
-                        let (mut from, mut to) = (left, right);
-                        let wide = right - left > 8.;
-                        for ((c, d), (a, _)) in rows.iter().zip(sides).filter(|_| wide) {
-                            if d.abs() > 1e-6 {
-                                let x = a.x + c / d;
-                                if *d > 0. {
-                                    to = to.min(x + 1.);
-                                } else {
-                                    from = from.max(x - 1.);
+                let whole = [hi.x - lo.x, hi.y - lo.y].map(|v| v.max(0.) as usize + 2);
+                count.fill(0);
+                // A long building needs more than one picture.
+                let starts = |k: usize| (0..whole[k]).step_by(PICTURE);
+                for (left, low) in starts(1).flat_map(|y| starts(0).map(move |x| (x, y))) {
+                    let [w, h] = [whole[0] - left, whole[1] - low].map(|v| v.min(PICTURE));
+                    let start = lo + Vec3::new(left as f64, low as f64, 0.);
+                    buffer.clear();
+                    buffer.resize(w * h, (f64::NEG_INFINITY, usize::MAX));
+                    for (i, q) in all.iter().enumerate() {
+                        let q = q.map(|p| p - start);
+                        let area = (q[1] - q[0]).truncate().perp_dot((q[2] - q[0]).truncate());
+                        // Seen from behind or from the side.
+                        if area <= 1e-9 {
+                            continue;
+                        }
+                        // `low` is rounded up and `high` down.
+                        let span = |low: f64, high: f64, end: usize| {
+                            let first = low.max(0.) as usize;
+                            let first = first + usize::from((first as f64) < low);
+                            let last = if high < 0. { 0 } else { high as usize + 1 };
+                            first..last.min(end)
+                        };
+                        let ends =
+                            |v: [f64; 3]| (v[0].min(v[1]).min(v[2]), v[0].max(v[1]).max(v[2]));
+                        let (left, right) = ends(q.map(|p| p.x));
+                        let (low, high) = ends(q.map(|p| p.y));
+                        let sides = [(q[1], q[2]), (q[2], q[0]), (q[0], q[1])];
+                        for y in span(low, high, h) {
+                            let rows =
+                                sides.map(|(a, b)| ((b.x - a.x) * (y as f64 - a.y), b.y - a.y));
+                            // Where a row crosses the sides, with a pixel to spare.
+                            let (mut from, mut to) = (left, right);
+                            let wide = right - left > 8.;
+                            for ((c, d), (a, _)) in rows.iter().zip(sides).filter(|_| wide) {
+                                if d.abs() > 1e-6 {
+                                    let x = a.x + c / d;
+                                    if *d > 0. {
+                                        to = to.min(x + 1.);
+                                    } else {
+                                        from = from.max(x - 1.);
+                                    }
+                                }
+                            }
+                            for x in span(from, to, w) {
+                                let side =
+                                    |k: usize| rows[k].0 - rows[k].1 * (x as f64 - sides[k].0.x);
+                                let n = [side(0), side(1), side(2)];
+                                if n.iter().any(|v| *v < 0.) {
+                                    continue;
+                                }
+                                let z = (n[0] * q[0].z + n[1] * q[1].z + n[2] * q[2].z) / area;
+                                let old = &mut buffer[y * w + x];
+                                if z > old.0 {
+                                    *old = (z, i);
                                 }
                             }
                         }
-                        for x in span(from, to, w) {
-                            let side = |k: usize| rows[k].0 - rows[k].1 * (x as f64 - sides[k].0.x);
-                            let n = [side(0), side(1), side(2)];
-                            if n.iter().any(|v| *v < 0.) {
-                                continue;
-                            }
-                            let z = (n[0] * q[0].z + n[1] * q[1].z + n[2] * q[2].z) / area;
-                            let old = &mut buffer[y * w + x];
-                            if z > old.0 {
-                                *old = (z, i);
-                            }
-                        }
                     }
-                }
-                count.fill(0);
-                for (_, i) in buffer.iter().filter(|b| b.1 != usize::MAX) {
-                    count[*i] += 1;
+                    for (_, i) in buffer.iter().filter(|b| b.1 != usize::MAX) {
+                        count[*i] += 1;
+                    }
                 }
                 for (m, n) in most.iter_mut().zip(&count) {
                     *m = (*m).max(*n);
@@ -1159,5 +1442,53 @@ impl<'a> Simple<'a> {
             }
         }
         most.iter().map(|n| *n >= LEAST).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_long_building_keeps_the_faces_at_both_ends() {
+        let first = Zone {
+            group: "B".into(),
+            name: "R".into(),
+            at: Vec3::ZERO,
+            size: Vec3::new(90., 5., 3.),
+            yaw: 0.,
+            sides: None,
+            line: 0,
+        };
+        // Niches between piers, which only a view from the front can see.
+        let mut faces = vec![];
+        let mut wall = |a: [f64; 2], b: [f64; 2]| {
+            let [a, b] = [a, b].map(|p| Vec3::new(p[0], p[1], 0.));
+            let up = Vec3::Z * 3.;
+            for corners in [[a, b, b + up], [a, b + up, a + up]] {
+                let face = Face {
+                    material: 0,
+                    corners: corners.map(|p| [p.x as f32, p.y as f32, p.z as f32]),
+                    normals: [[0.; 3]; 3],
+                    body: 0.,
+                };
+                faces.push((0, face, corners));
+            }
+        };
+        for i in 0..90 {
+            let x = i as f64 - 45.;
+            wall([x, 0.], [x + 0.5, 0.]);
+            wall([x + 0.5, 0.], [x + 0.5, 1.]);
+            wall([x + 0.5, 1.], [x + 1., 1.]);
+            wall([x + 1., 1.], [x + 1., 0.]);
+        }
+        let simple = Simple {
+            first: &first,
+            items: vec![],
+            size: FINE,
+            faces,
+        };
+        let shown: Vec<_> = (0..SIDES).map(|k| simple.visible(k)).collect();
+        let lost = (0..simple.faces.len()).filter(|i| !shown.iter().any(|s| s[*i]));
+        assert_eq!(lost.count(), 0);
     }
 }

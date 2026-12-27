@@ -25,7 +25,8 @@ pub(super) fn resource(scene: &mut String) {
 
 /// One row per room: its building, place, turn and size, then the lamp with
 /// its reach and linear colour, the light of all others, a number that varies the
-/// furniture, and the colours of walls, floor and ceiling.
+/// furniture, the colours of walls, floor and ceiling, and the number of walls
+/// of a round room.
 pub(super) fn rows(scene: &mut String, far: &Far, lamps: &Lamps) {
     if !any(far) {
         return;
@@ -47,14 +48,14 @@ pub(super) fn list(far: &Far, lamps: &Lamps, free: bool) -> Vec<Value> {
             let [x, y] = [room.at.x, room.at.y];
             let at = home.at + Vec3::new(c * x - s * y, s * x + c * y, room.at.z);
             let (rs, rc) = libm::sincos((home.yaw + room.turn).to_radians());
+            let space = room.space();
             let local = |p: Vec3| {
                 let d = p - at;
                 Vec3::new(rc * d.x + rs * d.y, rc * d.y - rs * d.x, d.z)
             };
-            let half = room.size * 0.5;
             let shine = lamps.room(|p| {
                 let q = local(p);
-                q.x.abs() < half.x && q.y.abs() < half.y && (0. ..room.size.z).contains(&q.z)
+                space.holds(q, 0.) && (0. ..room.size.z).contains(&q.z)
             });
             let (from, turn) = if free {
                 (at, home.yaw + room.turn)
@@ -80,6 +81,7 @@ pub(super) fn list(far: &Far, lamps: &Lamps, free: bool) -> Vec<Value> {
             let place = (at.x * 13. + at.y * 7. + at.z * 3.).round() as i64;
             row.push(place.rem_euclid(32) as f64);
             row.extend(room.colors.iter().flatten().map(|v| f64::from(*v)));
+            row.extend(room.sides.map(|n| n as f64));
             let row = row.iter().map(|v| json!((v * 1000.).round() / 1000. + 0.));
             rows.push(json!(
                 std::iter::once(json!(i)).chain(row).collect::<Vec<_>>()
