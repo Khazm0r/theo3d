@@ -601,3 +601,19 @@ end";
     let lost = lost(&v);
     assert!(lost.contains(&"Keep/Turm_2".to_owned()), "{lost:?}");
 }
+/// Lights of the furniture go out in a ruin. It keeps its use without them.
+#[test]
+fn furniture_of_a_dark_ruin_can_be_used() {
+    let text = "world D seed=11
+ground cover=earth size=60 relief=0
+interactive
+tower Watch 7,3.6 floors=4 style=station furnish=auto ruin=.3 seed=11";
+    let dir = tempfile::tempdir().unwrap();
+    let to = dir.path().join("out");
+    let (ok, said) = raw(text, &["--godot-only", "-o", to.to_str().unwrap()]);
+    assert!(ok, "{said}");
+    let scene = std::fs::read_to_string(to.join("world.tscn")).unwrap();
+    for kind in ["chest", "seat"] {
+        assert!(scene.contains(&format!("kind = \"{kind}\"")), "{kind}");
+    }
+}

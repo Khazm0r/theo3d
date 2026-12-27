@@ -1085,6 +1085,20 @@ impl State {
                 break;
             }
         }
+        // Furniture that only went out stays what it is, a chest still opens.
+        let mut sound = vec![0; places.len()];
+        for r in kept.iter().filter(|r| r.mesh.is_none()) {
+            sound[r.owner] += 1;
+        }
+        for (i, place) in places.iter().enumerate() {
+            let whole = counts[i] > 0 && sound[i] == counts[i];
+            if changed[i] && whole && place.1.starts_with("Th_") {
+                let id = self.dark(&place.1)?;
+                let member = &mut self.layout.members[place.0];
+                (member.id, member.variant) = (id, None);
+                changed[i] = false;
+            }
+        }
         // Loose ends that still touch the ground keep their models.
         let mut pools: BTreeMap<Key, Vec<Piece>> = BTreeMap::new();
         let mut edges = vec![];
@@ -1236,6 +1250,59 @@ impl State {
             lo,
             hi,
         }))
+    }
+    /// The same model without its flames and glowing panes.
+    fn dark(&mut self, id: &str) -> Result<String> {
+        let dark = format!("{id}_dark");
+        if self.aliases.contains_key(&dark) {
+            return Ok(dark);
+        }
+        let mut names = vec![];
+        for (n, name) in self.aliases[id].clone().iter().enumerate() {
+            let all = &self.locations.models;
+            let at = all.iter().position(|m| m.id == *name);
+            let at = at.expect("a known model");
+            let mut proto: Value = serde_json::from_str(self.prototypes[at].get())
+                .map_err(|e| error(e.to_string()))?;
+            let mut from = all[at].clone();
+            let mut out = BTreeSet::new();
+            if let Some(look) = proto["look"]["materials"].as_array_mut() {
+                look.retain(|m| {
+                    let glows = m.get("emission").is_some();
+                    if glows {
+                        let all = m["parts"].as_array().into_iter().flatten();
+                        out.extend(all.filter_map(|v| v.as_str().map(str::to_owned)));
+                    }
+                    !glows
+                });
+            }
+            let stays = |p: &Value| p["id"].as_str().is_none_or(|id| !out.contains(id));
+            let Some(parts) = proto["model"]["parts"].as_array_mut() else {
+                continue;
+            };
+            let mut left = parts.iter().map(stays).collect::<Vec<_>>().into_iter();
+            from.parts.retain(|_| left.next().unwrap_or(true));
+            parts.retain(stays);
+            if parts.is_empty() {
+                continue;
+            }
+            if let Some(all) = proto.get_mut("usable").and_then(Value::as_array_mut) {
+                all.retain(|u| u["kind"] != "lamp");
+                if all.is_empty() {
+                    proto.as_object_mut().expect("a model").remove("usable");
+                }
+            }
+            from.id = if n == 0 {
+                dark.clone()
+            } else {
+                format!("{name}_dark")
+            };
+            from.continued = !names.is_empty();
+            names.push(from.id.clone());
+            self.register(proto, from)?;
+        }
+        self.aliases.insert(dark.clone(), names);
+        Ok(dark)
     }
     /// Register a model of finished parts with its collision boxes.
     fn shared(&mut self, id: &str, line: usize, pieces: Vec<Piece>) -> Result<()> {
