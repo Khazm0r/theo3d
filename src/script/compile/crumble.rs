@@ -224,7 +224,7 @@ impl Wall {
             }
         }
         let thick = six.abs() / 3. / steep.max(1e-9);
-        (thick < 1.3).then(|| Self {
+        (thick < 1.3).then_some(Self {
             bounds: *bounds,
             long: 0.5 * steep / size.z,
             cells,
