@@ -328,7 +328,12 @@ pub(in crate::script) fn finished(text: &str, ground: &mut Value) {
         .ok()
         .filter(|p| !p.is_empty())
     {
-        job["ground"]["plots"] = json!(plots);
+        let firm = job["ground"].get("hills").is_some();
+        job["ground"]["plots"] = if firm {
+            json!(plots.firm())
+        } else {
+            json!(plots)
+        };
     }
     *ground = job["ground"].take();
 }

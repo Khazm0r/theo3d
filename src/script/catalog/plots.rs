@@ -25,6 +25,8 @@ pub(super) struct Ask {
     pub rooms: Vec<[f64; 4]>,
     /// Rooms of a dungeon, and how far the ground over them may lie below.
     pub cover: Vec<[f64; 5]>,
+    /// Rooms below the ground with the heights of their floor and roof.
+    pub deep: Vec<([f64; 4], [f64; 2])>,
     /// Level ground before the entrance.
     pub porch: Option<[f64; 4]>,
     /// Those below the ground, and openings of the ground above them.
@@ -48,10 +50,11 @@ pub(super) struct Seen {
     grain: Option<f64>,
 }
 /// The ground of the scene as far as it is written.
+#[derive(Clone)]
 pub(super) struct Land {
-    ground: Value,
-    seed: u32,
-    waters: Waters,
+    pub(super) ground: Value,
+    pub(super) seed: u32,
+    pub(super) waters: Waters,
 }
 
 fn list(v: &[f64]) -> String {
@@ -60,7 +63,7 @@ fn list(v: &[f64]) -> String {
 }
 
 /// Whether a point lies in an outline that runs to the left.
-fn holds(q: &[[f64; 2]; 4], c: [f64; 2]) -> bool {
+pub(super) fn holds(q: &[[f64; 2]; 4], c: [f64; 2]) -> bool {
     (0..4).all(|i| {
         let (p, r) = (q[i], q[(i + 1) % 4]);
         (r[0] - p[0]) * (c[1] - p[1]) - (r[1] - p[1]) * (c[0] - p[0]) > 0.
@@ -214,6 +217,22 @@ impl Area {
     /// Put a building on the ground: its height, unless the script names one,
     /// and a line that makes the ground fit. None without a ground.
     pub(super) fn settle(
+        &mut self,
+        site: &mut Site,
+        high: bool,
+        ask: &Ask,
+    ) -> Result<Option<(Land, String)>> {
+        let found = self.place(site, high, ask)?;
+        if let Some((land, line)) = &found {
+            if let Some(short) = self.shows(site, ask, land, line)? {
+                return Err(error(short.why));
+            }
+        }
+        self.bury(site, ask);
+        Ok(found)
+    }
+    /// The same without a look at the rooms below the ground.
+    pub(super) fn place(
         &mut self,
         site: &mut Site,
         high: bool,

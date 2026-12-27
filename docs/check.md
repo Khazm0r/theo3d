@@ -20,6 +20,7 @@ Theo looks at an area the way a player would and says what is wrong, where, and 
 | `odd` | A thing that does not belong where it stands, see [things in odd places](#things-in-odd-places). |
 | `mark` | A [mark](theoscript.md#marks-for-the-game) of the script stands in something, in water or out of reach, or fewer were found than `marks` asks for. |
 | `buried` | A plant or stone lies below the ground, or a tree stands in it by more than half. Most often `snap=true` is missing. A tree in the air is `floating`. |
+| `exposed` | A room below the ground, such as one of a dungeon or a cellar wider than its house, shows above it. `size` is how far. |
 | `flicker` | Two materials share one plane. |
 | `flooded` | Water or lava of a lake, stream, sea or swamp stands in a room. `size` is how far it reaches above the floor. |
 | `steep` | The sides of a [`hill`](areas.md#hills) are too steep to walk up. |

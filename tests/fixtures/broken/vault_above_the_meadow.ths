@@ -1,0 +1,7 @@
+world Broken seed=3
+# expect exposed 7
+ground size=40 grid=2,2 relief=0 collision=true cover=meadow
+camera 6,-14,5 0,0,1
+plot Keep at=0,0 level=0 rooms=-3,3,-3,3 cellars=-3,3,5,11
+zone Keep Hall 0,0,0 6,6,3
+zone Keep Vault 0,8,-2 6,6,3.2

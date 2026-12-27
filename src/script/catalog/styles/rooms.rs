@@ -214,6 +214,17 @@ impl Room<'_> {
         let rising = lanes.filter(|z| self.up.iter().any(|u| u.hits(**z)));
         rising.map(|z| self.within_rect(*z).0).collect()
     }
+    /// How far the roof of a room below the ground rises above its walls.
+    pub fn hat(&self) -> f64 {
+        let [w, _, h] = self.size;
+        match self.set.roof {
+            _ if self.covered => 0.3,
+            "pitched" => (0.38 * h).min(0.44 * w) + 0.5,
+            _ if self.style.name == "dwarven" => 1.,
+            _ if self.style.name == "temple" => 0.7,
+            _ => 0.3,
+        }
+    }
     fn levels(&self) -> [f64; 2] {
         let [w, _, h] = self.size;
         let above = match self.set.roof {

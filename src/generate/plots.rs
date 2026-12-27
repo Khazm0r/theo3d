@@ -10,14 +10,25 @@ use std::sync::Arc;
 const SILL: f64 = 0.04;
 /// Rise of the banks around a building.
 const SLOPE: f64 = 0.45;
+/// Part of its height up to which a firm bank changes nothing.
+const KEEP: f64 = 0.7;
 /// Largest squares of the ground along the walls and around an opening. The
 /// second must hide below a wall or a rail.
 const WALL: f64 = 1.;
 const HOLE: f64 = 0.25;
 
 /// The ground beside something level, where a slope has risen by `room`.
-fn bank(h: f64, level: f64, room: f64) -> f64 {
+/// A firm one leaves all ground alone that is less steep than the bank.
+fn bank(h: f64, level: f64, room: f64, firm: bool) -> f64 {
     let off = h - level;
+    if firm {
+        let t = off.abs() / room.max(1e-9);
+        if t <= KEEP {
+            return h;
+        }
+        let bend = 1. - KEEP;
+        return level + off.signum() * room * (KEEP + bend * libm::tanh((t - KEEP) / bend));
+    }
     let soft = if room > 0. {
         room * libm::tanh(off / room)
     } else {
@@ -48,6 +59,10 @@ pub(crate) struct Plot {
     pub cellars: Vec<[f64; 4]>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub holes: Vec<[f64; 4]>,
+    /// A scene with hills of its own. Many houses at the foot of one would
+    /// each take a little off its top.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub firm: bool,
     /// From the first camera to the door. Only plants keep out of it.
     #[serde(skip)]
     pub view: Option<[f64; 4]>,
@@ -95,6 +110,14 @@ impl Plot {
             libm::hypot(dx, dy)
         };
         rooms.iter().map(gap).fold(f64::INFINITY, f64::min)
+    }
+    /// Metres to the nearest wall above the ground.
+    pub fn apart(&self, x: f64, y: f64) -> f64 {
+        self.away(x, y)
+    }
+    /// Whether it stands or opens the ground at a point, or `gap` beside it.
+    pub fn stands(&self, x: f64, y: f64, gap: f64) -> bool {
+        self.away(x, y) < gap || self.beside(&self.holes, x, y) < gap
     }
     fn corners(&self, [a, b, c, d]: [f64; 4]) -> [[f64; 2]; 4] {
         [[a, c], [b, c], [b, d], [a, d]].map(|p| self.world(p))
@@ -248,6 +271,12 @@ impl Plots {
             levels,
         }))
     }
+    /// The same for a scene with hills of its own.
+    pub fn firm(&self) -> Self {
+        let mut list = self.0.list.clone();
+        list.iter_mut().for_each(|p| p.firm = true);
+        Self::new(list)
+    }
     pub fn is_empty(&self) -> bool {
         self.0.list.is_empty()
     }
@@ -296,10 +325,29 @@ impl Plots {
         // further away than this cannot change it.
         let [low, high] = self.0.levels;
         let most = h.max(high) - h.min(low) + 1e-3;
-        let reach = flat + 4. * most / SLOPE;
-        let near: Vec<_> = self.near(x, y, reach).collect();
-        let covers = near.iter().filter(|p| !p.cover.is_empty());
-        h = covers.fold(h, |h, p| {
+        let reach = flat.max(1.5 * cell) + 4. * most / SLOPE;
+        let near = self.near(x, y, reach);
+        let mut near: Vec<_> = near.map(|p| (p.away(x, y), p)).collect();
+        // The nearest house has the last word.
+        near.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (away, p) in &near {
+            let level = p.level - SILL;
+            let off = h - level;
+            let room = SLOPE * (away - flat).max(0.);
+            if room >= 4. * off.abs() {
+                continue;
+            }
+            let mut new = bank(h, level, room, p.firm);
+            if *away > 0. && !water.is_empty() {
+                // A lake or moat beside the house keeps its bed.
+                new = h + (new - h) * water.dry(x, y, flat);
+            }
+            h = new;
+        }
+        // Earth over the rooms of a dungeon. It ends at the banks of the houses
+        // beside it, whose walls it must not bury. No square splits there.
+        let wide = flat.max(1.5 * cell);
+        for (_, p) in near.iter().filter(|p| !p.1.cover.is_empty()) {
             let [x, y] = p.local(x, y);
             let lift = |low: f64, r: &[f64; 5]| {
                 let (level, [a, b, c, d]) = (p.level - r[4], [r[0], r[1], r[2], r[3]]);
@@ -307,31 +355,17 @@ impl Plots {
                     return low;
                 }
                 let away = libm::hypot((a - x).max(x - b).max(0.), (c - y).max(y - d).max(0.));
-                let room = SLOPE * (away - flat).max(0.);
+                let room = SLOPE * (away - wide).max(0.);
                 if room >= 4. * (level - h) {
                     return low;
                 }
-                low.max(bank(h, level, room))
+                low.max(bank(h, level, room, p.firm))
             };
-            p.cover.iter().fold(h, lift)
-        });
-        let near = near.into_iter();
-        let mut near: Vec<_> = near.map(|p| (p.away(x, y), p)).collect();
-        // The nearest house has the last word.
-        near.sort_by(|a, b| b.0.total_cmp(&a.0));
-        for (away, p) in near {
-            let level = p.level - SILL;
-            let off = h - level;
-            let room = SLOPE * (away - flat).max(0.);
-            if room >= 4. * off.abs() {
-                continue;
+            let high = p.cover.iter().fold(h, lift);
+            if high > h {
+                let edge = |q: &(f64, &Plot)| q.1.level - SILL + SLOPE * (q.0 - flat).max(0.);
+                h = h.max(near.iter().map(edge).fold(high, f64::min));
             }
-            let mut new = bank(h, level, room);
-            if away > 0. && !water.is_empty() {
-                // A lake or moat beside the house keeps its bed.
-                new = h + (new - h) * water.dry(x, y, flat);
-            }
-            h = new;
         }
         h
     }
@@ -376,7 +410,7 @@ impl Plots {
     }
 }
 
-pub(super) fn area(p: &[[f64; 2]]) -> f64 {
+pub(crate) fn area(p: &[[f64; 2]]) -> f64 {
     let mut sum = 0.;
     for (i, a) in p.iter().enumerate() {
         let b = p[(i + 1) % p.len()];
@@ -404,7 +438,7 @@ fn clip(p: &[[f64; 2]], a: [f64; 2], b: [f64; 2], left: bool) -> Vec<[f64; 2]> {
     }
     out
 }
-pub(super) fn within(p: &[[f64; 2]], hole: &[[f64; 2]; 4]) -> Vec<[f64; 2]> {
+pub(crate) fn within(p: &[[f64; 2]], hole: &[[f64; 2]; 4]) -> Vec<[f64; 2]> {
     (0..4).fold(p.to_vec(), |p, i| {
         clip(&p, hole[i], hole[(i + 1) % 4], true)
     })
@@ -423,6 +457,7 @@ pub(super) mod tests {
             cover: vec![],
             cellars: vec![[-3., 3., -4., 4.]],
             holes: vec![[-1., 1., -2., 2.]],
+            firm: false,
             view: None,
         };
         plot.check().unwrap();

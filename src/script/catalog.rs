@@ -1,6 +1,7 @@
 //! Area shorthand lowers to ordinary TheoScript, before the existing checked
 //! compiler. No imports, script-side paths, network or platform detection.
 mod barriers;
+mod deep;
 mod furnish;
 pub(super) use furnish::Memory;
 mod goods;
@@ -155,6 +156,8 @@ struct Area {
     houses: Vec<plots::House>,
     /// A building with a height of its own has raised or lowered the ground.
     raised: bool,
+    /// Rooms of buildings below the ground.
+    deep: Vec<deep::Deep>,
     /// Middle and reach of all ruins of the script.
     decay: Vec<([f64; 2], f64)>,
     /// Hills so far, and whether the script has any.

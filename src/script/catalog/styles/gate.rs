@@ -630,8 +630,26 @@ impl Kit<'_> {
         ] {
             let end = hole.is_some() || yaw == 180.;
             // The long walls lie between the short ones.
-            let core = if hole.is_some() {
-                let mut s = self.wall(&m.core, long, HIGH, [JOINT, THICK], hole, 0.);
+            let core = if let Some(o) = hole {
+                let mut s = block(&m.core, [0., JOINT, 0.], [o.mid - o.half, THICK, HIGH]);
+                s += &block(&m.core, [o.mid + o.half, JOINT, 0.], [long, THICK, HIGH]);
+                // Every part is one box for collisions. A single one over the
+                // whole arch would hang at the height of its springs.
+                let n = self.q.pick(6, 10, 16);
+                let k = n / 3;
+                let ring = |[x, z]: &[f64; 2]| {
+                    let y = [JOINT, THICK];
+                    vec![
+                        [*x, y[0], *z],
+                        [*x, y[1], *z],
+                        [*x, y[1], HIGH],
+                        [*x, y[0], HIGH],
+                    ]
+                };
+                let rings: Vec<_> = o.curve(n, 0.).iter().map(ring).collect();
+                for part in [&rings[..=k], &rings[k..=n - k], &rings[n - k..]] {
+                    s += &loft(&m.core, part);
+                }
                 s += &block(&m.core, [0., JOINT, low], [long, THICK, 0.]);
                 s
             } else if end {

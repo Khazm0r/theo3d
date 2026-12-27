@@ -278,6 +278,10 @@ impl Job {
         let g = self.ground.as_ref()?;
         g.height(self.seed, [x as f32, y as f32, 0.]).ok()
     }
+    /// Where buildings stand in the ground.
+    pub fn plots(&self) -> &[crate::generate::plots::Plot] {
+        self.ground.as_ref().map_or(&[], |g| g.plots.list())
+    }
     pub fn marsh(&self) -> Result<Option<Marsh>> {
         let ground = self.ground.as_ref();
         let Some((g, level)) = ground.and_then(|g| Some((g, g.land.as_ref()?.level()?))) else {

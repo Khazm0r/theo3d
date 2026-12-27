@@ -535,7 +535,7 @@ impl Area {
             ));
         }
         let header = self.line;
-        let ask = plan.ask(base);
+        let ask = plan.ask(base, self.sparse);
         site.at.z += base;
         let land = self.settle(&mut site, high, &ask)?;
         self.lift = if land.is_some() { base } else { site.at.z };

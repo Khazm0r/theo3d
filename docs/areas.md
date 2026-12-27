@@ -213,6 +213,8 @@ dungeon Depths style=stone rooms=12 seed=3
 
 Every room can be reached, at least one loop lies beside the main way if the plan has room for it, and each room and corridor is a zone. The rooms are named by what they are for, such as `Guardroom`, `Cells`, `Crypt`, `Shrine` or `Hoard`. Large dungeons repeat sizes and are drawn like `quality standard`, so that they fit into one scene. `--unpack` prints the lines of the `building` as a comment above the models. Copy them without the `#` to move rooms, add doors or change furniture. Below a `landscape` line the entrance stands on the terrain and everything else lies in the ground.
 
+Where a building beside the entrance stands lower, or its cellar is in the way, the whole dungeon goes up to 5 m deeper with longer stairs. If that is not enough, an error names the line. The same happens when a building further down in the script would dig up its rooms.
+
 `gate=auto` looks at the style, the goal and what stands around. `stone` and `castle` get old masonry with moss, `goal=crypt` a tomb, `nordic` a barrow, `industrial` and `station` a house. Next to a building, tower or wall with `ruin=` the gate is a broken arch or only steps between walls.
 
 Add [`marks`](theoscript.md#marks-for-the-game) to fill it: `marks start enemies=8 treasures=4 routes=4` puts one enemy into each room before any gets a second, the first treasure into the goal room and the others into rooms beside the main way.

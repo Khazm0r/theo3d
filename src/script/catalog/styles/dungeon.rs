@@ -5,6 +5,7 @@
 use super::gate::{self, GATES, Gate};
 use super::rooms::{Plan, Rect};
 use super::*;
+use crate::script::catalog::deep::Short;
 
 /// Kinds of furniture for side rooms, those of every dungeon first, with the
 /// range of their width and depth.
@@ -50,6 +51,8 @@ fn load(style: &str) -> [usize; 2] {
 }
 /// Free ground between rooms, in which ways can run.
 const SPACE: f64 = 2.8;
+/// How much deeper than usual a dungeon may lie below other buildings.
+const DEEPER: f64 = 5.;
 const AROUND: [&str; 4] = ["front", "right", "behind", "left"];
 
 /// What the script asks for.
@@ -63,6 +66,8 @@ pub(super) struct Order<'a> {
     pub goal: Option<&'a str>,
     /// What stands over the stairs, or a small house.
     pub gate: Option<Gate>,
+    /// Metres that all rooms lie deeper, with longer stairs.
+    pub sink: f64,
 }
 /// A room that has its place.
 #[derive(Clone)]
@@ -229,7 +234,7 @@ impl Digger<'_> {
 
     /// The way in above the ground and the room below it.
     fn gate(&mut self) -> Option<usize> {
-        let h = self.high[0];
+        let h = self.high[0] + self.order.sink;
         if let Some(kind) = self.order.gate {
             return self.stair_head(kind, h);
         }
@@ -486,6 +491,25 @@ impl Digger<'_> {
 }
 
 impl Area {
+    /// How far the rooms of a plan would show above the ground.
+    fn sound_out(&mut self, head: &str, lines: &[String]) -> Result<Option<Short>> {
+        let mut w = Words::parse(head, Unit::Metre)?;
+        let name = w.name()?;
+        let high = plots::high(head);
+        let mut site = Site::parse(&mut w, name)?;
+        let base = w.len("base", 0.)?;
+        for key in ["furnish", "doors"] {
+            w.pop(key);
+        }
+        let all: Vec<_> = lines.iter().map(|l| (1, l.as_str())).collect();
+        let styles = self.styles.clone();
+        let ask = Plan::parse(&mut w, &all, &styles)?.ask(base, true);
+        site.at.z += base;
+        let found = self.place(&mut site, high, &ask)?;
+        found.map_or(Ok(None), |(land, line)| {
+            self.shows(&site, &ask, &land, &line)
+        })
+    }
     /// A whole dungeon in one line.
     pub(in crate::script::catalog) fn dungeon(&mut self, tail: &str) -> Result<()> {
         let mut w = Words::parse(tail, self.unit)?;
@@ -564,13 +588,14 @@ impl Area {
                 head += &format!(" {key}={usual}");
             }
         }
-        let order = Order {
+        let mut order = Order {
             rooms,
             levels,
             seed: number as u32,
             deep,
             goal,
             gate,
+            sink: 0.,
         };
         let bare = head.split(' ').skip(1);
         let bare: Vec<_> = bare
@@ -580,7 +605,15 @@ impl Area {
                     .any(|k| s.starts_with(k))
             })
             .collect();
-        let lines = dig(&bare.join(" "), &order, &self.styles.clone())?;
+        let mut lines = dig(&bare.join(" "), &order, &self.styles.clone())?;
+        // Where the ground above lies lower than at the gate, or a cellar is in
+        // the way, the whole dungeon goes deeper.
+        while let Some(short) = self.sound_out(&head, &lines)? {
+            order.sink += (2. * (short.need + 0.05)).ceil() / 2.;
+            let next = (order.sink <= DEEPER)
+                .then(|| dig(&bare.join(" "), &order, &self.styles.clone()).ok());
+            lines = next.flatten().ok_or_else(|| error(short.why))?;
+        }
         // For everyone who unpacks the scene and wants to go on from here.
         let mut note = format!("# building {head}\n");
         for l in &lines {

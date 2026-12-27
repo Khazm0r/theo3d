@@ -19,6 +19,7 @@ fn plot(tail: &str, unit: Unit) -> Result<Plot> {
         at: [at.x, at.y],
         yaw: w.opt("yaw", 0.)?,
         level: w.len("level", 0.)?,
+        firm: false,
         view: None,
         rooms,
         cover,
@@ -67,7 +68,13 @@ impl State {
             self.job["ground"]["hills"] = json!(all);
         }
         if !self.layout.plots.is_empty() {
-            self.job["ground"]["plots"] = json!(self.layout.plots);
+            let firm = !self.hills.is_empty();
+            let plots = &self.layout.plots;
+            self.job["ground"]["plots"] = if firm {
+                json!(plots.firm())
+            } else {
+                json!(plots)
+            };
         }
     }
     /// Models of the catalog that found no place beside the buildings.

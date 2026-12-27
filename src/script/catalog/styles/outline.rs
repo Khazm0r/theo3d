@@ -47,7 +47,7 @@ fn outlines<'a>(all: impl Iterator<Item = &'a Room<'a>>) -> Vec<[f64; 4]> {
 
 impl Plan<'_> {
     /// What the ground has to know about this building.
-    pub fn ask(&self, base: f64) -> Ask {
+    pub fn ask(&self, base: f64, dungeon: bool) -> Ask {
         let floor = self.entrance.as_ref().map_or(0, |e| e.0);
         let floor = self.rooms[floor].at[2];
         let ground = floor - base;
@@ -76,17 +76,23 @@ impl Plan<'_> {
             }
         }
         // A dungeon lies in the ground, whose shape stays above it.
-        let wide = self.rooms.iter().any(|r| r.gate.is_some());
+        let wide = dungeon || self.rooms.iter().any(|r| r.gate.is_some());
         let above = |r: &&Room<'_>| !wide || r.at[2] >= floor - 0.1;
-        // Their roofs are 0.3 thick, and some earth lies on them.
+        // Some earth lies on their roofs.
         let roof = |r: &Room<'_>| {
             let ([a, b, c, d], top) = (r.outer().0, r.at[2] + r.size[2]);
-            [a, b, c, d, ground - top - 0.3 - 0.15]
+            [a, b, c, d, ground - top - r.hat() - 0.15]
+        };
+        let under = |r: &&Room<'_>| r.at[2] < floor - 0.1;
+        let deep = |r: &Room<'_>| {
+            let low = r.at[2];
+            (r.outer().0, [low, low + r.size[2] + r.hat()])
         };
         Ask {
             rooms: outlines(self.rooms.iter().filter(above)),
             cover: self.rooms.iter().filter(|r| !above(r)).map(roof).collect(),
             cellars,
+            deep: self.rooms.iter().filter(under).map(deep).collect(),
             porch: self.porch(base),
             holes,
             floor,

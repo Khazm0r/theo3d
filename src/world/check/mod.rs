@@ -8,6 +8,7 @@
 mod body;
 mod buried;
 mod doors;
+mod exposed;
 pub(crate) mod fit;
 mod flood;
 mod marks;
@@ -343,12 +344,14 @@ pub(super) fn inspect(input: &Input<'_>) -> Result<Answer> {
         let sight = t.spawn(|| sight::inspect(&scene, &rooms, memo, &mut places));
         let flood = t.spawn(|| flood::inspect(&scene, &rooms));
         let buried = t.spawn(|| buried::inspect(&scene, &rooms));
+        let exposed = t.spawn(|| exposed::inspect(&scene, &rooms));
         let twins = t.spawn(|| twins::inspect(&scene));
         let near = things::inspect(&scene, &rooms, memo, &mut things);
         let done = |h: std::thread::ScopedJoinHandle<'_, _>| h.join().expect("check panicked");
         let (mut list, closed) = ways.join().expect("check panicked");
         list.extend(done(flood));
         list.extend(done(buried));
+        list.extend(done(exposed));
         list.extend(done(sight));
         list.extend(near);
         list.extend(things::houses(&rooms));
